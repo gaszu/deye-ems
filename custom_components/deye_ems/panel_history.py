@@ -1,0 +1,342 @@
+"""Recorder entities for values calculated by the EMS dashboard."""
+
+from datetime import datetime, timezone
+
+from homeassistant.components.sensor import SensorEntity
+
+from .entity import DeyeEMSEntity
+
+FORECAST_COLUMNS = (
+    ("timestamp", "Termin", None), ("pv_kw", "Moc PV", "kW"),
+    ("load_kw", "Moc domu", "kW"), ("soc_percent", "SoC", "%"),
+    ("grid_import_kw", "Pobór z sieci", "kW"),
+)
+SOLCAST_COLUMNS = (("p10_kwh", "P10"), ("p50_kwh", "P50"))
+SOLCAST_COUNTERS = (("used", "Wykorzystane zapytania Solcast"),
+                    ("limit", "Limit zapytań Solcast"),
+                    ("remaining", "Pozostałe zapytania Solcast"))
+SCALAR_VALUES = (
+    ("pv_surplus_credit_w", "Nadwyżka PV do ładowania", "W", ("control", "pv_surplus_credit_w")),
+    ("net_grid_need_w", "Wyliczona potrzeba doładowania z sieci", "W", ("control", "net_grid_need_w")),
+    ("battery_bms_cap", "Limit prądu BMS", "A", ("inputs", "bms_cap_a")),
+    ("battery_charge_amps", "Aktualny prąd ładowania baterii", "A", ("inputs", "battery_charge_amps")),
+    ("grid_charge_enabled", "Doładowanie z sieci", None, ("control", "grid_charge_enabled")),
+    ("command_read_value", "Nastawa odczytana z Home Assistanta", "A", ("readback", "value_a")),
+    ("command_intent_value", "Żądana nastawa z ostatniego odczytu", "A", ("readback", "intent_a")),
+    ("command_read_at", "Czas sprawdzenia nastawy", None, ("readback", "at")),
+    ("hardware_rated_power_kw", "Moc katalogowa falownika", "kW", ("hardware_profile", "rated_power_kw")),
+    ("hardware_phase_max_power_kw", "Moc katalogowa na fazę", "kW", ("hardware_profile", "phase_max_power_kw")),
+    ("hardware_max_charge_current_a", "Katalogowy maksymalny prąd ładowania", "A", ("hardware_profile", "max_charge_current_a")),
+    ("hardware_battery_min_v", "Katalogowe minimalne napięcie baterii", "V", ("hardware_profile", "battery_min_v")),
+    ("hardware_battery_max_v", "Katalogowe maksymalne napięcie baterii", "V", ("hardware_profile", "battery_max_v")),
+    ("hardware_grid_passthrough_a", "Przepustowość GRID do LOAD", "A", ("hardware_profile", "grid_passthrough_a")),
+    ("effective_inverter_max_power_kw", "Skuteczna moc falownika", "kW", ("effective_hardware_limits", "inverter_max_power_kw")),
+    ("effective_inverter_phase_max_power_kw", "Skuteczna moc falownika na fazę", "kW", ("effective_hardware_limits", "inverter_phase_max_power_kw")),
+    ("configured_topology", "Zapisany układ EMS", None, ("panel_configuration", "topology")),
+    ("inverter_work_mode", "Odczyt trybu falownika", None, ("inputs", "inverter_work_mode")),
+    ("minimum_soc_bound", "Minimalna dopuszczalna rezerwa", "%", ("panel_configuration", "min_soc_lower_bound")),
+    ("engine_mode", "Tryb pracy EMS", None, ("snapshot", "mode")),
+    ("selected_soc_deadline", "Termin następnego celu SoC", None, ("control", "target_deadline")),
+    ("esp_connections", "Nawiązane połączenia ESPHome", None, ("report_stream", "connected_providers")),
+    ("esp_providers", "Dostępne połączenia ESPHome", None, ("report_stream", "providers")),
+    ("esp_bindings", "Przypisane źródła ESPHome", None, ("report_stream", "bindings")),
+    ("esp_verified", "Potwierdzone źródła ESPHome", None, ("report_stream", "verified_sources")),
+)
+TARGET_COLUMNS = (("soc_percent", "Cel SoC", "%"), ("deadline", "Termin celu", None),
+                  ("projected_p10_deadline_soc_percent", "Prognozowany SoC P10", "%"),
+                  ("projected_p50_deadline_soc_percent", "Prognozowany SoC P50", "%"),
+                  ("projected_p10_protected_import_kwh", "Niedobór według prognozy P10", "kWh"))
+PROFILE_COLUMNS = (("used_hours", "Wykorzystane godziny"), ("available_hours", "Dostępne godziny"),
+                   ("profile_hours", "Godziny własnego profilu"))
+SLOT_COLUMNS = (("charge_target_soc_percent", "Cel ładowania", "%"), ("reserve_soc_percent", "Rezerwa", "%"),
+                ("actual_soc_end_percent", "Rzeczywisty SoC", "%"),
+                ("projected_soc_start_percent", "Prognozowany początkowy SoC", "%"),
+                ("projected_soc_end_percent", "Prognozowany końcowy SoC", "%"),
+                ("deadline", "Termin celu", None), ("projection_from", "Początek prognozy", None),
+                ("end", "Koniec przedziału", None), ("zone", "Strefa", None),
+                ("interval", "Przedział", None), ("grid_charge_allowed", "Zgoda na doładowanie", None))
+CALENDAR_COLUMNS = (("interval", "Przedział"), ("zone", "Strefa"),
+                    ("grid_charge_allowed", "Ładowanie z sieci"), ("reason", "Reguła"))
+TELEMETRY_COLUMNS = (("entity_id", "Encja źródłowa", None), ("value", "Odczyt", None),
+                     ("last_reported", "Czas raportu", None), ("age_seconds", "Wiek odczytu", "s"),
+                     ("max_age_seconds", "Dopuszczalny wiek odczytu", "s"), ("reason", "Wynik kontroli", None))
+TELEMETRY_REASONS = {"missing": "Brak odczytu", "restored": "Odczyt przywrócony po uruchomieniu",
+                     "wrong_unit": "Błędna jednostka", "invalid": "Nieprawidłowa wartość",
+                     "future": "Czas odczytu w przyszłości", "stale": "Odczyt starszy niż dopuszczalny limit",
+                     "time_skew": "Odczyty pochodzą z różnych chwil", "alias": "Powtórzone przypisanie encji"}
+TARIFF_REASONS = {"winter": "Sezon zimowy", "summer": "Sezon letni", "weekend": "Weekend",
+                  "weekday": "Dzień roboczy", "workday": "Dzień roboczy", "holiday": "Święto",
+                  "all_day": "Cała doba", "virtual_checkpoint": "Planistyczny punkt kontrolny"}
+TOU_COLUMNS = (("slot", "Numer wpisu"), ("time", "Godzina"),
+               ("zone", "Strefa"), ("grid_charge_allowed", "Ładowanie z sieci"))
+COMMAND_COLUMNS = (("at", "Czas", None), ("value_a", "Nastawa", "A"),
+                   ("kind", "Rodzaj", None), ("reason", "Powód", None), ("outcome", "Wynik", None))
+COMMAND_KINDS = {"ordinary": "Zwykła", "safety": "Ochronna"}
+COMMAND_OUTCOMES = {"accepted": "Przyjęte przez HA (usługa)", "uncertain": "Wynik niepewny",
+                    "not_sent": "Nie wysłano"}
+COMMAND_REASONS = {"scheduled_setpoint": "Wyliczona bieżąca nastawa prądu",
+                   "ordinary_current": "Zwykła nastawa prądu", "protective_current": "Ochronna nastawa prądu",
+                   "matching_ha_state": "Pominięto zapis, ponieważ Home Assistant już pokazuje żądaną nastawę",
+                   "accepted_settling": "Oczekiwanie na odczyt przyjętej nastawy",
+                   "uncertain_backoff": "Przerwa po niepewnej próbie",
+                   "safety_current_intent_guard": "Zachowanie niższego żądania ochronnego",
+                   "ordinary_dispatch_wait": "Odstęp między zwykłymi nastawami",
+                   "attempt_cooldown_or_ledger": "Przerwa lub kontrola historii"}
+ZONE_LABELS = {"off_peak": "Poza szczytem", "morning_peak": "Szczyt przedpołudniowy",
+               "afternoon_peak": "Szczyt popołudniowy", "peak": "Szczyt",
+               "cheap": "Poza szczytem", "protected": "Chronione okno",
+               "night": "Noc", "day": "Dzień", "flat": "Strefa całodobowa",
+               "low": "Strefa niższa", "high": "Strefa wyższa", "normal": "Strefa podstawowa",
+               "day_offpeak": "Dzienna strefa pozaszczytowa", "day_peak": "Dzienna strefa szczytowa"}
+
+
+def build_history_entities(coordinator, entry):
+    # A fixed identity per forecast position and column keeps rolling plans
+    # comparable without creating new entities for every forecast timestamp.
+    result = [PanelHistorySensor(coordinator, entry, f"forecast_{index}_{key}",
+                f"Prognoza {index + 1} · {label}", unit, ("forecast", index, key))
+              for index in range(24) for key, label, unit in FORECAST_COLUMNS]
+    result.extend(PanelHistorySensor(coordinator, entry, f"chart_{index}_soc_percent",
+                    f"Punkt wykresu {index + 1} · SoC", "%", ("chart", index, "soc_percent"))
+                  for index in range(1, 48, 2))
+    result.extend(PanelHistorySensor(coordinator, entry, f"solcast_{day}_{key}",
+                    f"Solcast {label} · {caption}", "kWh", ("solcast", day, key))
+                  for day, caption in (("today", "dziś"), ("tomorrow", "jutro"))
+                  for key, label in SOLCAST_COLUMNS)
+    result.extend(PanelHistorySensor(coordinator, entry, f"solcast_quota_{key}",
+                    label, None, ("quota", key)) for key, label in SOLCAST_COUNTERS)
+    result.extend(PanelHistorySensor(coordinator, entry, f"tou_{slot}_{key}",
+                    f"TOU {slot} · {label}", None, ("tou", slot, key))
+                  for slot in range(1, 7) for key, label in TOU_COLUMNS)
+    result.extend(PanelHistorySensor(coordinator, entry, f"command_{index}_{key}",
+                    f"Zapis do falownika {index + 1} · {label}", unit, ("command", index, key))
+                  for index in range(5) for key, label, unit in COMMAND_COLUMNS)
+    result.extend(PanelHistorySensor(coordinator, entry, f"command_count_{key}",
+                    label, None, ("command_count", key)) for key, label in (
+                        ("accepted", "Usługi zapisu przyjęte przez HA"), ("uncertain", "Zapisy o niepewnym wyniku"),
+                        ("not_sent", "Niewysłane zapisy"), ("suppressed", "Pominięte zapisy")))
+    result.extend(PanelHistorySensor(coordinator, entry, key, label, unit, ("scalar", *source))
+                  for key, label, unit, source in SCALAR_VALUES)
+    return result
+
+
+def _timestamp(value):
+    if not isinstance(value, str):
+        return None
+    try:
+        stamp = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return stamp if stamp.tzinfo is not None else None
+
+
+def _model_targets(snapshot):
+    plan = snapshot.get("plan", {})
+    if plan.get("quality") != "valid":
+        return []
+    return sorted((row for row in plan.get("targets", {}).values() if row and _timestamp(row.get("deadline")) is not None),
+                  key=lambda row: _timestamp(row["deadline"]))[:24]
+
+
+def _tariff_slots(snapshot):
+    rows = snapshot.get("plan", {}).get("tariff_slot_targets", [])[:96]
+    return sorted((row for row in rows if _timestamp(row.get("start")) is not None and _timestamp(row.get("end")) is not None),
+                  key=lambda row: _timestamp(row["start"]))
+
+
+def register_variable_history_entities(coordinator, entry, async_add_entities):
+    """Keep stable identities for the positions and sources actually shown."""
+    registered = set()
+
+    def sync():
+        snapshot = coordinator.data or {}
+        calendar = snapshot.get("tariff_calendar", {})
+        new = []
+        for day, label in (("today", "Dziś"), ("tomorrow", "Jutro")):
+            for index, _ in enumerate(calendar.get(day, [])[:48]):
+                position = (day, index)
+                if position in registered:
+                    continue
+                registered.add(position)
+                new.extend(PanelHistorySensor(coordinator, entry, f"calendar_{day}_{index}_{key}",
+                           f"Taryfa · {label} {index + 1} · {caption}", None,
+                           ("calendar", day, index, key)) for key, caption in CALENDAR_COLUMNS)
+        for row in snapshot.get("inputs", {}).get("telemetry_details", [])[:80]:
+            source = row["source"]
+            position = ("telemetry", source)
+            if position in registered or not source.isidentifier():
+                continue
+            registered.add(position)
+            display_name = row.get("entity_id") or source.replace("_", " ")
+            new.extend(PanelHistorySensor(coordinator, entry, f"diagnostic_{source}_{key}",
+                       f"Diagnostyka {display_name} · {label}", unit, ("telemetry", source, key))
+                       for key, label, unit in TELEMETRY_COLUMNS)
+        for index, _ in enumerate(_model_targets(snapshot)):
+            position = ("target", index)
+            if position in registered:
+                continue
+            registered.add(position)
+            new.extend(PanelHistorySensor(coordinator, entry, f"target_{index}_{key}",
+                       f"Cel modelowy {index + 1} · {label}", unit, ("target", index, key))
+                       for key, label, unit in TARGET_COLUMNS)
+        for index, _ in enumerate(_tariff_slots(snapshot)):
+            position = ("slot", index)
+            if position in registered:
+                continue
+            registered.add(position)
+            new.extend(PanelHistorySensor(coordinator, entry, f"tariff_slot_{index}_{key}",
+                       f"Plan taryfy {index + 1} · {label}", unit, ("slot", index, key))
+                       for key, label, unit in SLOT_COLUMNS)
+        for load in coordinator.effective_loads:
+            identifier = load["id"]
+            position = ("load_profile", identifier)
+            if position in registered:
+                continue
+            registered.add(position)
+            new.extend(PanelHistorySensor(coordinator, entry, f"load_profile_{identifier}_{key}",
+                       f"{load['name']} · {label}", "h", ("load_profile", identifier, key))
+                       for key, label in PROFILE_COLUMNS)
+        if new:
+            async_add_entities(new)
+
+    sync()
+    entry.async_on_unload(coordinator.async_add_listener(sync))
+
+
+class PanelHistorySensor(DeyeEMSEntity, SensorEntity):
+    def __init__(self, coordinator, entry, key, name, unit, source):
+        super().__init__(coordinator, entry, key, name)
+        self._attr_native_unit_of_measurement = unit
+        self.source = source
+        if source[-1] in {"timestamp", "at", "last_reported", "deadline", "target_deadline", "projection_from", "end"}:
+            self._attr_device_class = "timestamp"
+
+    @property
+    def native_value(self):
+        kind, location, *fields = self.source
+        if kind in {"forecast", "chart"}:
+            rows = self.snapshot.get("plan", {}).get("rows", [])
+            index, key = location * 2 if kind == "forecast" else location, fields[0]
+            value = rows[index].get(key) if index < len(rows) else None
+            return _timestamp(value) if key == "timestamp" else value
+        if kind == "scalar":
+            key = fields[0]
+            if location == "readback":
+                readback = self.snapshot.get("command_diagnostics", {}).get("readback", {}) or {}
+                if key == "at":
+                    stamp = readback.get("observed_at")
+                    return _timestamp(stamp)
+                return readback.get(key)
+            if location == "report_stream":
+                section = self.snapshot.get("inputs", {}).get("report_stream", {})
+            else:
+                section = self.snapshot if location == "snapshot" else self.snapshot.get(location, {})
+            if key == "battery_charge_amps":
+                watts, voltage = section.get("battery_power"), section.get("voltage")
+                return max(0, -watts / voltage) if watts is not None and voltage and voltage > 0 else None
+            value = section.get(key)
+            if key == "target_deadline":
+                return _timestamp(value)
+            if key == "mode":
+                return {"active": "Sterowanie aktywne", "shadow": "Obserwacja"}.get(value)
+            if key == "topology":
+                return {"load_only": "Zero Export To Load", "load_with_external_ct": "Zero Export To CT"}.get(value)
+            if key == "grid_charge_enabled" and type(value) is bool:
+                return "Włączone" if value else "Wyłączone"
+            return value
+        if kind == "target":
+            rows = _model_targets(self.snapshot)
+            value = rows[location].get(fields[0]) if location < len(rows) else None
+            return _timestamp(value) if fields[0] == "deadline" else value
+        if kind == "slot":
+            rows = _tariff_slots(self.snapshot)
+            if location >= len(rows):
+                return None
+            row, key = rows[location], fields[0]
+            value = row.get(key)
+            if key in {"deadline", "projection_from", "end"}:
+                return _timestamp(value)
+            if key == "zone":
+                return row.get("zone_label") or ZONE_LABELS.get(value, "Niepotwierdzona strefa")
+            if key == "interval":
+                return f"{row['start']} – {row['end']}"
+            if key == "grid_charge_allowed":
+                return ("Możliwe doładowanie z sieci" if value is True else "Bez doładowania z sieci"
+                        if value is False else "Zgoda na doładowanie niepotwierdzona")
+            return value
+        if kind == "load_profile":
+            load = next((load for load in self.coordinator.effective_loads if load["id"] == location), {})
+            rows = self.snapshot.get("profiles", {}).get("extra_loads", [])
+            row = next((row for row in rows if row.get("energy_entity") == load.get("energy_entity")), {})
+            return row.get(fields[0])
+        if kind == "telemetry":
+            rows = self.snapshot.get("inputs", {}).get("telemetry_details", [])
+            row = next((row for row in rows if row["source"] == location), {})
+            if not row:
+                return None
+            key = fields[0]
+            value = row.get(key)
+            if key == "last_reported":
+                return _timestamp(value)
+            if key == "reason":
+                return "Prawidłowy" if row.get("valid") else TELEMETRY_REASONS.get(value, "Wymaga sprawdzenia")
+            return value
+        if kind in {"command", "command_count"}:
+            trace = self.snapshot.get("command_diagnostics", {})
+            if kind == "command_count":
+                return trace.get("counts", {}).get(location)
+            rows = sorted(reversed(trace.get("attempts", [])[-20:]), key=lambda row: row["at"], reverse=True)
+            if location >= len(rows):
+                return None
+            key = fields[0]
+            value = rows[location].get(key)
+            if key == "at":
+                return _timestamp(value)
+            if key == "kind":
+                return COMMAND_KINDS.get(value)
+            if key == "outcome":
+                return COMMAND_OUTCOMES.get(value)
+            if key == "reason":
+                return COMMAND_REASONS.get(value, "Silnik nie podał szczegółowej przyczyny")
+            return value
+        if kind in {"tou", "calendar"}:
+            key = fields[-1]
+            if kind == "tou":
+                program = self.snapshot.get("physical_tou", {})
+                rows = program.get("rows", []) if program.get("valid") else []
+                row = next((row for row in rows if row.get("slot") == location), {})
+            else:
+                rows = self.snapshot.get("tariff_calendar", {}).get(location, [])
+                index = fields[0]
+                row = rows[index] if index < len(rows) else {}
+            if not row:
+                return None
+            if key == "zone":
+                return row.get("zone_label") or ZONE_LABELS.get(row.get("zone"), "Niepotwierdzona strefa")
+            if key == "grid_charge_allowed":
+                if type(row.get(key)) is not bool:
+                    return "Niepotwierdzone"
+                return "Dozwolone według polityki EMS" if row[key] else "Zablokowane"
+            if key == "reason":
+                reason = row.get(key) or ""
+                return TARIFF_REASONS.get(reason, "Święto" if reason.startswith("holiday:") else "Reguła operatora / profilu")
+            if key == "interval":
+                if not (row.get("start") and row.get("end")):
+                    return None
+                return f"{row['start']} – {row['end']}"
+            return row.get(key)
+        solcast = self.snapshot.get("solcast", {})
+        if kind == "solcast":
+            summary = solcast.get("forecast_summary", {})
+            row = summary.get(location, {})
+            today = self.coordinator._now().date().isoformat()
+            return row.get(fields[0]) if summary.get("date") == today and row.get("complete") else None
+        quota = solcast.get("quota", {})
+        utc = quota.get("utc", {})
+        used, limit = utc.get("used"), quota.get("limit")
+        today = self.coordinator._now().astimezone(timezone.utc).date().isoformat()
+        if (utc.get("day") != today or type(used) is not int or type(limit) is not int
+                or used < 0 or limit <= 0 or solcast.get("reason") in
+                {"invalid_quota_state", "clock_moved_backwards"}):
+            return None
+        return {"used": used, "limit": limit, "remaining": max(limit - used, 0)}[location]

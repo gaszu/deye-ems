@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.7.7](https://github.com/gaszu/deye-ems/releases/tag/v2.7.7)
+**Aktualne wydanie / Current release:** [Deye EMS 2.7.8](https://github.com/gaszu/deye-ems/releases/tag/v2.7.8)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -27,9 +27,9 @@ Podsumowanie pokazuje SoC i rezerwę, moc sieci i domu, najbliższy cel oraz sta
 
 *Zrzuty panelu Deye EMS w ciemnym motywie podglądu z danymi syntetycznymi.*
 
-Zasób modułu karty zapisany w Lovelace jest odświeżany po zmianie wersji EMS. Pole komunikatów silnika jest zawsze widoczne. Kliknij je, aby otworzyć natywne okno encji Home Assistanta i zobaczyć historię zapisaną przez Recorder. Decyzje i błędy są opisane po polsku w jasnożółtych polach, również w historii i diagnostyce. Pasek pokazuje bieżący komunikat, a gdy silnik nie zgłasza zdarzenia, wyświetla „Brak komunikatów” na jasnoniebieskim tle.
+Zasób modułu karty zapisany w Lovelace jest odświeżany po zmianie wersji EMS. Pole komunikatów silnika jest zawsze widoczne. Kliknij je, aby otworzyć natywne okno encji Home Assistanta i zobaczyć historię zapisaną przez Recorder. Decyzje i błędy są opisane po polsku w jasnożółtych polach, również w historii i diagnostyce. Pomiary, liczniki, prognozy i wartości w tabelach otwierają natywną historię encji bez podkreśleń. Pasek pokazuje bieżący komunikat, a gdy silnik nie zgłasza zdarzenia, wyświetla „Brak komunikatów” na jasnoniebieskim tle.
 
-![Pole komunikatów i wartości otwierające okno encji w motywie iOS Dark Mode Blue Red](preview/screenshots/2.7.7/pole-komunikatow.png)
+![Pole komunikatów i wartości otwierające okno encji w motywie iOS Dark Mode Blue Red](preview/screenshots/2.7.8/historia-wartosci.png)
 
 ![Menu sekcji EMS, pole komunikatów i kafelki podsumowania](preview/screenshots/dark-2.7.3/podsumowanie.png)
 
@@ -127,9 +127,9 @@ The overview shows battery SoC and reserve, grid and household power, the next t
 
 *Deye EMS dashboard screenshots in the dark preview theme with synthetic data.*
 
-The stored Lovelace card module follows the installed EMS version. The engine message area stays visible. Click it to open the native Home Assistant entity dialog and view the history stored by Recorder. Engine messages, history and command diagnostics use plain Polish descriptions in separate light yellow fields. The message area shows “Brak komunikatów” on a light blue background when there is no active message.
+The stored Lovelace card module follows the installed EMS version. The engine message area stays visible. Click it to open the native Home Assistant entity dialog and view the history stored by Recorder. Engine messages, history and command diagnostics use plain Polish descriptions in separate light yellow fields. Measurements, counters, forecasts, and table values link to native entity history without underlining. The message area shows “Brak komunikatów” on a light blue background when there is no active message.
 
-![Message area and values that open the entity dialog in the iOS Dark Mode Blue Red theme](preview/screenshots/2.7.7/pole-komunikatow.png)
+![Message area and values that open the entity dialog in the iOS Dark Mode Blue Red theme](preview/screenshots/2.7.8/historia-wartosci.png)
 
 ![EMS section menu, engine message area and overview tiles](preview/screenshots/dark-2.7.3/podsumowanie.png)
 
@@ -212,13 +212,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.7.7**. The layout below describes release **2.7.7**.
+Poniższy przewodnik opisuje wydanie **2.7.8**. The layout below describes release **2.7.8**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.7.7** |
-| [tests](tests) | Testy offline / Offline tests · **2.7.7** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.7.7** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.7.7** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.7.8** |
+| [tests](tests) | Testy offline / Offline tests · **2.7.8** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.7.8** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.7.8** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

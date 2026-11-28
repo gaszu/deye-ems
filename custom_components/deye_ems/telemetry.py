@@ -10,12 +10,16 @@ METRICS = [
     ("soc", "Stan akumulatora", "%", "battery"),
     ("voltage", "Napięcie akumulatora", "V", "voltage"),
     ("grid_power", "Moc sieci", "W", "power"),
+    ("grid_port_power", "Moc portu GRID", "W", "power"),
     ("load_power", "Moc domu", "W", "power"),
+    ("raw_load_power", "Moc wyjścia LOAD", "W", "power"),
+    ("outside_load_w", "Moc odbiorników między CT i GRID", "W", "power"),
     ("battery_power", "Moc akumulatora", "W", "power"),
 ]
 for phase in range(1, 4):
     METRICS.extend([
         (f"grid_l{phase}_power", f"Moc sieci L{phase}", "W", "power"),
+        (f"grid_port_l{phase}_power", f"Moc portu GRID L{phase}", "W", "power"),
         (f"load_l{phase}_power", f"Moc domu L{phase}", "W", "power"),
     ])
 
@@ -58,6 +62,9 @@ class TelemetrySensor(DeyeEMSEntity, SensorEntity):
             return None
         inputs = self.snapshot.get("inputs", {})
         if self.key == "soc" and not inputs.get("soc_valid"):
+            return None
+        if self.key == "outside_load_w" and not (
+                inputs.get("topology") == "load_with_external_ct" and inputs.get("outside_power_valid")):
             return None
         return inputs.get(self.key)
 

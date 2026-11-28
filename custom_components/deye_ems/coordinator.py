@@ -3210,13 +3210,18 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     await self._save()
                 except Exception:
                     self._last_error = "periodic_store_failed"
+            panel_options = self.options
             return {"mode": self.mode, "owner": {"active": active, "conflicts": self._owner_conflicts()},
                     "status": control.get("runtime_reason", "active" if active else "shadow"),
                     "error": self._last_error, "conflicts": conflicts,
                     "runtime_error_history": deepcopy(self._memory["runtime_error_history"]["events"]),
                     "startup_control_issue": self._startup_control_issue if self.mode == "active" else None,
                     "top_balance": {key: self._memory["top_balance"].get(key) for key in ("enabled", "target")},
-                    "inputs": inputs, "plan": public_plan, "tariff_calendar": self.options["tariff_calendar"],
+                    "inputs": inputs, "plan": public_plan, "tariff_calendar": panel_options["tariff_calendar"],
+                    "physical_tou": panel_options.get("physical_tou", {}),
+                    "hardware_profile": panel_options["hardware_profile"],
+                    "effective_hardware_limits": panel_options["effective_hardware_limits"],
+                    "panel_configuration": {key: panel_options.get(key) for key in ("topology", "min_soc_lower_bound")},
                     "command_diagnostics": deepcopy(self._command_diagnostics),
                     "control": {**control, "target_soc": target,
                         "target_source": target_source, "deadline": target_deadline,

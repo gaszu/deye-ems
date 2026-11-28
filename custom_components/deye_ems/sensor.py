@@ -2,6 +2,7 @@
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.const import EntityCategory
 from .entity import DeyeEMSEntity
+from .panel_history import build_history_entities, register_variable_history_entities
 from .runtime_messages import runtime_message
 from .telemetry import build_entities
 
@@ -21,7 +22,8 @@ DESCRIPTIONS = (
 
 async def async_setup_entry(hass, entry, async_add_entities):
     async_add_entities([DeyeEMSSensor(entry.runtime_data, entry, *d) for d in DESCRIPTIONS]
-        + build_entities(entry.runtime_data, entry))
+        + build_entities(entry.runtime_data, entry) + build_history_entities(entry.runtime_data, entry))
+    register_variable_history_entities(entry.runtime_data, entry, async_add_entities)
 
 
 class DeyeEMSSensor(DeyeEMSEntity, SensorEntity):
