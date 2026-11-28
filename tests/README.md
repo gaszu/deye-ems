@@ -1,4 +1,4 @@
-# Testy Deye EMS 2.7.9
+# Testy Deye EMS 2.7.10
 
 Testy korzystają z danych syntetycznych. W katalogu głównym repozytorium uruchom:
 

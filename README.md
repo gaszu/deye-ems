@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.7.9](https://github.com/gaszu/deye-ems/releases/tag/v2.7.9)
+**Aktualne wydanie / Current release:** [Deye EMS 2.7.10](https://github.com/gaszu/deye-ems/releases/tag/v2.7.10)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -90,7 +90,11 @@ Encje mocy i energii dodatkowych odbiorników pokazują zero, gdy źródło nie 
 
 Do nowej konfiguracji można wybrać **TAURON Dystrybucja G11, G12, G12w i G13**. Kalendarz stosuje reguły danego profilu, w tym sezonowość, dni tygodnia i święta tam, gdzie przewiduje je taryfa. Przy zapisie trzeba potwierdzić zgodność profilu z umową oraz wybrać sposób pracy zegara licznika. Katalog zawiera też profile informacyjne innych operatorów i zachowuje wcześniej zapisane profile zgodnie z ich regułami. Zakres dostępny dla nowej konfiguracji określa selektor taryf. [Katalog taryf](custom_components/deye_ems/tariff_profiles.json) · [Reguły wyboru](custom_components/deye_ems/tariff_settings.py)
 
-![Fragment planu G13 od 13:00 do północy z celami ładowania, minimalnym zapasem i prognozą SoC](preview/screenshots/dark-2.7.2/taryfy-g13-popoludnie.png)
+Plan pokazuje dzisiejsze strefy i noc do 07:00 czasu lokalnego. Krótkie karty wskazują bieżący przedział i możliwość doładowania. Ustawienia pomiaru można edytować po potwierdzeniu trybu obserwacji przez EMS.
+
+![Plan na dziś i noc do 07:00](preview/screenshots/2.7.10/plan.png)
+
+![Pomiar, sterowanie i ograniczenia falownika](preview/screenshots/2.7.10/ustawienia.png)
 
 ### Bateria, BMS i YamBMS
 
@@ -194,7 +198,11 @@ Custom load power and energy entities show zero when the source has no valid num
 
 New configurations can select **TAURON Dystrybucja G11, G12, G12w and G13**. The calendar applies each profile’s rules, including seasons, weekdays and public holidays where relevant. Setup asks the operator to confirm that the tariff matches their contract and to select the meter’s clock basis. The catalogue also contains reference profiles for other operators. Existing saved profiles are retained according to their own rules. The tariff selector determines which profiles are available for new configurations. [Tariff catalogue](custom_components/deye_ems/tariff_profiles.json) · [Selection rules](custom_components/deye_ems/tariff_settings.py)
 
-![G13 plan from 13:00 to midnight with charging targets, minimum reserve and projected SoC](preview/screenshots/dark-2.7.2/taryfy-g13-popoludnie.png)
+The plan covers today and the overnight period through 07:00 local time. Compact cards mark the current interval and show whether grid charging is allowed. EMS must confirm observation mode before measurement settings can be edited.
+
+![Plan for today and overnight until 07:00](preview/screenshots/2.7.10/plan.png)
+
+![Measurement, control and inverter limits](preview/screenshots/2.7.10/ustawienia.png)
 
 ### Battery, BMS and YamBMS
 
@@ -220,13 +228,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.7.9**. The layout below describes release **2.7.9**.
+Poniższy przewodnik opisuje wydanie **2.7.10**. The layout below describes release **2.7.10**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.7.9** |
-| [tests](tests) | Testy offline / Offline tests · **2.7.9** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.7.9** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.7.9** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.7.10** |
+| [tests](tests) | Testy offline / Offline tests · **2.7.10** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.7.10** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.7.10** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).
