@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.7.10](https://github.com/gaszu/deye-ems/releases/tag/v2.7.10)
+**Aktualne wydanie / Current release:** [Deye EMS 2.7.11](https://github.com/gaszu/deye-ems/releases/tag/v2.7.11)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -33,7 +33,9 @@ Pole komunikatów pozostaje widoczne podczas przechodzenia między sekcjami. Sol
 
 ![Solcast z datami prognozy](preview/screenshots/2.7.9/solcast.png)
 ![Karty prób zapisu do falownika](preview/screenshots/2.7.9/zapisy.png)
-![Podsumowanie diagnostyki pomiarów](preview/screenshots/2.7.9/diagnostyka.png)
+Diagnostyka pokazuje ostatni odrzucony bilans CT wraz z przyczyną i wartościami z chwili błędu.
+
+![Diagnostyka bilansu CT](preview/screenshots/2.7.11/diagnostyka-ct.png)
 
 ![Menu sekcji EMS, pole komunikatów i kafelki podsumowania](preview/screenshots/dark-2.7.3/podsumowanie.png)
 
@@ -141,7 +143,9 @@ The message area remains visible when navigating between sections. Solcast and m
 
 ![Solcast forecast dates](preview/screenshots/2.7.9/solcast.png)
 ![Inverter write attempt cards](preview/screenshots/2.7.9/zapisy.png)
-![Measurement diagnostics summary](preview/screenshots/2.7.9/diagnostyka.png)
+Diagnostics retain the cause and readings of the latest rejected CT balance check.
+
+![CT balance diagnostics](preview/screenshots/2.7.11/diagnostyka-ct.png)
 
 ![EMS section menu, engine message area and overview tiles](preview/screenshots/dark-2.7.3/podsumowanie.png)
 
@@ -228,13 +232,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.7.10**. The layout below describes release **2.7.10**.
+Poniższy przewodnik opisuje wydanie **2.7.11**. The layout below describes release **2.7.11**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.7.10** |
-| [tests](tests) | Testy offline / Offline tests · **2.7.10** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.7.10** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.7.10** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.7.11** |
+| [tests](tests) | Testy offline / Offline tests · **2.7.11** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.7.11** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.7.11** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

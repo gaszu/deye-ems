@@ -7,22 +7,38 @@ No physical limiter or service calls are implemented by this calculation.
 import math
 
 
+class CTBalanceError(ValueError):
+    """Preserve the rejected comparison for operator diagnostics."""
+    def __init__(self, reason, **details):
+        super().__init__(reason)
+        self.reason = reason
+        self.details = details
+
+
 def ct_load_balance(load, load_phases, port, port_phases, ct, ct_phases):
     if any(not isinstance(v, (list, tuple)) or len(v) != 3
            for v in (load_phases, port_phases, ct_phases)):
         raise ValueError("invalid_ct_measurements")
-    values = [load, port, ct, *load_phases, *port_phases, *ct_phases]
-    if any(not isinstance(v, (float, int)) or isinstance(v, bool)
-           or not math.isfinite(v) or abs(v) > 60000 for v in values):
-        raise ValueError("invalid_ct_measurements")
-    if load < -200 or any(v < -200 for v in load_phases):
-        raise ValueError("invalid_load_measurements")
-    for total, phases in ((load, load_phases), (port, port_phases), (ct, ct_phases)):
-        if abs(total - sum(phases)) > max(300, .1 * max(abs(total), abs(sum(phases)))):
-            raise ValueError("inconsistent_phase_totals")
+    meters = {"LOAD": (load, load_phases), "GRID": (port, port_phases), "CT": (ct, ct_phases)}
+    for meter, (total, phases) in meters.items():
+        for phase, value in zip(("total", "L1", "L2", "L3"), (total, *phases)):
+            if (not isinstance(value, (float, int)) or isinstance(value, bool)
+                    or not math.isfinite(value) or abs(value) > 60000):
+                raise CTBalanceError("invalid_ct_measurements", meter=meter, phase=phase)
+    for phase, value in zip(("total", "L1", "L2", "L3"), (load, *load_phases)):
+        if value < -200:
+            raise CTBalanceError("invalid_load_measurements", phase=phase, value_w=value)
+    for meter, (total, phases) in meters.items():
+        phase_sum = sum(phases)
+        limit = max(300, .1 * max(abs(total), abs(phase_sum)))
+        if abs(total - phase_sum) > limit:
+            raise CTBalanceError("inconsistent_phase_totals", meter=meter, total_w=total,
+                                 sum_w=phase_sum, limit_w=limit)
     branch = [a-b for a, b in zip(ct_phases, port_phases)]
-    if ct-port < -200 or any(v < -200 for v in branch):
-        raise ValueError("negative_outside_load_check_ct_direction")
+    for phase, ct_value, port_value in zip(("total", "L1", "L2", "L3"), (ct, *ct_phases), (port, *port_phases)):
+        if ct_value-port_value < -200:
+            raise CTBalanceError("negative_outside_load_check_ct_direction", phase=phase,
+                                 ct_w=ct_value, grid_w=port_value, difference_w=ct_value-port_value)
     outside = max(ct-port, sum(max(v, 0) for v in branch), 0)
     return {"outside_load_w": outside,
             "total_load_w": max(load, sum(max(v, 0) for v in load_phases), 0) + outside,

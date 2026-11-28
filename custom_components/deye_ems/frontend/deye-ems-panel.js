@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-7-10";
-const PANEL_VERSION = "2.7.10";
+const PANEL_TAG = "deye-ems-panel-2-7-11";
+const PANEL_VERSION = "2.7.11";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -350,12 +350,29 @@ class DeyeEMSPanel extends HTMLElement {
   }
   snapshotFresh(){const at=this.payload?.data?.updated_at;if(!at)return false;const age=Date.now()-new Date(at).getTime();return Number.isFinite(age)&&age>=0&&age<=30000;}
   measurement(key){const input=this.payload?.data?.inputs;if(!this.snapshotFresh()||!input)return null;if(key==="soc"?input.soc_valid!==true:input.telemetry_valid!==true)return null;return numeric(input[key]);}
+  ctBalanceIssueText(issue){
+    const d=issue?.ct_detail;
+    const meter=["CT","GRID","LOAD"].includes(d?.meter)?d.meter:"";
+    const phase=["L1","L2","L3"].includes(d?.phase)?d.phase:"łącznie";
+    const watts=value=>num(numeric(value),0)+" W";
+    const sources=Array.isArray(d?.sources)?d.sources.filter(key=>typeof key==="string"&&/^(?:ct_)?grid_(?:l[123]_)?power$/.test(key)).map(key=>this.sourceFieldLabel(key)).join(", "):"";
+    switch(d?.code){
+      case "ct_and_grid_port_require_distinct_meters": return "Bilans CT odrzucony. Brak osobnego przypisania dla "+sources;
+      case "ct_report_time_missing": return "Bilans CT odrzucony. Brak czasu raportu dla "+sources;
+      case "ct_and_grid_port_not_synchronised": return "Bilans CT odrzucony. Różnica czasu raportów wyniosła "+num(d.seconds,1)+" s przy limicie "+num(d.limit_seconds,0)+" s ("+sources+")";
+      case "invalid_ct_measurements": return "Bilans CT odrzucony. Brak poprawnego pomiaru "+meter+" ("+phase+")";
+      case "invalid_load_measurements": return "Bilans CT odrzucony. Ujemny odczyt LOAD ("+phase+") wyniósł "+watts(d.value_w);
+      case "inconsistent_phase_totals": return "Bilans CT odrzucony. "+meter+" zgłosił "+watts(d.total_w)+", a suma faz wyniosła "+watts(d.sum_w)+". Dopuszczalna różnica to "+watts(d.limit_w);
+      case "negative_outside_load_check_ct_direction": return "Bilans CT odrzucony ("+phase+"). CT "+watts(d.ct_w)+", GRID "+watts(d.grid_w)+". Różnica "+watts(d.difference_w)+" poniżej progu −200 W";
+      default: return "Bilans CT odrzucony. Brak szczegółów tej kontroli";
+    }
+  }
   telemetryIssueText(){
     const sourceNames={battery_power:"moc baterii",grid_power:"moc portu GRID",grid_l1_power:"GRID L1",grid_l2_power:"GRID L2",grid_l3_power:"GRID L3",load_power:"moc LOAD",load_l1_power:"LOAD L1",load_l2_power:"LOAD L2",load_l3_power:"LOAD L3",voltage:"napięcie baterii",bms_charge_current:"limit BMS",bms_blocking_charge:"zgoda BMS",max_charge_current_number:"limit Deye",grid_current_number:"nastawa prądu",battery_low_soc:"próg Battery low SOC",soc:"SoC baterii",reserve:"rezerwa SoC",ct_balance:"bilans CT",charge_power:"zgodność czasowa mocy",ct_grid_power:"moc CT",ct_grid_l1_power:"CT L1",ct_grid_l2_power:"CT L2",ct_grid_l3_power:"CT L3"};
     const issueNames={missing:"brak odczytu",restored:"odczyt przywrócony",wrong_unit:"błędna jednostka",invalid:"błędny odczyt",future:"błędny czas odczytu",stale:"za stary odczyt",time_skew:"odczyty z różnych chwil",alias:"powtórzone przypisanie"};
     const issues=this.payload?.data?.inputs?.telemetry_issues;
     if(!Array.isArray(issues))return "";
-    const messages=issues.filter(v=>v&&typeof v==="object"&&Object.hasOwn(sourceNames,v.source)&&Object.hasOwn(issueNames,v.reason)).map(v=>sourceNames[v.source]+": "+issueNames[v.reason]);
+    const messages=issues.filter(v=>v&&typeof v==="object"&&Object.hasOwn(sourceNames,v.source)&&Object.hasOwn(issueNames,v.reason)).map(v=>v.source==="ct_balance"?this.ctBalanceIssueText(v):sourceNames[v.source]+": "+issueNames[v.reason]);
     return [...new Set(messages)].slice(0,3).join("; ");
   }
   telemetryDetailRows(){
@@ -440,15 +457,16 @@ class DeyeEMSPanel extends HTMLElement {
     ];
     const fault=this.payload?.data?.inputs?.last_telemetry_fault;
     const faultKind={startup:"przy uruchomieniu",runtime:"w trakcie pracy"}[fault?.kind];
-    const faultGroups=new Map();
+    const faultGroups=new Map(),ctIssues=[];
     for(const issue of Array.isArray(fault?.issues)?fault.issues.slice(0,12):[]){
       if(!issue||typeof issue.source!=="string")continue;
+      if(issue.source==="ct_balance"){ctIssues.push(this.ctBalanceIssueText(issue));continue;}
       const reason=Object.hasOwn(reasonNames,issue.reason)?reasonNames[issue.reason]:"Wymaga sprawdzenia";
       if(!faultGroups.has(reason))faultGroups.set(reason,[]);
       faultGroups.get(reason).push(this.sourceFieldLabel(issue.source));
     }
-    const faultDetail=[...faultGroups].map(([reason,sources])=>sources.length===1?sources[0]+": "+reason:
-      reason+": "+[...new Set(sources)].join(", ")).join("; ");
+    const faultDetail=ctIssues.concat([...faultGroups].map(([reason,sources])=>sources.length===1?sources[0]+": "+reason:
+      reason+": "+[...new Set(sources)].join(", "))).join(" · ");
     const lastFault=fault&&typeof fault.at==="string"&&faultDetail?'<div class="notice ems-message"><b>Ostatnio wykryty problem pomiarów</b><p>'+esc(faultDetail)+'.</p><small>'+esc(reported(fault.at))+(faultKind?' · '+faultKind:'')+' · wcześniejsza kontrola</small></div>':'';
     const button=healthy?'<button id="telemetry-diagnostics-toggle" class="secondary" aria-expanded="'+(this.telemetryExpanded?'true':'false')+'" aria-controls="telemetry-diagnostics-table">'+(this.telemetryExpanded?'Ukryj prawidłowe pomiary':failed.length?'Pokaż także prawidłowe pomiary ('+healthy+')':'Pokaż pomiary ('+healthy+')')+'</button>':'';
     return heading+this.infoListHtml("Wynik kontroli pomiarów",summary)+lastFault+stream+button+table+(failed.length||!proven?[...new Set(hints)].join(""):'')+'</section>';

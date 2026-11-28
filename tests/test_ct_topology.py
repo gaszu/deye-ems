@@ -212,8 +212,11 @@ class CTTopology(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(load.co._read_inputs(load.now)["telemetry_valid"])
 
     def test_negative_branch_on_one_phase_cannot_be_hidden_by_other_phases(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(runtime.CTBalanceError) as caught:
             runtime.ct_load_balance(3000, [1000]*3, 0, [500, -500, 0], 2000, [0, 2000, 0])
+        self.assertEqual(caught.exception.reason, "negative_outside_load_check_ct_direction")
+        self.assertEqual(caught.exception.details,
+                         dict(phase="L1", ct_w=0, grid_w=500, difference_w=-500))
 
     async def test_profile_adds_external_branch_once_using_signed_history(self):
         h = ct_harness()

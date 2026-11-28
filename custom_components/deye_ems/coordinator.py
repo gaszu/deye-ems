@@ -32,7 +32,7 @@ from .planner import (plan_energy, tariff_context, tariff_identity, tariff_targe
 from .solcast import forecast_summary
 from .slot_meter import update_slot_measurements
 from .slot_history import add_actual_soc
-from .topology import ct_load_balance
+from .topology import CTBalanceError, ct_load_balance
 from .soc_policy import reserve_lower_bound
 from .inverter_models import hardware_profile, applied_limits
 from .tariff_calendar import describe_calendar
@@ -1255,6 +1255,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         for i in (1, 2, 3):
             inputs[f"grid_port_l{i}_power"] = powers[f"grid_l{i}_power"]
             inputs[f"raw_load_l{i}_power"] = powers[f"load_l{i}_power"]
+        ct_fault = None
         inputs["topology_error"] = None
         inputs["load_and_grid_output_w"] = None
         if self._options["topology"] == "load_with_external_ct":
@@ -1268,11 +1269,20 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 meter_keys = (*keys, *self._native_grid_keys())
                 ids = [self._sources.get(key) for key in meter_keys]
                 if any(not entity for entity in ids) or len(set(ids)) != len(ids):
-                    raise ValueError("ct_and_grid_port_require_distinct_meters")
+                    raise CTBalanceError("ct_and_grid_port_require_distinct_meters",
+                                         sources=[key for key, entity in zip(meter_keys, ids)
+                                                  if not entity or ids.count(entity) > 1])
                 reports = [_stamp(getattr(self._state(key), "last_reported", None) or
                                   getattr(self._state(key), "last_updated", None)) for key in meter_keys]
-                if None in reports or max(reports)-min(reports) > POWER_TIME_SKEW_SECONDS:
-                    raise ValueError("ct_and_grid_port_not_synchronised")
+                if None in reports:
+                    raise CTBalanceError("ct_report_time_missing",
+                                         sources=[key for key, report in zip(meter_keys, reports) if report is None])
+                skew = max(reports) - min(reports)
+                if skew > POWER_TIME_SKEW_SECONDS:
+                    raise CTBalanceError("ct_and_grid_port_not_synchronised", seconds=skew,
+                                         limit_seconds=POWER_TIME_SKEW_SECONDS,
+                                         sources=[meter_keys[reports.index(min(reports))],
+                                                  meter_keys[reports.index(max(reports))]])
                 balance = ct_load_balance(raw_load, [powers[f"load_l{i}_power"] for i in (1, 2, 3)],
                     powers["grid_power"], [powers[f"grid_l{i}_power"] for i in (1, 2, 3)],
                     ct["ct_grid_power"], [ct[f"ct_grid_l{i}_power"] for i in (1, 2, 3)])
@@ -1282,7 +1292,10 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 for i in (1, 2, 3):
                     inputs[f"load_l{i}_power"] = balance["total_load_phases_w"][i-1]
                     inputs[f"grid_l{i}_power"] = balance["grid_phases_w"][i-1]
-            except (ValueError, TypeError):
+            except (ValueError, TypeError) as error:
+                # Keep the same fail-closed decision and attach evidence to the retained fault.
+                if isinstance(error, CTBalanceError):
+                    ct_fault = {"code": error.reason, **error.details}
                 inputs.update(telemetry_valid=False, outside_power_valid=False,
                               outside_load_w=None, load_power=None, grid_power=None,
                               total_load_with_outside_w=None, topology_error="invalid_ct_grid_balance")
@@ -1341,7 +1354,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         elif all(at is not None for at in reports) and max(reports)-min(reports) > POWER_TIME_SKEW_SECONDS:
             issues.append(dict(source="charge_power", reason="time_skew"))
         if inputs["topology_error"]:
-            issues.append(dict(source="ct_balance", reason="invalid"))
+            issues.append(dict(source="ct_balance", reason="invalid", ct_detail=ct_fault))
         if bound is None or self._effective_min_soc()+self._options["reserve_margin_soc_percent"] > self._options["grid_max_soc_percent"]:
             issues.append(dict(source="reserve", reason="invalid"))
         if not hardware_valid:
