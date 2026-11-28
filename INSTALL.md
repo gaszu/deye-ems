@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 2.7.11](https://github.com/gaszu/deye-ems/releases/tag/v2.7.11).
+Instrukcja dla wydania [Deye EMS 2.8.0](https://github.com/gaszu/deye-ems/releases/tag/v2.8.0).
 
 Do instalacji użyj [najnowszego stabilnego wydania](https://github.com/gaszu/deye-ems/releases/latest). Przed konfiguracją sprawdź połączenie falownika przez mostek Modbus RS-485, przypisanie encji Home Assistant i zgodność profilu taryfy z umową.
 
@@ -89,7 +89,7 @@ Zapisany klucz pozostaje ukryty; puste pole zachowuje dotychczasowy. Klucz wpisa
 
 ### Import istniejącej konfiguracji
 
-Wybierz **Importuj ustawienia z HA** i wskaż wpis `solcast_solar`. Import kopiuje dostępny klucz, limit konta, wykluczenia oraz bieżące 24/48 współczynników. Kalibracja jest odczytywana z encji przypisanej do wybranej integracji przez rejestr HA, bez zależności od jej wyświetlanej nazwy.
+Wybierz **Importuj ustawienia z HA** i wskaż wpis `solcast_solar`. Import przenosi limit konta, wykluczenia i bieżące 24/48 współczynników. W kolejnym kroku wpisz klucz API Solcast bezpośrednio w formularzu Deye EMS. Kalibracja jest odczytywana z encji przypisanej do wybranej integracji przez rejestr HA, bez zależności od jej wyświetlanej nazwy.
 
 Jest to snapshot, bez historii i dalszego samouczenia poprzedniego klienta. Kreator pokazuje zakres importu, a wymagający przeglądu import wymaga dodatkowego potwierdzenia. Brak kompletnych korekt zatrzymuje import. Dane pozostają szkicem aż do zapisu formularza. Korekty są stosowane wyłącznie do surowego API EMS; prognozy odczytywane z encji HA nie są korygowane ponownie.
 

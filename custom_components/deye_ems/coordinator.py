@@ -37,8 +37,6 @@ from .soc_policy import reserve_lower_bound
 from .inverter_models import hardware_profile, applied_limits
 from .tariff_calendar import describe_calendar
 from .telemetry_diagnostics import describe_telemetry, activation_diagnostics, POWER_TIME_SKEW_SECONDS
-from .esphome_provider import async_create_adapter
-from .report_state import effective_state
 from .runtime_messages import runtime_message
 from .post_save import cancel_post_save, get_post_save_status, configuration_requires_reload
 
@@ -76,7 +74,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
 
     def __init__(self, hass, entry, *, store=None, clock=None,
                  planner=None, controller=None, statistics_provider=None,
-                 solcast_factory=None, solcast_fetcher=None, report_provider=None):
+                 solcast_factory=None, solcast_fetcher=None):
         self.entry = entry
         initial = dict(getattr(entry, "data", {}))
         self._options = {**DEFAULT_OPTIONS, **initial, **dict(entry.options)}
@@ -104,12 +102,6 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         self._startup_control_issue = None
         self._planning_revision = 0
         self._stopped = False
-        self._report_provider = report_provider
-        self._report_setup_task = None
-        self._report_signature = None
-        self._report_pending = None
-        self._report_failed = False
-        self._report_retry_sleep = asyncio.sleep
         self._plan_due = 0.0
         self._memory = {"mode": "shadow", "target_cache": {}, "forecast_cache": {},
                         "load_profiles": {}, "ledger": {}, "plan": {}, "observed_owners": {},
@@ -289,7 +281,6 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
     async def async_initialize(self):
         """Load state only. The caller performs the first coordinator refresh."""
         self._startup_plan_deadline = asyncio.get_running_loop().time() + 60
-        self._ensure_report_configuration()
         saved = await self._store.async_load()
         if isinstance(saved, dict):
             for key in self._memory:
@@ -364,17 +355,6 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         self._pending_grid_reduction = None
         self._grid_reduction_chain = None
         await self._cancel_planning()
-        if self._report_setup_task is not None and not self._report_setup_task.done():
-            self._report_setup_task.cancel()
-            try:
-                await self._report_setup_task
-            except asyncio.CancelledError:
-                pass
-        if self._report_provider is not None:
-            try:
-                await self._report_provider.async_close()
-            except Exception:
-                self._last_error = "native_report_shutdown_failed"
         shutdown = getattr(super(), "async_shutdown", None)
         if shutdown is not None:
             await shutdown()
@@ -971,124 +951,14 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             self._last_error = f"background_plan_failed:{type(error).__name__}"
             self._plan_due = self._now().timestamp()+60
 
-    def _native_stream_checks(self):
-        """Exactly the existing age-limited power/voltage validators, no settings."""
-        try:
-            hardware = self._hardware()
-        except (ValueError, TypeError):
-            hardware = {}
-        checks = {key: dict(unit="W", age=30, low=-60000 if key.startswith("grid") else -200, high=60000)
-                  for key in self._native_power_keys()}
-        checks.update(battery_power=dict(unit="W", age=30, low=-60000, high=60000),
-                      voltage=dict(unit="V", age=120, low=hardware.get("battery_min_v", 40),
-                                   high=hardware.get("battery_max_v", 65)))
-        if self._options["topology"] == "load_with_external_ct":
-            keys = (("ct_grid_power",) if self._options.get("connection_phases", 3) == 1 else
-                    ("ct_grid_power", "ct_grid_l1_power", "ct_grid_l2_power", "ct_grid_l3_power"))
-            checks.update({key: dict(unit="W", age=30, low=-60000, high=60000) for key in keys})
-        return checks
-
-    def _ensure_report_configuration(self):
-        if self._stopped:
-            return
-        checks = self._native_stream_checks()
-        sources = {key: self._sources.get(key, "") for key in checks}
-        signature = (sources, checks)
-        if signature != self._report_signature:
-            if self._report_provider is not None and self._report_signature is not None:
-                self._report_provider.invalidate_all("binding_changed")
-            self._report_signature = deepcopy(signature)
-            self._report_pending = signature
-        can_create = (hasattr(self.hass, "bus") and callable(getattr(
-            self.hass.config_entries, "async_get_entry", None)))
-        if (self._report_pending is None or self._report_provider is None and not can_create
-                or self._report_setup_task is not None and not self._report_setup_task.done()):
-            return
-        try:
-            asyncio.get_running_loop()
-        except RuntimeError:
-            return
-        coroutine = self._async_configure_reports()
-        if hasattr(self.hass, "async_create_background_task"):
-            self._report_setup_task = self.hass.async_create_background_task(coroutine, "Deye EMS native telemetry")
-        elif hasattr(self.hass, "async_create_task"):
-            self._report_setup_task = self.hass.async_create_task(coroutine, "Deye EMS native telemetry")
-        else:
-            self._report_setup_task = asyncio.create_task(coroutine, name="Deye EMS native telemetry")
-
-    async def _async_configure_reports(self):
-        backoff = 5
-        while self._report_pending is not None and not self._stopped:
-            try:
-                if self._report_provider is None:
-                    self._report_provider = await async_create_adapter(self.hass, clock=self._now)
-                pending = self._report_pending
-                sources, checks = pending
-                await self._report_provider.async_configure(sources, checks)
-                if self._report_pending == pending:
-                    self._report_pending = None
-                self._report_failed = False
-                backoff = 5
-            except asyncio.CancelledError:
-                raise
-            except Exception:
-                # Retry only in the owned background task. Keep the latest
-                # pending configuration and never echo private provider errors.
-                self._report_failed = True
-                if not self._stopped and self._report_pending is not None:
-                    await self._report_retry_sleep(backoff)
-                    backoff = min(backoff * 2, 60)
-
-    def _report_stream_status(self):
-        empty = dict(status="unavailable" if self._report_failed else "connecting" if self._report_setup_task
-                     is not None and not self._report_setup_task.done() else "not_applicable",
-                     providers=0, connected_providers=0, bindings=0, verified_sources=0)
-        if self._report_provider is None:
-            return empty
-        try:
-            raw = self._report_provider.status
-            counts = {key: raw.get(key, 0) if isinstance(raw.get(key, 0), int) and not isinstance(
-                raw.get(key, 0), bool) and 0 <= raw.get(key, 0) <= 100000 else 0
-                for key in ("providers", "connected_providers", "bindings", "verified_sources")}
-            unavailable = self._report_failed or raw.get("closed") or any(raw.get("reasons", {}).get(key, 0)
-                for key in ("provider_not_loaded", "original_connection_offline", "entity_disabled", "missing_provider"))
-            status = ("unavailable" if unavailable else "connecting" if raw.get("refresh_pending") else
-                      "not_applicable" if not counts["providers"] else
-                      "connecting" if not counts["connected_providers"] else
-                      "ready" if counts["bindings"] and counts["verified_sources"] >= counts["bindings"] else "warming_up")
-            return dict(status=status, **counts)
-        except Exception:
-            return {**empty, "status": "unavailable"}
-
-    def _entity_state(self, entity_id, now):
-        original = self.hass.states.get(entity_id) if entity_id else None
-        if not isinstance(entity_id, str) or not entity_id.startswith("sensor."):
-            return original
-        if any(self._sources.get(key) == entity_id for key, default in DEFAULT_SOURCES.items()
-               if default.startswith(("number.", "switch.", "time.", "select."))):
-            # A malformed action alias must not turn receipt evidence into a
-            # setting acknowledgement, including in diagnostic state lookups.
-            return original
-        self._ensure_report_configuration()
-        checks = [validation for key, validation in self._native_stream_checks().items()
-                  if self._sources.get(key) == entity_id]
-        validation = checks[0] if checks and all(row == checks[0] for row in checks) else None
-        return effective_state(entity_id, original, self._report_provider, now, validation, number=_number, stamp=_stamp)
-
     def _state(self, key):
         entity_id = self._sources.get(key)
-        if key not in self._native_stream_checks():
-            # Setpoint/time/switch acknowledgements always retain HA's own
-            # timestamp, even if a faulty mapping points at a sensor entity.
-            return self.hass.states.get(entity_id) if entity_id else None
-        return self._entity_state(entity_id, self._now())
+        return self.hass.states.get(entity_id) if entity_id else None
 
     def _measurement(self, key, now, *, unit=None, age=None, low=None, high=None):
-        return self._entity_measurement(self._sources.get(key), now, unit=unit, age=age, low=low, high=high,
-                                        native_reports=key in self._native_stream_checks())
-
-    def _entity_measurement(self, entity_id, now, *, unit=None, age=None, low=None, high=None, native_reports=True):
-        state = self._entity_state(entity_id, now) if native_reports else self.hass.states.get(entity_id) if entity_id else None
+        # HA owns the source connection. Validate the report time published on
+        # its state using the same freshness limits as other measurements.
+        state = self._state(key)
         if state is None or state.attributes.get("restored", False):
             return None
         value = _number(state.state)
@@ -1178,7 +1048,6 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         return state.state == "on", None
 
     def _read_inputs(self, now):
-        self._ensure_report_configuration()
         try:
             hardware = self._hardware()
             hardware_valid = hardware.get("control_supported") is True
@@ -1363,7 +1232,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         diagnostic_checks = {**checks, **{key: {} for key in native_flags}}
         inputs["telemetry_details"], inputs["telemetry_hints"] = describe_telemetry(
             self.hass, self._sources, diagnostic_checks, issues, now,
-            groups={"charge_power": charge_keys}, state_lookup=lambda entity: self._entity_state(entity, now))
+            groups={"charge_power": charge_keys})
         # Record whether a gap occurred before the first usable control snapshot.
         if inputs.get("telemetry_valid") is True:
             self._seen_valid_telemetry = True
@@ -1372,7 +1241,6 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             self._last_telemetry_fault = {"at": now.isoformat(), "kind": kind, "issues": deepcopy(issues),
                 "details": [deepcopy(row) for row in inputs["telemetry_details"] if not row.get("valid")]}
         inputs["last_telemetry_fault"] = deepcopy(getattr(self, "_last_telemetry_fault", None))
-        inputs["report_stream"] = self._report_stream_status()
         return inputs
 
     def _grid_charge_balanced(self, inputs, now):

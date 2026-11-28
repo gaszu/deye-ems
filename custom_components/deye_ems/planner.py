@@ -32,9 +32,13 @@ Invalid inputs return explicit fallback targets and EMPTY projections.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import math
 from zoneinfo import ZoneInfo
+
+# Resolve the tariff timezone at import, before planning on the event loop.
+_WARSAW = ZoneInfo("Europe/Warsaw")
+_ZONES = {"Europe/Warsaw": _WARSAW, "UTC": timezone.utc}
 
 if __package__:
     from .tariff_calendar import (calendar_context, describe_calendar, intervals_between,
@@ -82,7 +86,7 @@ def _settings(raw, *, target_only=False):
         raise ValueError("invalid_config")
     cfg = dict(DEFAULTS, **{k: v for k, v in raw.items() if k in DEFAULTS})
     try:
-        cfg["zone"] = ZoneInfo(cfg["timezone"])
+        cfg["zone"] = _ZONES[cfg["timezone"]]
     except (ValueError, TypeError, KeyError):
         raise ValueError("invalid_timezone") from None
     for key in DEFAULTS:
@@ -770,7 +774,7 @@ def remember_tariff_slot_targets(now, options, rows, history):
 def _plan_tariff(inputs):
     raw = inputs.get("config", {})
     try:
-        now = _time(inputs.get("now"), ZoneInfo(raw.get("timezone", "Europe/Warsaw")))
+        now = _time(inputs.get("now"), _ZONES[raw.get("timezone", "Europe/Warsaw")])
     except (ValueError, TypeError, KeyError):
         return dict(status="fallback", quality="invalid", reason="invalid_clock", generated_at=None,
                     source="own_conservative_fallback", targets={}, rows=[], p10=None, p50=None,

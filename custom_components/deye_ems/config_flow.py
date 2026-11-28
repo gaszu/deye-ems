@@ -14,7 +14,7 @@ from .const import (BATTERY_SOURCE_KEYS, BATTERY_SOURCE_PROFILES, DEFAULT_OPTION
                     DEFAULT_SOURCES, DOMAIN, OPTION_RANGES, YAMBMS_SOURCES,
                     battery_source_profile)
 from .solcast import validate_config
-from .solcast_import import import_existing_options
+from .solcast_import import SOLCAST_IMPORT_OPTIONS, import_existing_options
 from .appearance import DATA_APPEARANCE
 from . import async_update_panel
 from .soc_policy import reserve_bound_from_state
@@ -521,8 +521,10 @@ class DeyeEMSOptionsFlow(TariffFlowMixin, config_entries.OptionsFlow):
             fields[vol.Required("accept_manual_calibration", default=False)] = selector.BooleanSelector()
         report = getattr(self, "_import_report", {})
         note = "Zapisany klucz pozostaje ukryty. Puste pole zachowuje dotychczasowy klucz."
+        if getattr(self, "_solcast_draft", None) and not values.get("api_key"):
+            note = "Wpisz klucz API Solcast dla Deye EMS."
         if report.get("calibration_imported"):
-            note = "Bieżące współczynniki korekty zostały odczytane i skopiowane. Będą stosowane tylko do surowej prognozy API, bez ponownej korekty prognoz HA."
+            note += " Bieżące współczynniki korekty zostały odczytane i skopiowane. Będą stosowane tylko do surowej prognozy API, bez ponownej korekty prognoz HA."
         if adaptive:
             note += " Przeniesiono stan współczynników, nie cały mechanizm dalszego automatycznego uczenia ani jego historię. Sprawdź ustawienia i potwierdź ten zakres migracji."
         if "source_suppression_not_implemented" in report.get("warnings", []):
@@ -540,7 +542,9 @@ class DeyeEMSOptionsFlow(TariffFlowMixin, config_entries.OptionsFlow):
             entry = next((e for e in entries if e.entry_id == user_input.get("source_entry")), None)
             if entry is None:
                 return self.async_abort(reason="no_solcast_to_import")
-            source = {**entry.data, **entry.options}
+            # The import is limited to typed calibration and quota settings.
+            source = {key: mapping[key] for mapping in (entry.data, entry.options)
+                      for key in SOLCAST_IMPORT_OPTIONS if key in mapping}
             attributes = None
             registry = er.async_get(self.hass)
             for record in er.async_entries_for_config_entry(registry, entry.entry_id):

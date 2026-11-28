@@ -100,6 +100,7 @@ class Installation(unittest.IsolatedAsyncioTestCase):
             "reserve_bound_from_state": SOC_POLICY.reserve_bound_from_state,
             "uuid4": uuid4, "validate_config": SOLCAST.validate_config,
             "import_existing_options": IMPORTER.import_existing_options,
+            "SOLCAST_IMPORT_OPTIONS": IMPORTER.SOLCAST_IMPORT_OPTIONS,
             "er": SimpleNamespace(async_get=lambda h:None, async_entries_for_config_entry=lambda r,e:[
                 SimpleNamespace(platform="solcast_solar",unique_id="dampen",entity_id="sensor.corrections")]),
             "vol": SimpleNamespace(Required=Marker,Optional=Marker,Secret=lambda k:k,Schema=Schema),
@@ -182,8 +183,11 @@ class Installation(unittest.IsolatedAsyncioTestCase):
         r = await flow.async_step_solcast_manual({"resource_ids":"site-a"})
         self.assertEqual(r["errors"]["base"], "import_calibration_required")
         r = await flow.async_step_solcast_manual({"resource_ids":"site-a", "accept_manual_calibration":True})
+        self.assertEqual(r["errors"]["base"], "invalid_solcast")
+        r = await flow.async_step_solcast_manual({"resource_ids":"site-a", "accept_manual_calibration":True,
+                                                 "api_key":"separately-entered-ems-key"})
         self.assertEqual(r["type"], "create_entry")
-        self.assertEqual(r["data"]["solcast"]["api_key"], "synthetic-key-for-test")
+        self.assertEqual(r["data"]["solcast"]["api_key"], "separately-entered-ems-key")
         self.assertEqual(r["data"]["solcast"]["hourly_factors"], [1.] * 24)
         self.assertEqual(r["data"]["solcast"]["half_hourly_factors"], [1.] * 48)
         self.assertTrue(old.options["auto_dampen"])

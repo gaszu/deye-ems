@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-7-11";
-const PANEL_VERSION = "2.7.11";
+const PANEL_TAG = "deye-ems-panel-2-8-0";
+const PANEL_VERSION = "2.8.0";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -444,7 +444,7 @@ class DeyeEMSPanel extends HTMLElement {
       const matches=relevant?rows.filter(row=>hint.sources.includes(row.source)&&(hint.reason!=="stale"||row.valid!==true&&row.reason==="stale")&&(hint.provider!=="esphome"||row.platform==="esphome")):[];
       if(!matches.length)return "";
       const names=[...new Set(matches.map(row=>this.sourceFieldLabel(row.source)))].join(", ");
-      const advice=hint.provider==="esphome"?'Sprawdź stan sekcji Raporty ESPHome i przypisanie encji. EMS może odebrać kolejne raporty przez dodatkowe połączenie tylko do odczytu; zmiana firmware nie jest wymagana. Sam stan pochodzący z pamięci urządzenia nie potwierdza nowego raportu.':'Sprawdź dostępność encji i częstotliwość raportowania w integracji źródłowej. Odświeżenie panelu nie odświeża fizycznego pomiaru.';
+      const advice=hint.provider==="esphome"&&this.payload?.data?.inputs?.report_stream?'Sprawdź stan sekcji Raporty ESPHome i przypisanie encji. EMS może odebrać kolejne raporty przez dodatkowe połączenie tylko do odczytu; zmiana firmware nie jest wymagana. Sam stan pochodzący z pamięci urządzenia nie potwierdza nowego raportu.':'Sprawdź dostępność encji i częstotliwość raportowania w integracji źródłowej. Odświeżenie panelu nie odświeża fizycznego pomiaru.';
       return '<p class="notice">'+esc(names)+': '+esc(advice)+'</p>';
     });
     const proven=this.payload?.data?.inputs?.telemetry_valid===true;

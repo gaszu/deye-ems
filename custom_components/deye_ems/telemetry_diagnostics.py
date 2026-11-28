@@ -145,7 +145,7 @@ def describe_telemetry(hass, sources, checks, issues, now, *, groups=None, platf
                       and (row["platform"] == "esphome") == (provider == "esphome")]
             if not subset:
                 continue
-            message = ("Deye EMS odczytuje również natywne raporty ESPHome, bez zmiany firmware. Potwierdzenie wymaga dwóch poprawnych pakietów zgodnych z wartością i jednostką HA. Sprawdź połączenie źródłowe i stan odbiornika w diagnostyce. Czas odbioru pakietu nie jest czasem wykonania pomiaru Modbus."
+            message = ("Sprawdź dostępność i częstotliwość raportowania encji ESPHome w Home Assistant. Czas raportu encji nie jest czasem wykonania pomiaru Modbus."
                 if provider == "esphome" else
                 "Sprawdź działanie integracji źródłowej i odstęp rzeczywistego odczytu urządzenia. EMS wymaga aktualnych pomiarów; samo odświeżenie znacznika czasu nie zastępuje odczytu.")
             hints.append({"provider": provider, "reason": reason, "sources": subset, "message": message})

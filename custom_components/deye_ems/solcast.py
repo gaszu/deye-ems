@@ -405,7 +405,7 @@ class SolcastClient:
 
 
 def forecast_summary(rows, now, updated_at=None):
-    zone = ZoneInfo("Europe/Warsaw")
+    zone = _WARSAW
     local = now.astimezone(zone)
     today = local.replace(hour=0, minute=0, second=0, microsecond=0)
     tomorrow = today + timedelta(days=1)

@@ -4,7 +4,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów.
 
-Specyfikacja wydania [Deye EMS 2.7.11](https://github.com/gaszu/deye-ems/releases/tag/v2.7.11). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
+Specyfikacja wydania [Deye EMS 2.8.0](https://github.com/gaszu/deye-ems/releases/tag/v2.8.0). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
 
 ## Pomiary i topologie
 
@@ -29,6 +29,7 @@ Encje mocy i energii dodatkowych odbiorników pokazują ostatnią prawidłową w
 
 - P10 modeluje słabszą produkcję PV. Planer używa go do doboru zapasu energii na chronione przedziały, sprawdzenia osiągalności celu i wykrycia ryzyka niedoboru.
 - P50 jest scenariuszem środkowym. Na jego podstawie powstaje wykres przewidywanego SoC, a zimą także ocena pokrycia zużycia przez PV używana przy celu pogodowym.
+- Pomiary ESPHome pochodzą ze stanów encji w Home Assistant. EMS używa czasu raportu encji i dotychczasowych limitów świeżości.
 - Wbudowany Solcast korzysta z lokalnie skonfigurowanego klucza API, identyfikatorów instalacji, limitu zapytań i cache powiązanego z instalacją. Można użyć także prognozy udostępnianej przez encje HA. Planer sprawdza horyzont i jakość danych. Niedostępne wartości pozostają nieznane, a plan zachowawczy jest oznaczany osobno.
 - Cel planu, skuteczna rezerwa i maksymalny dopuszczalny SoC służą odrębnym funkcjom. Twardy limit ładowania ma pierwszeństwo przed całą optymalizacją.
 

@@ -20,7 +20,6 @@ import math
 import re
 
 _ID = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
-_KEY = re.compile(r"^[A-Za-z0-9_-]{8,256}$")
 _CLOCK = re.compile(r"^(?:[01][0-9]|2[0-3]):(?:00|30)$")
 _BOOL_OPTIONS = ("auto_dampen", "site_damp", "get_actuals")
 _ADV_BOOL = (
@@ -39,6 +38,9 @@ _ADV_NUMBER = (
 )
 _ADV_LIST = ("automated_dampening_adaptive_model_exclude", "automated_dampening_ignore_intervals")
 _SUPPRESSION = "automated_dampening_suppression_entity"
+SOLCAST_IMPORT_OPTIONS = (*_BOOL_OPTIONS, "auto_update", "use_actuals", "key_estimate",
+    "half_hourly_factors", "hourly_factors", "dampening_factor", "api_limit", "api_quota",
+    "exclude_sites", "excluded_sites", "resource_ids", *(f"damp{hour:02}" for hour in range(24)))
 
 
 def _number(value, code, low=0, high=2):
@@ -91,18 +93,18 @@ def _curve(raw):
     return [value for value in values for _ in range(2)] if len(values) == 24 else values
 
 
-def _ids(raw, key):
+def _ids(raw):
     if not isinstance(raw, (list, tuple)) or len(raw) > 32:
         raise ValueError("invalid_site_selection")
     result = []
     for value in raw:
-        if not isinstance(value, str) or not _ID.fullmatch(value) or key in value or value in result:
+        if not isinstance(value, str) or not _ID.fullmatch(value) or value in result:
             raise ValueError("invalid_site_selection")
         result.append(value)
     return result
 
 
-def _metadata(options, attrs, key):
+def _metadata(options, attrs):
     public, private, warnings = {}, {}, []
     for name in _BOOL_OPTIONS:
         if name in options:
@@ -134,7 +136,7 @@ def _metadata(options, attrs, key):
             continue
         if (not isinstance(value, list) or len(value) > 256 or any(
                 not isinstance(item, (str, int, float, bool)) or
-                isinstance(item, str) and (len(item) > 128 or key in item) or
+                isinstance(item, str) and not _CLOCK.fullmatch(item) or
                 isinstance(item, float) and not math.isfinite(item) for item in value)):
             warnings.append("advanced_metadata_omitted")
             continue
@@ -142,7 +144,7 @@ def _metadata(options, attrs, key):
         public[name+"_count"] = len(value)
     suppression = attrs.get(_SUPPRESSION)
     if suppression:
-        if (isinstance(suppression, str) and len(suppression) <= 255 and key not in suppression and
+        if (isinstance(suppression, str) and len(suppression) <= 255 and
                 re.fullmatch(r"[a-z_][a-z0-9_]*\.[a-z0-9_]+", suppression)):
             private[_SUPPRESSION] = suppression
         warnings.append("source_suppression_not_implemented")
@@ -163,11 +165,7 @@ def import_existing_options(source_options, calibration_attributes=None):
     attrs = {} if calibration_attributes is None else calibration_attributes
     if not isinstance(attrs, dict) or len(attrs) > 128:
         raise ValueError("invalid_calibration_attributes")
-    key = source_options.get("api_key")
-    if not isinstance(key, str) or not _KEY.fullmatch(key.strip()):
-        raise ValueError("api_key_missing_or_invalid")
-    key = key.strip()
-    public, private, warnings = _metadata(source_options, attrs, key)
+    public, private, warnings = _metadata(source_options, attrs)
     adaptive = any(public.get(name) is True for name in ("auto_dampen", "site_damp", "integration_automated"))
     globals_, site_raw = [], {}
 
@@ -177,7 +175,7 @@ def import_existing_options(source_options, calibration_attributes=None):
         for site, curve in mapping.items():
             if site == "ALL":
                 globals_.append(_curve(curve))
-            elif not isinstance(site, str) or not _ID.fullmatch(site) or key in site or site in site_raw:
+            elif not isinstance(site, str) or not _ID.fullmatch(site) or site in site_raw:
                 raise ValueError("invalid_site_calibration")
             else:
                 site_raw[site] = curve
@@ -219,8 +217,8 @@ def import_existing_options(source_options, calibration_attributes=None):
     if int(limit) != limit:
         raise ValueError("invalid_api_limit")
     excluded_raw = source_options.get("exclude_sites", source_options.get("excluded_sites", []))
-    excluded = _ids(excluded_raw, key)
-    selected = _ids(source_options.get("resource_ids", []), key)
+    excluded = _ids(excluded_raw)
+    selected = _ids(source_options.get("resource_ids", []))
     if adaptive:
         warnings.append("automatic_learning_not_migrated")
     report = {"calibration_imported": True,
@@ -240,7 +238,7 @@ def import_existing_options(source_options, calibration_attributes=None):
                 report["calibration_updated_at"] = value.isoformat()
         except ValueError:
             pass
-    config = {"api_key": key, "enabled": True, "resource_ids": selected, "exclude_sites": excluded,
+    config = {"enabled": True, "resource_ids": selected, "exclude_sites": excluded,
         "poll_interval_minutes": 360, "max_requests_per_day": int(limit), "initial_requests_used": int(limit),
         "dampening_factor": 1., "hourly_factors": [1.] * 24,
         "half_hourly_factors": global_curve, "site_factors": sites}

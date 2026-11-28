@@ -138,7 +138,7 @@ class SolcastImport(unittest.TestCase):
         report = json.dumps(result["report"])
         for secret in (KEY, "input_boolean.private_solcast_suppression", "roof-private"):
             self.assertNotIn(secret, report)
-        self.assertEqual(result["config"]["api_key"], KEY)
+        self.assertNotIn("api_key", result["config"])
         self.assertEqual(result["config"]["import_metadata"]["automated_dampening_suppression_entity"],
                          "input_boolean.private_solcast_suppression")
         self.assertIn("source_suppression_not_implemented", result["report"]["warnings"])
@@ -162,7 +162,7 @@ class SolcastImport(unittest.TestCase):
         self.assertEqual((source, attrs), before)
 
     def test_invalid_keys_ids_and_limits_fail_with_sanitized_errors(self):
-        for changes in ({"api_key": ""}, {"exclude_sites": ["../bad"]}, {"exclude_sites": ["roof-a", "roof-a"]},
+        for changes in ({"exclude_sites": ["../bad"]}, {"exclude_sites": ["roof-a", "roof-a"]},
                         {"api_limit": KEY}, {"api_limit": 0}, {"api_limit": 8.5}):
             with self.assertRaises(ValueError) as caught:
                 import_existing_options(options(**changes), snapshot())
