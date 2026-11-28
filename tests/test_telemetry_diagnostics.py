@@ -103,6 +103,9 @@ class TelemetryDiagnostics(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(failed["telemetry_valid"])
         fault = failed["last_telemetry_fault"]
         self.assertIn({"source": "charge_power", "reason": "time_skew"}, fault["issues"])
+        self.assertTrue(fault["blocks_control"])
+        repeated = h.co._read_inputs(h.now + timedelta(seconds=1))
+        self.assertEqual(repeated["last_telemetry_fault"]["at"], fault["at"])
         h.set("battery_power", 0, "W")
         healthy = h.co._read_inputs(h.now)
         self.assertTrue(healthy["telemetry_valid"])

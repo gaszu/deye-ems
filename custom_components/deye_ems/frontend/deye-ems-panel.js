@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-8-0";
-const PANEL_VERSION = "2.8.0";
+const PANEL_TAG = "deye-ems-panel-2-8-1";
+const PANEL_VERSION = "2.8.1";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -416,7 +416,6 @@ class DeyeEMSPanel extends HTMLElement {
     const heading='<section aria-label="Diagnostyka pomiarów"><h2 id="ems-diagnostics" tabindex="-1">Diagnostyka pomiarów</h2>';
     if(!this.snapshotFresh())return heading+'<p class="notice warning">Brak bieżącej diagnostyki. Ostatni stan silnika jest nieaktualny lub ma nieprawidłowy czas. Oczekiwanie na świeży odczyt z HA.</p></section>';
     const stream=this.reportStreamHtml(),rows=this.telemetryDetailRows(),failed=rows.filter(row=>!this.telemetryRowValid(row)),healthy=rows.length-failed.length;
-    if(!rows.length)return heading+stream+'<p>Brak szczegółów pomiarów w bieżącym odczycie silnika.</p></section>';
     const reasonNames={missing:"Brak odczytu",restored:"Odczyt przywrócony po uruchomieniu",wrong_unit:"Błędna jednostka",invalid:"Nieprawidłowa wartość",future:"Czas odczytu w przyszłości",stale:"Odczyt starszy niż dopuszczalny limit",time_skew:"Odczyty pochodzą z różnych chwil",alias:"Powtórzone przypisanie encji"};
     const finite=value=>typeof value==="number"&&Number.isFinite(value);
     const seconds=value=>finite(value)&&value>=0?num(value,1)+" s":"—";
@@ -467,9 +466,25 @@ class DeyeEMSPanel extends HTMLElement {
     }
     const faultDetail=ctIssues.concat([...faultGroups].map(([reason,sources])=>sources.length===1?sources[0]+": "+reason:
       reason+": "+[...new Set(sources)].join(", "))).join(" · ");
-    const lastFault=fault&&typeof fault.at==="string"&&faultDetail?'<div class="notice ems-message"><b>Ostatnio wykryty problem pomiarów</b><p>'+esc(faultDetail)+'.</p><small>'+esc(reported(fault.at))+(faultKind?' · '+faultKind:'')+' · wcześniejsza kontrola</small></div>':'';
+    const inputs=this.payload?.data?.inputs;
+    const current=Array.isArray(inputs?.telemetry_issues)&&inputs.telemetry_issues.length>0;
+    const validNow=proven&&inputs?.soc_valid===true&&inputs?.bms_valid===true;
+    const importance=fault?.blocks_control===true?"Krytyczny dla sterowania":
+      fault?.blocks_control===false?"Ostrzeżenie diagnostyczne":"Wpływ w chwili wykrycia nieznany";
+    const impact=current&&fault?.blocks_control!==undefined&&!validNow
+      ?this.payload?.mode==="active"?"EMS nie zezwala na zwykłe doładowanie z sieci. Może wysłać polecenie ochronne.":"Problem uniemożliwia dopuszczenie ładowania z sieci przez EMS."
+      :current&&validNow?"Ten wpis nie blokuje regulacji ładowania."
+      :!current&&validNow?"Ten wpis nie blokuje obecnie sterowania."
+      :!current?"Bieżąca gotowość sterowania wymaga potwierdzenia.":"Brak danych o wpływie na sterowanie.";
+    const stamp=updateTimestamp(fault?.at);
+    const lastFault=faultDetail?'<div class="notice ems-message"><b>Ostatnio wykryty problem pomiarów</b><p>'+esc(faultDetail)+'.</p>'+
+      this.infoListHtml("Czas i wpływ problemu",[
+        ["read","Wykryto",stamp===null?"Brak zapisanego czasu":'<time datetime="'+esc(fault.at)+'">'+esc(reported(fault.at))+'</time>'+(faultKind?' · '+faultKind:'')],
+        ["warning","Ważność",importance],
+        [current?"warning":"source","Wpływ na silnik",(current?"Problem aktywny":"Wcześniejsza kontrola")+" · "+impact]
+      ])+'</div>':'';
     const button=healthy?'<button id="telemetry-diagnostics-toggle" class="secondary" aria-expanded="'+(this.telemetryExpanded?'true':'false')+'" aria-controls="telemetry-diagnostics-table">'+(this.telemetryExpanded?'Ukryj prawidłowe pomiary':failed.length?'Pokaż także prawidłowe pomiary ('+healthy+')':'Pokaż pomiary ('+healthy+')')+'</button>':'';
-    return heading+this.infoListHtml("Wynik kontroli pomiarów",summary)+lastFault+stream+button+table+(failed.length||!proven?[...new Set(hints)].join(""):'')+'</section>';
+    return heading+this.infoListHtml("Wynik kontroli pomiarów",summary)+lastFault+stream+button+table+(!rows.length?'<p>Brak szczegółów pomiarów w bieżącym odczycie silnika.</p>':'')+(failed.length||!proven?[...new Set(hints)].join(""):'')+'</section>';
   }
   bindTelemetryDiagnostics(){
     this.shadowRoot.getElementById("telemetry-diagnostics-toggle")?.addEventListener("click",()=>{this.telemetryExpanded=!this.telemetryExpanded;this.render();});

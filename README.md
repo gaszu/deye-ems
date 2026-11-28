@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.8.0](https://github.com/gaszu/deye-ems/releases/tag/v2.8.0)
+**Aktualne wydanie / Current release:** [Deye EMS 2.8.1](https://github.com/gaszu/deye-ems/releases/tag/v2.8.1)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -33,9 +33,9 @@ Pole komunikatów pozostaje widoczne podczas przechodzenia między sekcjami. Sol
 
 ![Solcast z datami prognozy](preview/screenshots/2.7.9/solcast.png)
 ![Karty prób zapisu do falownika](preview/screenshots/2.7.9/zapisy.png)
-Diagnostyka sprawdza aktualność pomiarów publikowanych przez encje HA. Ostatni odrzucony bilans CT zachowuje przyczynę i wartości z chwili błędu.
+Diagnostyka sprawdza aktualność pomiarów publikowanych przez encje HA. Ostatni problem pomiarów zachowuje przyczynę, czas pierwszego wykrycia i ważność. Panel pokazuje też bieżący wpływ na sterowanie.
 
-![Diagnostyka bilansu CT](preview/screenshots/2.8.0/diagnostyka-ct.png)
+![Diagnostyka bilansu CT](preview/screenshots/2.8.1/diagnostyka-ct.png)
 
 ![Menu sekcji EMS, pole komunikatów i kafelki podsumowania](preview/screenshots/dark-2.7.3/podsumowanie.png)
 
@@ -143,9 +143,9 @@ The message area remains visible when navigating between sections. Solcast and m
 
 ![Solcast forecast dates](preview/screenshots/2.7.9/solcast.png)
 ![Inverter write attempt cards](preview/screenshots/2.7.9/zapisy.png)
-Diagnostics validate the freshness of measurements published by HA entities and retain the cause and readings of the latest rejected CT balance check.
+Diagnostics validate the freshness of measurements published by HA entities and show the latest fault, its first detection time, severity and current impact on control.
 
-![CT balance diagnostics](preview/screenshots/2.8.0/diagnostyka-ct.png)
+![CT balance diagnostics](preview/screenshots/2.8.1/diagnostyka-ct.png)
 
 ![EMS section menu, engine message area and overview tiles](preview/screenshots/dark-2.7.3/podsumowanie.png)
 
@@ -232,13 +232,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.8.0**. The layout below describes release **2.8.0**.
+Poniższy przewodnik opisuje wydanie **2.8.1**. The layout below describes release **2.8.1**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.8.0** |
-| [tests](tests) | Testy offline / Offline tests · **2.8.0** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.8.0** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.8.0** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.8.1** |
+| [tests](tests) | Testy offline / Offline tests · **2.8.1** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.8.1** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.8.1** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

@@ -1236,10 +1236,22 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         # Record whether a gap occurred before the first usable control snapshot.
         if inputs.get("telemetry_valid") is True:
             self._seen_valid_telemetry = True
-        if issues:
+        # Preserve the first detection time through repeated checks. Readings
+        # may change during the same incident without making it a new fault.
+        signature = tuple((i["source"], i["reason"], (i.get("ct_detail") or {}).get("code"),
+                           (i.get("ct_detail") or {}).get("phase"), (i.get("ct_detail") or {}).get("meter"))
+                          for i in issues)
+        if issues and signature != getattr(self, "_active_telemetry_fault", None):
             kind = "runtime" if getattr(self, "_seen_valid_telemetry", False) else "startup"
-            self._last_telemetry_fault = {"at": now.isoformat(), "kind": kind, "issues": deepcopy(issues),
-                "details": [deepcopy(row) for row in inputs["telemetry_details"] if not row.get("valid")]}
+            self._last_telemetry_fault = {
+                "at": now.isoformat(),
+                "kind": kind,
+                "blocks_control": not all(inputs.get(key) is True for key in
+                                          ("telemetry_valid", "soc_valid", "bms_valid")),
+                "issues": deepcopy(issues),
+                "details": [deepcopy(row) for row in inputs["telemetry_details"] if not row.get("valid")],
+            }
+        self._active_telemetry_fault = signature
         inputs["last_telemetry_fault"] = deepcopy(getattr(self, "_last_telemetry_fault", None))
         return inputs
 
