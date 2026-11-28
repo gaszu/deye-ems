@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.7.8](https://github.com/gaszu/deye-ems/releases/tag/v2.7.8)
+**Aktualne wydanie / Current release:** [Deye EMS 2.7.9](https://github.com/gaszu/deye-ems/releases/tag/v2.7.9)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -29,7 +29,11 @@ Podsumowanie pokazuje SoC i rezerwę, moc sieci i domu, najbliższy cel oraz sta
 
 Zasób modułu karty zapisany w Lovelace jest odświeżany po zmianie wersji EMS. Pole komunikatów silnika jest zawsze widoczne. Kliknij je, aby otworzyć natywne okno encji Home Assistanta i zobaczyć historię zapisaną przez Recorder. Decyzje i błędy są opisane po polsku w jasnożółtych polach, również w historii i diagnostyce. Pomiary, liczniki, prognozy i wartości w tabelach otwierają natywną historię encji bez podkreśleń. Pasek pokazuje bieżący komunikat, a gdy silnik nie zgłasza zdarzenia, wyświetla „Brak komunikatów” na jasnoniebieskim tle.
 
-![Pole komunikatów i wartości otwierające okno encji w motywie iOS Dark Mode Blue Red](preview/screenshots/2.7.8/historia-wartosci.png)
+Pole komunikatów pozostaje widoczne podczas przechodzenia między sekcjami. Solcast i diagnostyka pomiarów używają krótkich, kolorowych podsumowań. Każda z pięciu ostatnich prób zapisu do falownika ma kartę z prądem, powodem i wynikiem.
+
+![Solcast z datami prognozy](preview/screenshots/2.7.9/solcast.png)
+![Karty prób zapisu do falownika](preview/screenshots/2.7.9/zapisy.png)
+![Podsumowanie diagnostyki pomiarów](preview/screenshots/2.7.9/diagnostyka.png)
 
 ![Menu sekcji EMS, pole komunikatów i kafelki podsumowania](preview/screenshots/dark-2.7.3/podsumowanie.png)
 
@@ -129,7 +133,11 @@ The overview shows battery SoC and reserve, grid and household power, the next t
 
 The stored Lovelace card module follows the installed EMS version. The engine message area stays visible. Click it to open the native Home Assistant entity dialog and view the history stored by Recorder. Engine messages, history and command diagnostics use plain Polish descriptions in separate light yellow fields. Measurements, counters, forecasts, and table values link to native entity history without underlining. The message area shows “Brak komunikatów” on a light blue background when there is no active message.
 
-![Message area and values that open the entity dialog in the iOS Dark Mode Blue Red theme](preview/screenshots/2.7.8/historia-wartosci.png)
+The message area remains visible when navigating between sections. Solcast and measurement diagnostics use short, color-coded summaries. The five most recent inverter write attempts have cards with the requested current, reason, and result.
+
+![Solcast forecast dates](preview/screenshots/2.7.9/solcast.png)
+![Inverter write attempt cards](preview/screenshots/2.7.9/zapisy.png)
+![Measurement diagnostics summary](preview/screenshots/2.7.9/diagnostyka.png)
 
 ![EMS section menu, engine message area and overview tiles](preview/screenshots/dark-2.7.3/podsumowanie.png)
 
@@ -212,13 +220,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.7.8**. The layout below describes release **2.7.8**.
+Poniższy przewodnik opisuje wydanie **2.7.9**. The layout below describes release **2.7.9**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.7.8** |
-| [tests](tests) | Testy offline / Offline tests · **2.7.8** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.7.8** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.7.8** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.7.9** |
+| [tests](tests) | Testy offline / Offline tests · **2.7.9** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.7.9** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.7.9** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

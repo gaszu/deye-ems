@@ -71,9 +71,9 @@ TOU_COLUMNS = (("slot", "Numer wpisu"), ("time", "Godzina"),
                ("zone", "Strefa"), ("grid_charge_allowed", "Ładowanie z sieci"))
 COMMAND_COLUMNS = (("at", "Czas", None), ("value_a", "Nastawa", "A"),
                    ("kind", "Rodzaj", None), ("reason", "Powód", None), ("outcome", "Wynik", None))
-COMMAND_KINDS = {"ordinary": "Zwykła", "safety": "Ochronna"}
-COMMAND_OUTCOMES = {"accepted": "Przyjęte przez HA (usługa)", "uncertain": "Wynik niepewny",
-                    "not_sent": "Nie wysłano"}
+COMMAND_KINDS = {"ordinary": "Nastawa zwykła", "safety": "Nastawa ochronna"}
+COMMAND_OUTCOMES = {"accepted": "HA przyjął polecenie", "uncertain": "Brak potwierdzenia przyjęcia",
+                    "not_sent": "Polecenie nie zostało wysłane"}
 COMMAND_REASONS = {"scheduled_setpoint": "Wyliczona bieżąca nastawa prądu",
                    "ordinary_current": "Zwykła nastawa prądu", "protective_current": "Ochronna nastawa prądu",
                    "matching_ha_state": "Pominięto zapis, ponieważ Home Assistant już pokazuje żądaną nastawę",
