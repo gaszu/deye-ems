@@ -19,7 +19,7 @@ from unittest.mock import AsyncMock, Mock
 ROOT = Path(__file__).resolve().parents[1] / "custom_components/deye_ems"
 CONSTANTS = {}
 exec((ROOT / "const.py").read_text(encoding="utf-8"), CONSTANTS)
-from test_installable import CALENDAR, TARIFF_SETTINGS
+from test_installable import C, CALENDAR, TARIFF_SETTINGS
 _post_spec = importlib.util.spec_from_file_location("offline_ws_post_save", ROOT / "post_save.py")
 POST_SAVE = importlib.util.module_from_spec(_post_spec)
 _post_spec.loader.exec_module(POST_SAVE)
@@ -115,6 +115,7 @@ def load_module():
         "entity_registry": SimpleNamespace(async_get=lambda hass: hass,
             async_entries_for_config_entry=lambda registry, entry_id: getattr(registry, "entity_rows", [])),
         "DATA_APPEARANCE": "deye_ems_appearance",
+        "PANEL_STYLES": C["PANEL_STYLES"],
         "DATA_UPDATES": "deye_ems_updates",
         "calendar_operators": CALENDAR.calendar_operators,
         "calendar_profiles": CALENDAR.calendar_profiles,
@@ -389,7 +390,7 @@ class WebSocketTests(unittest.IsolatedAsyncioTestCase):
         co = coordinator()
         payload = module["_payload"](co)
         self.assertEqual(set(payload), {"entry_id", "mode", "data", "options", "sources", "effective_loads", "loads_revision", "appearance", "backend_version", "updates", "post_save_activation"})
-        self.assertEqual(payload["appearance"], {"theme": ""})
+        self.assertEqual(payload["appearance"], {"theme": "", "panel_style": "classic"})
         self.assertEqual(set(payload["options"]), set(CONSTANTS["DEFAULT_OPTIONS"]) | {
             "effective_min_soc_percent", "min_soc_bound_valid", "min_soc_lower_bound",
             "hardware_profile", "effective_hardware_limits", "tariff_calendar", "physical_tou"})
@@ -482,11 +483,11 @@ class WebSocketTests(unittest.IsolatedAsyncioTestCase):
             module["command"](hass, connection, {"id": message_id, "type": "deye_ems/command",
                 "command": "appearance", "theme": theme})
             await hass.drain()
-            self.assertEqual(connection.results[-1][1]["appearance"], {"theme": theme})
+            self.assertEqual(connection.results[-1][1]["appearance"], {"theme": theme, "panel_style": "classic"})
             self.assertEqual(connection.results[-1][1]["mode"], "active")
         module["status"](hass, connection, {"id": 22, "type": "deye_ems/status"})
         await hass.drain()
-        self.assertEqual(connection.results[-1][1]["appearance"], {"theme": ""})
+        self.assertEqual(connection.results[-1][1]["appearance"], {"theme": "", "panel_style": "classic"})
         self.assertEqual(connection.errors, [])
         self.assertEqual(json.dumps(co.options, sort_keys=True), before)
         for method in ("async_recalculate", "async_set_mode", "async_set_option",
