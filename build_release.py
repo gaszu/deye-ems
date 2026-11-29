@@ -285,6 +285,16 @@ for language, translation in (("pl", doc), ("en", doc_en)):
         "Po instalacji panel Deye EMS znajdziesz w lewym menu Home Assistant. Otwórz /deye-ems, aby zobaczyć sprawdzanie warunków i uruchomienie sterowania. " + completion
         if pl else "After installation, find the Deye EMS panel in the Home Assistant left menu. Open /deye-ems to view condition checks and control startup. " + completion)}
 
+# The installer schema and the generated HA translations share these style keys.
+for translation, pl in ((doc, True), (doc_en, False)):
+    translation["config"]["step"]["user"]["data"]["panel_style"] = (
+        "Styl interfejsu" if pl else "Interface style")
+    translation["config"]["error"]["invalid_panel_style"] = (
+        "Wybierz poprawny styl interfejsu." if pl else "Select a valid interface style.")
+    classic, technical = ("Klasyczny", "Techniczny") if pl else ("Classic", "Technical")
+    translation.setdefault("selector", {})["panel_style"] = {
+        "options": {"classic": classic, "technical": technical}}
+
 COMPONENT.joinpath("translations").mkdir(exist_ok=True)
 for path, content in ((COMPONENT/"strings.json", doc_en), (COMPONENT/"translations/en.json", doc_en),
         (COMPONENT/"translations/pl.json", doc)):
