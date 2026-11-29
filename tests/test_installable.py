@@ -18,9 +18,13 @@ from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 import zipfile
 
+from test_appearance import load_appearance
+
 ROOT = Path(__file__).resolve().parents[1] / "custom_components/deye_ems"
 C = {"logging": logging, "LOVELACE_DATA": "lovelace", "MODE_STORAGE": "storage"}
 exec((ROOT/"const.py").read_text(encoding="utf-8"), C)
+# The offline loader strips imports; supply the real appearance choices.
+C["PANEL_STYLES"] = load_appearance()[0]["PANEL_STYLES"]
 spec = importlib.util.spec_from_file_location("offline_solcast", ROOT/"solcast.py")
 SOLCAST = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(SOLCAST)
