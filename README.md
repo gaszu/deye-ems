@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.8.11](https://github.com/gaszu/deye-ems/releases/tag/v2.8.11)
+**Aktualne wydanie / Current release:** [Deye EMS 2.8.12](https://github.com/gaszu/deye-ems/releases/tag/v2.8.12)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -51,7 +51,7 @@ Status ładowania, w tym komunikat o osiągnięciu celu, pojawia się nad układ
 
 Wykres SoC kończy się na ostatnim okresie taryfowym objętym wyliczonym celem. Oś pokazuje czas końca przedziału.
 
-![Prognoza SoC i ryzyko niedoboru](preview/screenshots/2.8.4/prognoza.png)
+![Prognoza SoC i ryzyko niedoboru](preview/screenshots/2.8.12/prognoza.png)
 
 Po kliknięciu TOP BALANCE EMS od razu zaczyna przygotowanie. Wiersze pokazują etap i wymagane potwierdzenia falownika.
 
@@ -189,7 +189,7 @@ Charging status, including the target reached message, appears above the LOAD la
 
 The SoC chart ends at the last tariff period covered by a calculated target. The time axis shows each interval’s ending time.
 
-![Projected SoC and energy shortage risk](preview/screenshots/2.8.4/prognoza.png)
+![Projected SoC and energy shortage risk](preview/screenshots/2.8.12/prognoza.png)
 
 TOP BALANCE starts preparing immediately after a click. The status rows show the stage and the required inverter readbacks.
 
@@ -288,13 +288,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.8.11**. The layout below describes release **2.8.11**.
+Poniższy przewodnik opisuje wydanie **2.8.12**. The layout below describes release **2.8.12**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.8.11** |
-| [tests](tests) | Testy offline / Offline tests · **2.8.11** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.8.11** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.8.11** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.8.12** |
+| [tests](tests) | Testy offline / Offline tests · **2.8.12** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.8.12** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.8.12** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).
