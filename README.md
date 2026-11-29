@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.8.2](https://github.com/gaszu/deye-ems/releases/tag/v2.8.2)
+**Aktualne wydanie / Current release:** [Deye EMS 2.8.3](https://github.com/gaszu/deye-ems/releases/tag/v2.8.3)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -73,7 +73,9 @@ Katalog zawiera profile wybranych europejskich, niskonapięciowych falowników h
 
 Konfiguracja własna pozwala ręcznie określić parametry falownika i przypisać wymagane encje. Integracja obsługuje **Zero Export To Load**, gdzie dom jest mierzony na wyjściu LOAD, oraz **Zero Export To CT**, gdzie osobne odczyty portu GRID i licznika CT pozwalają uwzględnić również odbiorniki między falownikiem a przyłączem. Możliwość sterowania zależy od dostępności wymaganych pomiarów i nastaw TOU w Home Assistant. [Katalog modeli](custom_components/deye_ems/inverter_models.py)
 
-![Kafelki LOAD i CT z oddzielnymi pomiarami portu GRID i przyłącza oraz bilansem odbiorów](preview/screenshots/dark-2.7.2/load-ct.png)
+W trybie obserwacji panel pokazuje poprawne pomiary także wtedy, gdy inny odczyt wymaga sprawdzenia. Brakujące wartości oraz niepotwierdzony bilans CT są oznaczone kreską.
+
+![Odczyty GRID i LOAD w trybie obserwacji](preview/screenshots/2.8.3/obserwacja.png)
 
 ### Własne odbiorniki
 
@@ -185,7 +187,9 @@ The catalogue includes profiles for selected European low-voltage Deye hybrid in
 
 A custom profile allows manual entry of inverter parameters and mapping of the required entities. The integration supports **Zero Export To Load**, where household demand is measured at the LOAD output, and **Zero Export To CT**, where separate GRID-port and CT readings also account for loads between the inverter and the service connection. Control requires the relevant measurements and writable Time of Use (TOU) settings in Home Assistant. [Inverter catalogue](custom_components/deye_ems/inverter_models.py)
 
-![LOAD and CT tiles with separate GRID port and utility measurements and household demand](preview/screenshots/dark-2.7.2/load-ct.png)
+In observation mode, the panel shows valid readings when another input fails validation. Missing readings and an unverified CT balance are shown as dashes.
+
+![GRID and LOAD observations with a failed measurement](preview/screenshots/2.8.3/obserwacja.png)
 
 ### Custom loads
 
@@ -236,13 +240,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.8.2**. The layout below describes release **2.8.2**.
+Poniższy przewodnik opisuje wydanie **2.8.3**. The layout below describes release **2.8.3**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.8.2** |
-| [tests](tests) | Testy offline / Offline tests · **2.8.2** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.8.2** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.8.2** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.8.3** |
+| [tests](tests) | Testy offline / Offline tests · **2.8.3** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.8.3** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.8.3** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

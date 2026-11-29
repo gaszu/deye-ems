@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-8-2";
-const PANEL_VERSION = "2.8.2";
+const PANEL_TAG = "deye-ems-panel-2-8-3";
+const PANEL_VERSION = "2.8.3";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -349,7 +349,20 @@ class DeyeEMSPanel extends HTMLElement {
     return '<div role="status" class="notice warning">Sterowanie jest włączone. EMS czeka, aż kontrola startowa dopuści wysyłanie poleceń. '+esc(issue)+'</div>';
   }
   snapshotFresh(){const at=this.payload?.data?.updated_at;if(!at)return false;const age=Date.now()-new Date(at).getTime();return Number.isFinite(age)&&age>=0&&age<=30000;}
-  measurement(key){const input=this.payload?.data?.inputs;if(!this.snapshotFresh()||!input)return null;if(key==="soc"?input.soc_valid!==true:input.telemetry_valid!==true)return null;return numeric(input[key]);}
+  measurement(key){
+    const input=this.payload?.data?.inputs;
+    if(!this.snapshotFresh()||!input)return null;
+    if(key==="soc")return input.soc_valid===true?numeric(input.soc):null;
+    if(input.telemetry_valid===true)return numeric(input[key]);
+    if(this.payload?.mode!=="shadow")return null;
+    // The coordinator validates each physical input before publishing it and
+    // sends null for a rejected reading. This fallback is for display only.
+    if(/^(?:battery_power|voltage|current_a|grid_port_(?:l[123]_)?power|raw_load_(?:l[123]_)?power)$/.test(key))return numeric(input[key]);
+    if(!/^(?:grid_(?:l[123]_)?power|load_power|outside_load_w)$/.test(key)||input.topology!==this.payload?.options?.topology)return null;
+    if(input.topology==="load_only"&&key!=="outside_load_w")return numeric(input[key]);
+    if(input.topology==="load_with_external_ct"&&input.outside_power_valid===true&&!input.topology_error)return numeric(input[key]);
+    return null;
+  }
   ctBalanceIssueText(issue){
     const d=issue?.ct_detail;
     const meter=["CT","GRID","LOAD"].includes(d?.meter)?d.meter:"";
@@ -917,7 +930,9 @@ class DeyeEMSPanel extends HTMLElement {
     if(!known)notice="Nie rozpoznano zapisanego układu instalacji. Pomiary nie są przypisane do układu LOAD ani CT.";
     else if(!fresh)notice="Brak aktualnego odczytu układu. Pomiary wymagają aktualizacji z ostatnich 30 sekund.";
     else if(!input||input.topology!==topology)notice="Brak odczytu zgodnego z zapisanym układem. Oczekiwanie na aktualizację pomiarów.";
-    else if(input.telemetry_valid!==true)notice="Brak poprawnych pomiarów układu. Nieprawidłowe odczyty są pokazane jako —.";
+    else if(input.telemetry_valid!==true)notice=this.payload?.mode==="shadow"
+      ?"Część pomiarów wymaga sprawdzenia. W obserwacji poprawne odczyty są widoczne, a brakujące oznaczono kreską."
+      :"Brak poprawnych pomiarów układu. Nieprawidłowe odczyty są pokazane jako —.";
     else if(ct&&input.outside_power_valid!==true)notice="Brak poprawnego bilansu CT i portu GRID. Moc odbiorów między GRID a CT jest nieznana.";
     const layout=this.infoListHtml("Układ pomiaru",[
       ["forecast","Zapisany układ EMS",this.historyValue("configured_topology",esc(savedMode??"Nieznany"),"Zapisany układ EMS")],
@@ -1882,7 +1897,7 @@ class DeyeEMSPanel extends HTMLElement {
     const balanceTarget=balance.target??this.drafts.topBalance??100;
     const lowerBound=numeric(o.min_soc_lower_bound),boundValid=o.min_soc_bound_valid===true&&lowerBound!==null&&lowerBound>=5&&lowerBound<=90;
     const rawFloor=numeric(o.effective_min_soc_percent)??numeric(o.min_soc_percent),floor=rawFloor!==null&&rawFloor>=5&&rawFloor<=90?rawFloor:null;
-    const fresh=this.snapshotFresh(),request=fresh?c.next_a:null,readSetting=fresh&&d.inputs?.telemetry_valid===true?c.read_setting_a??d.inputs.current_a:null;
+    const fresh=this.snapshotFresh(),request=fresh?c.next_a:null,readSetting=fresh&&d.inputs?.telemetry_valid===true?c.read_setting_a??d.inputs.current_a:this.measurement("current_a");
     // Battery power is negative when charging. This DC estimate includes PV
     // and grid input, so it is independent of the inverter's grid setpoint.
     const batteryWatts=fresh?numeric(d.inputs?.battery_power):null;
