@@ -20,7 +20,7 @@
   const deadline=night.toISOString();
   // Forecast summaries are valid only for the same Warsaw calendar day as the panel.
   const forecastDate=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Warsaw",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
-  const example={entry_id:"preview-entry",backend_version:PANEL_VERSION,updates:{status:"not_checked",latest_version:null,checked_at:null,retry_at:null,reason:null,release_url:null,marketplace_url:"/marketplace"},appearance:{theme:"synthetic-neutral"},mode:"shadow",loads_revision:"demo-1",effective_loads:[{id:"demo-pump",name:"Pompa ciepła (przykład)",energy_entity:"sensor.demo_pump_energy",power_entity:"",included_in_load:true}],options:{min_soc_percent:50,capacity_kwh:66,
+  const example={entry_id:"preview-entry",backend_version:PANEL_VERSION,updates:{status:"not_checked",latest_version:null,checked_at:null,retry_at:null,reason:null,release_url:null,marketplace_url:"/marketplace"},appearance:{theme:"synthetic-neutral",panel_style:globalThis.location?.search?.includes("styl=techniczny")?"technical":"classic"},mode:"shadow",loads_revision:"demo-1",effective_loads:[{id:"demo-pump",name:"Pompa ciepła (przykład)",energy_entity:"sensor.demo_pump_energy",power_entity:"",included_in_load:true}],options:{min_soc_percent:50,capacity_kwh:66,
     grid_import_limit_kw:12,grid_phase_limit_kw:5,inverter_max_power_kw:12,reserve_margin_soc_percent:5,
     winter_weather_soc_percent:75,topology:"load_only",
     discharge_max_kw:10,grid_max_soc_percent:95,
@@ -221,7 +221,10 @@
       // The demo only updates synthetic state, with no access to real actuators.
       example.data.top_balance=message.enabled?{enabled:true,target:message.value}:{};
     }
-    if(message.command==="appearance")example.appearance={theme:message.theme};
+    if(message.command==="appearance"){
+      if(message.panel_style!==undefined)example.appearance.panel_style=message.panel_style;
+      else example.appearance.theme=message.theme;
+    }
     if(["load_save","load_delete","load_toggle"].includes(message.command)){
       if(example.mode==="active")throw Error("Przejdź do obserwacji przed zmianą odbiorników.");
       if(message.expected_loads_revision!==example.loads_revision)throw Error("Lista odbiorników uległa zmianie.");

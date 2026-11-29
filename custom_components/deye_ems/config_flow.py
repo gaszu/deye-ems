@@ -15,7 +15,7 @@ from .const import (BATTERY_SOURCE_KEYS, BATTERY_SOURCE_PROFILES, DEFAULT_OPTION
                     battery_source_profile)
 from .solcast import validate_config
 from .solcast_import import SOLCAST_IMPORT_OPTIONS, import_existing_options
-from .appearance import DATA_APPEARANCE
+from .appearance import DATA_APPEARANCE, PANEL_STYLES
 from . import async_update_panel
 from .soc_policy import reserve_bound_from_state
 from .inverter_models import (HARDWARE_KEYS, applied_limits, hardware_profile,
@@ -293,6 +293,9 @@ class DeyeEMSConfigFlow(TariffFlowMixin, config_entries.ConfigFlow, domain=DOMAI
         bound = _flow_reserve_bound(self, DEFAULT_SOURCES)
         if user_input is not None:
             errors = _errors(user_input)
+            panel_style = user_input.get("panel_style", "classic")
+            if panel_style not in PANEL_STYLES:
+                errors["panel_style"] = "invalid_panel_style"
             try:
                 draft = _hardware_draft({**DEFAULT_OPTIONS, **user_input})
                 prefix, mapping = _deye_prefix_sources(user_input.get("entity_prefix", "deye_inverter_"))
@@ -316,7 +319,8 @@ class DeyeEMSConfigFlow(TariffFlowMixin, config_entries.ConfigFlow, domain=DOMAI
                             mapping[f"{kind}_l{phase}_power"] = ""
                     mapping["asymmetric_phase_feeding"] = ""
                 self._initial_draft = {**draft, "entity_prefix": prefix,
-                    "battery_source_profile": profile, "sources": {**DEFAULT_SOURCES, **mapping}}
+                    "battery_source_profile": profile, "panel_style": panel_style,
+                    "sources": {**DEFAULT_SOURCES, **mapping}}
                 if draft["inverter_model"] != "custom" or draft["inverter_phases"] == 1:
                     return await self.async_step_user_inverter_confirm()
                 return await self.async_step_tariff()
@@ -325,6 +329,9 @@ class DeyeEMSConfigFlow(TariffFlowMixin, config_entries.ConfigFlow, domain=DOMAI
                 "inverter_max_power_kw", "inverter_phase_max_power_kw", "grid_import_limit_kw", "grid_phase_limit_kw"]).extend({
                     vol.Optional("entity_prefix", default=(user_input or {}).get("entity_prefix", "deye_inverter_")):
                         selector.TextSelector(),
+                    vol.Required("panel_style", default=(user_input or {}).get("panel_style", "classic")):
+                        selector.SelectSelector(selector.SelectSelectorConfig(
+                            options=list(PANEL_STYLES), translation_key="panel_style")),
                     vol.Required("battery_source_profile", default=(user_input or {}).get(
                         "battery_source_profile", "deye")): _battery_profile_selector()}).extend(
                     _hardware_fields(user_input or DEFAULT_OPTIONS)),

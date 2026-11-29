@@ -9,6 +9,7 @@ from homeassistant.helpers.storage import Store
 
 STORAGE_KEY = "deye_ems_appearance"
 DATA_APPEARANCE = STORAGE_KEY
+PANEL_STYLES = ("classic", "technical")
 
 
 class AppearanceManager:
@@ -19,22 +20,26 @@ class AppearanceManager:
         self._store = store if store is not None else Store(hass, 1, STORAGE_KEY)
         self._lock = asyncio.Lock()
         self._theme = ""
+        self._panel_style = None
         self._sidebar_visible = True
 
     @property
     def sidebar_visible(self):
         return self._sidebar_visible
 
-    def _preferences(self, *, theme=None, sidebar_visible=None):
+    def _preferences(self, *, theme=None, sidebar_visible=None, panel_style=None):
         visible = self._sidebar_visible if sidebar_visible is None else sidebar_visible
         result = {"theme": self._theme if theme is None else theme}
+        style = self._panel_style if panel_style is None else panel_style
+        if style is not None:
+            result["panel_style"] = style
         if not visible:
             result["sidebar_visible"] = False
         return result
 
     @property
     def appearance(self):
-        return {"theme": self._theme}
+        return {"theme": self._theme, **({"panel_style": self._panel_style} if self._panel_style else {})}
 
     async def async_load(self):
         async with self._lock:
@@ -47,11 +52,24 @@ class AppearanceManager:
             if isinstance(saved, dict):
                 if isinstance(saved.get("sidebar_visible"), bool):
                     self._sidebar_visible = saved["sidebar_visible"]
+                if saved.get("panel_style") in PANEL_STYLES:
+                    self._panel_style = saved["panel_style"]
                 theme = saved.get("theme")
                 # Keep a previously selected name across a temporarily absent
                 # theme during startup/reload. The panel inherits HA if missing.
                 if isinstance(theme, str) and len(theme) <= 256:
                     self._theme = theme
+
+    async def async_set_panel_style(self, style):
+        # Keep cosmetic changes outside the options flow, which can trigger activation.
+        async with self._lock:
+            if style not in PANEL_STYLES:
+                raise ValueError("Wybierz poprawny styl panelu.")
+            try:
+                await self._store.async_save(self._preferences(panel_style=style))
+            except Exception as error:
+                raise HomeAssistantError("Nie udało się zapisać stylu panelu.") from error
+            self._panel_style = style
 
     async def async_set_theme(self, theme):
         async with self._lock:

@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 2.8.12](https://github.com/gaszu/deye-ems/releases/tag/v2.8.12).
+Instrukcja dla wydania [Deye EMS 2.8.13](https://github.com/gaszu/deye-ems/releases/tag/v2.8.13).
 
 Do instalacji użyj [najnowszego stabilnego wydania](https://github.com/gaszu/deye-ems/releases/latest). Przed konfiguracją sprawdź połączenie falownika przez mostek Modbus RS-485, przypisanie encji Home Assistant i zgodność profilu taryfy z umową.
 
@@ -295,3 +295,5 @@ sensor:
 Jeśli plik ma już sekcję `sensor:`, dopisz do niej sam wpis listy. Sprawdź identyfikator w konfiguracji wynikowej ESPHome. Ustawienie przekazuje również ponowne odczyty o tej samej wartości. Każdy raport pochodzi z istniejącego sensora i zachowuje jego jednostkę, znak i przypisanie. Analogicznie sprawdź źródła mocy portu GRID, jeśli diagnostyka nadal sygnalizuje ich opóźnienie. Po aktualizacji firmware zweryfikuj, że `last_reported` przesuwa się również przy stałej wartości oraz że zmiana mocy trafia do HA w kolejnym cyklu. W razie utraty odczytów EMS nadal wymaga nowego raportu przed zwykłym doładowaniem z sieci.
 
 [Opcje sensora ESPHome](https://esphome.io/components/sensor/#base-sensor-configuration) · [Rozszerzanie pakietów ESPHome](https://esphome.io/components/packages/)
+
+Podczas dodawania integracji wybierz styl interfejsu Klasyczny albo Techniczny. Po instalacji możesz zmienić styl w sekcji „Wygląd panelu”.

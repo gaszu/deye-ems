@@ -4,7 +4,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów.
 
-Specyfikacja wydania [Deye EMS 2.8.12](https://github.com/gaszu/deye-ems/releases/tag/v2.8.12). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
+Specyfikacja wydania [Deye EMS 2.8.13](https://github.com/gaszu/deye-ems/releases/tag/v2.8.13). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
 
 ## Pomiary i topologie
 
@@ -72,3 +72,5 @@ Encje nastaw liczbowych HA zapisują opcje dla nowego koordynatora. Dotychczasow
 Standardowy limit użycia starszej wartości wynosi 600 sekund od raportu. Napięcie baterii Deye wymaga świeżych odczytów mocy GRID i baterii z tego samego urządzenia ESPHome. Jedna starsza faza LOAD wymaga świeżych odczytów pozostałych dwóch faz i mocy całkowitej z tego samego urządzenia oraz zgodności sumy do 50 W. Diagnostyka oznacza użycie starszej wartości i pokazuje jej rzeczywisty wiek. Sam ruch na pozostałych kanałach nie pozwala wykryć zamrożenia pojedynczego rejestru.
 
 Ostatni prawidłowy odczyt 0 W jednej fazy LOAD może pozostać użyteczny po upływie 600 sekund. Wymaga świeżych raportów sumy i dwóch pozostałych faz z tego samego urządzenia, zgodnych czasowo i spełniających tolerancję bilansu 50 W. Każda kontrola sprawdza te warunki ponownie.
+
+Styl panelu jest zapisywany niezależnie od nastaw sterowania. Wybór z instalacji jest domyślny do chwili zmiany w sekcji „Wygląd panelu”.

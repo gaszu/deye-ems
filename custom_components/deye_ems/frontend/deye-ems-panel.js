@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-8-12";
-const PANEL_VERSION = "2.8.12";
+const PANEL_TAG = "deye-ems-panel-2-8-13";
+const PANEL_VERSION = "2.8.13";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -114,6 +114,29 @@ const hardwareMessages={
 const TAURON_TARIFF_IDS=new Set(["tauron_g11_2026","tauron_g13_2026","tauron_g12w_2026","tauron_g12_2026"]);
 const tariffLabels={operator_id:"Operator sieci dystrybucyjnej",profile_id:"Taryfa zgodna z umową",clock_basis:"Zegar przełączania stref",confirm_tariff:"Potwierdzam operatora, taryfę, zegar i przedstawiony harmonogram"};
 const tariffMessages={tariff_selection_restricted:"Obecnie można wybrać tylko TAURON: G11, G13, G12w lub G12. Dotychczasowa konfiguracja nie została zmieniona.",confirm_tariff:"Sprawdź podgląd i zaznacz potwierdzenie przed zapisaniem.",tariff_configuration_changed:"Konfiguracja zmieniła się w trakcie podglądu. Otwórz kreator ponownie.",tariff_operator_mismatch:"Taryfa nie odpowiada wybranemu operatorowi.",tariff_profile_unavailable:"Ta taryfa nie ma zweryfikowanego harmonogramu dostępnego do sterowania.",tariff_outside_validity:"Profil nie obowiązuje w bieżącej dacie. Wybierz aktualny profil.",legacy_tariff_clock_unchanged:"Dotychczasowy własny profil zachowuje czas lokalny.",stop_before_mapping:"Przełącz EMS w tryb obserwacji przed zmianą taryfy.",invalid_tariff_operator:"Nowy wybór taryfy jest dostępny tylko dla TAURON Dystrybucja.",invalid_tariff_profile:"Wybierz taryfę dostępną dla wybranego operatora.",invalid_tariff_clock_basis:"Potwierdź sposób odmierzania czasu przez licznik: czas lokalny albo stały CET.",confirm_tariff_required:"Sprawdź podgląd i zaznacz potwierdzenie przed zapisaniem.",tariff_preview_changed:"Ustawienia lub harmonogram zmieniły się. Otwórz kreator ponownie i sprawdź aktualny podgląd.",already_in_progress:"Kreator jest już otwarty. Zamknij poprzednią konfigurację i spróbuj ponownie."};
+
+/* Optional presentation only. Keep the native panel structure and controls. */
+const TECHNICAL_PANEL_CSS = `
+:host{--console-line:#314254;--console-panel:#192432;--console-ink:#edf5ff;--console-muted:#aabbd0;--console-cyan:#63dfc7;--ems-surface:var(--console-panel);color:var(--console-ink)}
+main{max-width:1450px!important;margin:auto;padding:22px 28px 60px!important}
+.ems-controls{min-height:0;margin-bottom:20px;padding:8px 12px;border-radius:6px;background:#131f2c;border-color:var(--console-line);backdrop-filter:none}
+.ems-controls .pill,.ems-controls #mode{font-size:13px;padding:8px 12px;border-radius:5px}
+.ems-current-message .notice{font-size:13px;padding:5px 10px!important;border-radius:3px}
+.ems-side-nav{padding:9px 0;border:1px solid var(--console-line);border-radius:6px;background:#15212f;gap:1px}
+.ems-side-nav a{font-size:13px;font-weight:550;border-radius:0;padding:10px 13px;border-inline-start:3px solid transparent}
+.ems-side-nav a:hover,.ems-side-nav a:focus-visible{border-inline-start-color:var(--console-cyan);background:#223648;color:var(--console-cyan)}
+section,article{border:1px solid var(--console-line)!important;border-radius:6px!important;box-shadow:none!important;background:var(--console-panel)!important}
+section{padding:16px 18px!important;margin-bottom:14px!important}
+h2{font-size:19px!important;font-weight:650!important;margin:0 0 13px!important}
+h3{font-size:15px!important}.grid.stats strong,.meter-tile strong{font-variant-numeric:tabular-nums;font-size:28px!important}
+.grid.stats{gap:9px;margin-bottom:12px}.grid.stats article,.meter-tile{padding:14px!important}
+.meter-tile .label,.sub,.legend{color:var(--console-muted)!important}
+.grid.stats article:first-child{border-top:3px solid #63dfc7!important}
+.meter-phases div,.load-reading{background:#13202d!important;border-radius:4px!important}
+.panel-info-list{gap:3px!important}.panel-info-list li{border-radius:3px!important;padding:8px 10px!important}
+table{font-variant-numeric:tabular-nums}th{background:#13202d}tr:hover td{background:#243647}
+button,.button-link{border-radius:5px!important}
+`;
 
 class DeyeEMSPanel extends HTMLElement {
   telemetryExpanded=false;
@@ -1273,19 +1296,29 @@ class DeyeEMSPanel extends HTMLElement {
     else this.appearanceError=this.error;
     this.render();
   }
+  savedPanelStyle(){return this.payload?.appearance?.panel_style==="technical"?"technical":"classic";}
   appearanceHtml(){
     const saved=this.savedPanelTheme(),selected=this.appearanceDraft??saved,names=this.panelThemeNames();
     const missing=selected!==""&&!names.includes(selected);
     const options='<option value="" '+(selected===""?'selected':'')+'>Bieżący motyw HA</option>'+
       names.map(name=>'<option value="'+esc(name)+'" '+(selected===name?'selected':'')+'>'+esc(name)+'</option>').join("")+
       (missing?'<option value="'+esc(selected)+'" selected disabled>'+esc(selected)+' — niedostępny</option>':'');
-    return '<section><h2>Wygląd panelu</h2><label>Motyw panelu<select id="panel-theme" data-appearance-theme="true" '+(this.busy?'disabled':'')+'>'+options+'</select></label>'+
+    return '<section><h2>Wygląd panelu</h2><label>Styl interfejsu<select id="panel-style" '+(this.busy?'disabled':'')+'>'+
+      '<option value="classic" '+(this.savedPanelStyle()==="classic"?'selected':'')+'>Klasyczny</option>'+
+      '<option value="technical" '+(this.savedPanelStyle()==="technical"?'selected':'')+'>Techniczny</option></select></label><label>Motyw panelu<select id="panel-theme" data-appearance-theme="true" '+(this.busy?'disabled':'')+'>'+options+'</select></label>'+
       '<p class="legend">Motyw zmienia wygląd panelu EMS.</p>'+
       (this.appearanceMissing?'<p role="status" class="notice warning">Zapisany motyw jest niedostępny. Panel używa bieżącego motywu HA.</p>':'')+
       (this.appearanceError?'<p role="alert" class="notice error">'+esc(this.appearanceError)+'</p>':'')+
       '<button id="appearance-save" '+(this.busy||missing||this.appearanceDraft===null||selected===saved?'disabled':'')+'>Zapisz motyw panelu</button></section>';
   }
   bindAppearance(){
+    this.shadowRoot.getElementById("panel-style")?.addEventListener("change",async event=>{
+      const ok=await this.command({command:"appearance",panel_style:event.target.value},null,
+        "Nie udało się zapisać stylu panelu.");
+      this.appearanceError=ok?"":this.error;
+      if(!ok)event.target.value=this.savedPanelStyle();
+      this.render();
+    });
     const select=this.shadowRoot.getElementById("panel-theme");
     select?.addEventListener("change",()=>{this.appearanceDraft=select.value;this.appearanceError="";this.render();});
     this.shadowRoot.getElementById("appearance-save")?.addEventListener("click",()=>this.saveAppearance());
@@ -1953,7 +1986,7 @@ class DeyeEMSPanel extends HTMLElement {
     const hardwareStage=[this.hardwareOpen,this.hardwareFlow?.type,this.hardwareFlow?.step_id,this.hardwareError,this.hardwareNotice,this.hardwareFlow?.errors?.join("|")].join(":");
     const tariffStage=[this.tariffOpen,this.tariffFlow?.type,this.tariffFlow?.step_id,this.tariffError,this.tariffNotice,this.tariffFlow?.errors?.join("|")].join(":");
     const telemetryStage=this.telemetryDiagnosticStage();
-    const appearanceStage=[this.savedPanelTheme(),this.appearanceMissing,this.panelThemeNames().join("|"),this.appearanceError,this.appearanceDraft].join(":");
+    const appearanceStage=[this.savedPanelStyle(),this.savedPanelTheme(),this.appearanceMissing,this.panelThemeNames().join("|"),this.appearanceError,this.appearanceDraft].join(":");
     const urgent=this.renderedPostSave!==JSON.stringify(this.payload?.post_save_activation)||this.renderedSavedNotice!==this.savedWizardNotice||this.renderedTariffStage!==tariffStage||this.renderedActionError!==this.actionError?.message||this.renderedRuntimeError!==this.payload?.data?.error||this.renderedMode!==this.payload?.mode||this.renderedError!==this.error||this.renderedLoadsReady!==Array.isArray(this.payload?.effective_loads)||this.renderedSolcastStage!==solcastStage||this.renderedSourceStage!==sourceStage||this.renderedSolcastError!==this.solcastError||this.renderedSolcastNotice!==this.solcastNotice||this.renderedAppearanceStage!==appearanceStage||this.renderedHardwareStage!==hardwareStage||this.renderedTelemetryStage!==telemetryStage;
     if(!urgent&&!this.busy&&this.shadowRoot.activeElement?.matches?.("input[data-key],input[data-load-field],input[data-source-field],select[data-source-field],input[data-hardware-field],select[data-hardware-field],input[data-tariff-field],select[data-tariff-field],input[data-solcast-field],select[data-solcast-field],select[data-appearance-theme],select[data-topology]"))return;
     this.renderedMode=this.payload?.mode;this.renderedError=this.error;this.renderedLoadsReady=Array.isArray(this.payload?.effective_loads);
@@ -2023,7 +2056,7 @@ class DeyeEMSPanel extends HTMLElement {
       // panel theme's own background, including a configured wallpaper.
       ":host([dashboard-embedded]){min-height:0}:host([dashboard-embedded]) main{padding-top:14px}"+
       "@media(max-width:760px){main{padding:24px 14px}.grid,.stats,.fields{grid-template-columns:repeat(2,minmax(0,1fr))}header{align-items:flex-start}h1{font-size:24px}header,article,section{padding:16px}strong{font-size:27px}}@media(max-width:600px){header{flex-direction:column;gap:10px}.mode-controls{width:100%;justify-content:space-between}}@media(max-width:420px){.fields{grid-template-columns:1fr}.pill{font-size:12px;padding:8px}header{gap:8px}.sub{font-size:11px}}"+
-      '</style>'+this.homeAssistantBarHtml()+'<main><div class="ems-controls"><header class="ems-header" aria-label="Sterowanie EMS"><div class="mode-controls"><div class="pill '+modeStyle+(active?'':' shadow')+'">'+this.historyValue('engine_mode',mode,'Tryb pracy EMS')+'</div><button id="mode" '+(this.busy?'disabled':'')+'>'+(active||pendingStart?'Zatrzymaj i obserwuj':'Włącz sterowanie')+'</button></div><button class="secondary ems-menu-toggle" id="ems-menu-toggle" aria-controls="ems-section-menu" aria-expanded="'+Boolean(this.sectionMenuOpen)+'">Sekcje</button></header><div class="ems-current-message">'+this.runtimeMessagesHtml()+'</div></div>'+
+      (this.savedPanelStyle()==='technical'?TECHNICAL_PANEL_CSS:'')+'</style>'+this.homeAssistantBarHtml()+'<main><div class="ems-controls"><header class="ems-header" aria-label="Sterowanie EMS"><div class="mode-controls"><div class="pill '+modeStyle+(active?'':' shadow')+'">'+this.historyValue('engine_mode',mode,'Tryb pracy EMS')+'</div><button id="mode" '+(this.busy?'disabled':'')+'>'+(active||pendingStart?'Zatrzymaj i obserwuj':'Włącz sterowanie')+'</button></div><button class="secondary ems-menu-toggle" id="ems-menu-toggle" aria-controls="ems-section-menu" aria-expanded="'+Boolean(this.sectionMenuOpen)+'">Sekcje</button></header><div class="ems-current-message">'+this.runtimeMessagesHtml()+'</div></div>'+
       '<div class="ems-layout"><nav id="ems-section-menu" aria-label="Menu boczne" class="ems-side-nav'+(this.sectionMenuOpen?' menu-open':'')+'">'+
       this.navigationHtml([["ems-overview","Podsumowanie"],["ems-meters",ctTopology?"Układ LOAD i CT":loadTopology?"Układ LOAD":"Układ instalacji"],["ems-balance","TOP BALANCE"],["ems-forecast","Prognoza modelu"],["ems-tariff","Taryfa"],["ems-diagnostics","Diagnostyka"],["ems-settings","Konfiguracja"]])+
       '</nav><div class="ems-content">'+

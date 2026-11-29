@@ -4,7 +4,7 @@ from homeassistant.components import websocket_api
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry
-from .appearance import DATA_APPEARANCE
+from .appearance import DATA_APPEARANCE, PANEL_STYLES
 from .const import DOMAIN, DEFAULT_OPTIONS, DEFAULT_SOURCES, VERSION
 from .updates import DATA_UPDATES
 from .tariff_calendar import calendar_operators, calendar_profiles
@@ -29,7 +29,8 @@ def _payload(coordinator, appearance=None, updates=None):
         "updates": updates.status if updates is not None else {
             "status": "not_checked", "latest_version": None, "checked_at": None,
             "retry_at": None, "reason": None, "release_url": None, "marketplace_url": "/marketplace", "stale": False},
-        "appearance": appearance.appearance if appearance is not None else {"theme": ""},
+        "appearance": {"theme": "", "panel_style": getattr(coordinator.entry, "data", {}).get("panel_style", "classic"),
+                       **(appearance.appearance if appearance is not None else {})},
         "effective_loads": coordinator.effective_loads, "loads_revision": coordinator.loads_revision,
         "options": {**{k: options.get(k, v) for k, v in DEFAULT_OPTIONS.items()},
                     **{k: options.get(k) for k in (
@@ -75,6 +76,7 @@ async def tariff_catalog(hass, connection, msg):
 @websocket_api.websocket_command({vol.Required("type"): "deye_ems/command",
     vol.Required("command"): vol.In(("recalculate", "mode", "option", "load_save", "load_delete", "load_toggle", "appearance", "check_updates", "top_balance")),
     vol.Optional("theme"): str,
+    vol.Optional("panel_style"): vol.In(PANEL_STYLES),
     vol.Optional("mode"): vol.In(("shadow", "active")),
     vol.Optional("original_energy_entity"): str, vol.Optional("channel"): dict,
     vol.Optional("expected_loads_revision"): str,
@@ -105,7 +107,10 @@ async def command(hass, connection, msg):
             appearance = hass.data.get(DATA_APPEARANCE)
             if appearance is None:
                 raise ValueError("Wygląd panelu nie jest jeszcze dostępny. Odśwież panel.")
-            await appearance.async_set_theme(msg.get("theme"))
+            if "panel_style" in msg:
+                await appearance.async_set_panel_style(msg["panel_style"])
+            else:
+                await appearance.async_set_theme(msg.get("theme"))
         elif msg["command"] == "recalculate":
             await coordinator.async_recalculate()
         elif msg["command"] == "mode":
