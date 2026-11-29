@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-8-6";
-const PANEL_VERSION = "2.8.6";
+const PANEL_TAG = "deye-ems-panel-2-8-7";
+const PANEL_VERSION = "2.8.7";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -839,6 +839,11 @@ class DeyeEMSPanel extends HTMLElement {
     if(phases.length===1)return label+" "+phases[0].name+(ct?" (przyłącze jednofazowe)":" (port jednofazowy)")+": "+num(phases[0].power)+" kW";
     return label+" L1 / L2 / L3: "+phases.map(({power})=>num(power)).join(" / ")+" kW";
   }
+  meteringPowerHtml(power){
+    // Keep small signed flows visible when one decimal place in kW would round them to zero.
+    if(power!==null&&power!==0&&Math.abs(power)<0.05)return esc(num(power*1000,1))+' <small>W</small>';
+    return esc(num(power))+' <small>kW</small>';
+  }
   meteringTile(label,key,description,phases=null){
     const power=this.topologyKw(key);
     // Keep signed phase readings. The total uses a magnitude and a verbal
@@ -849,10 +854,10 @@ class DeyeEMSPanel extends HTMLElement {
       (power>0?"Pobór przez falownik":"Oddawanie z falownika");
     const style=phases?" meter-info":" meter-load";
     const phaseHtml=phases?(phases.length?'<dl class="meter-phases">'+phases.map(({name,power,key:phaseKey})=>
-      '<div><dt>'+esc(name)+'</dt><dd>'+this.historyValue('measurement_'+phaseKey,esc(num(power))+' <small>kW</small>',label+' '+name)+'</dd></div>').join("")+'</dl>':
+      '<div><dt>'+esc(name)+'</dt><dd>'+this.historyValue('measurement_'+phaseKey,this.meteringPowerHtml(power),label+' '+name)+'</dd></div>').join("")+'</dl>':
       '<p class="legend">Faza podłączenia niepotwierdzona.</p>'):"";
     return '<article class="meter-tile'+style+'"><h3>'+esc(label)+'</h3><span class="label">'+esc(description)+'</span>'+
-      '<strong>'+this.historyValue('measurement_'+key,esc(num(phases&&power!==null?Math.abs(power):power))+' <small>kW</small>',label)+'</strong>'+
+      '<strong>'+this.historyValue('measurement_'+key,this.meteringPowerHtml(phases&&power!==null?Math.abs(power):power),label)+'</strong>'+
       (direction?'<span class="meter-direction">'+esc(direction)+'</span>':'')+phaseHtml+'</article>';
   }
   homeAssistantBarHtml(){
