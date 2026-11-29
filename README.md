@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.8.10](https://github.com/gaszu/deye-ems/releases/tag/v2.8.10)
+**Aktualne wydanie / Current release:** [Deye EMS 2.8.11](https://github.com/gaszu/deye-ems/releases/tag/v2.8.11)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -112,7 +112,9 @@ Przy kolejnych przeliczeniach planu EMS pobiera z historii Home Assistant nowe d
 
 Encje mocy i energii dodatkowych odbiorników pokazują zero, gdy źródło nie podaje prawidłowej liczby. Dostępny odczyt pozostaje widoczny między raportami.
 
-![Konfiguracja dodatkowego odbiornika w panelu EMS](preview/screenshots/dark-2.7.2/odbiorniki.png)
+Kafelki dodatkowych odbiorników pokazują energię, bieżącą moc i status udziału w prognozie SoC. Odczyty otwierają historię encji.
+
+![Konfiguracja dodatkowego odbiornika w panelu EMS](preview/screenshots/2.8.11/odbiorniki.png)
 
 ### Taryfy
 
@@ -248,7 +250,9 @@ To avoid double-counting, EMS subtracts each separately modelled device’s hist
 
 Custom load power and energy entities show zero when the source has no valid numeric reading. An available reading stays visible between reports.
 
-![Custom load configuration in the EMS dashboard](preview/screenshots/dark-2.7.2/odbiorniki.png)
+Extra load cards show energy, current power, and whether each load contributes to the SoC forecast. Readings open the entity history.
+
+![Custom load configuration in the EMS dashboard](preview/screenshots/2.8.11/odbiorniki.png)
 
 ### Tariffs
 
@@ -284,13 +288,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.8.10**. The layout below describes release **2.8.10**.
+Poniższy przewodnik opisuje wydanie **2.8.11**. The layout below describes release **2.8.11**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.8.10** |
-| [tests](tests) | Testy offline / Offline tests · **2.8.10** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.8.10** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.8.10** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.8.11** |
+| [tests](tests) | Testy offline / Offline tests · **2.8.11** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.8.11** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.8.11** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).
