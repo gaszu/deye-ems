@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-8-5";
-const PANEL_VERSION = "2.8.5";
+const PANEL_TAG = "deye-ems-panel-2-8-6";
+const PANEL_VERSION = "2.8.6";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -1990,12 +1990,12 @@ class DeyeEMSPanel extends HTMLElement {
       card("Sieć / dom",num(this.topologyKw("grid_power"))+' / '+num(this.topologyKw("load_power")),"kW",ctTopology?"Sieć mierzona na CT · dom: LOAD + odbiory między GRID a CT":loadTopology?"Sieć na porcie GRID: + pobór, − eksport · dom: pomiar LOAD":"Oczekiwanie na rozpoznanie zapisanego układu","load",null,this.historyValue("measurement_grid_power",num(this.topologyKw("grid_power")),"Moc sieci")+" / "+this.historyValue("measurement_load_power",num(this.topologyKw("load_power")),"Moc domu")+" <small>kW</small>")+
       card("Następny cel baterii",num(fresh?c.target_soc:null),"%",time(fresh?c.target_deadline:null)+' · '+selectedSource,'target','selected_soc',null,this.historyValue('selected_soc_deadline',esc(time(fresh?c.target_deadline:null)),'Termin następnego celu')+' · '+esc(selectedSource))+
       card("Doładowanie z sieci",chargePaused?"Wstrzymane":fresh&&typeof c.grid_charge_enabled==="boolean"?(c.grid_charge_enabled?"Włączone":"Wyłączone"):"—","",fresh?statusText:"Oczekiwanie na odczyt",chargePaused?"alert":fresh&&c.grid_charge_enabled===true?"good":"info","grid_charge_enabled")+'</div>'+
+      '<div class="notice">'+esc(statusText)+'</div>'+
       // Keep live metering visible while the configuration controls stay collapsed.
       this.topologyHtml()+
       '<section><h2>Ładowanie akumulatora z sieci</h2><div class="grid stats">'+card("Automatyczny limit Deye −5%",num(deyeLimit,0),"A",'Maksymalny prąd ładowania ustawiony w Deye: '+num(deyeSetting,0)+' A.','load','deye_grid_charge_limit')+card(batteryLimit.label,num(fresh&&d.inputs?.bms_valid===true?d.inputs.bms_cap_a:null,0),"A",batteryLimit.note,"info","battery_bms_cap")+card("Bieżący dostępny prąd",num(deyeLimitValid&&d.inputs?.telemetry_valid===true?c.cap_a:null,0),"A","Po uwzględnieniu ograniczeń baterii, falownika i przyłącza.",deyeLimitValid&&d.inputs?.telemetry_valid===true&&c.cap_a>0?"good":"info","charge_cap")+card("Aktualny prąd ładowania baterii",num(batteryChargeAmps,1),"A","Wyliczony z mocy i napięcia baterii. Obejmuje PV i sieć.",batteryChargeAmps>0?"good":"info","battery_charge_amps")+'</div><p class="legend">Ładowanie z PV i z sieci korzysta ze wspólnego limitu baterii.</p>'+(!deyeLimitValid?'<p class="notice warning">Brak potwierdzonego limitu ładowania. EMS wymaga kompletu prawidłowych pomiarów.</p>':'')+this.observationChargeReadingsHtml()+'</section>'+
       this.topBalanceHtml({balancing,restoring,balanceTarget,active,fresh,inputs:d.inputs,control:c})+
       (!fresh?'<div class="notice warning">Brak aktualnego odczytu silnika. Pomiary wymagają aktualizacji z ostatnich 30 sekund.</div>':'')+
-      '<div class="notice">'+esc(statusText)+'</div>'+
       (owners.length?'<div class="notice error">Przejęcie sterowania blokują: '+owners.map(esc).join(", ")+'</div>':'')+
       ((plan.unreachable||c.unreachable)?'<div class="notice warning">Dostępna energia lub moc może nie wystarczyć do osiągnięcia celu. Limit poboru ma pierwszeństwo.</div>':'')+
 
