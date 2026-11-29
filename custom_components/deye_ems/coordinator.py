@@ -839,7 +839,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         session = self._memory["top_balance"]
         if not self._top_balance_record_valid(session):
             self._last_error = "top_balance_restore_invalid"
-            return {"runtime_reason": "top_balance_restoring"}
+            return {"runtime_reason": "top_balance_restoring", "top_balance_phase": "restore_error"}
         slot, goal = session["slot"], session["target"]
         active_slot = self._window(now)[4]
         if session.get("enabled") is True and inputs["soc_valid"] and inputs["soc"] >= goal:
@@ -852,6 +852,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         control = {**cap, "next_a": 0, "runtime_reason": "top_balance_restoring" if restoring else "top_balance_active"}
         safe = (inputs["soc_valid"] and inputs["soc"] < goal and cap["telemetry_ok"]
                 and cap["grid_within_limits"] and self._hardware_modes_ok() and self._clocks_ok(now))
+        # Report the step reached by this check. A prepared session can still
+        # be waiting for readback before it is safe to send positive current.
+        control["top_balance_phase"] = "restoring" if restoring else "waiting_for_safety"
         if restoring or not safe:
             if not zero:
                 await self._grid_attempt(0, now.timestamp(), force=True, reason="top_balance_stop", top_balance=True)
@@ -864,6 +867,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         # Change the slot threshold at zero current before changing Grid Charge.
         wanted = session["soc"] if restoring else goal
         if self._measurement(key, now, unit="%", low=0, high=100) != wanted:
+            if not restoring:
+                control["top_balance_phase"] = "waiting_for_zero" if not zero else "setting_target"
             if not restoring and not zero:
                 await self._grid_attempt(0, now.timestamp(), force=True, reason="top_balance_prepare", top_balance=True)
             else:
@@ -872,6 +877,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         gc = self._state(f"tou_gc_{slot}")
         wanted_gc = session["gc"] if restoring else "on"
         if gc is None or gc.state != wanted_gc or gc.attributes.get("restored", False):
+            if not restoring:
+                control["top_balance_phase"] = "enabling_charge" if zero else "waiting_for_zero"
             if zero:
                 await self._gc(slot, wanted_gc == "on")
             else:
@@ -892,12 +899,18 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         upper = calculate_grid_charge_increase_cap(grid)["increase_cap_a"]
         wanted = upper // QUANTUM_A * QUANTUM_A if upper >= QUANTUM_A else upper
         control["next_a"] = wanted
+        control["top_balance_phase"] = "charging_allowed" if current > 0 else "waiting_for_headroom"
         if current > cap["cap_a"] or (grid["pending_current_a"] or 0) > cap["cap_a"]:
             ceiling = self._current_intent_ceiling(inputs, self._dispatch_history(now))
             reduction = min(wanted, ceiling) if wanted < current and grid["pending_current_a"] in (None, 0) else 0
+            control["top_balance_phase"] = "reducing_current"
             await self._grid_attempt(reduction, now.timestamp(), force=True, reason="top_balance_safety", top_balance=True)
         elif wanted > current and grid["pending_current_a"] in (None, 0):
-            await self._grid_attempt(wanted, now.timestamp(), reason="top_balance_increase", top_balance=True)
+            accepted = await self._grid_attempt(wanted, now.timestamp(), reason="top_balance_increase", top_balance=True)
+            if current == 0:
+                control["top_balance_phase"] = "current_requested" if accepted else "waiting_for_dispatch"
+        elif current == 0 and (grid["pending_current_a"] or 0) > 0:
+            control["top_balance_phase"] = "waiting_for_readback"
         return control
 
     async def _save(self):

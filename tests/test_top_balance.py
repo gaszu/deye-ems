@@ -38,6 +38,10 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(float(h.co._state("tou_soc_5").state), 100)
         self.assertFalse(h.current_calls())
         h.co.async_request_refresh.assert_awaited_once()
+        self.assertEqual(h.co._state("tou_gc_5").state, "off")
+        next_check = await h.co._top_balance_tick(h.co._read_inputs(h.now), h.now)
+        self.assertEqual(next_check["top_balance_phase"], "enabling_charge")
+        self.assertFalse(h.current_calls())
 
     async def test_manual_start_skips_ordinary_cadence_after_confirmed_zero(self):
         h = Harness(options={"winter_weather_soc_percent": 75})
@@ -58,6 +62,15 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
         self.assertLess((h.now - start).total_seconds(), 120)
         self.assertEqual(h.current_calls()[-2], 0)
         self.assertGreater(h.current_calls()[-1], 0)
+
+    async def test_manual_command_requests_current_immediately_when_prepared(self):
+        h = self.prepare()
+        h.set("tou_soc_5", 100, "%", attributes={"max": 100})
+        h.set("tou_gc_5", "on")
+        h.co.async_request_refresh = AsyncMock()
+        await h.co.async_set_top_balance(True, 100)
+        self.assertGreater(h.current_calls()[-1], 0)
+        h.co.async_request_refresh.assert_awaited_once()
 
     async def test_rejects_goal_above_actuator_limit(self):
         h = self.prepare()
