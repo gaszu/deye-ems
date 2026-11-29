@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-8-3";
-const PANEL_VERSION = "2.8.3";
+const PANEL_TAG = "deye-ems-panel-2-8-4";
+const PANEL_VERSION = "2.8.4";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -203,7 +203,23 @@ class DeyeEMSPanel extends HTMLElement {
   fallbackPlanText(reason){
     return 'Silnik używa planu zachowawczego. '+this.planReasonText(reason)+' Cele zachowawcze nie są wyliczoną projekcją baterii. Brak wyliczenia nie jest prognozą zerowego zużycia. Nadal obowiązują świeże pomiary i wszystkie ograniczenia.';
   }
-  modelChartHtml(rows,floor){
+  modelChartWindow(plan,rows){
+    // Each simulated SoC sample describes the end of its interval. Keep only
+    // complete intervals up to the last protected period covered by a target.
+    const points=rows.map(row=>updateTimestamp(row.end)===null?row:{...row,timestamp:row.end});
+    if(plan.quality!=="valid"||!points.length)return {points,limited:false};
+    const cutoff=Math.max(...Object.values(plan.targets||{}).map(target=>{
+      const start=updateTimestamp(target?.deadline),end=updateTimestamp(target?.protected_until);
+      return start!==null&&end!==null&&end>start&&target.virtual_checkpoint!==true&&soc(target.soc_percent)!==null?end:-Infinity;
+    }));
+    if(!Number.isFinite(cutoff))return {points,limited:false};
+    const covered=points.filter(row=>{
+      const at=updateTimestamp(row.timestamp);
+      return at!==null&&at<=cutoff;
+    });
+    return covered.length>=2&&covered.length<points.length?{points:covered,limited:true}:{points,limited:false};
+  }
+  modelChartHtml(rows,floor,limited=false){
     if(!rows.length)return this.unavailablePlanHtml();
     const last=rows.length-1;
     const points=rows.map((row,index)=>(960*index/Math.max(last,1)).toFixed(1)+","+
@@ -218,7 +234,8 @@ class DeyeEMSPanel extends HTMLElement {
       '</svg><output id="model-chart-readout" aria-live="off" hidden></output></div>'+
       '<div class="model-chart-times">'+ticks.map(index=>'<time style="left:'+(100*index/Math.max(last,1))+'%">'+esc(time(rows[index].timestamp))+'</time>').join("")+'</div>'+
       '<p class="legend">Czas lokalny (data i godzina)</p></div></div>'+
-      '<div class="legend">Linia ciągła: projekcja SoC · Przerywana: stała rezerwa · To prognoza, nie pomiar.</div>';
+      '<div class="legend">Linia ciągła: projekcja SoC · Przerywana: stała rezerwa · To prognoza, nie pomiar.</div>'+
+      (limited?'<p class="legend">Wykres kończy się na ostatnim okresie taryfowym z wyliczonym celem. Późniejsze okna są w planie taryfy.</p>':'');
   }
   bindModelChart(rows){
     const plot=this.shadowRoot.getElementById("model-chart");
@@ -780,6 +797,23 @@ class DeyeEMSPanel extends HTMLElement {
       card("Nadwyżka PV do ładowania (szacunek zachowawczy)","pv_surplus_credit_w")+
       card("Wyliczona potrzeba doładowania z sieci","net_grid_need_w")+
       '</div><p class="legend">Szacunki po stronie baterii, przed ograniczeniami sprzętowymi.</p></div>';
+  }
+  observationChargeReadingsHtml(){
+    if(this.payload?.mode!=="shadow"||!this.snapshotFresh()||this.payload?.data?.inputs?.telemetry_valid===true)return "";
+    // These are independently checked source settings. The valid control
+    // budget still comes exclusively from the coordinator's derived limits.
+    const details=this.telemetryDetailRows();
+    const sources=[
+      ["max_charge_current_number","Maksymalny prąd ustawiony w Deye"],
+      ["bms_charge_current","Limit zgłoszony przez BMS"],
+      ["grid_current_number","Nastawa ładowania z sieci"]
+    ];
+    const values=sources.flatMap(([key,label])=>{
+      const row=details.find(item=>item.source===key);
+      if(!this.telemetryRowValid(row)||row.unit!=="A"||typeof row.value!=="number"||!Number.isFinite(row.value)||row.value<0)return [];
+      return [["read",label,this.historyValue("diagnostic_"+key+"_value",num(row.value)+" A",label)]];
+    });
+    return values.length?'<h3>Odczyty źródłowe w obserwacji</h3>'+this.infoListHtml("Odczyty źródłowe ładowania",values):"";
   }
   topologyKw(key){
     const topology=this.payload?.options?.topology,input=this.payload?.data?.inputs;
@@ -1892,6 +1926,7 @@ class DeyeEMSPanel extends HTMLElement {
     this.renderedAppearanceStage=appearanceStage;
     const p=this.payload||{},d=p.data||{},plan=d.plan||{},c=d.control||{},o=p.options||{},batteryLimit=this.batteryLimitInfo();
     const active=p.mode==="active",pendingStart=this.postSavePending(),rows=plan.rows||[];
+    const chart=this.modelChartWindow(plan,rows);
     const balance=d.top_balance||{},balancing=balance.enabled===true;
     const restoring=balance.enabled===false;
     const balanceTarget=balance.target??this.drafts.topBalance??100;
@@ -1957,7 +1992,7 @@ class DeyeEMSPanel extends HTMLElement {
       card("Doładowanie z sieci",chargePaused?"Wstrzymane":fresh&&typeof c.grid_charge_enabled==="boolean"?(c.grid_charge_enabled?"Włączone":"Wyłączone"):"—","",fresh?statusText:"Oczekiwanie na odczyt",chargePaused?"alert":fresh&&c.grid_charge_enabled===true?"good":"info","grid_charge_enabled")+'</div>'+
       // Keep live metering visible while the configuration controls stay collapsed.
       this.topologyHtml()+
-      '<section><h2>Ładowanie akumulatora z sieci</h2><div class="grid stats">'+card("Automatyczny limit Deye −5%",num(deyeLimit,0),"A",'Maksymalny prąd ładowania ustawiony w Deye: '+num(deyeSetting,0)+' A.','load','deye_grid_charge_limit')+card(batteryLimit.label,num(fresh&&d.inputs?.bms_valid===true?d.inputs.bms_cap_a:null,0),"A",batteryLimit.note,"info","battery_bms_cap")+card("Bieżący dostępny prąd",num(deyeLimitValid&&d.inputs?.telemetry_valid===true?c.cap_a:null,0),"A","Po uwzględnieniu ograniczeń baterii, falownika i przyłącza.",deyeLimitValid&&d.inputs?.telemetry_valid===true&&c.cap_a>0?"good":"info","charge_cap")+card("Aktualny prąd ładowania baterii",num(batteryChargeAmps,1),"A","Wyliczony z mocy i napięcia baterii. Obejmuje PV i sieć.",batteryChargeAmps>0?"good":"info","battery_charge_amps")+'</div><p class="legend">Ładowanie z PV i z sieci korzysta ze wspólnego limitu baterii.</p>'+(!deyeLimitValid?'<p class="notice warning">Brak poprawnego odczytu limitu Deye. Ładowanie z sieci pozostaje zablokowane.</p>':'')+'</section>'+
+      '<section><h2>Ładowanie akumulatora z sieci</h2><div class="grid stats">'+card("Automatyczny limit Deye −5%",num(deyeLimit,0),"A",'Maksymalny prąd ładowania ustawiony w Deye: '+num(deyeSetting,0)+' A.','load','deye_grid_charge_limit')+card(batteryLimit.label,num(fresh&&d.inputs?.bms_valid===true?d.inputs.bms_cap_a:null,0),"A",batteryLimit.note,"info","battery_bms_cap")+card("Bieżący dostępny prąd",num(deyeLimitValid&&d.inputs?.telemetry_valid===true?c.cap_a:null,0),"A","Po uwzględnieniu ograniczeń baterii, falownika i przyłącza.",deyeLimitValid&&d.inputs?.telemetry_valid===true&&c.cap_a>0?"good":"info","charge_cap")+card("Aktualny prąd ładowania baterii",num(batteryChargeAmps,1),"A","Wyliczony z mocy i napięcia baterii. Obejmuje PV i sieć.",batteryChargeAmps>0?"good":"info","battery_charge_amps")+'</div><p class="legend">Ładowanie z PV i z sieci korzysta ze wspólnego limitu baterii.</p>'+(!deyeLimitValid?'<p class="notice warning">Brak potwierdzonego limitu ładowania. EMS wymaga kompletu prawidłowych pomiarów.</p>':'')+this.observationChargeReadingsHtml()+'</section>'+
       this.topBalanceHtml({balancing,restoring,balanceTarget,active,fresh,inputs:d.inputs,control:c})+
       (!fresh?'<div class="notice warning">Brak aktualnego odczytu silnika. Pomiary wymagają aktualizacji z ostatnich 30 sekund.</div>':'')+
       '<div class="notice">'+esc(statusText)+'</div>'+
@@ -1965,7 +2000,7 @@ class DeyeEMSPanel extends HTMLElement {
       ((plan.unreachable||c.unreachable)?'<div class="notice warning">Dostępna energia lub moc może nie wystarczyć do osiągnięcia celu. Limit poboru ma pierwszeństwo.</div>':'')+
 
       '<section><h2 id="ems-forecast" tabindex="-1">Prognoza modelu</h2>'+this.modelTargetsHtml()+
-      this.modelChartHtml(rows,floor)+this.pvPriorityHtml()+
+      this.modelChartHtml(chart.points,floor,chart.limited)+this.pvPriorityHtml()+
       '</section>'+
       this.tariffCalendarHtml()+
       '<section class="solcast-panel" aria-label="Solcast"><h2>Solcast</h2>'+this.solcastForecastHtml()+this.solcastUsageHtml()+'</section>'+'<details><summary id="settings-toggle">Ustawienia zaawansowane i szczegóły</summary>'+
@@ -2018,7 +2053,7 @@ class DeyeEMSPanel extends HTMLElement {
     this.updatePanelClip();
     this.bindNavigation(details);
     this.openDashboardSection(details);
-    this.bindModelChart(rows);
+    this.bindModelChart(chart.points);
     this.bindLoads();
     this.bindSolcast();
     this.bindSources();

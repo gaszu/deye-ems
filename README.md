@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.8.3](https://github.com/gaszu/deye-ems/releases/tag/v2.8.3)
+**Aktualne wydanie / Current release:** [Deye EMS 2.8.4](https://github.com/gaszu/deye-ems/releases/tag/v2.8.4)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -39,7 +39,9 @@ Diagnostyka sprawdza aktualność pomiarów publikowanych przez encje HA. Ostatn
 
 ![Menu sekcji EMS, pole komunikatów i kafelki podsumowania](preview/screenshots/dark-2.7.3/podsumowanie.png)
 
-![Prognoza SoC z wykresem i ryzykiem niedoboru](preview/screenshots/dark-2.7.2/plan-soc.png)
+Wykres SoC kończy się na ostatnim okresie taryfowym objętym wyliczonym celem. Oś pokazuje czas końca przedziału.
+
+![Prognoza SoC i ryzyko niedoboru](preview/screenshots/2.8.4/prognoza.png)
 
 Po kliknięciu TOP BALANCE EMS od razu zaczyna przygotowanie. Wiersze pokazują etap i wymagane potwierdzenia falownika.
 
@@ -73,9 +75,11 @@ Katalog zawiera profile wybranych europejskich, niskonapięciowych falowników h
 
 Konfiguracja własna pozwala ręcznie określić parametry falownika i przypisać wymagane encje. Integracja obsługuje **Zero Export To Load**, gdzie dom jest mierzony na wyjściu LOAD, oraz **Zero Export To CT**, gdzie osobne odczyty portu GRID i licznika CT pozwalają uwzględnić również odbiorniki między falownikiem a przyłączem. Możliwość sterowania zależy od dostępności wymaganych pomiarów i nastaw TOU w Home Assistant. [Katalog modeli](custom_components/deye_ems/inverter_models.py)
 
-W trybie obserwacji panel pokazuje poprawne pomiary także wtedy, gdy inny odczyt wymaga sprawdzenia. Brakujące wartości oraz niepotwierdzony bilans CT są oznaczone kreską.
+W trybie obserwacji panel pokazuje poprawne pomiary także wtedy, gdy inny odczyt wymaga sprawdzenia. Panel pokazuje również poprawne odczyty źródłowe nastaw Deye i limitu BMS. Brakujące wartości oraz niepotwierdzony bilans CT są oznaczone kreską.
 
 ![Odczyty GRID i LOAD w trybie obserwacji](preview/screenshots/2.8.3/obserwacja.png)
+
+![Odczyty źródłowe ładowania w obserwacji](preview/screenshots/2.8.4/odczyty-ladowania.png)
 
 ### Własne odbiorniki
 
@@ -153,7 +157,9 @@ Diagnostics validate the freshness of measurements published by HA entities and 
 
 ![EMS section menu, engine message area and overview tiles](preview/screenshots/dark-2.7.3/podsumowanie.png)
 
-![Projected SoC chart with energy shortage risk](preview/screenshots/dark-2.7.2/plan-soc.png)
+The SoC chart ends at the last tariff period covered by a calculated target. The time axis shows each interval’s ending time.
+
+![Projected SoC and energy shortage risk](preview/screenshots/2.8.4/prognoza.png)
 
 TOP BALANCE starts preparing immediately after a click. The status rows show the stage and the required inverter readbacks.
 
@@ -187,9 +193,11 @@ The catalogue includes profiles for selected European low-voltage Deye hybrid in
 
 A custom profile allows manual entry of inverter parameters and mapping of the required entities. The integration supports **Zero Export To Load**, where household demand is measured at the LOAD output, and **Zero Export To CT**, where separate GRID-port and CT readings also account for loads between the inverter and the service connection. Control requires the relevant measurements and writable Time of Use (TOU) settings in Home Assistant. [Inverter catalogue](custom_components/deye_ems/inverter_models.py)
 
-In observation mode, the panel shows valid readings when another input fails validation. Missing readings and an unverified CT balance are shown as dashes.
+In observation mode, the panel shows valid readings when another input fails validation. The panel also exposes individually valid Deye settings and the reported BMS limit. Missing readings and an unverified CT balance are shown as dashes.
 
 ![GRID and LOAD observations with a failed measurement](preview/screenshots/2.8.3/obserwacja.png)
+
+![Source charging readings in observation mode](preview/screenshots/2.8.4/odczyty-ladowania.png)
 
 ### Custom loads
 
@@ -240,13 +248,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.8.3**. The layout below describes release **2.8.3**.
+Poniższy przewodnik opisuje wydanie **2.8.4**. The layout below describes release **2.8.4**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.8.3** |
-| [tests](tests) | Testy offline / Offline tests · **2.8.3** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.8.3** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.8.3** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.8.4** |
+| [tests](tests) | Testy offline / Offline tests · **2.8.4** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.8.4** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.8.4** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).
