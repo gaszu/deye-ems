@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.8.8](https://github.com/gaszu/deye-ems/releases/tag/v2.8.8)
+**Aktualne wydanie / Current release:** [Deye EMS 2.8.9](https://github.com/gaszu/deye-ems/releases/tag/v2.8.9)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -94,6 +94,10 @@ W trybie obserwacji panel pokazuje poprawne pomiary także wtedy, gdy inny odczy
 W obserwacji potwierdzona nastawa Deye pojawia się w głównym kafelku także wtedy, gdy brakuje wyliczonego limitu.
 
 ![Nastawa prądu Deye w głównym kafelku](preview/screenshots/2.8.8/ladowanie-obserwacja.png)
+
+Panel taryfy pokazuje uwagi przypisane do wybranego profilu.
+
+![Ustawienia taryfy](preview/screenshots/2.8.9/taryfy.png)
 
 ### Własne odbiorniki
 
@@ -227,6 +231,10 @@ In observation mode, the main card shows the validated Deye setting while the ca
 
 ![Deye current setting in the main card](preview/screenshots/2.8.8/ladowanie-obserwacja.png)
 
+The tariff panel shows notes specific to the selected profile.
+
+![Tariff settings](preview/screenshots/2.8.9/taryfy.png)
+
 ### Custom loads
 
 In the panel, select **Add load**. Enter a name, choose an energy meter in Wh or kWh, and optionally select a live power entity in W or kW. This lets you model devices such as a heat pump, water heater or EV charger separately. Edit the configuration in observation mode. The ON/OFF switch enables or disables separate modelling for the channel and preserves its configuration. It does not switch the physical device.
@@ -276,13 +284,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.8.8**. The layout below describes release **2.8.8**.
+Poniższy przewodnik opisuje wydanie **2.8.9**. The layout below describes release **2.8.9**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.8.8** |
-| [tests](tests) | Testy offline / Offline tests · **2.8.8** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.8.8** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.8.8** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.8.9** |
+| [tests](tests) | Testy offline / Offline tests · **2.8.9** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.8.9** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.8.9** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

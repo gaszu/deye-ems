@@ -100,7 +100,6 @@
       "preview_only": false,
       "clock_confirmation_required": true,
       "requires_contract_confirmation": false,
-      "notice": "Wybranie profilu EMS nie zmienia umowy ani systemu opustów. Potwierdź grupę i zegar licznika z własną umową.",
       "description": "Zweryfikowany kalendarz stref OSD; cele SoC i dopuszczenie ładowania podlegają osobnej polityce EMS."
     },
     {
@@ -135,7 +134,6 @@
       "preview_only": false,
       "clock_confirmation_required": true,
       "requires_contract_confirmation": false,
-      "notice": "Wybranie profilu EMS nie zmienia umowy ani systemu opustów. Potwierdź grupę i zegar licznika z własną umową.",
       "description": "Zweryfikowany kalendarz stref OSD; cele SoC i dopuszczenie ładowania podlegają osobnej polityce EMS."
     },
     {
@@ -173,7 +171,6 @@
       "preview_only": false,
       "clock_confirmation_required": true,
       "requires_contract_confirmation": false,
-      "notice": "Wybranie profilu EMS nie zmienia umowy ani systemu opustów. Potwierdź grupę i zegar licznika z własną umową.",
       "description": "Zweryfikowany kalendarz stref OSD; cele SoC i dopuszczenie ładowania podlegają osobnej polityce EMS."
     },
     {
@@ -224,7 +221,6 @@
       "preview_only": false,
       "clock_confirmation_required": true,
       "requires_contract_confirmation": false,
-      "notice": "Wybranie profilu EMS nie zmienia umowy ani systemu opustów. Potwierdź grupę i zegar licznika z własną umową.",
       "description": "Harmonogram sterowania EMS: wszystkie dni jednakowe, bez wyjątków weekendowych i świątecznych; sezonowe godziny G13 zachowane. Nie zmienia rozliczenia operatora."
     },
     {
@@ -316,7 +312,6 @@
       "preview_only": false,
       "clock_confirmation_required": true,
       "requires_contract_confirmation": true,
-      "notice": "Wybranie profilu EMS nie zmienia umowy ani systemu opustów. Potwierdź grupę i zegar licznika z własną umową.",
       "description": "Zweryfikowany kalendarz stref OSD; cele SoC i dopuszczenie ładowania podlegają osobnej polityce EMS."
     },
     {
@@ -340,7 +335,6 @@
       "preview_only": false,
       "clock_confirmation_required": true,
       "requires_contract_confirmation": false,
-      "notice": "Wybranie profilu EMS nie zmienia umowy ani systemu opustów. Potwierdź grupę i zegar licznika z własną umową.",
       "description": "Zweryfikowany kalendarz stref OSD; cele SoC i dopuszczenie ładowania podlegają osobnej polityce EMS."
     },
     {
@@ -375,7 +369,6 @@
       "preview_only": false,
       "clock_confirmation_required": true,
       "requires_contract_confirmation": false,
-      "notice": "Wybranie profilu EMS nie zmienia umowy ani systemu opustów. Potwierdź grupę i zegar licznika z własną umową.",
       "description": "Zweryfikowany kalendarz stref OSD; cele SoC i dopuszczenie ładowania podlegają osobnej polityce EMS."
     },
     {
@@ -414,7 +407,6 @@
       "preview_only": false,
       "clock_confirmation_required": true,
       "requires_contract_confirmation": false,
-      "notice": "Wybranie profilu EMS nie zmienia umowy ani systemu opustów. Potwierdź grupę i zegar licznika z własną umową.",
       "description": "Zweryfikowany kalendarz stref OSD; cele SoC i dopuszczenie ładowania podlegają osobnej polityce EMS."
     },
     {
@@ -449,7 +441,6 @@
       "preview_only": false,
       "clock_confirmation_required": true,
       "requires_contract_confirmation": false,
-      "notice": "Wybranie profilu EMS nie zmienia umowy ani systemu opustów. Potwierdź grupę i zegar licznika z własną umową.",
       "description": "Zweryfikowany kalendarz stref OSD; cele SoC i dopuszczenie ładowania podlegają osobnej polityce EMS."
     },
     {
@@ -473,7 +464,6 @@
       "preview_only": false,
       "clock_confirmation_required": true,
       "requires_contract_confirmation": false,
-      "notice": "Wybranie profilu EMS nie zmienia umowy ani systemu opustów. Potwierdź grupę i zegar licznika z własną umową.",
       "description": "Zweryfikowany kalendarz stref OSD; cele SoC i dopuszczenie ładowania podlegają osobnej polityce EMS."
     },
     {
@@ -508,7 +498,6 @@
       "preview_only": false,
       "clock_confirmation_required": true,
       "requires_contract_confirmation": false,
-      "notice": "Wybranie profilu EMS nie zmienia umowy ani systemu opustów. Potwierdź grupę i zegar licznika z własną umową.",
       "description": "Zweryfikowany kalendarz stref OSD; cele SoC i dopuszczenie ładowania podlegają osobnej polityce EMS."
     },
     {
@@ -547,7 +536,6 @@
       "preview_only": false,
       "clock_confirmation_required": true,
       "requires_contract_confirmation": false,
-      "notice": "Wybranie profilu EMS nie zmienia umowy ani systemu opustów. Potwierdź grupę i zegar licznika z własną umową.",
       "description": "Zweryfikowany kalendarz stref OSD; cele SoC i dopuszczenie ładowania podlegają osobnej polityce EMS."
     },
     {
@@ -576,7 +564,6 @@
       "preview_only": false,
       "clock_confirmation_required": true,
       "requires_contract_confirmation": false,
-      "notice": "Wybranie profilu EMS nie zmienia umowy ani systemu opustów. Potwierdź grupę i zegar licznika z własną umową.",
       "description": "Zweryfikowany kalendarz stref OSD; cele SoC i dopuszczenie ładowania podlegają osobnej polityce EMS."
     },
     {
@@ -623,7 +610,6 @@
       "preview_only": false,
       "clock_confirmation_required": true,
       "requires_contract_confirmation": false,
-      "notice": "Wybranie profilu EMS nie zmienia umowy ani systemu opustów. Potwierdź grupę i zegar licznika z własną umową.",
       "description": "Zweryfikowany kalendarz stref OSD; cele SoC i dopuszczenie ładowania podlegają osobnej polityce EMS."
     },
     {
@@ -674,7 +660,6 @@
       "preview_only": false,
       "clock_confirmation_required": true,
       "requires_contract_confirmation": false,
-      "notice": "Wybranie profilu EMS nie zmienia umowy ani systemu opustów. Potwierdź grupę i zegar licznika z własną umową.",
       "description": "Zweryfikowany kalendarz stref OSD; cele SoC i dopuszczenie ładowania podlegają osobnej polityce EMS."
     },
     {
@@ -709,7 +694,6 @@
       "preview_only": false,
       "clock_confirmation_required": true,
       "requires_contract_confirmation": false,
-      "notice": "Wybranie profilu EMS nie zmienia umowy ani systemu opustów. Potwierdź grupę i zegar licznika z własną umową.",
       "description": "Zweryfikowany kalendarz stref OSD; cele SoC i dopuszczenie ładowania podlegają osobnej polityce EMS."
     },
     {
@@ -741,7 +725,7 @@
       "preview_only": false,
       "clock_confirmation_required": true,
       "requires_contract_confirmation": true,
-      "notice": "Wybranie profilu EMS nie zmienia umowy ani systemu opustów. Potwierdź grupę i zegar licznika z własną umową. Niższa opłata zależy od przyrostu zużycia względem okresu bazowego; kalendarz nie potwierdza przyznania ulgi ani jej wielkości.",
+      "notice": "Niższa opłata zależy od przyrostu zużycia względem okresu bazowego; kalendarz nie potwierdza przyznania ulgi ani jej wielkości.",
       "description": "Zweryfikowany kalendarz stref OSD; cele SoC i dopuszczenie ładowania podlegają osobnej polityce EMS."
     },
     {
@@ -770,7 +754,6 @@
       "preview_only": true,
       "clock_confirmation_required": true,
       "requires_contract_confirmation": true,
-      "notice": "Wybranie profilu EMS nie zmienia umowy ani systemu opustów. Potwierdź grupę i zegar licznika z własną umową.",
       "description": "Brak zweryfikowanego harmonogramu i obszaru szczególnego; nie można uruchomić tego profilu.",
       "blocked_reason": "unverified_region_schedule"
     },
@@ -798,7 +781,6 @@
       "preview_only": false,
       "clock_confirmation_required": true,
       "requires_contract_confirmation": false,
-      "notice": "Wybranie profilu EMS nie zmienia umowy ani systemu opustów. Potwierdź grupę i zegar licznika z własną umową.",
       "description": "Zweryfikowany kalendarz stref OSD; cele SoC i dopuszczenie ładowania podlegają osobnej polityce EMS."
     },
     {
@@ -834,7 +816,6 @@
       "preview_only": false,
       "clock_confirmation_required": true,
       "requires_contract_confirmation": false,
-      "notice": "Wybranie profilu EMS nie zmienia umowy ani systemu opustów. Potwierdź grupę i zegar licznika z własną umową.",
       "description": "Zweryfikowany kalendarz stref OSD; cele SoC i dopuszczenie ładowania podlegają osobnej polityce EMS."
     },
     {
@@ -870,7 +851,6 @@
       "preview_only": false,
       "clock_confirmation_required": true,
       "requires_contract_confirmation": false,
-      "notice": "Wybranie profilu EMS nie zmienia umowy ani systemu opustów. Potwierdź grupę i zegar licznika z własną umową.",
       "description": "Zweryfikowany kalendarz stref OSD; cele SoC i dopuszczenie ładowania podlegają osobnej polityce EMS."
     },
     {
@@ -903,7 +883,7 @@
       "preview_only": false,
       "clock_confirmation_required": true,
       "requires_contract_confirmation": true,
-      "notice": "Wybranie profilu EMS nie zmienia umowy ani systemu opustów. Potwierdź grupę i zegar licznika z własną umową. Niższa opłata zależy od przyrostu zużycia względem okresu bazowego; kalendarz nie potwierdza przyznania ulgi ani jej wielkości.",
+      "notice": "Niższa opłata zależy od przyrostu zużycia względem okresu bazowego; kalendarz nie potwierdza przyznania ulgi ani jej wielkości.",
       "description": "Zweryfikowany kalendarz stref OSD; cele SoC i dopuszczenie ładowania podlegają osobnej polityce EMS."
     },
     {
@@ -950,7 +930,6 @@
       "preview_only": false,
       "clock_confirmation_required": true,
       "requires_contract_confirmation": true,
-      "notice": "Wybranie profilu EMS nie zmienia umowy ani systemu opustów. Potwierdź grupę i zegar licznika z własną umową.",
       "description": "Zweryfikowany kalendarz stref OSD; cele SoC i dopuszczenie ładowania podlegają osobnej polityce EMS."
     },
     {
@@ -1194,7 +1173,6 @@
       "preview_only": false,
       "clock_confirmation_required": true,
       "requires_contract_confirmation": true,
-      "notice": "Wybranie profilu EMS nie zmienia umowy ani systemu opustów. Potwierdź grupę i zegar licznika z własną umową.",
       "description": "Zweryfikowany kalendarz stref OSD; cele SoC i dopuszczenie ładowania podlegają osobnej polityce EMS."
     },
     {
