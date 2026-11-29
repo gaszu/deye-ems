@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.8.4](https://github.com/gaszu/deye-ems/releases/tag/v2.8.4)
+**Aktualne wydanie / Current release:** [Deye EMS 2.8.5](https://github.com/gaszu/deye-ems/releases/tag/v2.8.5)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -36,6 +36,10 @@ Pole komunikatów pozostaje widoczne podczas przechodzenia między sekcjami. Sol
 Diagnostyka sprawdza aktualność pomiarów publikowanych przez encje HA. Ostatni problem pomiarów zachowuje przyczynę, czas pierwszego wykrycia i ważność. Panel pokazuje też bieżący wpływ na sterowanie.
 
 ![Diagnostyka bilansu CT](preview/screenshots/2.8.1/diagnostyka-ct.png)
+
+Diagnostyka wskazuje starsze odczyty, których silnik użył po sprawdzeniu pomiarów z tego samego falownika.
+
+![Diagnostyka bilansu CT](preview/screenshots/2.8.5/diagnostyka-pomiarow.png)
 
 ![Menu sekcji EMS, pole komunikatów i kafelki podsumowania](preview/screenshots/dark-2.7.3/podsumowanie.png)
 
@@ -155,6 +159,10 @@ Diagnostics validate the freshness of measurements published by HA entities and 
 
 ![CT balance diagnostics](preview/screenshots/2.8.1/diagnostyka-ct.png)
 
+Diagnostics marks older readings that the engine used after checking other measurements from the same inverter.
+
+![CT balance diagnostics](preview/screenshots/2.8.5/diagnostyka-pomiarow.png)
+
 ![EMS section menu, engine message area and overview tiles](preview/screenshots/dark-2.7.3/podsumowanie.png)
 
 The SoC chart ends at the last tariff period covered by a calculated target. The time axis shows each interval’s ending time.
@@ -248,13 +256,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.8.4**. The layout below describes release **2.8.4**.
+Poniższy przewodnik opisuje wydanie **2.8.5**. The layout below describes release **2.8.5**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.8.4** |
-| [tests](tests) | Testy offline / Offline tests · **2.8.4** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.8.4** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.8.4** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.8.5** |
+| [tests](tests) | Testy offline / Offline tests · **2.8.5** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.8.5** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.8.5** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-2-8-4";
-const PANEL_VERSION = "2.8.4";
+const PANEL_VERSION = "2.8.5";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -479,14 +479,14 @@ class DeyeEMSPanel extends HTMLElement {
     const finite=value=>typeof value==="number"&&Number.isFinite(value);
     const seconds=value=>finite(value)&&value>=0?num(value,1)+" s":"—";
     const reported=value=>{const stamp=updateTimestamp(value);return stamp===null?"brak czasu odczytu":new Date(stamp).toLocaleString("pl-PL",{timeZone:"Europe/Warsaw",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"});};
-    const visible=this.telemetryExpanded?rows:failed;
+    const visible=this.telemetryExpanded?rows:rows.filter(row=>!this.telemetryRowValid(row)||row.older_reading_accepted===true);
     const table=visible.length?'<div class="table" id="telemetry-diagnostics-table"><table><thead><tr><th>Źródło / encja</th><th>Odczyt źródła</th><th>Znacznik raportu</th><th>Wiek przy sprawdzeniu</th><th>Dopuszczalny wiek</th><th>Wynik kontroli</th></tr></thead><tbody>'+visible.map(row=>{
       const unit=typeof row.unit==="string"?row.unit:"",entity=typeof row.entity_id==="string"&&row.entity_id?row.entity_id:"brak przypisanej encji";
       const value=finite(row.value)?num(row.value,3):"—",platform=typeof row.platform==="string"&&row.platform?row.platform:null;
       const native=this.nativeReportProof(row),unproved=row.timestamp_source==="esphome_live"&&!native;
       const unknownStamp=row.timestamp_source!==undefined&&!["home_assistant","esphome_live"].includes(row.timestamp_source);
       const primaryAt=unproved||unknownStamp?row.ha_last_reported:row.last_reported,primaryAge=unproved||unknownStamp?row.ha_age_seconds:row.age_seconds;
-      let reason=this.telemetryRowValid(row)?"Prawidłowy":Object.hasOwn(reasonNames,row.reason)?reasonNames[row.reason]:"Wymaga sprawdzenia";
+      let reason=this.telemetryRowValid(row)?(row.older_reading_accepted===true?"Starszy odczyt uwzględniony":"Prawidłowy"):Object.hasOwn(reasonNames,row.reason)?reasonNames[row.reason]:"Wymaga sprawdzenia";
       if(unproved)reason+=" — oczekiwanie na dwa zgodne raporty ESPHome";
       if(unknownStamp)reason+=" — źródło znacznika czasu niepotwierdzone";
       if(row.reason==="wrong_unit"&&typeof row.expected_unit==="string")reason+=" — oczekiwano "+row.expected_unit;
@@ -508,7 +508,7 @@ class DeyeEMSPanel extends HTMLElement {
     const proven=this.payload?.data?.inputs?.telemetry_valid===true;
     const summary=[
       [proven&&!failed.length?"source":"warning","Wynik kontroli",
-        failed.length?"Pomiary wymagają sprawdzenia":proven?"Wszystkie źródła prawidłowe":"Brak potwierdzenia kompletu pomiarów"],
+        failed.length?"Pomiary wymagają sprawdzenia":proven?(rows.some(row=>row.older_reading_accepted===true)?"Uwzględniono starsze odczyty":"Wszystkie źródła prawidłowe"):"Brak potwierdzenia kompletu pomiarów"],
       ["source","Prawidłowe źródła",num(healthy,0)],
       [failed.length?"warning":"forecast","Źródła do sprawdzenia",num(failed.length,0)],
       ["read","Czas ostatniej kontroli",esc(reported(this.payload?.data?.updated_at))]

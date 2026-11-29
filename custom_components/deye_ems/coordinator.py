@@ -1060,6 +1060,30 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             return None, "future"
         return state.state == "on", None
 
+    def _same_esphome_meter(self, key, witnesses):
+        """Require distinct entities from the same ESPHome device and entry."""
+        ids = [self._sources.get(source) for source in (key, *witnesses)]
+        if not all(ids) or len(set(ids)) != len(ids):
+            return False
+        try:
+            from homeassistant.helpers import entity_registry as er
+            registry = er.async_get(self.hass)
+            entries = [registry.async_get(entity_id) for entity_id in ids]
+            first = entries[0]
+            return (first is not None and first.device_id and first.config_entry_id
+                    and all(entry is not None and entry.platform == "esphome"
+                            and entry.device_id == first.device_id
+                            and entry.config_entry_id == first.config_entry_id for entry in entries))
+        except (AttributeError, ImportError, KeyError, TypeError, ValueError):
+            return False
+
+    def _confirmed_older_reading(self, key, now, witnesses, *, unit, low, high):
+        # A matching device can keep reporting while a single register freezes.
+        # Bound this inference and keep the original timestamp for diagnostics.
+        if not self._same_esphome_meter(key, witnesses):
+            return None
+        return self._measurement(key, now, unit=unit, age=600, low=low, high=high)
+
     def _read_inputs(self, now):
         try:
             hardware = self._hardware()
@@ -1073,8 +1097,6 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         soc_state = self._state("soc")
         soc_at = _stamp(getattr(soc_state, "last_reported", None) or
                         getattr(soc_state, "last_updated", None))
-        soc_valid = soc is not None and soc_at is not None and (
-            0 <= now.timestamp() - soc_at <= 1200 or voltage is not None)
         powers = {key: self._measurement(key, now, unit="W", age=30,
                                         low=-60000 if key.startswith("grid") else -200,
                                         high=60000)
@@ -1087,6 +1109,27 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     # Zero on the other inverter phases is structural, not a
                     # fabricated reading of the other utility CT phases.
                     powers[f"{kind}_l{i}_power"] = powers[f"{kind}_power"] if phase == f"L{i}" else 0
+        inferred = set()
+        battery = self._measurement("battery_power", now, unit="W", age=30, low=-60000, high=60000)
+        if voltage is None and self._options["battery_source_profile"] == "deye" and (
+                battery is not None and powers["grid_power"] is not None):
+            voltage = self._confirmed_older_reading("voltage", now, ("grid_power", "battery_power"),
+                                                   unit="V", low=voltage_low, high=voltage_high)
+            if voltage is not None:
+                inferred.add("voltage")
+        if self._options.get("inverter_phases", 3) == 3 and powers["load_power"] is not None:
+            phases = ("load_l1_power", "load_l2_power", "load_l3_power")
+            missing = [key for key in phases if powers[key] is None]
+            if len(missing) == 1:
+                key = missing[0]
+                other = tuple(phase for phase in phases if phase != key)
+                older = self._confirmed_older_reading(key, now, ("load_power", *other),
+                                                     unit="W", low=-200, high=60000)
+                if older is not None and abs(powers["load_power"] - older - sum(powers[p] for p in other)) <= 50:
+                    powers[key] = older
+                    inferred.add(key)
+        soc_valid = soc is not None and soc_at is not None and (
+            0 <= now.timestamp() - soc_at <= 1200 or (voltage is not None and "voltage" not in inferred))
         charge = self._measurement("bms_charge_current", now, unit="A", low=0, high=1000)
         # ESPHome can publish this latched flag only on change. Its available,
         # non-restored setting is anchored by the same BMS's live voltage.
@@ -1111,7 +1154,6 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             bms_valid = voltage is not None and None not in (charge, block)
             cap = charge if bms_valid and block == 0 else 0
         current = self._measurement("grid_current_number", now, unit="A", low=0, high=1000)
-        battery = self._measurement("battery_power", now, unit="W", age=30, low=-60000, high=60000)
         raw_load = powers["load_power"]
         limits["grid_charge_limit_valid"] = limits["grid_charge_limit_valid"] and current is not None
         inputs = {**powers, "soc": soc, "soc_valid": bool(soc_valid), "voltage": voltage,
@@ -1219,7 +1261,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             checks.update({key: dict(unit="W", age=30, low=-60000, high=60000) for key in keys})
         for key, validation in checks.items():
             issue = self._measurement_issue(key, now, **validation)
-            if issue:
+            if issue and key not in inferred:
                 issues.append(dict(source=key, reason=issue))
         for key, (_, issue) in native_flags.items():
             if issue:
@@ -1245,7 +1287,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         diagnostic_checks = {**checks, **{key: {} for key in native_flags}}
         inputs["telemetry_details"], inputs["telemetry_hints"] = describe_telemetry(
             self.hass, self._sources, diagnostic_checks, issues, now,
-            groups={"charge_power": charge_keys})
+            groups={"charge_power": charge_keys}, inferred=inferred)
         # Record whether a gap occurred before the first usable control snapshot.
         if inputs.get("telemetry_valid") is True:
             self._seen_valid_telemetry = True

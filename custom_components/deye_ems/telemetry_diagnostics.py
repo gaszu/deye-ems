@@ -73,7 +73,7 @@ def entity_platform(hass, entity_id):
         return None
 
 
-def describe_telemetry(hass, sources, checks, issues, now, *, groups=None, platform_lookup=None, state_lookup=None):
+def describe_telemetry(hass, sources, checks, issues, now, *, groups=None, platform_lookup=None, state_lookup=None, inferred=()):
     """Describe the authority's decisions, including aggregate coherence failures."""
     groups = groups or {}
     lookup = platform_lookup or entity_platform
@@ -113,6 +113,7 @@ def describe_telemetry(hass, sources, checks, issues, now, *, groups=None, platf
             "age_seconds": round(age, 1) if age is not None else None,
             "max_age_seconds": validation.get("age"), "valid": reason is None,
             "reason": reason, "platform": platforms[entity_id],
+            "older_reading_accepted": source in inferred,
             "timestamp_source": timestamp_source,
             "ha_last_reported": ha_reported.isoformat() if ha_reported is not None else None,
             "ha_age_seconds": round(ha_age, 1) if ha_age is not None else None,

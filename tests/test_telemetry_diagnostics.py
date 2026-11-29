@@ -1,4 +1,4 @@
-"""Read-only telemetry explanations preserve all existing control decisions."""
+"""Exercise telemetry decisions and their diagnostic explanations."""
 from copy import deepcopy
 from datetime import timedelta, timezone
 import json
@@ -24,6 +24,33 @@ def by_source(inputs):
 
 
 class TelemetryDiagnostics(unittest.IsolatedAsyncioTestCase):
+    async def test_older_readings_are_used_while_the_same_inverter_is_reporting(self):
+        h = Harness(options={"battery_source_profile": "deye"})
+        device = SimpleNamespace(platform="esphome", device_id="test-device", config_entry_id="test-entry")
+        registry = SimpleNamespace(async_get=lambda entity: device)
+        with patch.dict(sys.modules, registry_stubs(SimpleNamespace(async_get=lambda hass: registry))):
+            h.set("load_power", 1200, "W")
+            h.set("load_l3_power", 0, "W", age=524)
+            h.set("voltage", 52.55, "V", age=315)
+            inputs = h.co._read_inputs(h.now)
+            self.assertTrue(inputs["telemetry_valid"])
+            self.assertEqual((inputs["load_l3_power"], inputs["voltage"]), (0, 52.55))
+            rows = by_source(inputs)
+            self.assertTrue(rows["load_l3_power"]["older_reading_accepted"])
+            self.assertTrue(rows["voltage"]["older_reading_accepted"])
+            self.assertEqual(rows["load_l3_power"]["age_seconds"], 524)
+            h.set("load_power", 1300, "W")
+            self.assertIsNone(h.co._read_inputs(h.now)["load_l3_power"])
+            h.set("battery_power", 600, "W", age=31)
+            self.assertIsNone(h.co._read_inputs(h.now)["voltage"])
+            h.set("battery_power", 600, "W")
+            h.set("load_power", 1200, "W")
+            h.set("load_l3_power", 0, "W", age=601)
+            h.set("voltage", 52.55, "V", age=601)
+            expired = h.co._read_inputs(h.now)
+            self.assertIsNone(expired["load_l3_power"])
+            self.assertIsNone(expired["voltage"])
+
     async def test_stale_voltage_explains_actual_age_and_existing_limit(self):
         h = Harness()
         h.set("voltage", 54, "V", age=175)
