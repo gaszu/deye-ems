@@ -48,8 +48,32 @@ class TelemetryDiagnostics(unittest.IsolatedAsyncioTestCase):
             h.set("load_l3_power", 0, "W", age=601)
             h.set("voltage", 52.55, "V", age=601)
             expired = h.co._read_inputs(h.now)
-            self.assertIsNone(expired["load_l3_power"])
+            self.assertEqual(expired["load_l3_power"], 0)
             self.assertIsNone(expired["voltage"])
+            h.set("load_l3_power", 0, "W", age=86400)
+            self.assertEqual(h.co._read_inputs(h.now)["load_l3_power"], 0)
+            h.set("load_l1_power", 600, "W", age=21)
+            self.assertIsNone(h.co._read_inputs(h.now)["load_l3_power"])
+            h.set("load_l1_power", 600, "W")
+            h.set("load_power", 1300, "W")
+            self.assertIsNone(h.co._read_inputs(h.now)["load_l3_power"])
+            h.set("load_l3_power", 100, "W", age=601)
+            self.assertIsNone(h.co._read_inputs(h.now)["load_l3_power"])
+
+    async def test_idle_load_phase_accepts_small_difference_from_reported_total(self):
+        h = Harness()
+        device = SimpleNamespace(platform="esphome", device_id="test-device", config_entry_id="test-entry")
+        registry = SimpleNamespace(async_get=lambda entity: device)
+        for key, value, age in (("load_power", 186, 3), ("load_l1_power", 189, 3),
+                                ("load_l2_power", 12, 3), ("load_l3_power", 0, 973)):
+            h.set(key, value, "W", age=age)
+        with patch.dict(sys.modules, registry_stubs(SimpleNamespace(async_get=lambda hass: registry))):
+            inputs = h.co._read_inputs(h.now)
+            self.assertTrue(inputs["telemetry_valid"])
+            self.assertEqual(inputs["load_l3_power"], 0)
+            detail = by_source(inputs)["load_l3_power"]
+            self.assertEqual(detail["age_seconds"], 973)
+            self.assertTrue(detail["older_reading_accepted"])
 
     async def test_stale_voltage_explains_actual_age_and_existing_limit(self):
         h = Harness()
@@ -122,6 +146,20 @@ class TelemetryDiagnostics(unittest.IsolatedAsyncioTestCase):
         # Even finite numeric values outside the expected range are not echoed.
         h.set("grid_power", 123456789012345, "W")
         self.assertIsNone(by_source(h.co._read_inputs(h.now))["grid_power"]["value"])
+
+    async def test_old_battery_report_explains_missing_power_comparison(self):
+        h = Harness()
+        h.set("battery_power", 29, "W", age=74.2)
+        inputs = h.co._read_inputs(h.now)
+        self.assertFalse(inputs["charge_power_valid"])
+        self.assertIn({"source": "battery_power", "reason": "stale"}, inputs["telemetry_issues"])
+        self.assertNotIn({"source": "charge_power", "reason": "time_skew"}, inputs["telemetry_issues"])
+        # A new report with the same value restores validity, just as a change does.
+        for power in (29, -320):
+            h.set("battery_power", power, "W")
+            current = h.co._read_inputs(h.now)
+            self.assertTrue(current["charge_power_valid"])
+            self.assertEqual(current["battery_power"], power)
 
     async def test_last_fault_remains_available_after_valid_measurements_return(self):
         h = Harness()

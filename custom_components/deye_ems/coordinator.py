@@ -1125,6 +1125,16 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 other = tuple(phase for phase in phases if phase != key)
                 older = self._confirmed_older_reading(key, now, ("load_power", *other),
                                                      unit="W", low=-200, high=60000)
+                if older is None and self._same_esphome_meter(key, ("load_power", *other)):
+                    # A disconnected LOAD phase can report the same zero for days.
+                    # Accept that zero only while fresh, time-aligned readings
+                    # independently account for the total LOAD.
+                    zero = self._measurement(key, now, unit="W", low=0, high=0)
+                    reports = [_stamp(getattr(self._state(source), "last_reported", None) or
+                                      getattr(self._state(source), "last_updated", None))
+                               for source in ("load_power", *other)]
+                    if zero == 0 and None not in reports and max(reports) - min(reports) <= POWER_TIME_SKEW_SECONDS:
+                        older = zero
                 if older is not None and abs(powers["load_power"] - older - sum(powers[p] for p in other)) <= 50:
                     powers[key] = older
                     inferred.add(key)
@@ -1275,7 +1285,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 issues.append(dict(source="grid_current_number", reason="invalid"))
         if not all(charge_ids) or len(set(charge_ids)) != len(charge_ids):
             issues.append(dict(source="charge_power", reason="alias"))
-        elif all(at is not None for at in reports) and max(reports)-min(reports) > POWER_TIME_SKEW_SECONDS:
+        # A missing or stale source already explains the failed comparison.
+        # Report skew separately only when every input is individually valid.
+        elif (not any(issue["source"] in charge_keys for issue in issues)
+              and all(at is not None for at in reports)
+              and max(reports)-min(reports) > POWER_TIME_SKEW_SECONDS):
             issues.append(dict(source="charge_power", reason="time_skew"))
         if inputs["topology_error"]:
             issues.append(dict(source="ct_balance", reason="invalid", ct_detail=ct_fault))
