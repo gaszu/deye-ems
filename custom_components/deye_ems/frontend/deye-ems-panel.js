@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-8-7";
-const PANEL_VERSION = "2.8.7";
+const PANEL_TAG = "deye-ems-panel-2-8-8";
+const PANEL_VERSION = "2.8.8";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -798,20 +798,24 @@ class DeyeEMSPanel extends HTMLElement {
       card("Wyliczona potrzeba doładowania z sieci","net_grid_need_w")+
       '</div><p class="legend">Szacunki po stronie baterii, przed ograniczeniami sprzętowymi.</p></div>';
   }
+  observedChargeSetting(key){
+    if(this.payload?.mode!=="shadow"||!this.snapshotFresh())return null;
+    const row=this.telemetryDetailRows().find(item=>item.source===key);
+    return this.telemetryRowValid(row)&&row.unit==="A"&&typeof row.value==="number"&&
+      Number.isFinite(row.value)&&row.value>=0?row.value:null;
+  }
   observationChargeReadingsHtml(){
     if(this.payload?.mode!=="shadow"||!this.snapshotFresh()||this.payload?.data?.inputs?.telemetry_valid===true)return "";
     // These are independently checked source settings. The valid control
     // budget still comes exclusively from the coordinator's derived limits.
-    const details=this.telemetryDetailRows();
     const sources=[
       ["max_charge_current_number","Maksymalny prąd ustawiony w Deye"],
       ["bms_charge_current","Limit zgłoszony przez BMS"],
       ["grid_current_number","Nastawa ładowania z sieci"]
     ];
     const values=sources.flatMap(([key,label])=>{
-      const row=details.find(item=>item.source===key);
-      if(!this.telemetryRowValid(row)||row.unit!=="A"||typeof row.value!=="number"||!Number.isFinite(row.value)||row.value<0)return [];
-      return [["read",label,this.historyValue("diagnostic_"+key+"_value",num(row.value)+" A",label)]];
+      const value=this.observedChargeSetting(key);
+      return value===null?[]:[["read",label,this.historyValue("diagnostic_"+key+"_value",num(value)+" A",label)]];
     });
     return values.length?'<h3>Odczyty źródłowe w obserwacji</h3>'+this.infoListHtml("Odczyty źródłowe ładowania",values):"";
   }
@@ -1946,8 +1950,13 @@ class DeyeEMSPanel extends HTMLElement {
     const deyeLimitValid=fresh&&d.inputs?.grid_charge_limit_valid===true;
     const deyeLimit=deyeLimitValid?numeric(d.inputs.deye_grid_charge_limit_a):null;
     const deyeSetting=deyeLimitValid?numeric(d.inputs.deye_max_charge_current_a):null;
+    // A validated readback remains useful in observation while control awaits telemetry.
+    const observedDeyeSetting=!deyeLimitValid?this.observedChargeSetting("max_charge_current_number"):null;
     const ctTopology=o.topology==="load_with_external_ct",loadTopology=o.topology==="load_only";
     const card=(name,value,unit,sub,tone,historyKey,valueHtml,subHtml)=>'<article class="meter-tile meter-'+tone+'"><span class="label">'+esc(name)+'</span><strong>'+(valueHtml??this.historyValue(historyKey,esc(value)+'<small>'+esc(unit)+'</small>',name))+'</strong><span class="sub">'+(subHtml??esc(sub||""))+'</span></article>';
+    const deyeLimitCard=observedDeyeSetting===null
+      ?card("Automatyczny limit Deye −5%",num(deyeLimit,0),"A",'Maksymalny prąd ładowania ustawiony w Deye: '+num(deyeSetting,0)+' A.','load','deye_grid_charge_limit')
+      :card("Maksymalny prąd ustawiony w Deye",num(observedDeyeSetting,0),"A","Odczyt nastawy falownika. Automatyczny limit czeka na komplet pomiarów.","load","diagnostic_max_charge_current_number_value");
     const reason=c.runtime_reason||c.reason||d.reason||d.status||"initializing";
     const owners=d.owner?.conflicts||d.owner?.blocking||d.conflicts||[];
     const statusText=this.currentStatusText(reason);
@@ -1998,7 +2007,7 @@ class DeyeEMSPanel extends HTMLElement {
       '<div class="notice">'+esc(statusText)+'</div>'+
       // Keep live metering visible while the configuration controls stay collapsed.
       this.topologyHtml()+
-      '<section><h2>Ładowanie akumulatora z sieci</h2><div class="grid stats">'+card("Automatyczny limit Deye −5%",num(deyeLimit,0),"A",'Maksymalny prąd ładowania ustawiony w Deye: '+num(deyeSetting,0)+' A.','load','deye_grid_charge_limit')+card(batteryLimit.label,num(fresh&&d.inputs?.bms_valid===true?d.inputs.bms_cap_a:null,0),"A",batteryLimit.note,"info","battery_bms_cap")+card("Bieżący dostępny prąd",num(deyeLimitValid&&d.inputs?.telemetry_valid===true?c.cap_a:null,0),"A","Po uwzględnieniu ograniczeń baterii, falownika i przyłącza.",deyeLimitValid&&d.inputs?.telemetry_valid===true&&c.cap_a>0?"good":"info","charge_cap")+card("Aktualny prąd ładowania baterii",num(batteryChargeAmps,1),"A","Wyliczony z mocy i napięcia baterii. Obejmuje PV i sieć.",batteryChargeAmps>0?"good":"info","battery_charge_amps")+'</div><p class="legend">Ładowanie z PV i z sieci korzysta ze wspólnego limitu baterii.</p>'+(!deyeLimitValid?'<p class="notice warning">Brak potwierdzonego limitu ładowania. EMS wymaga kompletu prawidłowych pomiarów.</p>':'')+this.observationChargeReadingsHtml()+'</section>'+
+      '<section><h2>Ładowanie akumulatora z sieci</h2><div class="grid stats">'+deyeLimitCard+card(batteryLimit.label,num(fresh&&d.inputs?.bms_valid===true?d.inputs.bms_cap_a:null,0),"A",batteryLimit.note,"info","battery_bms_cap")+card("Bieżący dostępny prąd",num(deyeLimitValid&&d.inputs?.telemetry_valid===true?c.cap_a:null,0),"A","Po uwzględnieniu ograniczeń baterii, falownika i przyłącza.",deyeLimitValid&&d.inputs?.telemetry_valid===true&&c.cap_a>0?"good":"info","charge_cap")+card("Aktualny prąd ładowania baterii",num(batteryChargeAmps,1),"A","Wyliczony z mocy i napięcia baterii. Obejmuje PV i sieć.",batteryChargeAmps>0?"good":"info","battery_charge_amps")+'</div><p class="legend">Ładowanie z PV i z sieci korzysta ze wspólnego limitu baterii.</p>'+(!deyeLimitValid?'<p class="notice warning">EMS czeka na komplet pomiarów, żeby wyznaczyć automatyczny limit i dostępny prąd.</p>':'')+this.observationChargeReadingsHtml()+'</section>'+
       this.topBalanceHtml({balancing,restoring,balanceTarget,active,fresh,inputs:d.inputs,control:c})+
       (!fresh?'<div class="notice warning">Brak aktualnego odczytu silnika. Pomiary wymagają aktualizacji z ostatnich 30 sekund.</div>':'')+
       (owners.length?'<div class="notice error">Przejęcie sterowania blokują: '+owners.map(esc).join(", ")+'</div>':'')+
