@@ -3163,6 +3163,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     if context.get("tariff") != previous_context.get("tariff"):
                         self._memory["initial_charge_window"] = {}
                     self._plan_due = 0
+            if context != self._memory["metering_context"]:
                 self._memory["metering_context"] = deepcopy(context)
             self._ensure_forecast_context()
             inputs = self._read_inputs(now)
