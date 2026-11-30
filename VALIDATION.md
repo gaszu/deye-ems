@@ -4,10 +4,10 @@ Regresja trybu CT sprawdza 13 kW na przyłączu i 6 kW na porcie GRID oraz bloka
 
 Automatyczne sprawdzenia obejmują testy silnika w Pythonie, testy panelu w Node.js oraz walidację Hassfest i HACS. Wynik konkretnego wydania jest widoczny w przebiegu GitHub Actions przypisanym do jego commitu.
 
-Przy weryfikacji panelu 2.9.0 przejdź do każdej sekcji z menu i sprawdź podczas przewijania, czy poprzednie karty znikają przed półprzezroczystym paskiem. Testy obejmują szybkie zimowe ładowanie G13 od 13:00 do 16:00 i uruchomienie TOP BALANCE bez zwykłej zwłoki. Testy regulacji sprawdzają komunikat o braku zapasu na fazie, na całym przyłączu lub na porcie GRID falownika przy świeżych pomiarach i pomijalnej mocy ładowania. Zestaw sprawdza też, że brak historii jednego licznika nie blokuje pozostałych ani nie zwiększa prognozy przez podwójne doliczenie energii. Zestaw obejmuje także test niezależnej akceptacji celu porannego i test komunikatu ryzyka P10/P50. Regresja kalendarza obejmuje rozpoznanie weekendu i święta, całodobową niską strefę G12w, zwykły sezonowy harmonogram G13 oraz rozróżnienie taryfy płaskiej G11. Testy korzystają z danych syntetycznych. Stan wdrożenia i fizyczna odpowiedź falownika wymagają osobnej weryfikacji na danej instalacji.
+Przy weryfikacji panelu 2.9.1 przejdź do każdej sekcji z menu i sprawdź podczas przewijania, czy poprzednie karty znikają przed półprzezroczystym paskiem. Testy obejmują szybkie zimowe ładowanie G13 od 13:00 do 16:00 i uruchomienie TOP BALANCE bez zwykłej zwłoki. Testy regulacji sprawdzają komunikat o braku zapasu na fazie, na całym przyłączu lub na porcie GRID falownika przy świeżych pomiarach i pomijalnej mocy ładowania. Zestaw sprawdza też, że brak historii jednego licznika nie blokuje pozostałych ani nie zwiększa prognozy przez podwójne doliczenie energii. Zestaw obejmuje także test niezależnej akceptacji celu porannego i test komunikatu ryzyka P10/P50. Regresja kalendarza obejmuje rozpoznanie weekendu i święta, całodobową niską strefę G12w, zwykły sezonowy harmonogram G13 oraz rozróżnienie taryfy płaskiej G11. Testy korzystają z danych syntetycznych. Stan wdrożenia i fizyczna odpowiedź falownika wymagają osobnej weryfikacji na danej instalacji.
 
 - [Przebiegi walidacji i publikacji](https://github.com/gaszu/deye-ems/actions/workflows/release.yml)
-- [Wydanie 2.9.0](https://github.com/gaszu/deye-ems/releases/tag/v2.9.0)
+- [Wydanie 2.9.1](https://github.com/gaszu/deye-ems/releases/tag/v2.9.1)
 - [Archiwalne raporty walidacji](https://github.com/gaszu/deye-ems/blob/761398b9f798db75a2ebb71f777dad0f84eb1fad/VALIDATION.md)
 
 W Diagnostyce pomiarów sprawdź, czy czas wykrycia pozostaje stały podczas kolejnych kontroli tego samego problemu. Po odzyskaniu pomiarów wpis nadal pokazuje pierwotną ważność, a bieżący wpływ wskazuje, czy wpis jest aktywny. Po utracie świeżego odczytu panel nie ocenia bieżącej gotowości sterowania.
@@ -23,3 +23,5 @@ W obserwacji z brakującym napięciem baterii sprawdź widoczność potwierdzony
 Podgląd z parametrem `?styl=techniczny` testuje styl Techniczny na danych syntetycznych. Sprawdź także przełączenie na Klasyczny w sekcji „Wygląd panelu”.
 
 Testy niedoboru PV sprawdzają 30 minut niskiej produkcji, zachowanie stanu w nocy, odzyskanie prognozy po powrocie produkcji, nieświeże i przywrócone odczyty, skalowanie profilu i wynik planu z zerową produkcją.
+
+Test aktualizacji potwierdza zachowanie zapisanego Sterowania przy dodaniu lub zmianie opcjonalnego pomiaru PV oraz przejście do Obserwacji po zmianie encji wykonawczej.

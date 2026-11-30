@@ -3129,7 +3129,10 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     self._memory["target_cache"] = {}
                     self._memory["safety_raise"] = {}
                     self._plan_due = 0
-            context = {"topology": self._options["topology"], "sources": self._sources,
+            # PV power has its own forecast context. An optional PV source
+            # added by an update must not look like a changed actuator mapping.
+            context = {"topology": self._options["topology"],
+                       "sources": {key: value for key, value in self._sources.items() if key != "pv_power"},
                        "combined_output_limit_kw": self._options["combined_output_limit_kw"]}
             hardware_context = {key: self._options[key] for key in
                                 ("inverter_model", "inverter_phases", "connection_phases", "inverter_phase")}
@@ -3143,6 +3146,12 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 context["tariff"] = {key: self._options.get(key) for key in
                     ("tariff_profile", "tariff_clock_basis", "tariff_contract_confirmed")}
             previous_context = self._memory["metering_context"]
+            previous_sources = previous_context.get("sources")
+            if isinstance(previous_sources, dict) and "pv_power" in previous_sources:
+                # Normalize stores written by 2.9.0 without dropping any real
+                # source changes or altering a deliberately saved observation mode.
+                previous_context = {**previous_context, "sources": {
+                    key: value for key, value in previous_sources.items() if key != "pv_power"}}
             if context != previous_context:
                 if previous_context or self._options["topology"] == "load_with_external_ct":
                     self._memory["mode"] = "shadow"
