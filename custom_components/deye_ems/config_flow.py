@@ -70,7 +70,7 @@ def _flow_reserve_bound(flow, sources):
 
 
 def _deye_prefix_sources(prefix):
-    """Build explicit Deye mappings only; never rewrite YamBMS, PV or pump IDs."""
+    """Build Deye mappings without rewriting YamBMS, forecast or pump IDs."""
     if not isinstance(prefix, str):
         raise ValueError("invalid_entity_prefix")
     prefix = prefix.strip().lower().rstrip("_")

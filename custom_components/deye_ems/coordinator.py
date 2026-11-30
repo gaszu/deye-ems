@@ -82,6 +82,13 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         self._options["battery_source_profile"] = battery_source_profile(initial, dict(entry.options))
         self._options["sources"] = {**DEFAULT_SOURCES, **initial.get("sources", {}),
                                     **dict(entry.options).get("sources", {})}
+        # Older prefixed entries have no PV power field. Match their configured
+        # inverter, while preserving any explicit mapping or disabled source.
+        prefix = self._options.get("entity_prefix")
+        if (isinstance(prefix, str) and prefix.rstrip("_")
+                and "pv_power" not in initial.get("sources", {})
+                and "pv_power" not in entry.options.get("sources", {})):
+            self._options["sources"]["pv_power"] = f"sensor.{prefix.rstrip('_')}_pv_power"
         self._sources = self._metering_sources()
         self._options["solcast"] = {**initial.get("solcast", {}),
                                    **dict(entry.options).get("solcast", {})}
@@ -101,12 +108,13 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         self._waiting_for_plan_inputs = False
         self._startup_control_issue = None
         self._planning_revision = 0
+        self._pv_evidence = None
         self._stopped = False
         self._plan_due = 0.0
         self._memory = {"mode": "shadow", "target_cache": {}, "forecast_cache": {},
                         "load_profiles": {}, "ledger": {}, "plan": {}, "observed_owners": {},
                         "slot_measurements": {}, "safety_raise": {},
-                        "solcast_cache": {}, "solcast_context": {}, "solcast_seed": {},
+                        "solcast_cache": {}, "solcast_context": {}, "solcast_seed": {}, "pv_shortfall": {},
                         "grid_dispatch": {}, "current_policy": {}, "initial_charge_window": {},
                         "metering_context": {}, "soc_floor_guard": {}, "tariff_slot_history": {},
                         "top_balance": {}, "runtime_error_history": {"events": []}}
@@ -2800,6 +2808,60 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         finally:
             self._waiting_for_plan_inputs = False
 
+    def _pv_measurement_context(self):
+        return [self._sources.get("pv_power"), self._options.get("pv_peak_kwp"),
+                self._options.get("pv_forecast_mode"), self._options.get("pv_forecast_reference_kwp")]
+
+    def _update_pv_shortfall(self, now):
+        context = self._pv_measurement_context()
+        entity, installed, mode, reference = context
+        previous = self._memory["pv_shortfall"]
+        if previous.get("context") != context:
+            self._pv_evidence = None
+            self._memory["pv_shortfall"] = {"context": context}
+            if previous.get("active") is True:
+                self._plan_due = 0
+                self._planning_revision += 1
+        active = self._memory["pv_shortfall"].get("active") is True
+        installed, reference = _number(installed), _number(reference)
+        capacity = reference if mode == "specific_profile" else installed
+        state = self._state("pv_power") if entity else None
+        unit = state.attributes.get("unit_of_measurement") if state is not None else None
+        power = self._measurement("pv_power", now, unit=unit, age=90, low=0) if unit in ("W", "kW") else None
+        start = int(now.timestamp() // 1800) * 1800
+        point = self._memory["forecast_cache"].get(str(start), {})
+        expected = _number(point.get("p50")) if isinstance(point, dict) else None
+        if (power is None or not installed or not capacity or expected is None
+                or not 0 < expected <= 1.5 * capacity):
+            self._pv_evidence = None
+            return
+        expected = expected * installed / capacity
+        if expected < max(.3, .10 * installed):
+            # Night and weak daylight provide no evidence that panels recovered.
+            self._pv_evidence = None
+            return
+        actual = power / 1000 if unit == "W" else power
+        # Use separate entry and recovery thresholds to avoid toggling the
+        # forecast on marginal production. A high reading can be real recovery.
+        qualifies = actual >= .35 * expected if active else actual <= .10 * expected
+        if not qualifies:
+            self._pv_evidence = None
+            return
+        report = _stamp(getattr(state, "last_reported", None) or state.last_updated)
+        if self._pv_evidence is None:
+            self._pv_evidence = (report, report)
+        first, last = self._pv_evidence
+        if report < last or report - last > 90:
+            first = report
+        self._pv_evidence = (first, report)
+        # Count a continuous run of fresh source reports, never a frozen zero.
+        # Keep the conclusion across darkness and restarts until daylight recovery.
+        if report - first >= 1800:
+            self._memory["pv_shortfall"]["active"] = not active
+            self._pv_evidence = None
+            self._plan_due = 0
+            self._planning_revision += 1
+
     async def _make_plan(self, now, inputs):
         revision = self._planning_revision
         options = deepcopy(self._options)
@@ -2854,9 +2916,15 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                   "grid_import_max_kw": self._options["grid_import_limit_kw"],
                   "inverter_max_kw": rated, "grid_export_max_kw": min(9, rated)})
         soc_inputs = inputs if inputs["soc_valid"] else charging_inputs
+        shortfall = self._memory["pv_shortfall"]
+        pv_shortfall = (shortfall.get("active") is True
+                        and shortfall.get("context") == self._pv_measurement_context())
         plan = self._planner({"now": now, "soc_percent": soc_inputs["soc"], "soc_valid": soc_inputs["soc_valid"],
                               "forecast": rows, "config": config,
+                              "pv_shortfall": pv_shortfall,
                               "retained_targets": self._memory["target_cache"]})
+        if pv_shortfall and plan.get("quality") == "valid":
+            plan["pv_shortfall"] = True
         async with self._lock:
             if (self._stopped or revision != self._planning_revision or options != self._options or sources != self._sources):
                 self._last_error = "stale_planning_snapshot"
@@ -3089,6 +3157,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 self._memory["metering_context"] = deepcopy(context)
             self._ensure_forecast_context()
             inputs = self._read_inputs(now)
+            self._update_pv_shortfall(now)
             self._record_slot_measurements(now, inputs)
             if self.mode == "active" and self._startup_control_issue is not None:
                 self._check_startup_control()

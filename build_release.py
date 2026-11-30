@@ -18,6 +18,7 @@ spec.loader.exec_module(const)
 data_pl = dict(const.OPTION_LABELS)
 data_pl.update({key: key.replace("_", " ") for key in const.DEFAULT_SOURCES})
 data_pl["entity_prefix"] = "Prefiks encji Deye"
+data_pl["pv_power"] = "Rzeczywista łączna moc PV (W lub kW)"
 data_pl["battery_source_profile"] = "Źródło danych baterii — Deye / opcjonalny YamBMS / własne"
 data_pl.update({"soc": "Poziom naładowania baterii (%)", "voltage": "Napięcie baterii (V)",
     "bms_charge_current": "Bieżący dopuszczalny prąd ładowania BMS (A)",
@@ -107,6 +108,7 @@ doc["options"]["abort"]["invalid_topology"] = "Wybierz poprawną topologię inst
 # Ship a complete English fallback as well as the Polish UI.
 labels_en = {key: key.replace("_", " ") for key in data_pl}
 labels_en.update({
+    "pv_power": "Measured total PV power (W or kW)",
     "battery_source_profile": "Battery data source — Deye / optional YamBMS / manual",
     "soc": "Battery state of charge (%)", "voltage": "Battery voltage (V)",
     "bms_charge_current": "Current BMS charge allowance (A)",

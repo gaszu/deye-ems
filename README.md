@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.8.13](https://github.com/gaszu/deye-ems/releases/tag/v2.8.13)
+**Aktualne wydanie / Current release:** [Deye EMS 2.9.0](https://github.com/gaszu/deye-ems/releases/tag/v2.9.0)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -90,6 +90,10 @@ Katalog zawiera profile wybranych europejskich, niskonapięciowych falowników h
 Konfiguracja własna pozwala ręcznie określić parametry falownika i przypisać wymagane encje. Integracja obsługuje **Zero Export To Load**, gdzie dom jest mierzony na wyjściu LOAD, oraz **Zero Export To CT**, gdzie osobne odczyty portu GRID i licznika CT pozwalają uwzględnić również odbiorniki między falownikiem a przyłączem. Możliwość sterowania zależy od dostępności wymaganych pomiarów i nastaw TOU w Home Assistant. [Katalog modeli](custom_components/deye_ems/inverter_models.py)
 
 W trybie obserwacji panel pokazuje poprawne pomiary także wtedy, gdy inny odczyt wymaga sprawdzenia. Panel pokazuje również poprawne odczyty źródłowe nastaw Deye i limitu BMS. Brakujące wartości oraz niepotwierdzony bilans CT są oznaczone kreską.
+
+Przy trwałym niedoborze rzeczywistej mocy PV EMS przelicza plan magazynu z zerową produkcją. Prognozę przywraca po potwierdzonym powrocie produkcji. [Warunki wykrywania](SPECIFICATION.md)
+
+![Plan po wykryciu niedoboru PV, dane syntetyczne](preview/screenshots/2.9.0/niedobor-pv.png)
 
 ![Odczyty GRID i LOAD w trybie obserwacji](preview/screenshots/2.8.3/obserwacja.png)
 
@@ -233,6 +237,10 @@ A custom profile allows manual entry of inverter parameters and mapping of the r
 
 In observation mode, the panel shows valid readings when another input fails validation. The panel also exposes individually valid Deye settings and the reported BMS limit. Missing readings and an unverified CT balance are shown as dashes.
 
+When measured PV power remains far below the forecast, EMS recalculates the battery plan with zero PV generation. It restores the forecast after measured production recovers. [Detection criteria](SPECIFICATION.md)
+
+![Plan after detecting a PV shortfall, synthetic data](preview/screenshots/2.9.0/niedobor-pv.png)
+
 ![GRID and LOAD observations with a failed measurement](preview/screenshots/2.8.3/obserwacja.png)
 
 ![Source charging readings in observation mode](preview/screenshots/2.8.4/odczyty-ladowania.png)
@@ -296,13 +304,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.8.13**. The layout below describes release **2.8.13**.
+Poniższy przewodnik opisuje wydanie **2.9.0**. The layout below describes release **2.9.0**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.8.13** |
-| [tests](tests) | Testy offline / Offline tests · **2.8.13** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.8.13** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.8.13** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.9.0** |
+| [tests](tests) | Testy offline / Offline tests · **2.9.0** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.9.0** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.9.0** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

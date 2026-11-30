@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 2.8.13](https://github.com/gaszu/deye-ems/releases/tag/v2.8.13).
+Instrukcja dla wydania [Deye EMS 2.9.0](https://github.com/gaszu/deye-ems/releases/tag/v2.9.0).
 
 Do instalacji użyj [najnowszego stabilnego wydania](https://github.com/gaszu/deye-ems/releases/latest). Przed konfiguracją sprawdź połączenie falownika przez mostek Modbus RS-485, przypisanie encji Home Assistant i zgodność profilu taryfy z umową.
 
@@ -297,3 +297,9 @@ Jeśli plik ma już sekcję `sensor:`, dopisz do niej sam wpis listy. Sprawdź i
 [Opcje sensora ESPHome](https://esphome.io/components/sensor/#base-sensor-configuration) · [Rozszerzanie pakietów ESPHome](https://esphome.io/components/packages/)
 
 Podczas dodawania integracji wybierz styl interfejsu Klasyczny albo Techniczny. Po instalacji możesz zmienić styl w sekcji „Wygląd panelu”.
+
+### Pomiar produkcji PV
+
+W źródłach sprawdź pole **Rzeczywista łączna moc PV (W lub kW)**. Domyślne przypisanie to `sensor.deye_inverter_pv_power`, z uwzględnieniem ustawionego prefiksu Deye. Jeśli używasz innej encji, wybierz pomiar całkowitej mocy odpowiadający zakresowi prognozy. Brak przypisania lub świeżego pomiaru uniemożliwia wykrycie nowego niedoboru.
+
+Sprawdź, czy czas `last_reported` aktualizuje się również przy kolejnych odczytach 0 W. W ESPHome obowiązuje ta sama zasada przekazywania równych odczytów, którą opisano wyżej dla sensora mocy baterii.

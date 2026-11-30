@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-2-8-13";
-const PANEL_VERSION = "2.8.13";
+const PANEL_VERSION = "2.9.0";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -87,7 +87,7 @@ const solcastMessages = {
 const sourceLabels = {
   soc:"SoC baterii",voltage:"Napięcie baterii",battery_power:"Moc baterii",charge_power:"Zgodność czasowa pomiarów mocy",bms_charge_current:"Dopuszczalny prąd ładowania baterii",bms_blocking_charge:"Blokada ładowania baterii",
   grid_power:"Moc portu GRID",load_power:"Moc LOAD",grid_current_number:"Nastawa prądu ładowania z sieci",max_charge_current_number:"Maksymalny prąd ładowania Deye",battery_low_soc:"Battery low SOC",
-  ct_grid_power:"Wymiana z siecią na CT",pv_today:"Prognoza PV na dziś",pv_tomorrow:"Prognoza PV na jutro",pv_day3:"Prognoza PV na pojutrze",
+  ct_grid_power:"Wymiana z siecią na CT",pv_power:"Rzeczywista łączna moc PV",pv_today:"Prognoza PV na dziś",pv_tomorrow:"Prognoza PV na jutro",pv_day3:"Prognoza PV na pojutrze",
   pc_energy_total:"Opcjonalny odbiornik — licznik energii",pc_energy_today:"Opcjonalny odbiornik — energia dziś",pc_energy_yesterday:"Opcjonalny odbiornik — energia wczoraj",
   solar_sell:"Sprzedaż energii PV",tou_enabled:"Harmonogram TOU",energy_priority:"Priorytet energii",work_mode:"Tryb pracy falownika",asymmetric_phase_feeding:"Bilansowanie faz GRID"
 };
@@ -2074,7 +2074,8 @@ class DeyeEMSPanel extends HTMLElement {
       (!fresh?'<div class="notice warning">Brak aktualnego odczytu silnika. Pomiary wymagają aktualizacji z ostatnich 30 sekund.</div>':'')+
       (owners.length?'<div class="notice error">Przejęcie sterowania blokują: '+owners.map(esc).join(", ")+'</div>':'')+
 
-      '<section><h2 id="ems-forecast" tabindex="-1">Prognoza modelu</h2>'+this.modelTargetsHtml()+
+      '<section><h2 id="ems-forecast" tabindex="-1">Prognoza modelu</h2>'+
+        (plan.quality==="valid"&&plan.pv_shortfall===true?'<p role="status" class="notice ems-message">Rzeczywista produkcja PV jest znacznie niższa od prognozy. Plan zakłada zerową produkcję do potwierdzenia jej powrotu.</p>':'')+this.modelTargetsHtml()+
       this.modelChartHtml(chart.points,floor,chart.limited)+this.pvPriorityHtml()+
       '</section>'+
       this.tariffCalendarHtml()+

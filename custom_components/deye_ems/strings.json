@@ -151,6 +151,7 @@
           "load_power": "LOAD/UPS output excluding consumers between GRID and CT",
           "grid_current_number": "grid current number",
           "max_charge_current_number": "max charge current number",
+          "pv_power": "Measured total PV power (W or kW)",
           "pv_today": "pv today",
           "pv_tomorrow": "pv tomorrow",
           "pv_day3": "pv day3",

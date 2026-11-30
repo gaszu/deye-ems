@@ -17,7 +17,8 @@ required; a reference capacity is required only for explicit normalization.
 
 Optional inputs: ``soc_valid`` (runtime freshness verdict), ``retained_targets``
 (night/peak numbers or records containing soc_percent), and ``config`` using
-DEFAULTS keys. Runtime owns entity/unit/restored/freshness checks. Optional
+DEFAULTS keys. With ``pv_shortfall=True``, both valid PV scenarios contribute
+zero energy until measured production recovers. Runtime owns entity/unit/restored/freshness checks. Optional
 ``soc_updated_at`` is checked when supplied, with a fresh same-BMS
 ``voltage_updated_at`` serving only as a communication anchor.
 Projection requires live ``battery_charge_max_a`` (total Deye/BMS ceiling),
@@ -186,6 +187,10 @@ def _forecast(inputs, now, cfg):
         # Normalize only when the user explicitly selects specific-profile mode.
         if specific:
             p10, p50 = p10 / reference * installed, p50 / reference * installed
+        if inputs.get("pv_shortfall") is True:
+            # Validate the unadjusted forecast first. The shortage affects the
+            # energy balance without masking broken source data or its units.
+            p10 = p50 = 0.
         result.append({"timestamp": at.isoformat(), "epoch": at.timestamp(),
                        "pv_p10_kw": p10, "pv_p50_kw": p50, "load_kw": load})
     return result

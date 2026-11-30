@@ -4,7 +4,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów.
 
-Specyfikacja wydania [Deye EMS 2.8.13](https://github.com/gaszu/deye-ems/releases/tag/v2.8.13). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
+Specyfikacja wydania [Deye EMS 2.9.0](https://github.com/gaszu/deye-ems/releases/tag/v2.9.0). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
 
 ## Pomiary i topologie
 
@@ -74,3 +74,7 @@ Standardowy limit użycia starszej wartości wynosi 600 sekund od raportu. Napi�
 Ostatni prawidłowy odczyt 0 W jednej fazy LOAD może pozostać użyteczny po upływie 600 sekund. Wymaga świeżych raportów sumy i dwóch pozostałych faz z tego samego urządzenia, zgodnych czasowo i spełniających tolerancję bilansu 50 W. Każda kontrola sprawdza te warunki ponownie.
 
 Styl panelu jest zapisywany niezależnie od nastaw sterowania. Wybór z instalacji jest domyślny do chwili zmiany w sekcji „Wygląd panelu”.
+
+## Trwały niedobór produkcji PV
+
+EMS porównuje świeżą łączną moc PV z P50 w bieżącym półgodzinnym przedziale, po przeliczeniu profilu referencyjnego na moc instalacji. Porównanie jest aktywne przy prognozie co najmniej 300 W oraz 10% mocy instalacji. Jeżeli przez 30 minut aktualne pomiary wynoszą najwyżej 10% P50, plan doładowania i bilans energii liczą oba scenariusze (P10 i P50) z zerową produkcją. Stan niedoboru pozostaje aktywny w nocy oraz po restarcie po zapisaniu stanu. Przywrócenie prognozowanej produkcji wymaga 30 minut pomiarów co najmniej 35% P50 przy użytecznej prognozie dziennej. Przerwa ponad 90 sekund, odczyt przywrócony z pamięci albo niedostępne dane przerywają zbieranie dowodów. Sam pomiar nie określa przyczyny niedoboru. Prognoza źródłowa zachowuje własne wartości i nadal przechodzi walidację, a plan podlega dotychczasowym ograniczeniom taryfy, przyłącza, falownika i BMS.

@@ -1,6 +1,6 @@
 """User-editable defaults for the independent Deye EMS engine."""
 DOMAIN = "deye_ems"
-VERSION = "2.8.13"
+VERSION = "2.9.0"
 PANEL_MODULE_PATH = "/deye_ems_static/deye-ems-panel.js"
 PANEL_MODULE_URL = f"{PANEL_MODULE_PATH}?v={VERSION}"
 PLATFORMS = ["sensor", "binary_sensor", "number", "select", "button", "update"]
@@ -83,6 +83,7 @@ DEFAULT_SOURCES = {
     "load_power": "sensor.deye_inverter_load_power",
     "grid_current_number": "number.deye_inverter_maximum_battery_grid_charge_current",
     "max_charge_current_number": "number.deye_inverter_maximum_battery_charge_current",
+    "pv_power": "sensor.deye_inverter_pv_power",
     "pv_today": "sensor.solcast_pv_forecast_prognoza_na_dzisiaj",
     "pv_tomorrow": "sensor.solcast_pv_forecast_prognoza_na_jutro",
     "pv_day3": "sensor.solcast_pv_forecast_prognoza_na_dzien_3",

@@ -36,6 +36,18 @@ class PlannerTests(unittest.TestCase):
         result = plan_energy(fixture(load=.2, pv=1))
         self.assertEqual(result["targets"]["night"]["soc_percent"], 45)
 
+    def test_pv_shortfall_replans_as_zero_production_with_original_source_validation(self):
+        inputs = fixture(load=.2, pv=3)
+        inputs["pv_shortfall"] = True
+        result = plan_energy(inputs)
+        dark = plan_energy(fixture(load=.2))
+        self.assertEqual(result["targets"], dark["targets"])
+        self.assertEqual(result["p10"], dark["p10"])
+        self.assertEqual(result["p50"], dark["p50"])
+        self.assertEqual(result["targets"]["night"]["soc_percent"], 75)
+        inputs["forecast"][0]["pv_p50_kw"] = 31
+        self.assertEqual(plan_energy(inputs)["reason"], "forecast_capacity_mismatch")
+
     def test_winter_energy_deficit_can_raise_target_above75(self):
         result = plan_energy(fixture(soc=95, load=3.8))
         self.assertGreater(result["targets"]["night"]["required_soc_percent"], 75)

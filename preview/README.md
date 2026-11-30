@@ -44,3 +44,5 @@ Aktualny zrzut podsumowania z polem komunikatów jest w [screenshots/dark-2.7.3]
 Zrzuty planu i ustawień w [motywie iOS](screenshots/2.7.10) korzystają z danych syntetycznych.
 
 Użyj `?styl=techniczny` w adresie podglądu, by od razu wyświetlić styl Techniczny, lub zmień styl w sekcji „Wygląd panelu”.
+
+W polu **Jakość planu** wybierz **Trwały niedobór PV**, aby wyświetlić plan z zerową produkcją. [Zrzut danych syntetycznych w motywie iOS](screenshots/2.9.0/niedobor-pv.png).

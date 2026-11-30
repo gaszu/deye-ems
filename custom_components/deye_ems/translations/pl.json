@@ -151,6 +151,7 @@
           "load_power": "Wyjście LOAD/UPS — bez odbiorów między GRID a CT",
           "grid_current_number": "grid current number",
           "max_charge_current_number": "max charge current number",
+          "pv_power": "Rzeczywista łączna moc PV (W lub kW)",
           "pv_today": "pv today",
           "pv_tomorrow": "pv tomorrow",
           "pv_day3": "pv day3",
