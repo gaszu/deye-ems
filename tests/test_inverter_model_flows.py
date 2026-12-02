@@ -63,7 +63,7 @@ class InverterModelFlows(unittest.IsolatedAsyncioTestCase):
                              for kind in ("grid", "load") for i in (1, 2, 3)))
         self.assertNotIn("confirm_model", data)
 
-    async def test_options_preview_and_cancel_do_not_save_or_mutate_lower_limits(self):
+    async def test_options_preview_replaces_phase_rating_and_preserves_other_lower_limits(self):
         saved = dict(inverter_max_power_kw=4, inverter_phase_max_power_kw=3,
                      discharge_max_kw=3, combined_output_limit_kw=4, min_soc_percent=65,
                      capacity_kwh=42, topology="load_only", sources={"soc": "sensor.example_soc"},
@@ -79,10 +79,21 @@ class InverterModelFlows(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(refused["errors"], {"base": "confirm_inverter_model"})
         result = await flow.async_step_inverter_confirm({"confirm_model": True})
         for key, value in saved.items():
-            self.assertEqual(result["data"][key], value)
+            if key != "inverter_phase_max_power_kw":
+                self.assertEqual(result["data"][key], value)
+        self.assertEqual(result["data"]["inverter_phase_max_power_kw"], 4)
         self.assertEqual(result["data"]["inverter_phases"], 1)
         self.assertEqual(result["data"]["inverter_phase"], "L3")
         self.assertEqual(flow.config_entry.options, before)
+
+    async def test_three_phase_catalog_rating_replaces_previous_phase_limit_on_save(self):
+        flow = options_flow(options={"inverter_phase_max_power_kw": 5, "grid_phase_limit_kw": 5})
+        preview = await flow.async_step_inverter({"inverter_model": "SUN-12K-SG04LP3-EU"})
+        self.assertIn("na fazę 6 kW", preview["description_placeholders"]["model_preview"])
+        self.assertEqual(flow.config_entry.options["inverter_phase_max_power_kw"], 5)
+        result = await flow.async_step_inverter_confirm({"confirm_model": True})
+        self.assertEqual(result["data"]["inverter_phase_max_power_kw"], 6)
+        self.assertEqual(result["data"]["grid_phase_limit_kw"], 5)
 
     async def test_model_change_is_locked_in_active_mode_at_both_steps(self):
         flow = options_flow(mode="active")

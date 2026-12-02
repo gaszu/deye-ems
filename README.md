@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.10.2](https://github.com/gaszu/deye-ems/releases/tag/v2.10.2)
+**Aktualne wydanie / Current release:** [Deye EMS 2.10.3](https://github.com/gaszu/deye-ems/releases/tag/v2.10.3)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -57,7 +57,9 @@ Wykres SoC kończy się na ostatnim okresie taryfowym objętym wyliczonym celem.
 
 Wybór fazy L1/L2/L3 pojawia się na ekranie potwierdzenia tylko dla falownika jednofazowego podłączonego do przyłącza trójfazowego.
 
-![Potwierdzenie modelu trójfazowego](preview/screenshots/2.10.2/kreator-falownika.png)
+Potwierdzenie modelu katalogowego ustawia jego moc na fazę w sekcji „Limity używane przez EMS”. Przy falowniku jednofazowym moc na fazę nie przekracza ustawionego limitu łącznego falownika.
+
+![Moc fazowa modelu trójfazowego w limitach EMS](preview/screenshots/2.10.3/limity-falownika.png)
 
 ![Panel w stylu technicznym](preview/screenshots/2.8.13/styl-techniczny.png)
 
@@ -209,7 +211,9 @@ The SoC chart ends at the last tariff period covered by a calculated target. The
 
 The L1/L2/L3 selector appears on the confirmation screen only for a single-phase inverter on a three-phase connection.
 
-![Three-phase inverter confirmation](preview/screenshots/2.10.2/kreator-falownika.png)
+Confirming a catalog inverter sets its per-phase rating under the limits used by EMS. For a single-phase inverter the effective phase limit is also bounded by its configured total limit.
+
+![Three-phase inverter rating in EMS limits](preview/screenshots/2.10.3/limity-falownika.png)
 
 ![Technical interface style](preview/screenshots/2.8.13/styl-techniczny.png)
 
@@ -316,13 +320,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.10.2**. The layout below describes release **2.10.2**.
+Poniższy przewodnik opisuje wydanie **2.10.3**. The layout below describes release **2.10.3**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.10.2** |
-| [tests](tests) | Testy offline / Offline tests · **2.10.2** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.10.2** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.10.2** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.10.3** |
+| [tests](tests) | Testy offline / Offline tests · **2.10.3** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.10.3** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.10.3** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

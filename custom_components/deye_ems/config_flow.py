@@ -54,6 +54,11 @@ def _confirmed_phase(draft, user_input):
 def _hardware_draft(values):
     selected = model_selection(values)
     candidate = {**values, **selected}
+    # Selecting a catalog model replaces the previous phase rating. Runtime
+    # validation still respects lower manual limits entered after selection.
+    phase_rating = hardware_profile(candidate)["phase_max_power_kw"]
+    if phase_rating is not None:
+        candidate["inverter_phase_max_power_kw"] = phase_rating
     return {**candidate, **applied_limits(candidate)}
 
 
@@ -72,7 +77,7 @@ def _hardware_preview(values):
             "\n\n"
             f"Limity po zapisie: falownik {values.get('inverter_max_power_kw', 12):g} kW; "
             f"na fazę {values.get('inverter_phase_max_power_kw', 5):g} kW. "
-            "Niższe limity instalacji, rezerwa SoC i przypisania encji są zachowane. "
+            "Wybór modelu ustawia jego limit fazowy. Pozostałe niższe limity, rezerwa SoC i przypisania encji są zachowane. "
             "Bieżące ograniczenia Deye oraz BMS nadal obowiązują. "
             "Wybór modelu nie potwierdza zgodności mapowań i firmware; sprawdź je w obserwacji.")
 
