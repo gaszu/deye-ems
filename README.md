@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.10.0](https://github.com/gaszu/deye-ems/releases/tag/v2.10.0)
+**Aktualne wydanie / Current release:** [Deye EMS 2.10.1](https://github.com/gaszu/deye-ems/releases/tag/v2.10.1)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -39,7 +39,7 @@ Diagnostyka sprawdza aktualność pomiarów publikowanych przez encje HA. Ostatn
 
 Diagnostyka wskazuje starsze odczyty, których silnik użył po sprawdzeniu pomiarów z tego samego falownika. Nieobciążona faza LOAD może pozostać na 0 W, gdy świeże pomiary potwierdzają bilans. W układzie LOAD bilans może też potwierdzić starszy odczyt dowolnej fazy portu GRID. Gdy starsze są dwa odczyty, diagnostyka pokazuje ich wartości i wiek oraz informuje, czy potwierdzono sumę.
 
-Przy potwierdzonym równym rozkładzie poboru Deye (włączone Asymmetric Phase Feeding i zgodny tryb) w LOAD EMS odejmuje łączną moc domu od budżetu przyłącza i kontroluje bieżący import na internal CT. W CT budżet portu GRID jest kontrolowany na internal CT, a budżet przyłącza na external CT. Odbiory między licznikami nadal obciążają limit własnej fazy przyłącza. Niesymetryczny eksport falownika do tych odbiorów przy wyłączonym ładowaniu nie wyklucza zbilansowanego poboru ładowarki. Łączny zapas 0,5 kW pozostaje uwzględniony.
+W trójfazowym Zero Export To Load regulator liczy budżet z sumarycznej mocy LOAD i kontroluje bieżący import przez sumaryczne internal CT. Nierówny rozkład faz i stan przełącznika Asymmetric Phase Feeding nie zmieniają tego rachunku. W CT budżet portu GRID jest kontrolowany na internal CT, a budżet przyłącza na external CT. Odbiory między licznikami nadal obciążają limit własnej fazy przyłącza. Niesymetryczny eksport falownika do tych odbiorów przy wyłączonym ładowaniu nie wyklucza zbilansowanego poboru ładowarki. Łączny zapas 0,5 kW pozostaje uwzględniony.
 
 ![Diagnostyka starszych odczytów GRID](preview/screenshots/2.9.2/diagnostyka-grid.png)
 
@@ -187,7 +187,7 @@ Diagnostics validate the freshness of measurements published by HA entities and 
 
 Diagnostics marks older readings that the engine used after checking other measurements from the same inverter. An unloaded LOAD phase may retain 0 W while fresh readings confirm the total. In a LOAD installation, the balance can also confirm an older reading from any GRID port phase. When two readings are older, diagnostics shows their values and ages and indicates whether their sum was confirmed.
 
-With balanced Deye import enabled, LOAD control subtracts total household demand from the connection budget and checks live import on internal CT. In CT mode, internal CT protects the inverter GRID port and external CT protects the utility connection. Loads between the meters still count against their own utility phase. Asymmetric pre-charge export through the inverter does not disable balanced charging.
+With a three-phase inverter and connection in Zero Export To Load, the controller budgets against the aggregate LOAD reading and checks import on aggregate internal CT. Neither phase imbalance nor the Asymmetric Phase Feeding switch changes this calculation. In CT mode, internal CT protects the inverter GRID port and external CT protects the utility connection. Loads between the meters still count against their own utility phase. Asymmetric pre-charge export through the inverter does not disable balanced charging.
 
 ![Diagnostics for older GRID readings](preview/screenshots/2.9.2/diagnostyka-grid.png)
 
@@ -308,13 +308,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.10.0**. The layout below describes release **2.10.0**.
+Poniższy przewodnik opisuje wydanie **2.10.1**. The layout below describes release **2.10.1**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.10.0** |
-| [tests](tests) | Testy offline / Offline tests · **2.10.0** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.10.0** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.10.0** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.10.1** |
+| [tests](tests) | Testy offline / Offline tests · **2.10.1** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.10.1** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.10.1** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

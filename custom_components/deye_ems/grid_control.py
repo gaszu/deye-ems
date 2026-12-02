@@ -129,20 +129,27 @@ def calculate_grid_charge_cap(g: dict) -> dict:
             and 0 < converter_total <= 1000000 and 0 < converter_phase <= 500000):
         return result
     per_amp = voltage / eta
+    # Three-phase LOAD meters describe the same installation boundary. Use
+    # its dedicated totals, even when individual phase reports disagree.
+    aggregate_load = layout[:2] == (3, 3) and g.get("external_ct") is False
     whole_load = max(load, sum(max(v, 0) for v in loads), 0) + outside
     phase_load = max(loads[layout[2]], 0) if single else max(max(loads), 0)
     native_load = max(port_load, sum(max(v, 0) for v in port_loads), 0)
     # Native LOAD asymmetry does not predict the charger input distribution.
     # The passive CT branch, however, keeps its full load on its own phase.
     external_ct = g.get("external_ct") is True
+    if aggregate_load:
+        whole_load = max(load, 0) + outside
+        native_load = max(port_load, 0)
     load_budget = total - margin - whole_load
     if balanced and external_ct:
         branch_peak = max(0, max(ct - native for ct, native in zip(grids, ports)))
         load_budget = min(load_budget, 3 * (phase - phase_margin - branch_peak) - native_load)
-    elif not balanced:
+    elif not balanced and not aggregate_load:
         load_budget = min(load_budget, phase - phase_margin - phase_load - outside)
-    grid_excess = max(grid - (total - margin), sum(grids) - (total - margin), 0)
-    if not balanced or external_ct:
+    measured_grid = grid if aggregate_load else max(grid, sum(grids))
+    grid_excess = max(measured_grid - (total - margin), 0)
+    if not aggregate_load and (not balanced or external_ct):
         grid_excess = max(grid_excess, (3 if balanced else 1) * (max(grids) - (phase - phase_margin)))
     other_phase_excess = (max((grids[i] - (phase - phase_margin)
                               for i in range(3) if i != layout[2]), default=0)
@@ -152,8 +159,9 @@ def calculate_grid_charge_cap(g: dict) -> dict:
     # passive loads between CT and GRID are already in the utility budget.
     native_phase_load = max(port_loads[layout[2]], 0) if single else max(max(port_loads), 0)
     port_budget = port_total - margin - native_load
-    port_excess = max(port - (port_total - margin), sum(ports) - (port_total - margin), 0)
-    if not balanced:
+    measured_port = port if aggregate_load else max(port, sum(ports))
+    port_excess = max(measured_port - (port_total - margin), 0)
+    if not balanced and not aggregate_load:
         port_budget = min(port_budget, port_phase - phase_margin - native_phase_load)
         port_excess = max(port_excess, max(ports) - (port_phase - phase_margin))
     excess = max(grid_excess, port_excess)
@@ -181,7 +189,7 @@ def calculate_grid_charge_cap(g: dict) -> dict:
     # Positive GRID can feed LOAD directly and free PV for the battery. Credit
     # only charging that remains after subtracting every possible imported W,
     # at unity conversion. Never subtract register A*V or use utility CT here.
-    pv_credit = max(charging_w - max(port, sum(ports), 0) - PV_CREDIT_TOLERANCE_W, 0)
+    pv_credit = max(charging_w - max(measured_port, 0) - PV_CREDIT_TOLERANCE_W, 0)
     # This diagnostic is actionable excess beyond the power-measurement
     # deadband. The register's hard current caps above remain exact.
     battery_excess_a = max(charging_w - total_battery_cap * voltage - BATTERY_POWER_TOLERANCE_W, 0) / voltage
@@ -231,21 +239,22 @@ def calculate_grid_charge_increase_cap(g: dict) -> dict:
                     telemetry_ok=False, reason="telemetry_invalid")
     layout = _phase_configuration(g)
     single = layout[0] == 1
-    total_available = (g.get("total_limit_w", 12000) - g.get("headroom_w", 500)
-                       - max(g["grid_w"], sum(g["grid_phases_w"])))
+    aggregate_load = layout[:2] == (3, 3) and g.get("external_ct") is False
+    measured_grid = g["grid_w"] if aggregate_load else max(g["grid_w"], sum(g["grid_phases_w"]))
+    measured_port = g["grid_port_w"] if aggregate_load else max(g["grid_port_w"], sum(g["grid_port_phases_w"]))
+    total_available = g.get("total_limit_w", 12000) - g.get("headroom_w", 500) - measured_grid
     phase_available = (g.get("phase_limit_w", 5000) - g.get("phase_headroom_w", 250)
                        - (g["grid_phases_w"][layout[2]] if single else max(g["grid_phases_w"])))
-    port_available = (g["inverter_grid_import_limit_w"] - g.get("headroom_w", 500)
-                      - max(g["grid_port_w"], sum(g["grid_port_phases_w"])))
+    port_available = g["inverter_grid_import_limit_w"] - g.get("headroom_w", 500) - measured_port
     port_phase_available = (g["inverter_grid_phase_limit_w"] - g.get("phase_headroom_w", 250)
                             - (g["grid_port_phases_w"][layout[2]] if single else max(g["grid_port_phases_w"])))
     balanced = not single and g.get("grid_charge_balanced") is True
     # The independent CT branch can load one utility phase even when GRID
     # import is balanced. Apply its phase headroom to the incremental import.
     connection_available = total_available
-    if not balanced or g.get("external_ct") is True:
+    if not aggregate_load and (not balanced or g.get("external_ct") is True):
         connection_available = min(total_available, phase_available * (3 if balanced else 1))
-    if not balanced:
+    if not balanced and not aggregate_load:
         port_available = min(port_available, port_phase_available)
     available = max(0, min(connection_available, port_available))
     per_amp = g["battery_voltage_v"] / g.get("charge_efficiency", .9)

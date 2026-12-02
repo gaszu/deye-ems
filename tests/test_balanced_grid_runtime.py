@@ -216,7 +216,7 @@ class BalancedGridRuntime(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(h.co._grid_reduction_chain["started_at"], started)
 
     async def test_pending_does_not_override_hard_grid_bms_stale_or_flag_guards(self):
-        for failure in ("grid_total", "grid_phase", "bms_block", "bms_cap", "stale", "flag_off",
+        for failure in ("grid_total", "bms_block", "bms_cap", "stale", "flag_off",
                         "flag_missing", "hardware_mode", "unexpected_increase", "zero_request"):
             with self.subTest(failure=failure):
                 h = scenario()
@@ -224,8 +224,6 @@ class BalancedGridRuntime(unittest.IsolatedAsyncioTestCase):
                 h.advance(10)
                 if failure == "grid_total":
                     h.set("grid_power", 12400, "W")
-                elif failure == "grid_phase":
-                    h.set("grid_l2_power", 5100, "W")
                 elif failure == "bms_block":
                     h.set("bms_blocking_charge", 1)
                 elif failure == "bms_cap":

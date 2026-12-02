@@ -50,6 +50,21 @@ def snapshot(**changes):
 
 
 class GridChargeScenarios(unittest.TestCase):
+    def test_three_phase_load_budgets_use_only_dedicated_totals(self):
+        g = snapshot(external_ct=False, grid_charge_balanced=False,
+                     total_limit_w=15000, inverter_grid_import_limit_w=16000,
+                     load_w=4000, load_phases_w=[4850, 1000, 1500],
+                     grid_w=5500, grid_phases_w=[4900, 4900, 4900])
+        cap = calculate_grid_charge_cap(g)
+        self.assertEqual(cap["planning_cap_a"], 108)
+        self.assertEqual(cap["connection_grid_excess_w"], 0)
+        self.assertEqual(cap["inverter_port_excess_w"], 0)
+        limit = calculate_grid_charge_increase_cap(g)
+        self.assertEqual(limit["connection_step_headroom_a"], 150)
+        g["grid_w"] = 14700
+        self.assertEqual(calculate_grid_charge_cap(g)["connection_grid_excess_w"], 200)
+        self.assertEqual(calculate_grid_charge_increase_cap(g)["connection_step_headroom_a"], 0)
+
     def test_confirmed_balanced_grid_does_not_charge_the_worst_load_phase(self):
         g = snapshot(load_w=5500, load_phases_w=[500, 4500, 500],
                      grid_w=6000, grid_phases_w=[2000, 2000, 2000])
