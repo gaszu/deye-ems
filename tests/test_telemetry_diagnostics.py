@@ -60,6 +60,37 @@ class TelemetryDiagnostics(unittest.IsolatedAsyncioTestCase):
             h.set("load_l3_power", 100, "W", age=601)
             self.assertIsNone(h.co._read_inputs(h.now)["load_l3_power"])
 
+    async def test_grid_phase_uses_fresh_same_device_balance(self):
+        h = Harness()
+        device = SimpleNamespace(platform="esphome", device_id="test-device", config_entry_id="test-entry")
+        registry = SimpleNamespace(async_get=lambda entity: device)
+        with patch.dict(sys.modules, registry_stubs(SimpleNamespace(async_get=lambda hass: registry))):
+            for stale_phase in (1, 2, 3):
+                with self.subTest(stale_phase=stale_phase):
+                    for phase, value in enumerate((400, 500, 300), 1):
+                        h.set(f"grid_l{phase}_power", value, "W", age=175 if phase == stale_phase else 0)
+                    h.set("grid_power", 1200, "W")
+                    source = f"grid_l{stale_phase}_power"
+                    inputs = h.co._read_inputs(h.now)
+                    self.assertTrue(inputs["charge_power_valid"])
+                    self.assertTrue(inputs["telemetry_valid"])
+                    self.assertTrue(by_source(inputs)[source]["older_reading_accepted"])
+                    h.set("grid_power", 1200, "W", age=21)
+                    self.assertFalse(h.co._read_inputs(h.now)["charge_power_valid"])
+                    h.set("grid_power", 1400, "W")
+                    self.assertIsNone(h.co._read_inputs(h.now)[source])
+            h.set("grid_power", 1200, "W")
+            h.set("grid_l1_power", 400, "W", age=175)
+            inputs = h.co._read_inputs(h.now)
+            self.assertFalse(inputs["charge_power_valid"])
+            rows = by_source(inputs)
+            for source, value in (("grid_l1_power", 400), ("grid_l3_power", 300)):
+                self.assertTrue(rows[source]["grid_sum_confirmed"])
+                self.assertFalse(rows[source]["valid"])
+                self.assertEqual((rows[source]["value"], rows[source]["age_seconds"]), (value, 175))
+            h.set("grid_power", 1400, "W")
+            self.assertFalse(any(row.get("grid_sum_confirmed") for row in h.co._read_inputs(h.now)["telemetry_details"]))
+
     async def test_idle_load_phase_accepts_small_difference_from_reported_total(self):
         h = Harness()
         device = SimpleNamespace(platform="esphome", device_id="test-device", config_entry_id="test-entry")

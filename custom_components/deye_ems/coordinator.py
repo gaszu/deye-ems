@@ -1118,6 +1118,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     # fabricated reading of the other utility CT phases.
                     powers[f"{kind}_l{i}_power"] = powers[f"{kind}_power"] if phase == f"L{i}" else 0
         inferred = set()
+        grid_sum_confirmed = ()
         battery = self._measurement("battery_power", now, unit="W", age=30, low=-60000, high=60000)
         if voltage is None and self._options["battery_source_profile"] == "deye" and (
                 battery is not None and powers["grid_power"] is not None):
@@ -1146,6 +1147,33 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 if older is not None and abs(powers["load_power"] - older - sum(powers[p] for p in other)) <= 50:
                     powers[key] = older
                     inferred.add(key)
+        if (self._options["topology"] != "load_with_external_ct"
+                and self._options.get("inverter_phases", 3) == 3
+                and powers["grid_power"] is not None):
+            phases = ("grid_l1_power", "grid_l2_power", "grid_l3_power")
+            missing = tuple(key for key in phases if powers[key] is None)
+            if len(missing) in (1, 2):
+                fresh = tuple(key for key in phases if key not in missing)
+                witnesses = ("grid_power", *fresh)
+                if len(missing) == 1:
+                    witnesses = (*witnesses, "battery_power")
+                reports = [_stamp(getattr(self._state(source), "last_reported", None) or
+                                  getattr(self._state(source), "last_updated", None))
+                           for source in witnesses]
+                if all(at is not None and 0 <= now.timestamp() - at <= 30 for at in reports) and (
+                        max(reports) - min(reports) <= POWER_TIME_SKEW_SECONDS):
+                    older = {key: self._confirmed_older_reading(
+                        key, now, (*witnesses, *(phase for phase in missing if phase != key)),
+                        unit="W", low=-60000, high=60000) for key in missing}
+                    if (None not in older.values()
+                            and abs(powers["grid_power"] - sum(older.values()) - sum(powers[p] for p in fresh)) <= 50):
+                        # One unknown is constrained by the phase balance. For
+                        # two unknowns the same equation only confirms the sum.
+                        if len(missing) == 1 and battery is not None:
+                            powers.update(older)
+                            inferred.update(older)
+                        elif len(missing) == 2:
+                            grid_sum_confirmed = missing
         soc_valid = soc is not None and soc_at is not None and (
             0 <= now.timestamp() - soc_at <= 1200 or (voltage is not None and "voltage" not in inferred))
         charge = self._measurement("bms_charge_current", now, unit="A", low=0, high=1000)
@@ -1252,7 +1280,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         # loads). _measurement already validates availability, units and age.
         charge_keys = ("battery_power", *self._native_grid_keys())
         reports = [_stamp(getattr(self._state(key), "last_reported", None) or
-                          getattr(self._state(key), "last_updated", None)) for key in charge_keys]
+                          getattr(self._state(key), "last_updated", None)) for key in charge_keys if key not in inferred]
         charge_ids = [self._sources.get(key) for key in charge_keys]
         inputs["charge_power_valid"] = (battery is not None and all(v is not None for v in powers.values())
             and all(charge_ids) and len(set(charge_ids)) == len(charge_ids)
@@ -1310,6 +1338,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         inputs["telemetry_details"], inputs["telemetry_hints"] = describe_telemetry(
             self.hass, self._sources, diagnostic_checks, issues, now,
             groups={"charge_power": charge_keys}, inferred=inferred)
+        for row in inputs["telemetry_details"]:
+            if row["source"] in grid_sum_confirmed:
+                row["grid_sum_confirmed"] = True
         # Record whether a gap occurred before the first usable control snapshot.
         if inputs.get("telemetry_valid") is True:
             self._seen_valid_telemetry = True

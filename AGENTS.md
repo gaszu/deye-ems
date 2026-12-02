@@ -1,6 +1,6 @@
 # Deye EMS — development guidance
 
-Current Deye EMS release: **2.9.1**.
+Current Deye EMS release: **2.9.2**.
 
 - Maintain an independently installable Home Assistant custom integration with a local engine. Runtime must not depend on EMHASS, auxiliary helpers or user automations.
 - Preserve the engine contract documented in SPECIFICATION.md. Treat source mappings, safety settings, capacity and power ratings as private configuration. Do not change live settings as part of interface work.
@@ -25,7 +25,7 @@ For each release, check that the manifest, backend and panel version and registr
 
 Keep the GitHub repository homepage current after every public change. Verify the rendered README in both languages and the visible release label. Keep the homepage focused on product behavior, installation and user-facing links. Keep release workflow details out of the project overview.
 
-When a public release changes visible EMS behavior or layout, update both languages of the GitHub README and replace the affected screenshots with captures of the released panel. Use the offline preview and synthetic data. Verify the rendered images, their captions and the release label on GitHub.
+When a public release changes visible EMS behavior or layout, update both languages of the GitHub README and replace the affected screenshots with captures of the released panel. Use the offline preview with synthetic data and the `ios-dark-mode-blue-red` theme for EMS screenshots, including images published in the README or elsewhere on GitHub. Verify the rendered images, their captions and the release label on GitHub.
 
 At each release, verify the explicit version on all four public repository-layout rows: custom_components/deye_ems, preview, release-notes, and tests. Verify the directory rows and current file descriptions on the GitHub homepage together.
 

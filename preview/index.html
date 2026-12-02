@@ -47,6 +47,17 @@
         soc_percent:Math.min(96,Math.max(50,64+13*Math.sin(i/11))),
         pv_kw:Math.max(0,5*Math.sin((i%48-12)/12)),load_kw:2.8,
         grid_import_kw:i<16?1.8:0}))}}};
+  // This scenario shows two older GRID readings whose sum is independently confirmed.
+  const gridDiagnostics = /(?:^\?|&)pomiary=grid(?:&|$)/.test(globalThis.location?.search||"");
+  if(gridDiagnostics){
+    const inputs=example.data.inputs;
+    inputs.grid_power=inputs.grid_port_power=1200;
+    inputs.telemetry_valid=false;
+    inputs.telemetry_details=[{phase:1,value:400,age:175},{phase:3,value:300,age:187}].map(({phase,value,age})=>({
+      source:`grid_l${phase}_power`,entity_id:`sensor.demo_grid_l${phase}_power`,value,unit:"W",
+      last_reported:new Date(Date.now()-age*1000).toISOString(),age_seconds:age,max_age_seconds:30,
+      valid:false,reason:"stale",grid_sum_confirmed:true,platform:"esphome"}));
+  }
   const previewOperators=[{operator_id:"tauron_dystrybucja",label:"TAURON Dystrybucja"}];
   const previewCatalog={backend_version:PANEL_VERSION,operators:previewOperators,profiles:["g11","g13","g12w","g12"].map(tariff=>({profile_id:"tauron_"+tariff+"_2026",operator_id:"tauron_dystrybucja",label:tariff==="g12w"?"G12w":tariff.toUpperCase(),tariff:tariff==="g12w"?"G12w":tariff.toUpperCase(),supported:true,runtime_allowed:true}))};
   function applyPreviewScenario(kind="g13",quality="forecast",refresh=true){
@@ -247,6 +258,7 @@
   // Use the loaded panel’s registration so the demo follows future version bumps.
   const previewPanel=document.createElement(PANEL_TAG);
   document.getElementById("preview").append(previewPanel);
+  if(gridDiagnostics)previewPanel.pendingDashboardSection="ems-diagnostics";
   previewPanel.hass=previewHass;
   function updatePreviewScenario(){
     const selection=document.getElementById("preview-quality").value;
