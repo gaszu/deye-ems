@@ -43,7 +43,7 @@ class CurrentWaitStatus(unittest.TestCase):
         self.assertIsNone(status["next_current_change_at"])
 
     def test_connection_phase_headroom_explains_pause_with_enabled_switch(self):
-        g = self.sample(grid_w=5900, grid_phases_w=[4800, 600, 500],
+        g = self.sample(grid_w=5900, grid_phases_w=[4800, 600, 500], external_ct=True,
                         grid_charge_enabled=True, grid_charge_active=True,
                         battery_power_w=-42)
         g["current_policy"]["observed_at"] = None

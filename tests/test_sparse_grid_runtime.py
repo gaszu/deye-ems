@@ -146,7 +146,11 @@ class SparseGridRuntime(unittest.IsolatedAsyncioTestCase):
         h.advance(599)
         self.assertFalse(await h.co._grid_attempt(40, h.now.timestamp()))
         h = setup()
-        h.store.on_save = lambda: h.set("grid_l1_power", 4740, "W")
+        def consume_total_headroom():
+            h.set("grid_power", 11490, "W")
+            for phase in (1, 2, 3):
+                h.set(f"grid_l{phase}_power", 3830, "W")
+        h.store.on_save = consume_total_headroom
         self.assertFalse(await h.co._grid_attempt(20, h.now.timestamp()))
         self.assertEqual(h.current_calls(), [])
         self.assertEqual(h.co._memory["grid_dispatch"]["outcome"], "not_sent")

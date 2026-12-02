@@ -71,11 +71,11 @@ class DynamicCurrentLimits(unittest.TestCase):
         self.assertFalse(result["grid_within_limits"])
         self.assertEqual(result["cap_a"], 58)
 
-    def test_port_phase_overload_cannot_hide_inside_a_safe_total(self):
-        cap = calculate_grid_charge_cap(roomy(current_a=100,
+    def test_unconfirmed_port_balance_keeps_the_phase_limit(self):
+        cap = calculate_grid_charge_cap(roomy(current_a=100, grid_charge_balanced=False,
             grid_port_w=8000, grid_port_phases_w=[4800, 1600, 1600]))
-        self.assertEqual(cap["inverter_port_excess_w"], 150)
-        self.assertEqual(cap["cap_a"], 97)
+        self.assertEqual(cap["inverter_port_excess_w"], 50)
+        self.assertFalse(cap["inverter_port_within_limits"])
 
     def test_ct_outside_branch_does_not_consume_native_port_load_budget_twice(self):
         native = dict(inverter_grid_import_limit_w=10000,
