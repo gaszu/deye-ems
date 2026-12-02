@@ -473,9 +473,11 @@ class RuntimeSafety(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(g["conversion_phase_limit_w"], 1500)
         self.assertEqual(g["inverter_grid_import_limit_w"], 4000)
         self.assertEqual(g["inverter_grid_phase_limit_w"], 1500)
-        # The1.5kW port phase also supplies the fixture's600W native LOAD.
-        # Its250W reserve leaves650W /60W-per-A =10A for charging.
-        self.assertEqual(runtime.calculate_grid_charge_cap(g)["cap_a"], 10)
+        # The aggregate 4 kW GRID port limit leaves 1.5 kW after the
+        # 2 kW native LOAD and 500 W reserve. The converter is a separate cap.
+        cap = runtime.calculate_grid_charge_cap(g)
+        self.assertEqual(cap["planning_cap_a"], 25)
+        self.assertEqual(cap["cap_a"], 25)
         captured = []
         planner = h.co._planner
         def calculate(value):
