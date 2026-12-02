@@ -1375,20 +1375,13 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             return None
         if flag.state == "off":
             return False
-        if mode.state == "Zero Export To CT":
-            if self._options["topology"] != "load_with_external_ct":
-                return False
-            if not inputs["telemetry_valid"]:
-                return None
-            # The switch and real import on all three native GRID phases
-            # must agree. Equal CT readings alone cannot prove this because
-            # CT includes house loads outside the inverter.
-            port = [inputs[f"grid_port_l{i}_power"] for i in (1, 2, 3)]
-            return min(port) >= 250 and max(port) - min(port) <= 100
-        if mode.state != "Zero Export To Load":
+        expected_mode = ("Zero Export To CT" if self._options["topology"] == "load_with_external_ct"
+                         else "Zero Export To Load")
+        if mode.state != expected_mode:
             return False
-        # The switch is latched; its available value is anchored by fresh live
-        # power/BMS telemetry, rather than expiring an unchanged ON setting.
+        # This latched setting describes the distribution of charging import.
+        # In CT mode, signed GRID flows before charging may instead describe
+        # power exported to loads between the inverter and the utility meter.
         return True if inputs["telemetry_valid"] else None
 
     def _configured_channels(self):

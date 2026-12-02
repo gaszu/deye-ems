@@ -64,9 +64,9 @@ class GridChargeScenarios(unittest.TestCase):
             self.assertEqual(calculate_grid_charge_cap({**g, "grid_charge_balanced": flag})["cap_a"],
                              conservative["cap_a"])
 
-    def test_balanced_phase_excess_is_converted_to_total_three_phase_correction(self):
+    def test_external_ct_phase_excess_is_converted_to_total_three_phase_correction(self):
         g = snapshot(current_a=50, load_w=1500, load_phases_w=[500, 500, 500],
-                     grid_w=8000, grid_phases_w=[4800, 1600, 1600])
+                     grid_w=8000, grid_phases_w=[4800, 1600, 1600], external_ct=True)
         balanced = calculate_grid_charge_cap({**g, "grid_charge_balanced": True})
         conservative = calculate_grid_charge_cap(g)
         self.assertEqual(balanced["grid_excess_w"], 150)
@@ -438,8 +438,11 @@ class GridChargeScenarios(unittest.TestCase):
         self.assertFalse(fallback["write"])
         self.assertEqual(fallback["grid_step_headroom_a"], 2)
         self.assertTrue(balanced["write"])
-        self.assertEqual(balanced["next_a"], 27)
-        self.assertEqual(balanced["grid_step_headroom_a"], 7)
+        self.assertEqual(balanced["next_a"], 40)
+        self.assertEqual(balanced["grid_step_headroom_a"], 31)
+        external = calculate_grid_charge({**g, "grid_charge_balanced": True, "external_ct": True})
+        self.assertEqual(external["next_a"], 27)
+        self.assertEqual(external["grid_step_headroom_a"], 7)
 
     def test_actual_grid_uses_the_larger_total_sensor_or_phase_sum(self):
         for grid, phases in ((9000, [3760, 3760, 3760]),

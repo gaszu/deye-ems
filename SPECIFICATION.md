@@ -4,7 +4,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów.
 
-Specyfikacja wydania [Deye EMS 2.9.2](https://github.com/gaszu/deye-ems/releases/tag/v2.9.2). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
+Specyfikacja wydania [Deye EMS 2.10.0](https://github.com/gaszu/deye-ems/releases/tag/v2.10.0). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
 
 ## Pomiary i topologie
 
@@ -76,6 +76,8 @@ W trójfazowym układzie LOAD każda z faz portu GRID (L1, L2 lub L3) może skor
 Ostatni prawidłowy odczyt 0 W jednej fazy LOAD może pozostać użyteczny po upływie 600 sekund. Wymaga świeżych raportów sumy i dwóch pozostałych faz z tego samego urządzenia, zgodnych czasowo i spełniających tolerancję bilansu 50 W. Każda kontrola sprawdza te warunki ponownie.
 
 Styl panelu jest zapisywany niezależnie od nastaw sterowania. Wybór z instalacji jest domyślny do chwili zmiany w sekcji „Wygląd panelu”.
+
+Przy potwierdzonym równym rozkładzie poboru Deye (włączone Asymmetric Phase Feeding i zgodny tryb) w LOAD EMS odejmuje łączną moc domu od budżetu przyłącza i kontroluje bieżący import na internal CT. W CT budżet portu GRID jest kontrolowany na internal CT, a budżet przyłącza na external CT. Odbiory między licznikami nadal obciążają limit własnej fazy przyłącza. Niesymetryczny eksport falownika do tych odbiorów przy wyłączonym ładowaniu nie wyklucza zbilansowanego poboru ładowarki. Łączny zapas 0,5 kW pozostaje uwzględniony.
 
 ## Trwały niedobór produkcji PV
 

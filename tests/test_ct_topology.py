@@ -50,7 +50,7 @@ class CTTopology(unittest.IsolatedAsyncioTestCase):
                              3 * (4750 - (4550 - 1662)) - 3104)
         h.set("grid_l2_power", 2000, "W")
         h.set("grid_power", 5304, "W")
-        self.assertIs(h.co._read_inputs(h.now)["grid_charge_balanced"], False)
+        self.assertIs(h.co._read_inputs(h.now)["grid_charge_balanced"], True)
 
     def test_grid_export_to_ct_branch_consumes_the_shared_conversion_budget(self):
         h = ct_harness()
@@ -129,6 +129,13 @@ class CTTopology(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(g["load_w"], 5000)
         self.assertEqual(g["outside_load_w"], 0)  # already included once
         self.assertEqual(sum(g["load_phases_w"]), 5000)
+        h.set("asymmetric_phase_feeding", "on")
+        inputs = h.co._read_inputs(h.now)
+        self.assertIs(inputs["grid_charge_balanced"], True)
+        grid = h.co._grid_input(inputs, h.now, 85, False)
+        limit = runtime.calculate_grid_charge_cap(grid)
+        self.assertGreater(limit["cap_a"], 0)
+        self.assertLessEqual(limit["cap_a"] * limit["power_per_a_w"], 3 * (4750 - 2000) - 3000)
 
     def test_ct_import_is_not_confused_with_inverter_port_import(self):
         h = ct_harness()
