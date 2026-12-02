@@ -18,7 +18,6 @@
           "inverter_model": "Deye inverter model",
           "inverter_phases": "Inverter phases — for custom model",
           "connection_phases": "Home grid connection phases",
-          "inverter_phase": "Single-phase inverter connection phase",
           "panel_style": "Interface style"
         }
       },
@@ -26,6 +25,7 @@
         "title": "Confirm inverter model",
         "description": "{model_preview}\n\nAfter saving the wizard closes automatically. EMS checks fresh measurements, its plan and safety conditions before enabling control. If conditions are not met, it stays in observation and shows the reason.",
         "data": {
+          "inverter_phase": "Single-phase inverter connection phase",
           "confirm_model": "Confirm selected model, phases and limits"
         }
       },
@@ -265,14 +265,14 @@
         "data": {
           "inverter_model": "Deye inverter model",
           "inverter_phases": "Inverter phases — for custom model",
-          "connection_phases": "Home grid connection phases",
-          "inverter_phase": "Single-phase inverter connection phase"
+          "connection_phases": "Home grid connection phases"
         }
       },
       "inverter_confirm": {
         "title": "Confirm inverter model",
         "description": "{model_preview}\n\nAfter saving the wizard closes automatically. EMS checks fresh measurements, its plan and safety conditions before enabling control. If conditions are not met, it stays in observation and shows the reason.",
         "data": {
+          "inverter_phase": "Single-phase inverter connection phase",
           "confirm_model": "Confirm selected model, phases and limits"
         }
       },

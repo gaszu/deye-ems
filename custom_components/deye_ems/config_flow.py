@@ -32,9 +32,23 @@ def _hardware_fields(values):
         fields[vol.Required(key, default=str(values.get(key, 3)))] = selector.SelectSelector(
             selector.SelectSelectorConfig(options=[{"value": "1", "label": "1 — jednofazowy"},
                                                     {"value": "3", "label": "3 — trójfazowy"}]))
-    fields[vol.Required("inverter_phase", default=values.get("inverter_phase", "L1"))] = selector.SelectSelector(
-        selector.SelectSelectorConfig(options=["L1", "L2", "L3"]))
     return fields
+
+
+def _hardware_confirm_fields(draft):
+    fields = {}
+    # The catalog has already resolved the actual inverter phase count.
+    if draft["inverter_phases"] == 1 and draft["connection_phases"] == 3:
+        fields[vol.Required("inverter_phase", default=draft["inverter_phase"])] = selector.SelectSelector(
+            selector.SelectSelectorConfig(options=["L1", "L2", "L3"]))
+    fields[vol.Required("confirm_model", default=False)] = selector.BooleanSelector()
+    return vol.Schema(fields)
+
+
+def _confirmed_phase(draft, user_input):
+    if draft["inverter_phases"] == 1 and draft["connection_phases"] == 3:
+        return model_selection({**draft, "inverter_phase": user_input.get("inverter_phase", draft["inverter_phase"])})["inverter_phase"]
+    return draft["inverter_phase"]
 
 
 def _hardware_draft(values):
@@ -54,8 +68,8 @@ def _hardware_preview(values):
               else "parametry ręczne")
     return (f"{profile['label']} • {profile['phases']} faz. • bateria {profile['battery_type']} "
             f"{profile['battery_min_v']:g}–{profile['battery_max_v']:g} V\n\n"
-            f"Moc producenta: {rating}. Przyłącze: {profile['connection_phases']} faz. "
-            f"Faza falownika jednofazowego: {profile['inverter_phase']}.\n\n"
+            f"Moc producenta: {rating}. Przyłącze: {profile['connection_phases']} faz."
+            "\n\n"
             f"Limity po zapisie: falownik {values.get('inverter_max_power_kw', 12):g} kW; "
             f"na fazę {values.get('inverter_phase_max_power_kw', 5):g} kW. "
             "Niższe limity instalacji, rezerwa SoC i przypisania encji są zachowane. "
@@ -341,11 +355,16 @@ class DeyeEMSConfigFlow(TariffFlowMixin, config_entries.ConfigFlow, domain=DOMAI
         draft = getattr(self, "_initial_draft", None)
         if draft is None:
             return await self.async_step_user()
+        errors = {"base": "confirm_inverter_model"} if user_input is not None else {}
         if user_input is not None and user_input.get("confirm_model") is True:
-            return await self.async_step_tariff()
-        return self.async_show_form(step_id="user_inverter_confirm", data_schema=vol.Schema({
-            vol.Required("confirm_model", default=False): selector.BooleanSelector()}),
-            errors={"base": "confirm_inverter_model"} if user_input is not None else {},
+            try:
+                draft["inverter_phase"] = _confirmed_phase(draft, user_input)
+            except ValueError as error:
+                errors["base"] = str(error)
+            else:
+                return await self.async_step_tariff()
+        return self.async_show_form(step_id="user_inverter_confirm", data_schema=_hardware_confirm_fields(draft),
+            errors=errors,
             description_placeholders={"model_preview": _hardware_preview(draft)})
 
     @staticmethod
@@ -386,7 +405,10 @@ class DeyeEMSOptionsFlow(TariffFlowMixin, config_entries.OptionsFlow):
         errors = {}
         if user_input is not None:
             try:
-                self._hardware_draft = _hardware_draft({**values, **user_input})
+                candidate = {**values, **user_input}
+                if candidate.get("connection_phases") in (1, "1") and "inverter_phase" not in user_input:
+                    candidate["inverter_phase"] = "L1"
+                self._hardware_draft = _hardware_draft(candidate)
                 self._hardware_revision = _hardware_revision(values)
                 return await self.async_step_inverter_confirm()
             except ValueError as error:
@@ -404,13 +426,17 @@ class DeyeEMSOptionsFlow(TariffFlowMixin, config_entries.OptionsFlow):
             # Only structural model fields and bounded power ceilings are saved.
             # No source, SoC, topology or forecast setting follows the model.
             selected = {key: draft[key] for key in HARDWARE_KEYS}
+            try:
+                selected["inverter_phase"] = _confirmed_phase(draft, user_input)
+            except ValueError as error:
+                return self.async_show_form(step_id="inverter_confirm", data_schema=_hardware_confirm_fields(draft),
+                    errors={"base": str(error)}, description_placeholders={"model_preview": _hardware_preview(draft)})
             values = {**DEFAULT_OPTIONS, **self.config_entry.data, **self.config_entry.options}
             if _hardware_revision(values) != self._hardware_revision:
                 return self.async_abort(reason="inverter_settings_changed")
             return self.async_create_entry(title="", data={**dict(self.config_entry.options),
                 **selected, **applied_limits(draft)})
-        return self.async_show_form(step_id="inverter_confirm", data_schema=vol.Schema({
-            vol.Required("confirm_model", default=False): selector.BooleanSelector()}),
+        return self.async_show_form(step_id="inverter_confirm", data_schema=_hardware_confirm_fields(draft),
             errors={"base": "confirm_inverter_model"} if user_input is not None else {},
             description_placeholders={"model_preview": _hardware_preview(draft)})
 

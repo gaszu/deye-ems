@@ -18,7 +18,6 @@
           "inverter_model": "Model falownika Deye",
           "inverter_phases": "Liczba faz falownika — dla własnego modelu",
           "connection_phases": "Liczba faz przyłącza domu",
-          "inverter_phase": "Faza podłączenia falownika jednofazowego",
           "panel_style": "Styl interfejsu"
         }
       },
@@ -26,6 +25,7 @@
         "title": "Potwierdź model falownika",
         "description": "{model_preview}\n\nPo zapisie kreator zamknie się automatycznie. EMS sprawdzi świeże pomiary, plan i zabezpieczenia przed automatycznym włączeniem sterowania. Jeśli warunki nie są spełnione, pozostanie w obserwacji i pokaże przyczynę.",
         "data": {
+          "inverter_phase": "Faza podłączenia falownika jednofazowego",
           "confirm_model": "Potwierdzam wybrany model, fazy i limity"
         }
       },
@@ -265,14 +265,14 @@
         "data": {
           "inverter_model": "Model falownika Deye",
           "inverter_phases": "Liczba faz falownika — dla własnego modelu",
-          "connection_phases": "Liczba faz przyłącza domu",
-          "inverter_phase": "Faza podłączenia falownika jednofazowego"
+          "connection_phases": "Liczba faz przyłącza domu"
         }
       },
       "inverter_confirm": {
         "title": "Potwierdź model falownika",
         "description": "{model_preview}\n\nPo zapisie kreator zamknie się automatycznie. EMS sprawdzi świeże pomiary, plan i zabezpieczenia przed automatycznym włączeniem sterowania. Jeśli warunki nie są spełnione, pozostanie w obserwacji i pokaże przyczynę.",
         "data": {
+          "inverter_phase": "Faza podłączenia falownika jednofazowego",
           "confirm_model": "Potwierdzam wybrany model, fazy i limity"
         }
       },

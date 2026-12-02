@@ -18,7 +18,18 @@ class InverterModelFlows(unittest.IsolatedAsyncioTestCase):
         flow = boundary.Installation().flow()["DeyeEMSConfigFlow"]()
         form = await flow.async_step_user()
         fields = {marker.key for marker in form["data_schema"]}
-        self.assertTrue({"inverter_model", "inverter_phases", "connection_phases", "inverter_phase"} <= fields)
+        self.assertTrue({"inverter_model", "inverter_phases", "connection_phases"} <= fields)
+        self.assertNotIn("inverter_phase", fields)
+
+    async def test_confirmation_offers_phase_only_for_single_phase_inverter_on_three_phase_connection(self):
+        for model, connection, expected in (("SUN-12K-SG04LP3-EU", "3", False),
+                ("SUN-5K-SG04LP1-EU", "1", False), ("SUN-5K-SG04LP1-EU", "3", True)):
+            with self.subTest(model=model, connection=connection):
+                flow = options_flow()
+                first = await flow.async_step_inverter()
+                self.assertNotIn("inverter_phase", {marker.key for marker in first["data_schema"]})
+                form = await flow.async_step_inverter({"inverter_model": model, "connection_phases": connection})
+                self.assertEqual("inverter_phase" in {marker.key for marker in form["data_schema"]}, expected)
 
     async def test_empty_hardware_submission_still_requires_tariff_before_install_intent(self):
         flow = boundary.Installation().flow()["DeyeEMSConfigFlow"]()
@@ -33,17 +44,18 @@ class InverterModelFlows(unittest.IsolatedAsyncioTestCase):
     async def test_single_phase_new_install_requires_preview_confirmation(self):
         flow = boundary.Installation().flow()["DeyeEMSConfigFlow"]()
         supplied = dict(inverter_model="SUN-5K-SG04LP1-EU", inverter_phases="3",
-                        connection_phases="3", inverter_phase="L2", min_soc_percent=60,
+                        connection_phases="3", min_soc_percent=60,
                         capacity_kwh=30, pv_peak_kwp=7, entity_prefix="deye_example_")
         form = await flow.async_step_user(supplied)
         self.assertEqual((form["type"], form["step_id"]), ("form", "user_inverter_confirm"))
         self.assertIn("SUN-5K-SG04LP1-EU", form["description_placeholders"]["model_preview"])
         self.assertEqual((await flow.async_step_user_inverter_confirm({"confirm_model": False}))["type"], "form")
-        result = await flow.async_step_user_inverter_confirm({"confirm_model": True})
+        result = await flow.async_step_user_inverter_confirm({"confirm_model": True, "inverter_phase": "L2"})
         self.assertEqual(result.get("step_id"), "tariff_plan")
         result = await boundary.complete_initial_tariff(flow, result)
         data = result["data"]
         self.assertEqual(data["inverter_phases"], 1)
+        self.assertEqual(data["inverter_phase"], "L2")
         self.assertEqual(data["inverter_max_power_kw"], 5)
         self.assertEqual((data["min_soc_percent"], data["capacity_kwh"], data["pv_peak_kwp"]), (60, 30, 7))
         self.assertEqual(data["sources"]["grid_power"], "sensor.deye_example_internal_ct_power")

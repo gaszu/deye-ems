@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-10-1";
-const PANEL_VERSION = "2.10.1";
+const PANEL_TAG = "deye-ems-panel-2-10-2";
+const PANEL_VERSION = "2.10.2";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -1708,14 +1708,14 @@ class DeyeEMSPanel extends HTMLElement {
       flow.fields=result.data_schema.map(field=>{
         const selector=field?.selector||{},type=Object.keys(selector)[0],confirm=result.step_id==="inverter_confirm";
         if(!field||Object.keys(selector).length!==1||names.has(field.name)||!Object.hasOwn(hardwareLabels,field.name)||
-          (confirm?field.name!=="confirm_model"||type!=="boolean":field.name==="confirm_model"||type!=="select"))throw Error("unsupported_field");
+          (field.name==="confirm_model"? !confirm||type!=="boolean":type!=="select"||((field.name==="inverter_phase")!==confirm)))throw Error("unsupported_field");
         names.add(field.name);
         const value=Object.hasOwn(field,"default")?field.default:field.description?.suggested_value;
         const options=type==="select"&&Array.isArray(selector.select.options)?selector.select.options.map(option=>typeof option==="string"?{value:option,label:option}:{value:option?.value,label:String(option?.label??option?.value)}):[];
         if(type==="select"&&(!options.length||options.some(option=>typeof option.value!=="string")))throw Error("unsupported_options");
         return {name:field.name,type,options,required:field.required===true,value:type==="boolean"?false:typeof value==="string"?value:""};
       });
-      const expected=result.step_id==="inverter_confirm"?["confirm_model"]:["inverter_model","inverter_phases","connection_phases","inverter_phase"];
+      const expected=result.step_id==="inverter_confirm"?["confirm_model",...(names.has("inverter_phase")?["inverter_phase"]:[])]:["inverter_model","inverter_phases","connection_phases"];
       if(expected.some(name=>!names.has(name))||names.size!==expected.length)throw Error("incomplete_form");
       const retain=previous?.type==="form"&&previous.step_id===flow.step_id;
       this.hardwareDraft=Object.fromEntries(flow.fields.map(field=>[field.name,retain&&Object.hasOwn(this.hardwareDraft,field.name)?this.hardwareDraft[field.name]:field.value]));
@@ -1775,7 +1775,7 @@ class DeyeEMSPanel extends HTMLElement {
     let body=active?'<p class="notice">Zmiana modelu wymaga obserwacji. <button id="hardware-observe" class="secondary" '+(this.busy?'disabled':'')+'>Przejdź do obserwacji</button></p>':'';
     if(flow?.type==="form"){
       const fields=flow.fields.map(field=>field.type==="boolean"?'<label class="check"><input type="checkbox" data-hardware-field="'+esc(field.name)+'" '+(this.hardwareDraft[field.name]===true?'checked':'')+'>'+esc(hardwareLabels[field.name])+'</label>':'<label>'+esc(hardwareLabels[field.name])+'<select data-hardware-field="'+esc(field.name)+'" '+(field.required?'required':'')+'>'+field.options.map(option=>'<option value="'+esc(option.value)+'" '+(option.value===this.hardwareDraft[field.name]?'selected':'')+'>'+esc(option.label)+'</option>').join("")+'</select></label>').join("");
-      body+='<form id="hardware-form">'+(flow.note?'<p class="notice solcast-note">'+esc(flow.note)+'</p>':'')+'<fieldset '+(disabled?'disabled':'')+'><div class="fields">'+fields+'</div></fieldset>'+flow.errors.map(error=>'<p role="alert" class="notice error">'+esc(error)+'</p>').join("")+'<p class="legend">'+(flow.step_id==="inverter"?'Wybór modelu określa liczbę faz falownika. Dla modelu własnego ustaw ją ręcznie. Faza L1/L2/L3 ma znaczenie dla falownika jednofazowego przy przyłączu trójfazowym. Podgląd nie zapisuje konfiguracji.':'Sprawdź model i niższe limity instalacji. Zapis zachowa rezerwę SoC, topologię oraz przypisania encji; po zapisie silnik sprawdzi warunki automatycznego włączenia.')+'</p><button type="submit" '+(disabled?'disabled':'')+'>'+(flow.step_id==="inverter"?'Pokaż parametry modelu':'Zapisz model i ograniczenia')+'</button></form>';
+      body+='<form id="hardware-form">'+(flow.note?'<p class="notice solcast-note">'+esc(flow.note)+'</p>':'')+'<fieldset '+(disabled?'disabled':'')+'><div class="fields">'+fields+'</div></fieldset>'+flow.errors.map(error=>'<p role="alert" class="notice error">'+esc(error)+'</p>').join("")+'<p class="legend">'+(flow.step_id==="inverter"?'Wybór modelu określa liczbę faz falownika. Dla modelu własnego ustaw ją ręcznie. Dla falownika jednofazowego na przyłączu trójfazowym wybór fazy pojawi się w następnym kroku. Podgląd nie zapisuje konfiguracji.':'Sprawdź model i niższe limity instalacji. Zapis zachowa rezerwę SoC, topologię oraz przypisania encji; po zapisie silnik sprawdzi warunki automatycznego włączenia.')+'</p><button type="submit" '+(disabled?'disabled':'')+'>'+(flow.step_id==="inverter"?'Pokaż parametry modelu':'Zapisz model i ograniczenia')+'</button></form>';
     }
     if(flow?.type==="abort")body+='<button id="hardware-reopen" class="secondary" '+(disabled?'disabled':'')+'>Otwórz kreator ponownie</button>';
     return '<div class="hardware-editor">'+(this.hardwareError?'<p role="alert" class="notice error">'+esc(this.hardwareError)+'</p>':'')+(this.hardwareNotice?'<p role="status" class="notice">'+esc(this.hardwareNotice)+'</p>':'')+(this.hardwareBusy?'<p role="status">'+(this.hardwareCommitting?'Zapisywanie modelu w HA…':'Łączenie z kreatorem HA…')+'</p>':'')+body+'<div class="actions"><button id="hardware-cancel" type="button" class="secondary" '+(this.hardwareCommitting?'disabled':'')+'>'+'Anuluj kreator'+'</button></div></div>';
