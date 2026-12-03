@@ -4,7 +4,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów.
 
-Specyfikacja wydania [Deye EMS 2.10.5](https://github.com/gaszu/deye-ems/releases/tag/v2.10.5). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
+Specyfikacja wydania [Deye EMS 2.10.6](https://github.com/gaszu/deye-ems/releases/tag/v2.10.6). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
 
 ## Pomiary i topologie
 
@@ -77,7 +77,7 @@ Ostatni prawidłowy odczyt 0 W jednej fazy LOAD może pozostać użyteczny po up
 
 Styl panelu jest zapisywany niezależnie od nastaw sterowania. Wybór z instalacji jest domyślny do chwili zmiany w sekcji „Wygląd panelu”.
 
-W trójfazowym Zero Export To Load regulator liczy budżet z sumarycznej mocy LOAD i kontroluje bieżący import przez sumaryczne internal CT. Nierówny rozkład faz i stan przełącznika Asymmetric Phase Feeding nie zmieniają tego rachunku. W CT budżet portu GRID jest kontrolowany na internal CT, a budżet przyłącza na external CT. Odbiory między licznikami nadal obciążają limit własnej fazy przyłącza. Niesymetryczny eksport falownika do tych odbiorów przy wyłączonym ładowaniu nie wyklucza zbilansowanego poboru ładowarki. Łączny zapas 0,5 kW pozostaje uwzględniony.
+W trójfazowym Zero Export To Load regulator liczy budżet z sumarycznej mocy LOAD i kontroluje bieżący import przez sumaryczne internal CT. Nierówny rozkład faz i stan przełącznika Asymmetric Phase Feeding nie zmieniają tego rachunku. W CT budżet portu GRID jest kontrolowany na internal CT, a budżet przyłącza na external CT. Odbiory między licznikami nadal obciążają limit własnej fazy przyłącza. Niesymetryczny eksport falownika do tych odbiorów przy wyłączonym ładowaniu nie wyklucza zbilansowanego poboru ładowarki. Łączny zapas przyłącza wynosi 0,5 kW. Dla falownika katalogowego limit fazowy pochodzi z modelu. Na porcie GRID tam, gdzie obowiązuje kontrola fazowa falownika, zapas 500 W zastępuje wcześniejsze 250 W. W budżecie przetwarzania zapas 500 W jest odejmowany raz po zsumowaniu faz dla zbilansowanego poboru. Konkurujące limity są porównywane przez wybór niższego, więc zapasy się nie sumują.
 
 Potwierdzenie modelu katalogowego ustawia jego moc na fazę w sekcji „Limity używane przez EMS”. Przy falowniku jednofazowym moc na fazę nie przekracza ustawionego limitu łącznego falownika.
 

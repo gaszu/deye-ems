@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-10-5";
-const PANEL_VERSION = "2.10.5";
+const PANEL_TAG = "deye-ems-panel-2-10-6";
+const PANEL_VERSION = "2.10.6";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -2100,7 +2100,8 @@ class DeyeEMSPanel extends HTMLElement {
         const locked=Boolean(model&&model!=="custom"&&
           ["inverter_max_power_kw","inverter_phase_max_power_kw"].includes(key));
         const r=ranges[key];
-        const value=locked?(o.effective_hardware_limits?.[key]??o[key]??""):
+        const catalogPhase=key==="inverter_phase_max_power_kw"?o.hardware_profile?.phase_max_power_kw:null;
+        const value=locked?(catalogPhase??o.effective_hardware_limits?.[key]??o[key]??""):
           (Object.hasOwn(this.drafts,key)?this.drafts[key]:o[key]??"");
         return '<label>'+esc(label)+'<input data-key="'+key+'" type="number" min="'+r[0]+'" max="'+r[1]+'" step="'+r[2]+'" value="'+esc(value)+'"'+(locked?' disabled':'')+'><button data-save="'+key+'" class="secondary" '+(locked||this.busy?'disabled':'')+'>Zapisz</button>'+this.settingHistory(key,label)+'</label>';
       }).join("")+'</div><p class="legend">Przypisanie encji: Ustawienia → Urządzenia i usługi → Deye EMS → Konfiguruj.</p><button id="recalculate" class="secondary" '+(this.busy?'disabled':'')+'>Przelicz plan</button></section>'+

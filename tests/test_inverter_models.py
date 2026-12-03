@@ -33,14 +33,14 @@ class InverterModels(unittest.TestCase):
         with self.assertRaises(ValueError):
             models.model_selection({"inverter_model": "SUN-10K-SG05LP3-EU-SM2-P"})
 
-    def test_sun10k_sg05lp3_preserves_lower_user_limits_and_does_not_mutate_options(self):
+    def test_sun10k_replaces_legacy_phase_limit_without_mutating_other_settings(self):
         settings = dict(inverter_model="SUN-10K-SG05LP3-EU-SM2", inverter_phases=3,
                         inverter_max_power_kw=8, inverter_phase_max_power_kw=4,
                         discharge_max_kw=7, combined_output_limit_kw=6,
                         min_soc_percent=65, sources={"soc": "sensor.example_soc"})
         before = deepcopy(settings)
         self.assertEqual(models.applied_limits(settings),
-                         dict(inverter_max_power_kw=8, inverter_phase_max_power_kw=4,
+                         dict(inverter_max_power_kw=8, inverter_phase_max_power_kw=5,
                               discharge_max_kw=7, combined_output_limit_kw=6))
         self.assertEqual(settings, before)
         settings.update(inverter_max_power_kw=20, inverter_phase_max_power_kw=10,
@@ -105,7 +105,7 @@ class InverterModels(unittest.TestCase):
                          dict(inverter_max_power_kw=12, inverter_phase_max_power_kw=6,
                               combined_output_limit_kw=12, discharge_max_kw=12))
         options["inverter_phase_max_power_kw"] = 5
-        self.assertEqual(models.applied_limits(options)["inverter_phase_max_power_kw"], 5)
+        self.assertEqual(models.applied_limits(options)["inverter_phase_max_power_kw"], 6)
 
     def test_invalid_unknown_hv_or_inconsistent_profile_fails_closed(self):
         invalid = ({"inverter_model": "SUN-25K-SG01HP3-EU-AM2"},

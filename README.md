@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.10.5](https://github.com/gaszu/deye-ems/releases/tag/v2.10.5)
+**Aktualne wydanie / Current release:** [Deye EMS 2.10.6](https://github.com/gaszu/deye-ems/releases/tag/v2.10.6)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -25,7 +25,7 @@ Deye EMS w menu bocznym otwiera widok na edytowalnym pulpicie „Przegląd”, z
 
 Podsumowanie pokazuje SoC i rezerwę, moc sieci i domu, najbliższy cel oraz stan doładowania. Zielone kafelki wskazują stan poprawny lub cel SoC, czerwone blokadę lub błąd, a żółte informację. Po zapisie nastawy liczbowej w integracji HA aktywny EMS przechodzi w obserwację i wznawia sterowanie po potwierdzeniu bezpiecznej pauzy, świeżych pomiarów i aktualnego planu. [Instrukcja konfiguracji](INSTALL.md)
 
-*Zrzuty panelu 2.10.5 w motywie `ios-dark-mode-blue-red` z danymi syntetycznymi.*
+*Zrzuty panelu w motywie `ios-dark-mode-blue-red` z danymi syntetycznymi.*
 
 ![Menu sekcji EMS, pole komunikatów i kafelki podsumowania](preview/screenshots/2.10.5/podsumowanie.png)
 
@@ -49,9 +49,9 @@ Wykres SoC kończy się na ostatnim okresie taryfowym objętym wyliczonym celem.
 
 Wybór fazy L1/L2/L3 pojawia się na ekranie potwierdzenia tylko dla falownika jednofazowego podłączonego do przyłącza trójfazowego.
 
-Potwierdzenie modelu katalogowego ustawia jego moc na fazę w sekcji „Limity używane przez EMS”. Przy falowniku jednofazowym moc na fazę nie przekracza ustawionego limitu łącznego falownika.
+Panel pokazuje katalogową moc falownika na fazę. Regulator stosuje ją również do modeli zapisanych wcześniej, z jednym zapasem 500 W w budżecie falownika wyprowadzonym z limitu fazowego. Przy falowniku jednofazowym moc używana przez EMS jest dodatkowo ograniczona limitem łącznym.
 
-![Nieaktywne pola mocy zapisanego modelu katalogowego](preview/screenshots/2.10.5/limity-falownika.png)
+![Nieaktywne pola mocy zapisanego modelu katalogowego](preview/screenshots/2.10.6/limity-falownika.png)
 
 Po kliknięciu TOP BALANCE EMS od razu zaczyna przygotowanie. Wiersze pokazują etap i wymagane potwierdzenia falownika.
 
@@ -149,7 +149,7 @@ The Deye EMS sidebar entry opens the card on the editable Overview dashboard wit
 
 The overview shows battery SoC and reserve, grid and household power, the next target and grid charging status. Green tiles show a healthy state or an SoC target, red indicates a block or error, and yellow provides information. When a numeric setting is saved from the HA integration, an active EMS enters observation mode and resumes control after confirming a safe pause, fresh measurements and a current plan. [Setup guide](INSTALL.md)
 
-*Panel 2.10.5 screenshots use synthetic data and the `ios-dark-mode-blue-red` theme.*
+*Panel screenshots use synthetic data and the `ios-dark-mode-blue-red` theme.*
 
 ![EMS section menu, engine message area and overview tiles](preview/screenshots/2.10.5/podsumowanie.png)
 
@@ -173,9 +173,9 @@ The SoC chart ends at the last tariff period covered by a calculated target. The
 
 The L1/L2/L3 selector appears on the confirmation screen only for a single-phase inverter on a three-phase connection.
 
-Confirming a catalog inverter sets its per-phase rating under the limits used by EMS. For a single-phase inverter the effective phase limit is also bounded by its configured total limit.
+The inverter phase power field shows the catalog rating. The controller also uses that rating for previously saved models, reserving 500 W once in the inverter budget derived from the phase limit. For a single-phase inverter, its configured total still caps the power used by EMS.
 
-![Disabled inverter power fields for a saved catalog model](preview/screenshots/2.10.5/limity-falownika.png)
+![Disabled inverter power fields for a saved catalog model](preview/screenshots/2.10.6/limity-falownika.png)
 
 TOP BALANCE starts preparing immediately after a click. The status rows show the stage and the required inverter readbacks.
 
@@ -260,13 +260,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.10.5**. The layout below describes release **2.10.5**.
+Poniższy przewodnik opisuje wydanie **2.10.6**. The layout below describes release **2.10.6**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.10.5** |
-| [tests](tests) | Testy offline / Offline tests · **2.10.5** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.10.5** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.10.5** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.10.6** |
+| [tests](tests) | Testy offline / Offline tests · **2.10.6** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.10.6** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.10.6** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

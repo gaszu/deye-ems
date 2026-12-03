@@ -54,11 +54,6 @@ def _confirmed_phase(draft, user_input):
 def _hardware_draft(values):
     selected = model_selection(values)
     candidate = {**values, **selected}
-    # Selecting a catalog model replaces the previous phase rating. Runtime
-    # validation still respects lower manual limits entered after selection.
-    phase_rating = hardware_profile(candidate)["phase_max_power_kw"]
-    if phase_rating is not None:
-        candidate["inverter_phase_max_power_kw"] = phase_rating
     return {**candidate, **applied_limits(candidate)}
 
 

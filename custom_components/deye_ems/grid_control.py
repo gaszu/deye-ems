@@ -108,6 +108,8 @@ def calculate_grid_charge_cap(g: dict) -> dict:
     phase = g.get("phase_limit_w", 5000)
     margin = g.get("headroom_w", 500)
     phase_margin = g.get("phase_headroom_w", 250)
+    catalog_margin = g.get("catalog_phase_headroom_w", 0)
+    port_phase_margin = catalog_margin or phase_margin
     eta = g.get("charge_efficiency", .9)
     storage_eta = g.get("charge_storage_efficiency", .95)
     bms = g.get("bms_cap_a", 0)
@@ -117,15 +119,16 @@ def calculate_grid_charge_cap(g: dict) -> dict:
     converter_phase = g.get("conversion_phase_limit_w", 5000)
     port_total = g.get("inverter_grid_import_limit_w")
     port_phase = g.get("inverter_grid_phase_limit_w")
-    if not (all(_number(v) for v in (total, phase, margin, phase_margin, eta, bms, outside,
+    if not (all(_number(v) for v in (total, phase, margin, phase_margin, catalog_margin, eta, bms, outside,
                                      converter_total, converter_phase, deye, actuator,
                                      port_total, port_phase, storage_eta))
             and 0 < total <= 30000 and 0 < phase <= 15000
             and 0 <= margin < total and 0 <= phase_margin < phase
+            and 0 <= catalog_margin <= 500
             and .5 <= eta <= 1 and 0 <= bms <= 1000 and 0 <= outside <= 60000
             and .5 <= storage_eta <= 1
             and 0 <= deye <= 1000 and 0 <= actuator <= 1000
-            and margin < port_total <= 1000000 and phase_margin < port_phase <= 500000
+            and margin < port_total <= 1000000 and port_phase_margin < port_phase <= 500000
             and 0 < converter_total <= 1000000 and 0 < converter_phase <= 500000):
         return result
     per_amp = voltage / eta
@@ -162,12 +165,15 @@ def calculate_grid_charge_cap(g: dict) -> dict:
     measured_port = port if aggregate_load else max(port, sum(ports))
     port_excess = max(measured_port - (port_total - margin), 0)
     if not balanced and not aggregate_load:
-        port_budget = min(port_budget, port_phase - phase_margin - native_phase_load)
-        port_excess = max(port_excess, max(ports) - (port_phase - phase_margin))
+        port_budget = min(port_budget, port_phase - port_phase_margin - native_phase_load)
+        port_excess = max(port_excess, max(ports) - (port_phase - port_phase_margin))
     excess = max(grid_excess, port_excess)
     load_cap = math.floor(max(load_budget, 0) / per_amp)
     port_cap = math.floor(max(port_budget, 0) / per_amp)
-    converter_budget = min(converter_total, (3 if balanced else 1) * converter_phase)
+    # Apply the reserve once to the phase-derived budget, after combining
+    # phases for a balanced charger. The total and phase caps compete by min.
+    phase_budget = (3 if balanced else 1) * converter_phase - catalog_margin
+    converter_budget = min(converter_total, max(0, phase_budget))
     if g.get("external_ct") is True:
         port_export = max(-port, sum(max(-p, 0) for p in ports), 0)
         if port_export > 0:
@@ -246,7 +252,8 @@ def calculate_grid_charge_increase_cap(g: dict) -> dict:
     phase_available = (g.get("phase_limit_w", 5000) - g.get("phase_headroom_w", 250)
                        - (g["grid_phases_w"][layout[2]] if single else max(g["grid_phases_w"])))
     port_available = g["inverter_grid_import_limit_w"] - g.get("headroom_w", 500) - measured_port
-    port_phase_available = (g["inverter_grid_phase_limit_w"] - g.get("phase_headroom_w", 250)
+    port_phase_margin = g.get("catalog_phase_headroom_w", 0) or g.get("phase_headroom_w", 250)
+    port_phase_available = (g["inverter_grid_phase_limit_w"] - port_phase_margin
                             - (g["grid_port_phases_w"][layout[2]] if single else max(g["grid_port_phases_w"])))
     balanced = not single and g.get("grid_charge_balanced") is True
     # The independent CT branch can load one utility phase even when GRID

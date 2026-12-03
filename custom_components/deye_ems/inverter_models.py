@@ -1,6 +1,7 @@
 """Versioned EU inverter ratings, independent of user installation settings.
 
-Ratings are ceilings, not permission to increase a saved setting. Only LV
+Catalog phase ratings replace legacy phase settings. Other catalog ratings
+still cap saved settings. Only LV
 families matching the existing six-period entity control contract are listed.
 The actual mapped Deye/BMS limits and fresh telemetry remain mandatory.
 """
@@ -111,7 +112,7 @@ def model_selection(values):
 
 
 def applied_limits(options):
-    """Effective power ceilings only, retaining lower user limits and all options."""
+    """Resolve catalog phase power and clamp other settings to their ceilings."""
     profile = hardware_profile(options)
     result = {}
     ceilings = {
@@ -121,6 +122,11 @@ def applied_limits(options):
         "discharge_max_kw": profile["rated_power_kw"],
     }
     for key, ceiling in ceilings.items():
+        # The catalog locks this field, so older manual values must never
+        # silently override the selected model's rating.
+        if key == "inverter_phase_max_power_kw" and ceiling is not None:
+            result[key] = ceiling
+            continue
         value = options.get(key)
         if value is None:
             if ceiling is not None:

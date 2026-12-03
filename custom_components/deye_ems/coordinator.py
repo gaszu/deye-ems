@@ -2290,6 +2290,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     else limits["inverter_max_power_kw"]) * 1000,
                 "conversion_phase_limit_w": limits["inverter_phase_max_power_kw"] * 1000,
                 "headroom_w": 500, "phase_headroom_w": 250,
+                "catalog_phase_headroom_w": 500 if self._options.get("inverter_model", "custom") != "custom" else 0,
                 "charge_efficiency": .9, "charge_storage_efficiency": .95}
 
     def _current_policy_ready(self, now):

@@ -50,6 +50,22 @@ def snapshot(**changes):
 
 
 class GridChargeScenarios(unittest.TestCase):
+    def test_catalog_phase_reserve_is_applied_once_in_both_paths(self):
+        g = snapshot(external_ct=True, grid_charge_balanced=False,
+                     inverter_grid_phase_limit_w=6000, conversion_phase_limit_w=6000,
+                     catalog_phase_headroom_w=500, phase_limit_w=10000,
+                     grid_w=5500, grid_phases_w=[5500, 0, 0],
+                     grid_port_w=5500, grid_port_phases_w=[5500, 0, 0],
+                     load_w=0, load_phases_w=[0, 0, 0])
+        cap = calculate_grid_charge_cap(g)
+        self.assertEqual(cap["inverter_port_excess_w"], 0)
+        self.assertEqual(cap["converter_cap_a"], math.floor(5500 / cap["power_per_a_w"]))
+        self.assertEqual(calculate_grid_charge_increase_cap(g)["port_step_headroom_a"], 0)
+
+        g.update(grid_charge_balanced=True, conversion_total_limit_w=20000)
+        cap = calculate_grid_charge_cap(g)
+        self.assertEqual(cap["converter_cap_a"], math.floor(17500 / cap["power_per_a_w"]))
+
     def test_three_phase_load_budgets_use_only_dedicated_totals(self):
         g = snapshot(external_ct=False, grid_charge_balanced=False,
                      total_limit_w=15000, inverter_grid_import_limit_w=16000,
