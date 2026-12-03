@@ -57,8 +57,8 @@ Potwierdzenie modelu katalogowego ustawia jego moc na fazę w sekcji „Limity u
 
 Wybór fazy L1/L2/L3 pojawia się na ekranie potwierdzenia tylko dla falownika jednofazowego podłączonego do przyłącza trójfazowego.
 
-1. Wpisz minimalny bezpieczny SoC, pojemność baterii, moc PV, moc falownika łącznie i na fazę oraz osobne limity importu. Domyślne wartości produktu to m.in. 40%, 66 kWh, 12 kW łącznie i 5 kW na fazę w konfiguracji własnej. Przy modelu katalogowym moc na fazę wynika z wybranego modelu także po aktualizacji istniejącej konfiguracji.
-2. Uzupełniaj konfigurację w **shadow / obserwacja**. W tym trybie integracja pokazuje obliczenia bez zwykłego sterowania ładowaniem.
+1. Wybierz model falownika z listy albo wybierz konfigurację własną i wpisz parametry falownika, w tym moc łączną i moc na fazę. Ustaw minimalny bezpieczny SoC, pojemność baterii, moc instalacji PV oraz osobne limity poboru z sieci.
+2. Uzupełniaj lub zmieniaj konfigurację po wybraniu trybu **Obserwacja**. W tym trybie integracja pokazuje obliczenia bez zwykłego sterowania ładowaniem.
 3. W **Konfiguruj → Encje pomiarowe i sterujące** sprawdź lub zastąp przykładowe przypisania. Każde wyjście musi wskazywać właściwą, istniejącą encję, a wyjścia muszą mieć unikalne przypisania.
 4. Skonfiguruj źródło prognozy PV i ewentualne dodatkowe profile zużycia.
 5. Wybierz operatora, taryfę oraz zegar zgodne z umową i licznikiem. Sprawdź podgląd, a następnie zatwierdź końcowy zapis. Silnik sam sprawdzi świeże pomiary, plan i zabezpieczenia przed włączeniem sterowania. Jeśli nie może go włączyć, pozostanie w obserwacji z podaną przyczyną. Zasady przejścia i powrotu: [MIGRATION.md](MIGRATION.md).
@@ -115,7 +115,7 @@ Rozwiń **Ustawienia zaawansowane i szczegóły**, a w polu **Motyw panelu** wyb
 
 Zaktualizuj przez Marketplace albo podmień katalog integracji z ZIP i wykonaj wymagany restart HA. Zachowaj wpis konfiguracji i magazyn runtime, aby zachować ustawienia, cache oraz rejestr prób. Sama aktualizacja nie wybiera nowego źródła Solcast.
 
-Przed usunięciem integracji jawnie wybierz obserwację i sprawdź odczyty urządzenia. Gdy EMS nadal ma wyłączną kontrolę, przejście z active do shadow próbuje wyłączyć Grid Charge i ustawić 0 A. Samo wyładowanie kodu nie wysyła poleceń sprzętowych; ostatnie ustawienia mogą pozostać w urządzeniu.
+Przed usunięciem integracji jawnie wybierz obserwację i sprawdź odczyty urządzenia. Gdy EMS nadal ma wyłączną kontrolę, po przejściu z trybu Sterowanie do trybu Obserwacja EMS próbuje wyłączyć ładowanie z sieci i ustawić 0 A. Samo wyładowanie kodu nie wysyła poleceń sprzętowych; ostatnie ustawienia mogą pozostać w urządzeniu.
 
 [README](README.md) · [Specyfikacja](SPECIFICATION.md) · [Przejście i powrót](MIGRATION.md) · [Testy](VALIDATION.md)
 
