@@ -452,9 +452,9 @@ class DeyeEMSPanel extends HTMLElement {
     const [tone,status,detail]=state;
     return '<section class="top-balance" id="ems-balance" tabindex="-1" aria-label="TOP BALANCE"><h2>Wyrównywanie ogniw <small>TOP BALANCE</small></h2>'+
       this.infoListHtml("Stan wyrównywania ogniw",[[tone,"Stan",esc(status)],["forecast","Co robi EMS",esc(detail)]])+
-      '<div class="actions"><label>Docelowy SoC (%)<input id="top-balance-target" type="number" min="1" max="100" step="1" value="'+esc(balanceTarget)+'" '+(balancing||restoring||this.busy?'disabled':'')+'></label>'+
-      '<label>Maksymalne napięcie baterii (V)<input id="top-balance-voltage" type="number" min="0.1" step="0.1" value="'+esc(balanceVoltage)+'" '+(balancing||restoring||this.busy?'disabled':'')+'></label>'+
-      '<label>Prąd końcowy (A)<input id="top-balance-end-current" type="number" min="0.1" step="0.1" value="'+esc(balanceEndCurrent)+'" '+(balancing||restoring||this.busy?'disabled':'')+'></label>'+
+      '<div class="actions"><label>Docelowy SoC (%)<input id="top-balance-target" data-top-balance-field type="number" min="1" max="100" step="1" value="'+esc(balanceTarget)+'" '+(balancing||restoring||this.busy?'disabled':'')+'></label>'+
+      '<label>Maksymalne napięcie baterii (V)<input id="top-balance-voltage" data-top-balance-field type="number" min="0.1" step="0.1" value="'+esc(balanceVoltage)+'" '+(balancing||restoring||this.busy?'disabled':'')+'></label>'+
+      '<label>Prąd końcowy (A)<input id="top-balance-end-current" data-top-balance-field type="number" min="0.1" step="0.1" value="'+esc(balanceEndCurrent)+'" '+(balancing||restoring||this.busy?'disabled':'')+'></label>'+
       '<button id="top-balance" class="'+(balancing?'secondary':'')+'" '+(this.busy||restoring||!balancing&&(!active||!fresh)?'disabled':'')+'>'+(restoring?'Przywracanie nastaw…':balancing?'Zakończ wyrównywanie':'Uruchom wyrównywanie')+'</button></div>'+
       '<p class="legend">Po osiągnięciu limitu napięcia EMS wstrzymuje doładowanie z sieci. Sesja kończy się po osiągnięciu celu SoC i spadku rzeczywistego prądu ładowania poniżej ustawionego progu.</p></section>';
   }
@@ -2001,7 +2001,7 @@ class DeyeEMSPanel extends HTMLElement {
     const telemetryStage=this.telemetryDiagnosticStage();
     const appearanceStage=[this.savedPanelStyle(),this.savedPanelTheme(),this.appearanceMissing,this.panelThemeNames().join("|"),this.appearanceError,this.appearanceDraft].join(":");
     const urgent=this.renderedPostSave!==JSON.stringify(this.payload?.post_save_activation)||this.renderedSavedNotice!==this.savedWizardNotice||this.renderedTariffStage!==tariffStage||this.renderedActionError!==this.actionError?.message||this.renderedRuntimeError!==this.payload?.data?.error||this.renderedMode!==this.payload?.mode||this.renderedError!==this.error||this.renderedLoadsReady!==Array.isArray(this.payload?.effective_loads)||this.renderedSolcastStage!==solcastStage||this.renderedSourceStage!==sourceStage||this.renderedSolcastError!==this.solcastError||this.renderedSolcastNotice!==this.solcastNotice||this.renderedAppearanceStage!==appearanceStage||this.renderedHardwareStage!==hardwareStage||this.renderedTelemetryStage!==telemetryStage;
-    if(!urgent&&!this.busy&&this.shadowRoot.activeElement?.matches?.("input[data-key],input[data-load-field],input[data-source-field],select[data-source-field],input[data-hardware-field],select[data-hardware-field],input[data-tariff-field],select[data-tariff-field],input[data-solcast-field],select[data-solcast-field],select[data-appearance-theme],select[data-topology]"))return;
+    if(!urgent&&!this.busy&&this.shadowRoot.activeElement?.matches?.("input[data-key],input[data-top-balance-field],input[data-load-field],input[data-source-field],select[data-source-field],input[data-hardware-field],select[data-hardware-field],input[data-tariff-field],select[data-tariff-field],input[data-solcast-field],select[data-solcast-field],select[data-appearance-theme],select[data-topology]"))return;
     this.renderedMode=this.payload?.mode;this.renderedError=this.error;this.renderedLoadsReady=Array.isArray(this.payload?.effective_loads);
     this.renderedSolcastStage=solcastStage;this.renderedSolcastError=this.solcastError;this.renderedSolcastNotice=this.solcastNotice;
     this.renderedPostSave=JSON.stringify(this.payload?.post_save_activation);this.renderedSavedNotice=this.savedWizardNotice;
@@ -2014,7 +2014,7 @@ class DeyeEMSPanel extends HTMLElement {
     const balance=d.top_balance||{},balancing=balance.enabled===true;
     const restoring=balance.enabled===false;
     const balanceTarget=balance.target??this.drafts.topBalance??100;
-    const balanceVoltage=balance.max_voltage_v??this.drafts.topBalanceVoltage??"";
+    const balanceVoltage=balance.max_voltage_v??this.drafts.topBalanceVoltage??55.2;
     const balanceEndCurrent=balance.end_current_a??this.drafts.topBalanceEndCurrent??2;
     const lowerBound=numeric(o.min_soc_lower_bound),boundValid=o.min_soc_bound_valid===true&&lowerBound!==null&&lowerBound>=5&&lowerBound<=90;
     const rawFloor=numeric(o.effective_min_soc_percent)??numeric(o.min_soc_percent),floor=rawFloor!==null&&rawFloor>=5&&rawFloor<=90?rawFloor:null;

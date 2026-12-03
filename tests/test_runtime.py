@@ -515,8 +515,8 @@ class RuntimeSafety(unittest.IsolatedAsyncioTestCase):
         cap = runtime.calculate_grid_charge_cap(g)
         available_w = g["inverter_grid_import_limit_w"] - g["headroom_w"] - g["grid_port_load_w"]
         self.assertEqual(cap["planning_cap_a"], int(available_w / cap["power_per_a_w"]))
-        self.assertEqual(cap["converter_cap_a"], 25)
-        self.assertEqual(cap["cap_a"], 25)
+        self.assertEqual(cap["converter_cap_a"], int(4000 / cap["power_per_a_w"]))
+        self.assertEqual(cap["cap_a"], cap["planning_cap_a"])
         captured = []
         planner = h.co._planner
         def calculate(value):

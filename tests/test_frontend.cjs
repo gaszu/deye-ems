@@ -988,9 +988,9 @@ test("renders four simple primary facts and leaves technical settings collapsed"
   assert.equal(panel.shadowRoot.querySelector("details").open,false);
   const beforeAdvanced=html.split("<details>")[0];
   assert.equal((beforeAdvanced.match(/<input /g)||[]).length,3);
-  assert.match(beforeAdvanced,/id="top-balance-voltage"/);
+  assert.match(beforeAdvanced,/id="top-balance-voltage"[^>]+value="55\.2"/);
   assert.match(beforeAdvanced,/id="top-balance-end-current"/);
-  assert.match(beforeAdvanced,/id="top-balance-target" type="number" min="1" max="100"/);
+  assert.match(beforeAdvanced,/id="top-balance-target" data-top-balance-field type="number" min="1" max="100"/);
   assert.doesNotMatch(beforeAdvanced,/data-key="min_soc_percent"|data-key="capacity_kwh"|data-key="pv_peak_kwp"/);
   const advanced=html.split("<details>")[1];
   assert.match(advanced,/data-key="min_soc_percent"/);
@@ -3163,6 +3163,23 @@ test("TOP BALANCE shows preparation and distinguishes the HA command from invert
   assert.match(html("waiting_for_taper"),/poniżej 2,5 A/);
   assert.match(panel.topBalanceHtml({active:true,fresh:true,completed:true}),
     /Wyrównywanie zakończone/);
+});
+
+test("TOP BALANCE keeps the edited voltage on refresh and prefers the active session ceiling",()=>{
+  const {panel}=fixture();
+  const field=panel.shadowRoot.getElementById("top-balance-voltage");
+  assert.match(panel.shadowRoot.innerHTML,/id="top-balance-voltage"[^>]+value="55\.2"/);
+  field.value="54.8";
+  field.events.input();
+  panel.shadowRoot.activeElement=Object.assign(field,{matches:selector=>selector.includes("input[data-top-balance-field]")});
+  panel.render();
+  assert.equal(panel.shadowRoot.getElementById("top-balance-voltage"),field);
+  panel.shadowRoot.activeElement=null;
+  panel.render();
+  assert.match(panel.shadowRoot.innerHTML,/id="top-balance-voltage"[^>]+value="54\.8"/);
+  panel.payload.data.top_balance={enabled:true,max_voltage_v:54.6};
+  panel.render();
+  assert.match(panel.shadowRoot.innerHTML,/id="top-balance-voltage"[^>]+value="54\.6"[^>]+disabled/);
 });
 
 test("observation displays fresh native readings when one phase fails the control check",()=>{
