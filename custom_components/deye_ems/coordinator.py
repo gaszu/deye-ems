@@ -1349,7 +1349,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                                                   meter_keys[reports.index(max(reports))]])
                 balance = ct_load_balance(raw_load, [powers[f"load_l{i}_power"] for i in (1, 2, 3)],
                     powers["grid_power"], [powers[f"grid_l{i}_power"] for i in (1, 2, 3)],
-                    ct["ct_grid_power"], [ct[f"ct_grid_l{i}_power"] for i in (1, 2, 3)])
+                    ct["ct_grid_power"], [ct[f"ct_grid_l{i}_power"] for i in (1, 2, 3)],
+                    aggregate=inputs["inverter_phases"] == inputs["connection_phases"] == 3)
                 inputs.update(outside_load_w=balance["outside_load_w"],
                     load_power=balance["total_load_w"], total_load_with_outside_w=balance["total_load_w"],
                     grid_power=balance["grid_w"], load_and_grid_output_w=balance["load_and_grid_output_w"])

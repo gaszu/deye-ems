@@ -59,12 +59,12 @@ class GridChargeScenarios(unittest.TestCase):
                      load_w=0, load_phases_w=[0, 0, 0])
         cap = calculate_grid_charge_cap(g)
         self.assertEqual(cap["inverter_port_excess_w"], 0)
-        self.assertEqual(cap["converter_cap_a"], math.floor(5500 / cap["power_per_a_w"]))
-        self.assertEqual(calculate_grid_charge_increase_cap(g)["port_step_headroom_a"], 0)
+        self.assertEqual(cap["converter_cap_a"], math.floor(11500 / cap["power_per_a_w"]))
+        self.assertEqual(calculate_grid_charge_increase_cap(g)["port_step_headroom_a"], 100)
 
         g.update(grid_charge_balanced=True, conversion_total_limit_w=20000)
         cap = calculate_grid_charge_cap(g)
-        self.assertEqual(cap["converter_cap_a"], math.floor(17500 / cap["power_per_a_w"]))
+        self.assertEqual(cap["converter_cap_a"], math.floor(19500 / cap["power_per_a_w"]))
 
     def test_three_phase_load_budgets_use_only_dedicated_totals(self):
         g = snapshot(external_ct=False, grid_charge_balanced=False,
@@ -118,17 +118,25 @@ class GridChargeScenarios(unittest.TestCase):
             self.assertEqual(calculate_grid_charge_cap({**g, "grid_charge_balanced": flag})["cap_a"],
                              conservative["cap_a"])
 
-    def test_external_ct_phase_excess_is_converted_to_total_three_phase_correction(self):
-        g = snapshot(current_a=50, load_w=1500, load_phases_w=[500, 500, 500],
-                     grid_w=8000, grid_phases_w=[4800, 1600, 1600], external_ct=True)
-        balanced = calculate_grid_charge_cap({**g, "grid_charge_balanced": True})
-        conservative = calculate_grid_charge_cap(g)
-        self.assertEqual(balanced["grid_excess_w"], 150)
-        self.assertEqual(conservative["grid_excess_w"], 50)
-        self.assertEqual(balanced["feedback_cap_a"], 47)
-        self.assertEqual(conservative["feedback_cap_a"], 49)
-        self.assertFalse(balanced["grid_within_limits"])
-        self.assertEqual(balanced["reason"], "grid_headroom")
+    def test_external_ct_compares_separate_three_phase_totals(self):
+        # The same asymmetric branch that previously left about 32 A available.
+        g = snapshot(external_ct=True, current_a=30, total_limit_w=16000,
+                     inverter_grid_import_limit_w=10000, conversion_total_limit_w=10000,
+                     catalog_phase_headroom_w=500, deye_cap_a=133, bms_cap_a=162,
+                     battery_voltage_v=53.1, load_w=10162, grid_port_load_w=6023,
+                     grid_w=7627, grid_phases_w=[2541, 2538, 2548],
+                     grid_port_w=3488, grid_port_phases_w=[458, 1525, 1506])
+        for flag in (None, False, True):
+            with self.subTest(flag=flag):
+                data = {**g, "grid_charge_balanced": flag}
+                cap = calculate_grid_charge_cap(data)
+                self.assertEqual(cap["phase_model"], "aggregate_ct")
+                self.assertEqual(cap["cap_a"], 58)
+                self.assertEqual(calculate_grid_charge_increase_cap(data)["increase_cap_a"], 58)
+        # Each total protects its own boundary even if the other has headroom.
+        self.assertEqual(calculate_grid_charge_cap({**g, "grid_w": 15700})["connection_grid_excess_w"], 200)
+        self.assertEqual(calculate_grid_charge_cap({**g, "grid_port_w": 9700})["inverter_port_excess_w"], 200)
+        self.assertEqual(calculate_grid_charge_cap({**g, "bms_cap_a": 35})["cap_a"], 35)
 
     def test_balanced_total_excess_is_not_multiplied_by_three(self):
         g = snapshot(current_a=50, grid_w=11700, grid_phases_w=[3900, 3900, 3900],
@@ -495,8 +503,8 @@ class GridChargeScenarios(unittest.TestCase):
         self.assertEqual(balanced["next_a"], 40)
         self.assertEqual(balanced["grid_step_headroom_a"], 31)
         external = calculate_grid_charge({**g, "grid_charge_balanced": True, "external_ct": True})
-        self.assertEqual(external["next_a"], 27)
-        self.assertEqual(external["grid_step_headroom_a"], 7)
+        self.assertEqual(external["next_a"], 40)
+        self.assertEqual(external["grid_step_headroom_a"], 31)
 
     def test_actual_grid_uses_the_larger_total_sensor_or_phase_sum(self):
         for grid, phases in ((9000, [3760, 3760, 3760]),

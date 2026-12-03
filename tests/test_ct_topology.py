@@ -23,7 +23,7 @@ def ct_harness(**options):
 
 
 class CTTopology(unittest.IsolatedAsyncioTestCase):
-    def test_balanced_port_does_not_treat_native_load_as_a_single_phase_charger(self):
+    def test_ct_keeps_separate_aggregate_headroom_with_an_asymmetric_branch(self):
         h = ct_harness()
         h.set("asymmetric_phase_feeding", "on")
         h.set("load_power", 3104, "W")
@@ -45,9 +45,10 @@ class CTTopology(unittest.IsolatedAsyncioTestCase):
         h.set("ct_grid_power", 7854, "W")
         grid = h.co._grid_input(h.co._read_inputs(h.now), h.now, 75, False)
         cap = runtime.calculate_grid_charge_increase_cap(grid)
-        self.assertLessEqual((cap["increase_cap_a"] - 35) * watts_per_amp / 3 + 4550, 4750)
-        self.assertLessEqual(runtime.calculate_grid_charge_cap(grid)["cap_a"] * watts_per_amp,
-                             3 * (4750 - (4550 - 1662)) - 3104)
+        self.assertEqual(cap["connection_step_headroom_a"], int((11500 - 7854) / watts_per_amp))
+        self.assertEqual(cap["port_step_headroom_a"], int((9500 - 4966) / watts_per_amp))
+        self.assertGreater(cap["increase_cap_a"], 70)
+        self.assertEqual(runtime.calculate_grid_charge_cap(grid)["phase_model"], "aggregate_ct")
         h.set("grid_l2_power", 2000, "W")
         h.set("grid_power", 5304, "W")
         self.assertIs(h.co._read_inputs(h.now)["grid_charge_balanced"], True)
@@ -135,7 +136,7 @@ class CTTopology(unittest.IsolatedAsyncioTestCase):
         grid = h.co._grid_input(inputs, h.now, 85, False)
         limit = runtime.calculate_grid_charge_cap(grid)
         self.assertGreater(limit["cap_a"], 0)
-        self.assertLessEqual(limit["cap_a"] * limit["power_per_a_w"], 3 * (4750 - 2000) - 3000)
+        self.assertLessEqual(limit["cap_a"] * limit["power_per_a_w"], 10000 - 3000 - 2000)
 
     def test_ct_import_is_not_confused_with_inverter_port_import(self):
         h = ct_harness()

@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.12.3](https://github.com/gaszu/deye-ems/releases/tag/v2.12.3)
+**Aktualne wydanie / Current release:** [Deye EMS 2.12.4](https://github.com/gaszu/deye-ems/releases/tag/v2.12.4)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -37,7 +37,7 @@ Diagnostyka sprawdza aktualność pomiarów publikowanych przez encje HA. Ostatn
 
 Diagnostyka wskazuje starsze odczyty, których silnik użył po sprawdzeniu pomiarów z tego samego falownika. Nieobciążona faza LOAD może pozostać na 0 W, gdy świeże pomiary potwierdzają bilans. W trybie Zero Export To Load bilans może też potwierdzić starszy odczyt dowolnej fazy portu GRID. Gdy starsze są dwa odczyty, regulator może potwierdzić ich sumę, a diagnostyka nadal oznacza poszczególne fazy jako nieaktualne.
 
-W trójfazowym Zero Export To Load regulator liczy budżet z sumarycznej mocy LOAD i kontroluje bieżący import przez sumaryczne internal CT. Także budżet przetwarzania wynika z łącznej mocy falownika. Rozkład obciążenia i stan przełącznika Asymmetric Phase Feeding nie zmieniają tych obliczeń. W trybie Zero Export To CT budżet portu GRID jest kontrolowany na internal CT, a budżet przyłącza na external CT. Odbiory między licznikami nadal obciążają limit własnej fazy przyłącza. Niesymetryczny eksport falownika do tych odbiorów przy wyłączonym ładowaniu nie wyklucza zbilansowanego poboru ładowarki. Łączny zapas 0,5 kW pozostaje uwzględniony.
+W trójfazowym Zero Export To Load regulator liczy budżet z sumarycznej mocy LOAD i kontroluje bieżący import przez sumaryczne internal CT. Także budżet przetwarzania wynika z łącznej mocy falownika. Rozkład obciążenia i stan przełącznika Asymmetric Phase Feeding nie zmieniają tych obliczeń. W trójfazowym Zero Export To CT EMS kontroluje łączny import na porcie GRID według internal CT, a łączny import przyłącza według external CT. Odbiory między licznikami powiększają łączne zapotrzebowanie domu. Łączny zapas 0,5 kW pozostaje uwzględniony.
 
 ![Diagnostyka starszych odczytów GRID](preview/screenshots/2.10.8/technical/diagnostyka-grid.png)
 
@@ -53,11 +53,13 @@ Wykres SoC kończy się na ostatnim okresie taryfowym objętym wyliczonym celem.
 
 Wybór fazy L1/L2/L3 pojawia się na ekranie potwierdzenia tylko dla falownika jednofazowego podłączonego do przyłącza trójfazowego.
 
-Panel pokazuje katalogową moc falownika na fazę. Regulator stosuje ją również do modeli zapisanych wcześniej, z jednym zapasem 500 W od budżetu sumarycznego w trójfazowym Zero Export To Load. W Zero Export To CT zapas uwzględnia budżet wyprowadzony z faz. Przy falowniku jednofazowym moc używana przez EMS jest dodatkowo ograniczona limitem łącznym.
+Panel pokazuje katalogową moc falownika na fazę. Regulator stosuje ją również do modeli zapisanych wcześniej, z jednym zapasem 500 W od budżetu sumarycznego w trójfazowym Zero Export To Load. W trójfazowym Zero Export To CT obowiązuje ten sam zapas od łącznej mocy falownika. Przy falowniku jednofazowym moc używana przez EMS jest dodatkowo ograniczona limitem łącznym.
 
 ![Nieaktywne pola mocy zapisanego modelu katalogowego](preview/screenshots/2.10.8/technical/limity-falownika.png)
 
 ![Budżet sumaryczny w trybie Zero Export To Load](preview/screenshots/2.12.3/technical/regulacja-ladowania.png)
+
+![Budżet sumaryczny w trybie Zero Export To CT](preview/screenshots/2.12.4/technical/regulacja-ct.png)
 
 Po kliknięciu TOP BALANCE EMS od razu zaczyna przygotowanie. Sesja zachowuje cel po restarcie i kontynuuje po potwierdzeniu wymaganych pomiarów oraz nastaw. Odczyty liczbowe są wyświetlane z dokładnością do jednego miejsca po przecinku.
 
@@ -169,7 +171,7 @@ Diagnostics validate the freshness of measurements published by HA entities and 
 
 Diagnostics marks older readings that the engine used after checking other measurements from the same inverter. An unloaded LOAD phase may retain 0 W while fresh readings confirm the total. In Zero Export To Load, the balance can also confirm an older reading from any GRID port phase. When two readings are older, the controller can confirm their sum while diagnostics continues to mark the individual phase readings as stale.
 
-With a three-phase inverter and connection in Zero Export To Load, the controller budgets against the aggregate LOAD reading and checks import on aggregate internal CT. Conversion headroom uses the total inverter rating. Neither phase imbalance nor the Asymmetric Phase Feeding switch changes these limits. In Zero Export To CT, internal CT protects the inverter GRID port and external CT protects the utility connection. Loads between the meters still count against their own utility phase. Asymmetric pre-charge export through the inverter does not disable balanced charging.
+With a three-phase inverter and connection in Zero Export To Load, the controller budgets against the aggregate LOAD reading and checks import on aggregate internal CT. Conversion headroom uses the total inverter rating. Neither phase imbalance nor the Asymmetric Phase Feeding switch changes these limits. In three-phase Zero Export To CT, aggregate internal CT measures inverter GRID import and aggregate external CT measures utility import. Loads between the meters add to total household demand.
 
 ![Diagnostics for older GRID readings](preview/screenshots/2.10.8/technical/diagnostyka-grid.png)
 
@@ -190,6 +192,8 @@ The inverter phase power field shows the catalog rating. The controller also use
 ![Disabled inverter power fields for a saved catalog model](preview/screenshots/2.10.8/technical/limity-falownika.png)
 
 ![Aggregate grid-charging budget in Zero Export To Load](preview/screenshots/2.12.3/technical/regulacja-ladowania.png)
+
+![Aggregate grid-charging budget in Zero Export To CT](preview/screenshots/2.12.4/technical/regulacja-ct.png)
 
 TOP BALANCE starts preparing immediately after a click. The session retains its target after a restart and continues after the required measurements and inverter settings are verified. Numeric readings are displayed to one decimal place.
 
@@ -276,13 +280,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.12.3**. The layout below describes release **2.12.3**.
+Poniższy przewodnik opisuje wydanie **2.12.4**. The layout below describes release **2.12.4**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.12.3** |
-| [tests](tests) | Testy offline / Offline tests · **2.12.3** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.12.3** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.12.3** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.12.4** |
+| [tests](tests) | Testy offline / Offline tests · **2.12.4** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.12.4** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.12.4** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

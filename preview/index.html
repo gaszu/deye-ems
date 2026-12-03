@@ -270,7 +270,7 @@
   document.getElementById("preview-topology").addEventListener("change",event=>{
     const ct=event.target.value==="load_with_external_ct";
     example.options.topology=event.target.value;
-    example.data.control.phase_model=ct?"conservative":"aggregate_load";
+    example.data.control.phase_model=ct?"aggregate_ct":"aggregate_load";
     Object.assign(example.data.inputs,{topology:event.target.value,
       inverter_work_mode:ct?"Zero Export To CT":"Zero Export To Load",
       outside_power_valid:true,outside_load_w:ct?2000:0,raw_load_power:2800,

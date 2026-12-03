@@ -15,7 +15,7 @@ class CTBalanceError(ValueError):
         self.details = details
 
 
-def ct_load_balance(load, load_phases, port, port_phases, ct, ct_phases):
+def ct_load_balance(load, load_phases, port, port_phases, ct, ct_phases, *, aggregate=False):
     if any(not isinstance(v, (list, tuple)) or len(v) != 3
            for v in (load_phases, port_phases, ct_phases)):
         raise ValueError("invalid_ct_measurements")
@@ -39,10 +39,13 @@ def ct_load_balance(load, load_phases, port, port_phases, ct, ct_phases):
         if ct_value-port_value < -200:
             raise CTBalanceError("negative_outside_load_check_ct_direction", phase=phase,
                                  ct_w=ct_value, grid_w=port_value, difference_w=ct_value-port_value)
-    outside = max(ct-port, sum(max(v, 0) for v in branch), 0)
+    # Phase reports still validate metering direction and consistency. The
+    # three-phase controller budgets from the dedicated totals afterwards.
+    outside = max(ct-port, 0) if aggregate else max(ct-port, sum(max(v, 0) for v in branch), 0)
+    native_load = max(load, 0) if aggregate else max(load, sum(max(v, 0) for v in load_phases), 0)
+    port_export = max(-port, 0) if aggregate else max(-port, sum(max(-v, 0) for v in port_phases), 0)
     return {"outside_load_w": outside,
-            "total_load_w": max(load, sum(max(v, 0) for v in load_phases), 0) + outside,
+            "total_load_w": native_load + outside,
             "total_load_phases_w": [max(a, 0)+max(b, 0) for a, b in zip(load_phases, branch)],
-            "load_and_grid_output_w": max(load, sum(max(v, 0) for v in load_phases), 0)
-                                       + max(-port, sum(max(-v, 0) for v in port_phases), 0),
+            "load_and_grid_output_w": native_load + port_export,
             "grid_w": ct, "grid_phases_w": list(ct_phases)}

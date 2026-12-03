@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 2.12.3](https://github.com/gaszu/deye-ems/releases/tag/v2.12.3).
+Instrukcja dla wydania [Deye EMS 2.12.4](https://github.com/gaszu/deye-ems/releases/tag/v2.12.4).
 
 Do instalacji użyj [najnowszego stabilnego wydania](https://github.com/gaszu/deye-ems/releases/latest). Przed konfiguracją sprawdź połączenie falownika przez mostek Modbus RS-485, przypisanie encji Home Assistant i zgodność profilu taryfy z umową.
 
@@ -63,7 +63,7 @@ Wybór fazy L1/L2/L3 pojawia się na ekranie potwierdzenia tylko dla falownika j
 4. Skonfiguruj źródło prognozy PV i ewentualne dodatkowe profile zużycia.
 5. Wybierz operatora, taryfę oraz zegar zgodne z umową i licznikiem. Sprawdź podgląd, a następnie zatwierdź końcowy zapis. Silnik sam sprawdzi świeże pomiary, plan i zabezpieczenia przed włączeniem sterowania. Jeśli nie może go włączyć, pozostanie w obserwacji z podaną przyczyną. Zasady przejścia i powrotu: [MIGRATION.md](MIGRATION.md).
 
-Ustaw limit importu całej instalacji oraz limit fazowy przyłącza w sekcji **Przyłącze sieciowe**. W trybie Zero Export To CT bilans uwzględnia też odbiory pomiędzy portem GRID a licznikiem CT. Dobierz limity do przyłącza i osobno wpisz właściwe parametry falownika.
+Ustaw limit importu całej instalacji w sekcji **Przyłącze sieciowe**. Limit fazowy służy do obliczeń falownika jednofazowego. W trybie Zero Export To CT bilans uwzględnia też odbiory pomiędzy portem GRID a licznikiem CT. Dobierz limity do przyłącza i osobno wpisz właściwe parametry falownika.
 
 Wymagane pomiary obejmują SoC i napięcie baterii, GRID/LOAD zgodnie z wybraną liczbą faz, moc baterii oraz odczyt nastawy prądu ładowania. Profile YamBMS i ręczny zachowują wymagania limitu i blokady BMS. Sterowanie wymaga zgodnych ustawień trybów falownika i mapowań TOU. Szczegółowe warunki opisuje [SPECIFICATION.md](SPECIFICATION.md). Integracja nie ustawia automatycznie wszystkich trybów sprzętowych.
 
@@ -294,7 +294,7 @@ Zapis nastawy liczbowej z okna integracji lub formularza parametrów HA uruchami
 
 ### Świeżość odczytów baterii i raporty ESPHome
 
-Od wydania 2.12.3 profil **Deye** może nadal korzystać z ostatniego prawidłowego
+Od wydania 2.12.4 profil **Deye** może nadal korzystać z ostatniego prawidłowego
 napięcia baterii, gdy moc portu GRID i moc baterii mają świeże, zgodne czasowo
 raporty z tego samego urządzenia ESPHome. Jeżeli SoC też jest starszy, EMS
 uwzględnia go na tej podstawie, gdy pochodzi z tego samego urządzenia.
