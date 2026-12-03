@@ -40,4 +40,6 @@ Uwagi dotyczące dawnych wydań są dostępne w [archiwum instrukcji](https://gi
 
 Po aktualizacji istniejący panel używa stylu Klasycznego. Styl Techniczny można włączyć w sekcji „Wygląd panelu”.
 
+W wydaniu 2.10.7 obsługa starszego napięcia i SoC działa z istniejącymi przypisaniami profilu Deye. Po restarcie sprawdź wynik kontroli w panelu. [Diagnostyka po aktualizacji](INSTALL.md#świeżość-odczytów-baterii-i-raporty-esphome)
+
 Aktualizacja z 2.8.x do 2.10.7 zachowuje zapisany tryb pracy mimo dodania opcjonalnego pomiaru PV. Jeśli 2.9.0 zapisało już Obserwację, po aktualizacji włącz Sterowanie ręcznie po sprawdzeniu warunków startu.

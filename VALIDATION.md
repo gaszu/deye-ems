@@ -20,6 +20,8 @@ W prognozie modelu sprawdź, czy po ostatnim drogim okresie z wyliczonym celem w
 
 W obserwacji z brakującym napięciem baterii sprawdź widoczność potwierdzonych nastaw źródłowych Deye i limitu BMS oraz brak wyliczonego dostępnego prądu.
 
+W teście offline profilu Deye użyj napięcia sprzed ponad 10 minut i SoC sprzed ponad 20 minut przy świeżych, zgodnych czasowo raportach mocy GRID i baterii z tego samego urządzenia ESPHome. Oba odczyty powinny mieć status „Starszy odczyt uwzględniony” i zachować rzeczywisty wiek. Sprawdź osobno zanik raportów mocy, rozjazd czasowy, niedostępne napięcie i starszy SoC z innego urządzenia.
+
 Podgląd z parametrem `?styl=techniczny` testuje styl Techniczny na danych syntetycznych. Sprawdź także przełączenie na Klasyczny w sekcji „Wygląd panelu”.
 
 Testy niedoboru PV sprawdzają 30 minut niskiej produkcji, zachowanie stanu w nocy, odzyskanie prognozy po powrocie produkcji, nieświeże i przywrócone odczyty, skalowanie profilu i wynik planu z zerową produkcją.

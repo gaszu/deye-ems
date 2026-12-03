@@ -23,6 +23,8 @@ Before closing any fix or release, review the complete public repository for aff
 
 For each release, check that the manifest, backend and panel version and registration, package, release notes, AGENTS.md version marker, visible documentation version labels and release commit title agree. Verify the checks, published tag and asset, and the version actually loaded on the production instance. Preserve compatibility, saved settings and source mappings, and retain a rollback path. Report anything still pending or unverified.
 
+For every change to behavior, compare the affected installation and troubleshooting instructions, source comments, examples, screenshot captions and GitHub descriptions against the same tested implementation. In particular, check that each screenshot shows the current message for its synthetic scenario. After publishing, open the rendered homepage in both languages and verify the affected instructions, image links, captions, and About description when it describes the changed feature.
+
 Keep the GitHub repository homepage current after every public change. Verify the rendered README in both languages and the visible release label. Keep the homepage focused on product behavior, installation and user-facing links. Keep release workflow details out of the project overview.
 
 When a public release changes visible EMS behavior or layout, update both languages of the GitHub README and replace the affected screenshots with captures of the released panel. Use the offline preview with synthetic data and the `ios-dark-mode-blue-red` theme for EMS screenshots, including images published in the README or elsewhere on GitHub. Verify the rendered images, their captions and the release label on GitHub.

@@ -292,7 +292,29 @@ Przejście z bocznego menu przewija do górnej krawędzi sekcji, z odstępem pod
 
 Zapis nastawy liczbowej z okna integracji lub formularza parametrów HA uruchamia kontrolowane przejście w obserwację. Po potwierdzeniu bezpiecznych nastaw i ponownym sprawdzeniu konfiguracji EMS może wznowić sterowanie. Ręczny STOP odwołuje oczekujące wznowienie.
 
-### Regularne raporty mocy baterii z ESPHome
+### Świeżość odczytów baterii i raporty ESPHome
+
+Od wydania 2.10.7 profil **Deye** może nadal korzystać z ostatniego prawidłowego
+napięcia baterii, gdy moc portu GRID i moc baterii mają świeże, zgodne czasowo
+raporty z tego samego urządzenia ESPHome. Jeżeli SoC też jest starszy, EMS
+uwzględnia go na tej podstawie, gdy pochodzi z tego samego urządzenia.
+Regulator sprawdza te warunki w każdym cyklu. Zanik raportów potwierdzających
+lub niedostępność encji kończy korzystanie ze starszego odczytu.
+
+Po instalacji lub aktualizacji otwórz **Deye EMS → Diagnostyka pomiarów**.
+Sprawdź przypisania napięcia, SoC, sumarycznej mocy portu GRID i mocy baterii.
+W Zero Export To Load oraz Zero Export To CT pomiar portu GRID pochodzi
+z wewnętrznego CT falownika. W Zero Export To CT osobna encja zewnętrznego CT
+mierzy przyłącze. W kolumnie **Wynik kontroli** pozycja „Starszy odczyt
+uwzględniony” oznacza, że EMS użył zachowanej wartości. Kolumna **Wiek przy
+sprawdzeniu** nadal pokazuje jej rzeczywisty wiek.
+[Przykład diagnostyki z danymi syntetycznymi](preview/screenshots/2.10.7/diagnostyka-baterii.png)
+
+#### Gdy brakuje nowych raportów mocy
+
+Do korzystania ze starszego napięcia i SoC wystarcza aktualizacja EMS.
+Poniższa konfiguracja ESPHome jest opcjonalna i dotyczy osobnego przypadku,
+w którym same raporty mocy przestają odświeżać znacznik w HA.
 
 Jeżeli moc baterii jest stabilna, porównaj `last_reported` encji w Home Assistant podczas kilku kolejnych cykli odpytywania falownika. Jeśli czas pozostaje bez zmian mimo kolejnych poprawnych odczytów Modbus, w konfiguracji ESPHome rozszerz istniejący sensor. Dla pakietu Lewa-Reka z identyfikatorem `battery_power` dodaj w lokalnym YAML:
 
