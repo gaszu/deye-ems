@@ -415,6 +415,31 @@ class RuntimeSafety(unittest.IsolatedAsyncioTestCase):
         await h.co._gc(6, False)
         self.assertEqual(h.states[SOURCES["tou_gc_6"]].state, "off")
 
+    def test_stable_native_battery_readings_are_retained_only_with_live_witnesses(self):
+        for failure in (None, "battery_power", "grid_power", "voltage", "soc_origin", "time_skew"):
+            with self.subTest(failure=failure):
+                h = Harness()
+                h.co._options["battery_source_profile"] = "deye"
+                h.co._same_esphome_meter = lambda key, witnesses: not (
+                    key == "soc" and failure == "soc_origin")
+                h.set("voltage", 51.66, "V", age=1083)
+                h.set("soc", 30, "%", age=5050)
+                if failure in ("battery_power", "grid_power"):
+                    h.set(failure, 1800, "W", age=31)
+                elif failure == "voltage":
+                    h.set("voltage", "unavailable", "V")
+                elif failure == "time_skew":
+                    h.set("battery_power", 0, "W", age=27)
+                inputs = h.co._read_inputs(h.now)
+                self.assertEqual(inputs["voltage"], 51.66 if failure in (None, "soc_origin") else None)
+                self.assertEqual(inputs["soc_valid"], failure is None)
+                if failure is None:
+                    details = {row["source"]: row for row in inputs["telemetry_details"]}
+                    self.assertTrue(details["voltage"]["older_reading_accepted"])
+                    self.assertTrue(details["soc"]["older_reading_accepted"])
+                    self.assertEqual(details["voltage"]["age_seconds"], 1083)
+                    self.assertEqual(details["soc"]["age_seconds"], 5050)
+
     async def test_stale_wrong_units_restored_and_future_power_fail_closed(self):
         for changes in ({"age": 31}, {"unit": "kW"}, {"attributes": {"restored": True}}, {"age": -1}):
             h = Harness()

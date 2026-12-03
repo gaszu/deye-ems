@@ -1122,10 +1122,20 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         battery = self._measurement("battery_power", now, unit="W", age=30, low=-60000, high=60000)
         if voltage is None and self._options["battery_source_profile"] == "deye" and (
                 battery is not None and powers["grid_power"] is not None):
-            voltage = self._confirmed_older_reading("voltage", now, ("grid_power", "battery_power"),
-                                                   unit="V", low=voltage_low, high=voltage_high)
-            if voltage is not None:
-                inferred.add("voltage")
+            witnesses = ("grid_power", "battery_power")
+            if self._same_esphome_meter("voltage", witnesses):
+                reports = [_stamp(getattr(self._state(key), "last_reported", None) or
+                                  getattr(self._state(key), "last_updated", None))
+                           for key in witnesses]
+                # HA deduplicates identical ESPHome values. Keep the last
+                # valid voltage while fresh native power reports corroborate it.
+                # Preserve the source timestamp and recheck on every cycle.
+                if (None not in reports and
+                        max(reports) - min(reports) <= POWER_TIME_SKEW_SECONDS):
+                    voltage = self._measurement(
+                        "voltage", now, unit="V", low=voltage_low, high=voltage_high)
+                    if voltage is not None:
+                        inferred.add("voltage")
         if self._options.get("inverter_phases", 3) == 3 and powers["load_power"] is not None:
             phases = ("load_l1_power", "load_l2_power", "load_l3_power")
             missing = [key for key in phases if powers[key] is None]
@@ -1174,8 +1184,15 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                             inferred.update(older)
                         elif len(missing) == 2:
                             grid_sum_confirmed = missing
+        # A retained voltage may also support an unchanged SoC, provided all
+        # four reports belong to this inverter. Keep the old SoC age visible.
+        soc_anchored = voltage is not None and (
+            "voltage" not in inferred or
+            self._same_esphome_meter("soc", ("voltage", "grid_power", "battery_power")))
         soc_valid = soc is not None and soc_at is not None and (
-            0 <= now.timestamp() - soc_at <= 1200 or (voltage is not None and "voltage" not in inferred))
+            0 <= now.timestamp() - soc_at <= 1200 or soc_anchored)
+        if soc_valid and "voltage" in inferred and now.timestamp() - soc_at > 1200:
+            inferred.add("soc")
         charge = self._measurement("bms_charge_current", now, unit="A", low=0, high=1000)
         # ESPHome can publish this latched flag only on change. Its available,
         # non-restored setting is anchored by the same BMS's live voltage.
@@ -1300,7 +1317,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         checks.update(grid_current_number=dict(unit="A", low=0, high=1000),
                       max_charge_current_number=dict(unit="A", low=0, high=1000),
                       battery_low_soc=dict(unit="%", low=0, high=85),
-                      soc=dict(unit="%", age=None if voltage is not None else 1200, low=0, high=100))
+                      soc=dict(unit="%", age=None if soc_anchored else 1200, low=0, high=100))
         if not native_battery:
             checks["bms_blocking_charge"] = dict(low=0, high=1000)
         if self._options["topology"] == "load_with_external_ct":

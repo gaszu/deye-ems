@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.10.6](https://github.com/gaszu/deye-ems/releases/tag/v2.10.6)
+**Aktualne wydanie / Current release:** [Deye EMS 2.10.7](https://github.com/gaszu/deye-ems/releases/tag/v2.10.7)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -40,6 +40,10 @@ Diagnostyka wskazuje starsze odczyty, których silnik użył po sprawdzeniu pomi
 W trójfazowym Zero Export To Load regulator liczy budżet z sumarycznej mocy LOAD i kontroluje bieżący import przez sumaryczne internal CT. Nierówny rozkład faz i stan przełącznika Asymmetric Phase Feeding nie zmieniają tego rachunku. W CT budżet portu GRID jest kontrolowany na internal CT, a budżet przyłącza na external CT. Odbiory między licznikami nadal obciążają limit własnej fazy przyłącza. Niesymetryczny eksport falownika do tych odbiorów przy wyłączonym ładowaniu nie wyklucza zbilansowanego poboru ładowarki. Łączny zapas 0,5 kW pozostaje uwzględniony.
 
 ![Diagnostyka starszych odczytów GRID](preview/screenshots/2.10.5/diagnostyka-grid.png)
+
+Stabilne napięcie i SoC baterii w profilu Deye mogą pozostać ważne, gdy aktualne i spójne raporty mocy GRID i baterii nadal napływają z tego samego urządzenia ESPHome. Diagnostyka pokazuje rzeczywisty wiek zachowanych odczytów.
+
+![Diagnostyka starszych odczytów baterii przy świeżych raportach mocy](preview/screenshots/2.10.7/diagnostyka-baterii.png)
 
 Status ładowania, w tym komunikat o osiągnięciu celu, pojawia się nad układem LOAD.
 
@@ -165,6 +169,10 @@ With a three-phase inverter and connection in Zero Export To Load, the controlle
 
 ![Diagnostics for older GRID readings](preview/screenshots/2.10.5/diagnostyka-grid.png)
 
+In the Deye profile, unchanged battery voltage and SoC can remain valid while fresh, time-consistent GRID and battery power reports arrive from the same ESPHome device. Diagnostics show the original age of the retained values.
+
+![Diagnostics for retained battery readings with fresh power reports](preview/screenshots/2.10.7/diagnostyka-baterii.png)
+
 Charging status, including the target reached message, appears above the LOAD layout.
 
 The SoC chart ends at the last tariff period covered by a calculated target. The time axis shows each interval’s ending time.
@@ -260,13 +268,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.10.6**. The layout below describes release **2.10.6**.
+Poniższy przewodnik opisuje wydanie **2.10.7**. The layout below describes release **2.10.7**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.10.6** |
-| [tests](tests) | Testy offline / Offline tests · **2.10.6** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.10.6** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.10.6** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.10.7** |
+| [tests](tests) | Testy offline / Offline tests · **2.10.7** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.10.7** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.10.7** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

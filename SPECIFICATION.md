@@ -4,7 +4,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów.
 
-Specyfikacja wydania [Deye EMS 2.10.6](https://github.com/gaszu/deye-ems/releases/tag/v2.10.6). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
+Specyfikacja wydania [Deye EMS 2.10.7](https://github.com/gaszu/deye-ems/releases/tag/v2.10.7). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
 
 ## Pomiary i topologie
 
@@ -69,7 +69,7 @@ Encje nastaw liczbowych HA zapisują opcje dla nowego koordynatora. Dotychczasow
 
 ### Starsze odczyty falownika
 
-Standardowy limit użycia starszej wartości wynosi 600 sekund od raportu. Napięcie baterii Deye wymaga świeżych odczytów mocy GRID i baterii z tego samego urządzenia ESPHome. Jedna starsza faza LOAD wymaga świeżych odczytów pozostałych dwóch faz i mocy całkowitej z tego samego urządzenia oraz zgodności sumy do 50 W. Diagnostyka oznacza użycie starszej wartości i pokazuje jej rzeczywisty wiek. Sam ruch na pozostałych kanałach nie pozwala wykryć zamrożenia pojedynczego rejestru.
+Standardowy limit użycia starszych odczytów faz wynosi 600 sekund od raportu. Starsze napięcie baterii w profilu Deye może pozostać ważne ponad ten czas, gdy moc GRID i baterii nadal mają świeże, zgodne czasowo raporty z tego samego urządzenia ESPHome. Starszy SoC może wtedy pozostać ważny, jeśli pochodzi z tego samego urządzenia. Każda kontrola ponownie sprawdza te warunki oraz dostępność, zakres i jednostkę zachowanych wartości. Jedna starsza faza LOAD wymaga świeżych odczytów pozostałych dwóch faz i mocy całkowitej z tego samego urządzenia oraz zgodności sumy do 50 W. Diagnostyka oznacza użycie starszej wartości i pokazuje jej rzeczywisty wiek. Sam ruch na pozostałych kanałach nie pozwala wykryć zamrożenia pojedynczego rejestru.
 
 W trójfazowym układzie LOAD każda z faz portu GRID (L1, L2 lub L3) może skorzystać ze starszego odczytu do 600 s. Świeże odczyty pozostałych dwóch faz, sumy GRID i mocy baterii muszą pochodzić z tego samego urządzenia ESPHome i mieścić się w oknie synchronizacji. Suma trzech faz musi zgadzać się z odczytem całkowitym do 50 W. Diagnostyka zachowuje rzeczywisty wiek odczytu. Dla dwóch starszych faz zgodność bilansu potwierdza wyłącznie ich sumę. Diagnostyka oznacza oba ostatnie odczyty i pokazuje ich wiek, a sterowanie nadal wymaga potwierdzenia wartości poszczególnych faz. Układ z zewnętrznym CT nadal wymaga synchronizacji jego pomiarów z portem GRID.
 
