@@ -434,6 +434,7 @@ class DeyeEMSPanel extends HTMLElement {
       charging_allowed:["source","Nastawa ładowania aktywna","Falownik zgłasza dodatnią nastawę prądu ładowania z sieci."],
       waiting_for_safety:["warning","Oczekiwanie na bezpieczne warunki","Cel jest zapisany. EMS wznowi sesję po potwierdzeniu pomiarów, limitów i stanu falownika."],
       waiting_for_slot:["warning","Oczekiwanie na odczyt nowego slotu","Cel jest zapisany. EMS czeka na potwierdzenie nastaw bieżącego slotu."],
+      waiting_for_taper:["forecast","Oczekiwanie na spadek prądu baterii","Cel SoC został osiągnięty. EMS czeka, aż rzeczywisty prąd baterii spadnie do około 2 A."],
       restore_error:["warning","Problem z powrotem do taryfy","EMS nie mógł zweryfikować zapamiętanych nastaw."]
     };
     const state=!fresh?["warning","Brak aktualnego odczytu","Oczekiwanie na świeże dane z EMS." ]:
@@ -448,7 +449,7 @@ class DeyeEMSPanel extends HTMLElement {
       this.infoListHtml("Stan wyrównywania ogniw",[[tone,"Stan",esc(status)],["forecast","Co robi EMS",esc(detail)]])+
       '<div class="actions"><label>Docelowy SoC (%)<input id="top-balance-target" type="number" min="1" max="100" step="1" value="'+esc(balanceTarget)+'" '+(balancing||restoring||this.busy?'disabled':'')+'></label>'+
       '<button id="top-balance" class="'+(balancing?'secondary':'')+'" '+(this.busy||restoring||!balancing&&(!active||!fresh)?'disabled':'')+'>'+(restoring?'Przywracanie nastaw…':balancing?'Zakończ wyrównywanie':'Uruchom wyrównywanie')+'</button></div>'+
-      '<p class="legend">Tryb kończy się po osiągnięciu celu. Może ładować z sieci również w drogiej strefie.</p></section>';
+      '<p class="legend">Tryb kończy się po osiągnięciu celu i spadku rzeczywistego prądu baterii do około 2 A. Może ładować z sieci również w drogiej strefie.</p></section>';
   }
   telemetryIssueText(){
     const sourceNames={battery_power:"moc baterii",grid_power:"moc portu GRID",grid_l1_power:"GRID L1",grid_l2_power:"GRID L2",grid_l3_power:"GRID L3",load_power:"moc LOAD",load_l1_power:"LOAD L1",load_l2_power:"LOAD L2",load_l3_power:"LOAD L3",voltage:"napięcie baterii",bms_charge_current:"limit BMS",bms_blocking_charge:"zgoda BMS",max_charge_current_number:"limit Deye",grid_current_number:"nastawa prądu",battery_low_soc:"próg Battery low SOC",soc:"SoC baterii",reserve:"rezerwa SoC",ct_balance:"bilans w trybie Zero Export To CT",charge_power:"zgodność czasowa mocy",ct_grid_power:"moc CT",ct_grid_l1_power:"CT L1",ct_grid_l2_power:"CT L2",ct_grid_l3_power:"CT L3"};

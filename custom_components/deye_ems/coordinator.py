@@ -44,6 +44,7 @@ _LOGGER = logging.getLogger(__name__)
 _UTC = timezone.utc
 _TZ = ZoneInfo("Europe/Warsaw")
 _BAD = {"unknown", "unavailable", "none", ""}
+_TOP_BALANCE_END_CURRENT_A = 2.0
 
 
 def _number(value):
@@ -820,8 +821,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             return zero and ((entity == session["soc_entity"] and action == "set_value" and value == session["soc"])
                              or (entity == session["gc_entity"] and action == "turn_on" and session["gc"] == "on"))
         cap = calculate_grid_charge_cap(grid)
-        if not (inputs["soc_valid"] and self._measurement(
-                "soc", now, unit="%", low=0, high=100, exact=True) < goal and cap["telemetry_ok"]
+        if not (inputs["soc_valid"] and cap["telemetry_ok"]
                 and cap["grid_within_limits"] and self._hardware_modes_ok() and self._clocks_ok(now)):
             return False
         if entity == session["soc_entity"] and action == "set_value":
@@ -840,6 +840,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 and not gc.attributes.get("restored", False) and attempt is not None
                 and (not attempt["ordinary"] and value < current
                      or attempt["ordinary"] and current < value
+                     and self._measurement("soc", now, unit="%", low=0, high=100, exact=True) < goal
                      and self._top_balance_dispatch_ready(inputs, now, own_attempt=attempt)
                      and value <= calculate_grid_charge_increase_cap(grid)["increase_cap_a"]))
 
@@ -854,7 +855,12 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         # for calculations or display must not finish a 100% session.
         reached = inputs["soc_valid"] and self._measurement(
             "soc", now, unit="%", low=0, high=100, exact=True) >= goal
-        if session.get("enabled") is True and reached:
+        # A low inverter request is not proof of taper. Confirm fresh DC
+        # power near zero in either direction and use battery voltage in V.
+        battery_w, voltage = inputs["battery_power"], inputs["voltage"]
+        tapered = (inputs["telemetry_valid"] and battery_w is not None
+                   and voltage is not None and abs(battery_w) <= voltage * _TOP_BALANCE_END_CURRENT_A)
+        if session.get("enabled") is True and reached and tapered:
             session["enabled"] = False
             await self._save()
         restoring = session.get("enabled") is not True or slot != active_slot
@@ -862,7 +868,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         cap = calculate_grid_charge_cap(grid)
         zero = self._top_balance_zero(inputs, grid)
         control = {**cap, "next_a": 0, "runtime_reason": "top_balance_restoring" if restoring else "top_balance_active"}
-        safe = (inputs["soc_valid"] and not reached and cap["telemetry_ok"]
+        safe = (inputs["soc_valid"] and cap["telemetry_ok"]
                 and cap["grid_within_limits"] and self._hardware_modes_ok() and self._clocks_ok(now))
         # Report the step reached by this check. A prepared session can still
         # be waiting for readback before it is safe to send positive current.
@@ -914,8 +920,13 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         current = inputs["current_a"]
         upper = calculate_grid_charge_increase_cap(grid)["increase_cap_a"]
         wanted = upper // QUANTUM_A * QUANTUM_A if upper >= QUANTUM_A else upper
+        if reached:
+            # At the SoC target maintain or reduce the current ceiling while
+            # the battery tapers. Do not send a new upward request.
+            wanted = min(wanted, current)
         control["next_a"] = wanted
-        control["top_balance_phase"] = "charging_allowed" if current > 0 else "waiting_for_headroom"
+        control["top_balance_phase"] = ("waiting_for_taper" if reached else
+                                        "charging_allowed" if current > 0 else "waiting_for_headroom")
         if current > cap["cap_a"] or (grid["pending_current_a"] or 0) > cap["cap_a"]:
             ceiling = self._current_intent_ceiling(inputs, self._dispatch_history(now))
             reduction = min(wanted, ceiling) if wanted < current and grid["pending_current_a"] in (None, 0) else 0

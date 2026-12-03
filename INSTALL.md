@@ -49,7 +49,7 @@ W dozwolonych slotach kalendarza EMS uzbraja Grid Charge, gdy spełnione są war
 
 W aktywnym EMS ustaw docelowy SoC jako liczbę całkowitą od 1 do 100% w zakresie akceptowanym przez falownik. Przycisk znajduje się po lewej pod podsumowaniem akumulatora. Tryb włącza Grid Charge w bieżącym slocie także przy drogiej taryfie i wykorzystuje dostępną moc w granicach aktualnych pomiarów i limitów instalacji.
 
-Po osiągnięciu celu lub ręcznym zakończeniu EMS przywraca próg SoC i Grid Charge slotu, a następnie przelicza prąd według zwykłego planu. Przy zmianie slotu najpierw odtwarza nastawy poprzedniego. Po restarcie EMS zachowuje aktywną sesję i kontynuuje ją po potwierdzeniu bieżących pomiarów, nastaw i zabezpieczeń. Gdy nastąpiła zmiana slotu, przywraca nastawy poprzedniego i czeka na poprawny odczyt nowego slotu.
+Po osiągnięciu celu SoC i spadku rzeczywistego prądu baterii do około 2 A albo po ręcznym zakończeniu EMS przywraca próg SoC i Grid Charge slotu, a następnie przelicza prąd według zwykłego planu. Przy zmianie slotu najpierw odtwarza nastawy poprzedniego. Po restarcie EMS zachowuje aktywną sesję i kontynuuje ją po potwierdzeniu bieżących pomiarów, nastaw i zabezpieczeń. Gdy nastąpiła zmiana slotu, przywraca nastawy poprzedniego i czeka na poprawny odczyt nowego slotu.
 
 ## Pierwsza konfiguracja
 

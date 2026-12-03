@@ -23,6 +23,11 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(float(h.co._state("tou_soc_5").state), 100)
         self.assertGreater(h.current_calls()[-1], 10)
         h.set("soc", 100, "%")
+        h.set("battery_power", -160, "W")
+        await h.tick()
+        self.assertTrue(h.co._memory["top_balance"]["enabled"])
+        self.assertEqual(h.co.data["control"]["top_balance_phase"], "waiting_for_taper")
+        h.set("battery_power", -100, "W")
         for _ in range(6):
             h.advance(10)
             await h.tick()
@@ -137,6 +142,7 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(float(h.co._state("tou_soc_5").state), 100)
 
         h.set("soc", 100, "%")
+        h.set("battery_power", -100, "W")
         for _ in range(6):
             h.advance(10)
             await h.tick()

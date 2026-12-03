@@ -30,7 +30,7 @@ Test wyboru modelu sprawdza zmianę z 5 kW na 6 kW na fazę dla SUN-12K-SG04LP3-
 
 Test kreatora sprawdza widoczność wyboru fazy dla falownika trójfazowego oraz jednofazowego na obu typach przyłącza.
 
-Zestaw TOP BALANCE obejmuje wznowienie zapisanej sesji po przeładowaniu, oczekiwanie na odczyt kolejnego slotu oraz rozróżnienie między SoC wyświetlanym a rzeczywistym osiągnięciem celu.
+Zestaw TOP BALANCE obejmuje wznowienie zapisanej sesji po przeładowaniu, oczekiwanie na odczyt kolejnego slotu oraz rozróżnienie między SoC wyświetlanym a rzeczywistym osiągnięciem celu. Przy potwierdzonym celu SoC test utrzymuje sesję powyżej 2 A i potwierdza zakończenie po spadku rzeczywistego prądu.
 
 Testy regulatora obejmują rozbieżność wskazań faz i encji sumarycznych w trybie Zero Export To Load przy wyłączonym Asymmetric Phase Feeding oraz CT bliskie zeru z niesymetrycznym eksportem na wewnętrznym liczniku. Sprawdzają oddzielnie limit fazy zewnętrznego przyłącza.
 

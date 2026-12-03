@@ -173,7 +173,8 @@ class DynamicCurrentRuntime(unittest.IsolatedAsyncioTestCase):
         self.assertAlmostEqual(g["grid_w"], 3000)
         self.assertAlmostEqual(g["grid_port_w"], 1000)
         self.assertAlmostEqual(g["grid_port_load_w"], 1800)
-        self.assertAlmostEqual(g["load_w"], 3800)
+        # Each native GRID phase is 333.3 W at the configured precision.
+        self.assertAlmostEqual(g["load_w"], 3800.1)
         self.assertEqual(g["outside_load_w"], 0)
 
     async def test_protected_slot_allows_25kw_ct_branch_with_12kw_inverter_supply(self):
