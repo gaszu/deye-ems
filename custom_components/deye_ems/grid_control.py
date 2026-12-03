@@ -4,8 +4,9 @@ No Home Assistant calls.  This standalone standard-library module is bundled wit
 Measurements and the attempt ledger must
 come from a single validated snapshot.  A proposed value is not a device ACK.
 
-The balanced model is available only with the coordinator's explicit confirmed
-Asymmetric Phase Feeding setting and matching Zero Export To Load or Zero Export To CT mode. Otherwise the fallback
+Three-phase Zero Export To Load uses dedicated aggregate measurements and
+the total inverter rating. Zero Export To CT can distribute charger power
+across phases when the coordinator confirms balanced import; otherwise it
 allows the whole incremental charger power on any phase. LOAD budgets ignore PV so
 a sudden loss of PV cannot create additional charging headroom.
 ``load_w`` and ``load_phases_w`` are native LOAD measurements. Optional
@@ -64,7 +65,9 @@ def calculate_grid_charge_cap(g: dict) -> dict:
     layout = _phase_configuration(g)
     single = layout is not None and layout[0] == 1
     balanced = not single and g.get("grid_charge_balanced") is True
-    phase_model = "single_phase" if single else "balanced" if balanced else "conservative"
+    aggregate_load = layout is not None and layout[:2] == (3, 3) and g.get("external_ct") is False
+    phase_model = ("aggregate_load" if aggregate_load else "single_phase" if single
+                   else "balanced" if balanced else "conservative")
     result = dict(cap_a=0, planning_cap_a=0, bms_cap_a=0, converter_cap_a=0,
                   deye_cap_a=0, actuator_cap_a=0, inverter_port_planning_cap_a=0,
                   inverter_port_excess_w=None, connection_grid_excess_w=None,
@@ -134,7 +137,6 @@ def calculate_grid_charge_cap(g: dict) -> dict:
     per_amp = voltage / eta
     # Three-phase LOAD meters describe the same installation boundary. Use
     # its dedicated totals, even when individual phase reports disagree.
-    aggregate_load = layout[:2] == (3, 3) and g.get("external_ct") is False
     whole_load = max(load, sum(max(v, 0) for v in loads), 0) + outside
     phase_load = max(loads[layout[2]], 0) if single else max(max(loads), 0)
     native_load = max(port_load, sum(max(v, 0) for v in port_loads), 0)
@@ -170,10 +172,10 @@ def calculate_grid_charge_cap(g: dict) -> dict:
     excess = max(grid_excess, port_excess)
     load_cap = math.floor(max(load_budget, 0) / per_amp)
     port_cap = math.floor(max(port_budget, 0) / per_amp)
-    # Apply the reserve once to the phase-derived budget, after combining
-    # phases for a balanced charger. The total and phase caps compete by min.
-    phase_budget = (3 if balanced else 1) * converter_phase - catalog_margin
-    converter_budget = min(converter_total, max(0, phase_budget))
+    # Deye enforces its phase limits in hardware in three-phase LOAD mode.
+    # Elsewhere the phase-derived budget competes with the total inverter cap.
+    conversion_budget = converter_total if aggregate_load else (3 if balanced else 1) * converter_phase
+    converter_budget = min(converter_total, max(0, conversion_budget - catalog_margin))
     if g.get("external_ct") is True:
         port_export = max(-port, sum(max(-p, 0) for p in ports), 0)
         if port_export > 0:

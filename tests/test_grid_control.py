@@ -81,6 +81,29 @@ class GridChargeScenarios(unittest.TestCase):
         self.assertEqual(calculate_grid_charge_cap(g)["connection_grid_excess_w"], 200)
         self.assertEqual(calculate_grid_charge_increase_cap(g)["connection_step_headroom_a"], 0)
 
+    def test_three_phase_load_conversion_does_not_depend_on_balancing_flag(self):
+        # Reproduce the 90 A ceiling with the former 5.5 kW phase budget.
+        g = snapshot(external_ct=False, inverter_phases=3, connection_phases=3,
+                     total_limit_w=15000, inverter_grid_import_limit_w=12000,
+                     conversion_total_limit_w=12000, conversion_phase_limit_w=6000,
+                     catalog_phase_headroom_w=500, grid_charge_balanced=False,
+                     deye_cap_a=171, actuator_cap_a=180, bms_cap_a=190,
+                     battery_total_cap_a=180, battery_voltage_v=53.7, current_a=90,
+                     battery_power_w=-4631, load_w=900, load_phases_w=[850, 50, 0],
+                     grid_w=5800, grid_phases_w=[1940, 1930, 1930])
+        for flag in (False, None, True):
+            with self.subTest(flag=flag):
+                data = {**g, "grid_charge_balanced": flag}
+                cap = calculate_grid_charge_cap(data)
+                self.assertEqual(cap["phase_model"], "aggregate_load")
+                self.assertEqual(cap["converter_cap_a"], math.floor(11500 * .9 / 53.7))
+                self.assertEqual(cap["cap_a"], 171)
+                self.assertEqual(calculate_grid_charge_increase_cap(data)["increase_cap_a"], 171)
+        data = {**g, "conversion_phase_limit_w": 3000, "load_w": 7000,
+                "grid_port_load_w": 7000}
+        self.assertEqual(calculate_grid_charge_cap(data)["cap_a"], math.floor(4500 * .9 / 53.7))
+        self.assertEqual(calculate_grid_charge_cap({**g, "bms_cap_a": 80})["cap_a"], 80)
+
     def test_confirmed_balanced_grid_does_not_charge_the_worst_load_phase(self):
         g = snapshot(load_w=5500, load_phases_w=[500, 4500, 500],
                      grid_w=6000, grid_phases_w=[2000, 2000, 2000])
