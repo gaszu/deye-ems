@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-11-1";
-const PANEL_VERSION = "2.11.1";
+const PANEL_TAG = "deye-ems-panel-2-11-2";
+const PANEL_VERSION = "2.11.2";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -947,7 +947,10 @@ class DeyeEMSPanel extends HTMLElement {
     // Use its actual height for navigation, leaving the CSS minimum independent.
     const main=this.shadowRoot.querySelector("main");
     if(main&&rect.height>0)main.style.setProperty("--ems-sticky-height",Math.ceil(rect.height)+"px");
-    const overlap=rect.bottom+24-content.getBoundingClientRect().top;
+    // Match the active style's gap so clipping starts only after cards scroll into it.
+    const bottomMargin=controls.ownerDocument?.defaultView?.getComputedStyle(controls).marginBottom;
+    const gap=bottomMargin===undefined?24:parseFloat(bottomMargin);
+    const overlap=rect.bottom+gap-content.getBoundingClientRect().top;
     content.style.clipPath=overlap>0?"inset("+overlap+"px -100vmax -100vmax)":"";
   }
   scrollToPanelSection(target){
