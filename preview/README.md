@@ -6,7 +6,7 @@ Menu boczne EMS zawiera odnośniki do sekcji. Na telefonie jest dostępne pod pr
 
 Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID, a w trybie Zero Export To CT także przyłącza. Odczyty faz są na tych samych kafelkach. Zielony oznacza poprawny stan, czerwony błąd, żółty informację, a niebieski grupuje odczyty odbiorów.
 
-Podgląd dokumentuje wydanie **2.11.0** i ładuje panel z bieżącego drzewa kodu. Boczne menu przewija do sekcji, a karty znikają pod paskiem sterowania z zachowaniem odstępu również podczas ręcznego przewijania.
+Podgląd dokumentuje wydanie **2.11.1** i ładuje panel z bieżącego drzewa kodu. Boczne menu przewija do sekcji, a karty znikają pod paskiem sterowania z zachowaniem odstępu również podczas ręcznego przewijania.
 
 Podgląd dobiera identyfikator i wersję z załadowanego komponentu panelu, więc pokazuje interfejs z bieżącego drzewa kodu.
 
@@ -41,7 +41,7 @@ Prognozę i licznik zapytań pokazuje wspólna sekcja Solcast. Podsumowanie i ce
 
 Kafelki limitów i bieżącego prądu ładowania są pod pomiarami instalacji. Prąd jest wyliczany z mocy i napięcia DC baterii.
 
-[Aktualne zrzuty strony głównej](screenshots/2.10.8/technical) przedstawiają styl Techniczny panelu w motywie `ios-dark-mode-blue-red` i korzystają z danych syntetycznych. Przy zmianie interfejsu odśwież dotknięte zrzuty i oba opisy w głównym README.
+[Aktualne zrzuty strony głównej](../README.md#panel-w-home-assistant) przedstawiają styl Techniczny panelu w motywie `ios-dark-mode-blue-red` i korzystają z danych syntetycznych. Przy zmianie interfejsu odśwież dotknięte zrzuty i oba opisy w głównym README.
 
 Zrzuty planu i ustawień w [motywie iOS](screenshots/2.7.10) korzystają z danych syntetycznych.
 

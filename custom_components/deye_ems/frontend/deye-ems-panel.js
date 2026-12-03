@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-11-0";
-const PANEL_VERSION = "2.11.0";
+const PANEL_TAG = "deye-ems-panel-2-11-1";
+const PANEL_VERSION = "2.11.1";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -131,7 +131,9 @@ h2{font-size:19px!important;font-weight:650!important;margin:0 0 13px!important}
 h3{font-size:15px!important}.grid.stats strong,.meter-tile strong{font-variant-numeric:tabular-nums;font-size:28px!important}
 .grid.stats{gap:9px;margin-bottom:12px}.grid.stats article,.meter-tile{padding:14px!important}
 .meter-tile .label,.sub,.legend{color:var(--console-muted)!important}
-.grid.stats article:first-child{border-top:3px solid #63dfc7!important}
+/* Draw the accent inside the card so differently colored borders never meet at its rounded corners. */
+.grid.stats article:first-child{position:relative}
+.grid.stats article:first-child::before{content:"";position:absolute;inset:4px 6px auto;height:2px;border-radius:1px;background:var(--console-cyan);pointer-events:none}
 .meter-phases div,.load-reading{background:#13202d!important;border-radius:4px!important}
 .panel-info-list{gap:3px!important}.panel-info-list li{border-radius:3px!important;padding:8px 10px!important}
 table{font-variant-numeric:tabular-nums}th{background:#13202d}tr:hover td{background:#243647}
