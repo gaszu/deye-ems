@@ -1,4 +1,5 @@
 """Live limits replace retired writable current and charging-power parameters."""
+from datetime import datetime
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock
@@ -83,3 +84,31 @@ class CurrentLimitInterface(unittest.IsolatedAsyncioTestCase):
         coordinator.data["inputs"]["grid_charge_limit_valid"] = False
         self.assertFalse(sensor.available)
         self.assertIsNone(sensor.native_value)
+
+    def test_numeric_precision_is_never_declared_for_text_or_timestamp(self):
+        bindings = {"datetime": datetime, "DeyeEMSEntity": Base, "SensorEntity": type("SensorEntity", (), {}),
+                    "EntityCategory": SimpleNamespace(DIAGNOSTIC="diagnostic")}
+        diagnostic = load("sensor.py", bindings)["DeyeEMSSensor"]
+        history = load("panel_history.py", bindings)["PanelHistorySensor"]
+        coordinator = SimpleNamespace(data={"status": "active", "control": {
+            "cap_a": 23.45, "target_deadline": "2026-12-03T22:00:00+01:00"},
+            "mode": "active", "inputs": {"report_stream": {"providers": 2}}})
+        for sensor, expected in (
+                (diagnostic(coordinator, object(), "runtime_message", "Komunikat", None), "Brak komunikatów"),
+                (diagnostic(coordinator, object(), "status", "Stan", None), "active"),
+                (history(coordinator, object(), "engine_mode", "Tryb", None, ("scalar", "snapshot", "mode")),
+                 "Sterowanie aktywne"),
+                (history(coordinator, object(), "deadline", "Termin", None, ("scalar", "control", "target_deadline")),
+                 None)):
+            self.assertIsNone(sensor.suggested_display_precision)
+            if expected is not None:
+                self.assertEqual(sensor.native_value, expected)
+            else:
+                self.assertEqual(sensor.native_value.isoformat(), "2026-12-03T22:00:00+01:00")
+        current = diagnostic(coordinator, object(), "charge_cap", "Prąd", "A")
+        counter = history(coordinator, object(), "providers", "Połączenia", None,
+                          ("scalar", "report_stream", "providers"))
+        self.assertEqual(current.suggested_display_precision, 1)
+        self.assertEqual(current.native_value, 23.4)
+        self.assertEqual(counter.suggested_display_precision, 1)
+        self.assertEqual(counter.native_value, 2)

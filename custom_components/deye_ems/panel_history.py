@@ -204,13 +204,18 @@ def register_variable_history_entities(coordinator, entry, async_add_entities):
 
 
 class PanelHistorySensor(DeyeEMSEntity, SensorEntity):
-    _attr_suggested_display_precision = 1
     def __init__(self, coordinator, entry, key, name, unit, source):
         super().__init__(coordinator, entry, key, name)
         self._attr_native_unit_of_measurement = unit
         self.source = source
         if source[-1] in {"timestamp", "at", "last_reported", "deadline", "target_deadline", "projection_from", "end"}:
             self._attr_device_class = "timestamp"
+
+    @property
+    def suggested_display_precision(self):
+        # Home Assistant treats precision as a numeric state declaration.
+        # Text and timestamp history must keep their native representation.
+        return 1 if type(self.native_value) in (int, float) else None
 
     @property
     def native_value(self):

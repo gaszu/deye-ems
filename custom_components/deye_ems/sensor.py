@@ -28,7 +28,6 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 class DeyeEMSSensor(DeyeEMSEntity, SensorEntity):
     _attr_entity_category = EntityCategory.DIAGNOSTIC
-    _attr_suggested_display_precision = 1
 
     def __init__(self, coordinator, entry, key, name, unit):
         super().__init__(coordinator, entry, key, name)
@@ -40,6 +39,12 @@ class DeyeEMSSensor(DeyeEMSEntity, SensorEntity):
     def available(self):
         return super().available and (self.key != "deye_grid_charge_limit" or
                                       self.snapshot.get("inputs", {}).get("grid_charge_limit_valid") is True)
+
+    @property
+    def suggested_display_precision(self):
+        # Home Assistant treats precision as a numeric state declaration.
+        # Text and timestamp history must keep their native representation.
+        return 1 if type(self.native_value) in (int, float) else None
 
     @property
     def native_value(self):

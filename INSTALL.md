@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 2.12.1](https://github.com/gaszu/deye-ems/releases/tag/v2.12.1).
+Instrukcja dla wydania [Deye EMS 2.12.2](https://github.com/gaszu/deye-ems/releases/tag/v2.12.2).
 
 Do instalacji użyj [najnowszego stabilnego wydania](https://github.com/gaszu/deye-ems/releases/latest). Przed konfiguracją sprawdź połączenie falownika przez mostek Modbus RS-485, przypisanie encji Home Assistant i zgodność profilu taryfy z umową.
 
@@ -294,7 +294,7 @@ Zapis nastawy liczbowej z okna integracji lub formularza parametrów HA uruchami
 
 ### Świeżość odczytów baterii i raporty ESPHome
 
-Od wydania 2.12.1 profil **Deye** może nadal korzystać z ostatniego prawidłowego
+Od wydania 2.12.2 profil **Deye** może nadal korzystać z ostatniego prawidłowego
 napięcia baterii, gdy moc portu GRID i moc baterii mają świeże, zgodne czasowo
 raporty z tego samego urządzenia ESPHome. Jeżeli SoC też jest starszy, EMS
 uwzględnia go na tej podstawie, gdy pochodzi z tego samego urządzenia.
