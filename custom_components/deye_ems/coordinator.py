@@ -37,7 +37,7 @@ from .soc_policy import reserve_lower_bound
 from .inverter_models import hardware_profile, applied_limits
 from .tariff_calendar import describe_calendar
 from .telemetry_diagnostics import describe_telemetry, activation_diagnostics, POWER_TIME_SKEW_SECONDS
-from .runtime_messages import runtime_message
+from .runtime_messages import runtime_message, runtime_notice
 from .post_save import cancel_post_save, get_post_save_status, configuration_requires_reload
 
 _LOGGER = logging.getLogger(__name__)
@@ -3376,6 +3376,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             return {"mode": self.mode, "owner": {"active": active, "conflicts": self._owner_conflicts()},
                     "status": control.get("runtime_reason", "active" if active else "shadow"),
                     "error": self._last_error, "conflicts": conflicts,
+                    "runtime_notice": runtime_notice(self.mode, control, inputs),
                     "runtime_error_history": deepcopy(self._memory["runtime_error_history"]["events"]),
                     "startup_control_issue": self._startup_control_issue if self.mode == "active" else None,
                     "top_balance": {key: self._memory["top_balance"].get(key) for key in ("enabled", "target", "max_voltage_v", "end_current_a")},

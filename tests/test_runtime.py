@@ -493,6 +493,17 @@ class RuntimeSafety(unittest.IsolatedAsyncioTestCase):
         await h.tick()
         self.assertEqual(h.current_calls(), [])
 
+    def test_runtime_notice_explains_actionable_holds_in_active_mode(self):
+        for control, valid, expected in (
+                ({"current_hold_reason": "connection_headroom_blocked"}, True, "na przyłączu"),
+                ({"current_hold_reason": "inverter_grid_headroom_blocked"}, True, "porcie GRID"),
+                ({"top_balance_phase": "voltage_limit"}, True, "TOP BALANCE"),
+                ({}, False, "świeżych pomiarów")):
+            self.assertIn(expected, runtime.runtime_notice("active", control, {"telemetry_valid": valid}))
+            self.assertIsNone(runtime.runtime_notice("shadow", control, {"telemetry_valid": valid}))
+        self.assertIsNone(runtime.runtime_notice("active", {"current_hold_reason": "ready"},
+                                                 {"telemetry_valid": True}))
+
     async def test_shutdown_does_not_command(self):
         h = Harness()
         h.active()

@@ -58,7 +58,7 @@ class DeyeEMSSensor(DeyeEMSEntity, SensorEntity):
         if self.key == "runtime_message":
             # Recorder stores the same Polish states the native history shows.
             code = self.snapshot.get("error")
-            return runtime_message(code)[1] if code else "Brak komunikatów"
+            return runtime_message(code)[1] if code else self.snapshot.get("runtime_notice") or "Brak komunikatów"
         if self.key == "plan":
             return plan.get("status", "waiting")
         if self.key in ("night_soc", "peak_soc"):

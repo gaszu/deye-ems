@@ -4,7 +4,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów.
 
-Specyfikacja wydania [Deye EMS 2.12.4](https://github.com/gaszu/deye-ems/releases/tag/v2.12.4). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
+Specyfikacja wydania [Deye EMS 2.12.5](https://github.com/gaszu/deye-ems/releases/tag/v2.12.5). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
 
 ## Pomiary i topologie
 
@@ -88,3 +88,5 @@ Potwierdzenie modelu katalogowego ustawia jego moc na fazę w sekcji „Limity u
 EMS porównuje świeżą łączną moc PV z P50 w bieżącym półgodzinnym przedziale, po przeliczeniu profilu referencyjnego na moc instalacji. Porównanie jest aktywne przy prognozie co najmniej 300 W oraz 10% mocy instalacji. Jeżeli przez 30 minut aktualne pomiary wynoszą najwyżej 10% P50, plan doładowania i bilans energii liczą oba scenariusze (P10 i P50) z zerową produkcją. Stan niedoboru pozostaje aktywny w nocy oraz po restarcie po zapisaniu stanu. Przywrócenie prognozowanej produkcji wymaga 30 minut pomiarów co najmniej 35% P50 przy użytecznej prognozie dziennej. Przerwa ponad 90 sekund, odczyt przywrócony z pamięci albo niedostępne dane przerywają zbieranie dowodów. Sam pomiar nie określa przyczyny niedoboru. Prognoza źródłowa zachowuje własne wartości i nadal przechodzi walidację, a plan podlega dotychczasowym ograniczeniom taryfy, przyłącza, falownika i BMS.
 
 Przypisanie pomiaru mocy PV ma oddzielny kontekst wykrywania niedoboru. Uaktualnienie domyślnego przypisania nie zmienia zapisanego trybu pracy silnika.
+
+Górny pasek oraz encja „Komunikat silnika” pokazują błędy wykonania i ważne powody wstrzymania sterowania, w tym brak zapasu na przyłączu lub porcie GRID, brak pomiarów i przerwy TOP BALANCE. Przy nieaktualnym odczycie panel informuje o oczekiwaniu na stan silnika.

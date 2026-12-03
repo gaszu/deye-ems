@@ -43,3 +43,43 @@ def runtime_message(code):
     else:
         fallback = "Silnik zgłosił błąd. Sprawdź diagnostykę."
     return code, RUNTIME_MESSAGES.get(code, fallback)
+
+# Only actionable holds and noteworthy TOP BALANCE transitions belong in the
+# banner. Routine steps, tariff windows and steady operation stay in context.
+CHARGE_HOLD_MESSAGES = {
+    "connection_headroom_blocked": "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
+    "inverter_grid_headroom_blocked": "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
+    "waiting_valid_measurements": "Oczekiwanie na poprawne, świeże pomiary.",
+}
+TOP_BALANCE_MESSAGES = {
+    "voltage_stopping": "TOP BALANCE wstrzymuje doładowanie po osiągnięciu limitu napięcia.",
+    "voltage_limit": "TOP BALANCE czeka na spadek napięcia poniżej ustawionego limitu.",
+    "waiting_for_taper": "TOP BALANCE czeka na spadek prądu ładowania poniżej ustawionego progu.",
+    "waiting_for_safety": "TOP BALANCE czeka na potwierdzenie pomiarów i warunków ładowania.",
+}
+
+
+def runtime_notice(mode, control, inputs):
+    """Select one Polish status for both the panel and native entity history."""
+    if mode != "active":
+        return None
+    reason = control.get("runtime_reason")
+    if reason == "waiting_for_startup_control":
+        return "EMS czeka na potwierdzenie warunków sterowania po uruchomieniu."
+    if reason == "hardware_mode_mismatch":
+        return "Doładowanie wstrzymane. Ustawienia falownika nie odpowiadają konfiguracji EMS."
+    if inputs.get("telemetry_valid") is not True:
+        return "Brak poprawnych, świeżych pomiarów."
+    cap_reason = control.get("reason")
+    if cap_reason in ("bms_blocked", "safety_bms_blocked"):
+        return "BMS wstrzymał ładowanie baterii."
+    # TOP BALANCE publishes its direct cap rather than the ordinary
+    # scheduling hold. Use the same descriptions for either source.
+    if cap_reason in ("grid_headroom", "connection_other_phase_headroom"):
+        return CHARGE_HOLD_MESSAGES["connection_headroom_blocked"]
+    if cap_reason == "inverter_grid_headroom":
+        return CHARGE_HOLD_MESSAGES["inverter_grid_headroom_blocked"]
+    phase = control.get("top_balance_phase")
+    if phase in TOP_BALANCE_MESSAGES:
+        return TOP_BALANCE_MESSAGES[phase]
+    return CHARGE_HOLD_MESSAGES.get(control.get("current_hold_reason"))

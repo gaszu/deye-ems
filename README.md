@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.12.4](https://github.com/gaszu/deye-ems/releases/tag/v2.12.4)
+**Aktualne wydanie / Current release:** [Deye EMS 2.12.5](https://github.com/gaszu/deye-ems/releases/tag/v2.12.5)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -28,6 +28,10 @@ Podsumowanie pokazuje SoC i rezerwę, moc sieci i domu, najbliższy cel oraz sta
 *Zrzuty panelu w stylu Technicznym, z zaokrąglonymi rogami kafelka akumulatora, w motywie `ios-dark-mode-blue-red` z danymi syntetycznymi.*
 
 ![Menu sekcji EMS, pole komunikatów i kafelki podsumowania](preview/screenshots/2.11.2/technical/podsumowanie.png)
+
+Górny pasek pokazuje błędy i ważne powody wstrzymania ładowania. Kliknięcie otwiera historię encji „Komunikat silnika”.
+
+![Górny pasek z komunikatem o braku zapasu mocy na przyłączu](preview/screenshots/2.12.5/technical/komunikat.png)
 
 Zasób modułu karty zapisany w Lovelace jest odświeżany po zmianie wersji EMS. Pole komunikatów silnika jest zawsze widoczne. Kliknij je, aby otworzyć natywne okno encji Home Assistanta i zobaczyć historię zapisaną przez Recorder. Decyzje i błędy są opisane po polsku w jasnożółtych polach, również w historii i diagnostyce. Pomiary, liczniki, prognozy i wartości w tabelach otwierają natywną historię encji bez podkreśleń. Pasek pokazuje bieżący komunikat, a gdy silnik nie zgłasza zdarzenia, wyświetla „Brak komunikatów” na jasnoniebieskim tle.
 
@@ -163,6 +167,10 @@ The overview shows battery SoC and reserve, grid and household power, the next t
 
 ![EMS section menu, engine message area and overview tiles](preview/screenshots/2.11.2/technical/podsumowanie.png)
 
+The top banner shows errors and significant charging holds. Click it to open the engine message entity history.
+
+![Top banner showing insufficient utility connection headroom](preview/screenshots/2.12.5/technical/komunikat.png)
+
 The stored Lovelace card module follows the installed EMS version. The engine message area stays visible. Click it to open the native Home Assistant entity dialog and view the history stored by Recorder. Engine messages, history and command diagnostics use plain Polish descriptions in separate light yellow fields. Measurements, counters, forecasts, and table values link to native entity history without underlining. The message area shows “Brak komunikatów” on a light blue background when there is no active message.
 
 The message area remains visible when navigating between sections. Solcast and measurement diagnostics use short, color-coded summaries. The five most recent inverter write attempts have cards with the requested current, reason, and result.
@@ -280,13 +288,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.12.4**. The layout below describes release **2.12.4**.
+Poniższy przewodnik opisuje wydanie **2.12.5**. The layout below describes release **2.12.5**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.12.4** |
-| [tests](tests) | Testy offline / Offline tests · **2.12.4** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.12.4** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.12.4** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.12.5** |
+| [tests](tests) | Testy offline / Offline tests · **2.12.5** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.12.5** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.12.5** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

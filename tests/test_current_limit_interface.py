@@ -105,6 +105,10 @@ class CurrentLimitInterface(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(sensor.native_value, expected)
             else:
                 self.assertEqual(sensor.native_value.isoformat(), "2026-12-03T22:00:00+01:00")
+        coordinator.data["runtime_notice"] = "Doładowanie wstrzymane"
+        message = diagnostic(coordinator, object(), "runtime_message", "Komunikat", None)
+        self.assertEqual(message.native_value, "Doładowanie wstrzymane")
+        self.assertIsNone(message.suggested_display_precision)
         current = diagnostic(coordinator, object(), "charge_cap", "Prąd", "A")
         counter = history(coordinator, object(), "providers", "Połączenia", None,
                           ("scalar", "report_stream", "providers"))
