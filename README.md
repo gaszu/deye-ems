@@ -25,9 +25,9 @@ Deye EMS w menu bocznym otwiera widok na edytowalnym pulpicie „Przegląd”, z
 
 Podsumowanie pokazuje SoC i rezerwę, moc sieci i domu, najbliższy cel oraz stan doładowania. Zielone kafelki wskazują stan poprawny lub cel SoC, czerwone blokadę lub błąd, a żółte informację. Po zapisie nastawy liczbowej w integracji HA aktywny EMS przechodzi w obserwację i wznawia sterowanie po potwierdzeniu bezpiecznej pauzy, świeżych pomiarów i aktualnego planu. [Instrukcja konfiguracji](INSTALL.md)
 
-*Zrzuty panelu w motywie `ios-dark-mode-blue-red` z danymi syntetycznymi.*
+*Zrzuty panelu w stylu Technicznym i motywie `ios-dark-mode-blue-red` z danymi syntetycznymi.*
 
-![Menu sekcji EMS, pole komunikatów i kafelki podsumowania](preview/screenshots/2.10.5/podsumowanie.png)
+![Menu sekcji EMS, pole komunikatów i kafelki podsumowania](preview/screenshots/2.10.7/technical/podsumowanie.png)
 
 Zasób modułu karty zapisany w Lovelace jest odświeżany po zmianie wersji EMS. Pole komunikatów silnika jest zawsze widoczne. Kliknij je, aby otworzyć natywne okno encji Home Assistanta i zobaczyć historię zapisaną przez Recorder. Decyzje i błędy są opisane po polsku w jasnożółtych polach, również w historii i diagnostyce. Pomiary, liczniki, prognozy i wartości w tabelach otwierają natywną historię encji bez podkreśleń. Pasek pokazuje bieżący komunikat, a gdy silnik nie zgłasza zdarzenia, wyświetla „Brak komunikatów” na jasnoniebieskim tle.
 
@@ -39,11 +39,11 @@ Diagnostyka wskazuje starsze odczyty, których silnik użył po sprawdzeniu pomi
 
 W trójfazowym Zero Export To Load regulator liczy budżet z sumarycznej mocy LOAD i kontroluje bieżący import przez sumaryczne internal CT. Nierówny rozkład faz i stan przełącznika Asymmetric Phase Feeding nie zmieniają tego rachunku. W CT budżet portu GRID jest kontrolowany na internal CT, a budżet przyłącza na external CT. Odbiory między licznikami nadal obciążają limit własnej fazy przyłącza. Niesymetryczny eksport falownika do tych odbiorów przy wyłączonym ładowaniu nie wyklucza zbilansowanego poboru ładowarki. Łączny zapas 0,5 kW pozostaje uwzględniony.
 
-![Diagnostyka starszych odczytów GRID](preview/screenshots/2.10.5/diagnostyka-grid.png)
+![Diagnostyka starszych odczytów GRID](preview/screenshots/2.10.7/technical/diagnostyka-grid.png)
 
 Stabilne napięcie i SoC baterii w profilu Deye mogą pozostać ważne, gdy aktualne i spójne raporty mocy GRID i baterii nadal napływają z tego samego urządzenia ESPHome. Diagnostyka pokazuje rzeczywisty wiek zachowanych odczytów.
 
-![Diagnostyka starszych odczytów baterii przy świeżych raportach mocy](preview/screenshots/2.10.7/diagnostyka-baterii.png)
+![Diagnostyka starszych odczytów baterii przy świeżych raportach mocy](preview/screenshots/2.10.7/technical/diagnostyka-baterii.png)
 
 Status ładowania, w tym komunikat o osiągnięciu celu, pojawia się nad układem LOAD.
 
@@ -55,7 +55,7 @@ Wybór fazy L1/L2/L3 pojawia się na ekranie potwierdzenia tylko dla falownika j
 
 Panel pokazuje katalogową moc falownika na fazę. Regulator stosuje ją również do modeli zapisanych wcześniej, z jednym zapasem 500 W w budżecie falownika wyprowadzonym z limitu fazowego. Przy falowniku jednofazowym moc używana przez EMS jest dodatkowo ograniczona limitem łącznym.
 
-![Nieaktywne pola mocy zapisanego modelu katalogowego](preview/screenshots/2.10.6/limity-falownika.png)
+![Nieaktywne pola mocy zapisanego modelu katalogowego](preview/screenshots/2.10.7/technical/limity-falownika.png)
 
 Po kliknięciu TOP BALANCE EMS od razu zaczyna przygotowanie. Wiersze pokazują etap i wymagane potwierdzenia falownika.
 
@@ -89,7 +89,7 @@ W trybie obserwacji panel pokazuje poprawne pomiary także wtedy, gdy inny odczy
 
 Przy trwałym niedoborze rzeczywistej mocy PV EMS przelicza plan magazynu z zerową produkcją. Prognozę przywraca po potwierdzonym powrocie produkcji. Aktualizacja z 2.8.x zachowuje zapisany tryb pracy. [Warunki wykrywania](SPECIFICATION.md)
 
-![Plan po wykryciu niedoboru PV, dane syntetyczne](preview/screenshots/2.10.5/niedobor-pv.png)
+![Plan po wykryciu niedoboru PV, dane syntetyczne](preview/screenshots/2.10.7/technical/niedobor-pv.png)
 
 W obserwacji potwierdzona nastawa Deye pojawia się w głównym kafelku także wtedy, gdy brakuje wyliczonego limitu.
 
@@ -124,7 +124,7 @@ Plan pokazuje dzisiejsze strefy i noc do 07:00 czasu lokalnego. Krótkie karty w
 
 Sekcja **Ładowanie akumulatora z sieci**, zaraz pod pomiarami LOAD/CT, pokazuje cztery wartości. Są to limit Deye pomniejszony o 5%, limit baterii, dostępny prąd i aktualny prąd ładowania. Aktualny prąd jest szacowany z mocy i napięcia DC baterii i obejmuje energię z PV oraz sieci.
 
-![Limit ładowania podany przez YamBMS obok limitu Deye i pomiaru baterii](preview/screenshots/2.10.5/bateria-yambms.png)
+![Limit ładowania podany przez YamBMS obok limitu Deye i pomiaru baterii](preview/screenshots/2.10.7/technical/bateria-yambms.png)
 
 ### Instalacja i dokumentacja
 
@@ -153,9 +153,9 @@ The Deye EMS sidebar entry opens the card on the editable Overview dashboard wit
 
 The overview shows battery SoC and reserve, grid and household power, the next target and grid charging status. Green tiles show a healthy state or an SoC target, red indicates a block or error, and yellow provides information. When a numeric setting is saved from the HA integration, an active EMS enters observation mode and resumes control after confirming a safe pause, fresh measurements and a current plan. [Setup guide](INSTALL.md)
 
-*Panel screenshots use synthetic data and the `ios-dark-mode-blue-red` theme.*
+*Panel screenshots use synthetic data, the Technical panel style and the `ios-dark-mode-blue-red` theme.*
 
-![EMS section menu, engine message area and overview tiles](preview/screenshots/2.10.5/podsumowanie.png)
+![EMS section menu, engine message area and overview tiles](preview/screenshots/2.10.7/technical/podsumowanie.png)
 
 The stored Lovelace card module follows the installed EMS version. The engine message area stays visible. Click it to open the native Home Assistant entity dialog and view the history stored by Recorder. Engine messages, history and command diagnostics use plain Polish descriptions in separate light yellow fields. Measurements, counters, forecasts, and table values link to native entity history without underlining. The message area shows “Brak komunikatów” on a light blue background when there is no active message.
 
@@ -167,11 +167,11 @@ Diagnostics marks older readings that the engine used after checking other measu
 
 With a three-phase inverter and connection in Zero Export To Load, the controller budgets against the aggregate LOAD reading and checks import on aggregate internal CT. Neither phase imbalance nor the Asymmetric Phase Feeding switch changes this calculation. In CT mode, internal CT protects the inverter GRID port and external CT protects the utility connection. Loads between the meters still count against their own utility phase. Asymmetric pre-charge export through the inverter does not disable balanced charging.
 
-![Diagnostics for older GRID readings](preview/screenshots/2.10.5/diagnostyka-grid.png)
+![Diagnostics for older GRID readings](preview/screenshots/2.10.7/technical/diagnostyka-grid.png)
 
 In the Deye profile, unchanged battery voltage and SoC can remain valid while fresh, time-consistent GRID and battery power reports arrive from the same ESPHome device. Diagnostics show the original age of the retained values.
 
-![Diagnostics for retained battery readings with fresh power reports](preview/screenshots/2.10.7/diagnostyka-baterii.png)
+![Diagnostics for retained battery readings with fresh power reports](preview/screenshots/2.10.7/technical/diagnostyka-baterii.png)
 
 Charging status, including the target reached message, appears above the LOAD layout.
 
@@ -183,7 +183,7 @@ The L1/L2/L3 selector appears on the confirmation screen only for a single-phase
 
 The inverter phase power field shows the catalog rating. The controller also uses that rating for previously saved models, reserving 500 W once in the inverter budget derived from the phase limit. For a single-phase inverter, its configured total still caps the power used by EMS.
 
-![Disabled inverter power fields for a saved catalog model](preview/screenshots/2.10.6/limity-falownika.png)
+![Disabled inverter power fields for a saved catalog model](preview/screenshots/2.10.7/technical/limity-falownika.png)
 
 TOP BALANCE starts preparing immediately after a click. The status rows show the stage and the required inverter readbacks.
 
@@ -217,7 +217,7 @@ In observation mode, the panel shows valid readings when another input fails val
 
 When measured PV power remains far below the forecast, EMS recalculates the battery plan with zero PV generation. It restores the forecast after measured production recovers. Upgrading from 2.8.x preserves the saved operating mode. [Detection criteria](SPECIFICATION.md)
 
-![Plan after detecting a PV shortfall, synthetic data](preview/screenshots/2.10.5/niedobor-pv.png)
+![Plan after detecting a PV shortfall, synthetic data](preview/screenshots/2.10.7/technical/niedobor-pv.png)
 
 In observation mode, the main card shows the validated Deye setting while the calculated limit is unavailable.
 
@@ -252,7 +252,7 @@ The plan covers today and the overnight period through 07:00 local time. Compact
 
 The **Grid battery charging** section, just below LOAD/CT, shows four values. These are the Deye limit reduced by 5%, the battery limit, the available current and the current charging rate. The charging rate is estimated from battery DC power and voltage and includes both PV and grid energy.
 
-![YamBMS charge limit alongside Deye limits and battery current](preview/screenshots/2.10.5/bateria-yambms.png)
+![YamBMS charge limit alongside Deye limits and battery current](preview/screenshots/2.10.7/technical/bateria-yambms.png)
 
 ### Installation and documentation
 

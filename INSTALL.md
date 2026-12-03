@@ -308,7 +308,7 @@ z wewnętrznego CT falownika. W Zero Export To CT osobna encja zewnętrznego CT
 mierzy przyłącze. W kolumnie **Wynik kontroli** pozycja „Starszy odczyt
 uwzględniony” oznacza, że EMS użył zachowanej wartości. Kolumna **Wiek przy
 sprawdzeniu** nadal pokazuje jej rzeczywisty wiek.
-[Przykład diagnostyki z danymi syntetycznymi](preview/screenshots/2.10.7/diagnostyka-baterii.png)
+[Przykład diagnostyki z danymi syntetycznymi](preview/screenshots/2.10.7/technical/diagnostyka-baterii.png)
 
 #### Gdy brakuje nowych raportów mocy
 

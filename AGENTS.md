@@ -19,6 +19,8 @@ Current Deye EMS release: **2.10.7**.
 
 ## Whole-repository consistency
 
+After every change, give the maintainer a bullet list of the items changed and the relevant items reviewed that require no update. Report verification and publication status from observed results.
+
 Before closing any fix or release, review the complete public repository for affected references, including code comments, README in both languages, INSTALL, MIGRATION, SPECIFICATION, TARIFFS, VALIDATION, preview, tests, Marketplace metadata and release notes. Update every affected file in the same work and verify the result on GitHub. Preserve accurate files as they are.
 
 For each release, check that the manifest, backend and panel version and registration, package, release notes, AGENTS.md version marker, visible documentation version labels and release commit title agree. Verify the checks, published tag and asset, and the version actually loaded on the production instance. Preserve compatibility, saved settings and source mappings, and retain a rollback path. Report anything still pending or unverified.
@@ -27,7 +29,7 @@ For every change to behavior, compare the affected installation and troubleshoot
 
 Keep the GitHub repository homepage current after every public change. Verify the rendered README in both languages and the visible release label. Keep the homepage focused on product behavior, installation and user-facing links. Keep release workflow details out of the project overview.
 
-When a public release changes visible EMS behavior or layout, update both languages of the GitHub README and replace the affected screenshots with captures of the released panel. Use the offline preview with synthetic data and the `ios-dark-mode-blue-red` theme for EMS screenshots, including images published in the README or elsewhere on GitHub. Verify the rendered images, their captions and the release label on GitHub.
+When a public release changes visible EMS behavior or layout, update both languages of the GitHub README and replace the affected screenshots with captures of the released panel. Use the offline preview with synthetic data, the Technical panel style (`styl=techniczny`) and the `ios-dark-mode-blue-red` Home Assistant theme for every screenshot on the GitHub homepage. Use the same setup for updated EMS documentation images elsewhere on GitHub. Verify the rendered images, their captions and the release label on GitHub.
 
 At each release, verify the explicit version on all four public repository-layout rows: custom_components/deye_ems, preview, release-notes, and tests. Verify the directory rows and current file descriptions on the GitHub homepage together.
 
