@@ -47,6 +47,6 @@ Zrzuty planu i ustawień w [motywie iOS](screenshots/2.7.10) korzystają z danyc
 
 Użyj `?styl=techniczny` w adresie podglądu, by od razu wyświetlić styl Techniczny, lub zmień styl w sekcji „Wygląd panelu”.
 
-W polu **Jakość planu** wybierz **Trwały niedobór PV**, aby wyświetlić plan z zerową produkcją. [Zrzut danych syntetycznych w motywie iOS](screenshots/2.9.0/niedobor-pv.png).
+W polu **Jakość planu** wybierz **Trwały niedobór PV**, aby wyświetlić plan z zerową produkcją. [Zrzut danych syntetycznych w motywie iOS](screenshots/2.10.5/niedobor-pv.png).
 
-[Diagnostyka GRID](index.html?pomiary=grid) pokazuje dwie starsze fazy z potwierdzoną sumą. [Zrzut danych syntetycznych w motywie iOS](screenshots/2.9.2/diagnostyka-grid.png).
+[Diagnostyka GRID](index.html?pomiary=grid) pokazuje dwie starsze fazy z potwierdzoną sumą. [Zrzut danych syntetycznych w motywie iOS](screenshots/2.10.5/diagnostyka-grid.png).

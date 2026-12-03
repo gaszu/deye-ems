@@ -10,7 +10,7 @@
 
 **Deye EMS jest przeznaczony dla „starych” prosumentów rozliczanych w systemie opustów (net-metering).**
 
-**Deye EMS to lokalny system zarządzania energią dla Home Assistant, przeznaczony do instalacji z hybrydowym falownikiem Deye i magazynem energii.** Wyznacza cele naładowania baterii (SoC) na podstawie prognozy produkcji PV, przewidywanego zużycia domu, taryfy i zadanej rezerwy. Następnie dopasowuje ładowanie z sieci do bieżących warunków. Silnik działa w Home Assistant. Solcast jest opcjonalnym źródłem prognozy PV.
+**Deye EMS to lokalny system zarządzania energią dla Home Assistant, przeznaczony do instalacji z hybrydowym falownikiem Deye i magazynem energii.** Wyznacza cele naładowania baterii (SoC) na podstawie prognozy produkcji PV, przewidywanego zużycia domu, taryfy i zadanej rezerwy. Następnie dopasowuje ładowanie z sieci do bieżących warunków. Silnik działa w Home Assistant. Solcast jest opcjonalnym źródłem prognozy PV. Profil **YamBMS** pozwala wykorzystać zbiorcze pomiary i ograniczenia magazynu dostępne w Home Assistant. [Konfiguracja współpracy z YamBMS](#bateria-bms-i-yambms)
 
 ### Jak działa
 
@@ -25,31 +25,23 @@ Deye EMS w menu bocznym otwiera widok na edytowalnym pulpicie „Przegląd”, z
 
 Podsumowanie pokazuje SoC i rezerwę, moc sieci i domu, najbliższy cel oraz stan doładowania. Zielone kafelki wskazują stan poprawny lub cel SoC, czerwone blokadę lub błąd, a żółte informację. Po zapisie nastawy liczbowej w integracji HA aktywny EMS przechodzi w obserwację i wznawia sterowanie po potwierdzeniu bezpiecznej pauzy, świeżych pomiarów i aktualnego planu. [Instrukcja konfiguracji](INSTALL.md)
 
-*Zrzuty panelu Deye EMS w ciemnym motywie podglądu z danymi syntetycznymi.*
+*Zrzuty panelu 2.10.5 w motywie `ios-dark-mode-blue-red` z danymi syntetycznymi.*
+
+![Menu sekcji EMS, pole komunikatów i kafelki podsumowania](preview/screenshots/2.10.5/podsumowanie.png)
 
 Zasób modułu karty zapisany w Lovelace jest odświeżany po zmianie wersji EMS. Pole komunikatów silnika jest zawsze widoczne. Kliknij je, aby otworzyć natywne okno encji Home Assistanta i zobaczyć historię zapisaną przez Recorder. Decyzje i błędy są opisane po polsku w jasnożółtych polach, również w historii i diagnostyce. Pomiary, liczniki, prognozy i wartości w tabelach otwierają natywną historię encji bez podkreśleń. Pasek pokazuje bieżący komunikat, a gdy silnik nie zgłasza zdarzenia, wyświetla „Brak komunikatów” na jasnoniebieskim tle.
 
 Pole komunikatów pozostaje widoczne podczas przechodzenia między sekcjami. Solcast i diagnostyka pomiarów używają krótkich, kolorowych podsumowań. Każda z pięciu ostatnich prób zapisu do falownika ma kartę z prądem, powodem i wynikiem.
 
-![Solcast z datami prognozy](preview/screenshots/2.7.9/solcast.png)
-![Karty prób zapisu do falownika](preview/screenshots/2.7.9/zapisy.png)
 Diagnostyka sprawdza aktualność pomiarów publikowanych przez encje HA. Ostatni problem pomiarów zachowuje przyczynę, czas pierwszego wykrycia i ważność. Panel pokazuje też bieżący wpływ na sterowanie.
 
-![Diagnostyka bilansu CT](preview/screenshots/2.8.1/diagnostyka-ct.png)
-
-Diagnostyka wskazuje starsze odczyty, których silnik użył po sprawdzeniu pomiarów z tego samego falownika. Nieobciążona faza LOAD może pozostać na 0 W, gdy świeże pomiary potwierdzają bilans. W układzie LOAD bilans może też potwierdzić starszy odczyt dowolnej fazy portu GRID. Gdy starsze są dwa odczyty, diagnostyka pokazuje ich wartości i wiek oraz informuje, czy potwierdzono sumę.
+Diagnostyka wskazuje starsze odczyty, których silnik użył po sprawdzeniu pomiarów z tego samego falownika. Nieobciążona faza LOAD może pozostać na 0 W, gdy świeże pomiary potwierdzają bilans. W układzie LOAD bilans może też potwierdzić starszy odczyt dowolnej fazy portu GRID. Gdy starsze są dwa odczyty, regulator może potwierdzić ich sumę, a diagnostyka nadal oznacza poszczególne fazy jako nieaktualne.
 
 W trójfazowym Zero Export To Load regulator liczy budżet z sumarycznej mocy LOAD i kontroluje bieżący import przez sumaryczne internal CT. Nierówny rozkład faz i stan przełącznika Asymmetric Phase Feeding nie zmieniają tego rachunku. W CT budżet portu GRID jest kontrolowany na internal CT, a budżet przyłącza na external CT. Odbiory między licznikami nadal obciążają limit własnej fazy przyłącza. Niesymetryczny eksport falownika do tych odbiorów przy wyłączonym ładowaniu nie wyklucza zbilansowanego poboru ładowarki. Łączny zapas 0,5 kW pozostaje uwzględniony.
 
-![Diagnostyka starszych odczytów GRID](preview/screenshots/2.9.2/diagnostyka-grid.png)
-
-![Menu sekcji EMS, pole komunikatów i kafelki podsumowania](preview/screenshots/dark-2.7.3/podsumowanie.png)
+![Diagnostyka starszych odczytów GRID](preview/screenshots/2.10.5/diagnostyka-grid.png)
 
 Status ładowania, w tym komunikat o osiągnięciu celu, pojawia się nad układem LOAD.
-
-![Status ładowania nad układem LOAD](preview/screenshots/2.8.6/cel-osiagniety.png)
-
-![Niewielki pobór z sieci w watach](preview/screenshots/2.8.7/grid-waty.png)
 
 Wykres SoC kończy się na ostatnim okresie taryfowym objętym wyliczonym celem. Oś pokazuje czas końca przedziału.
 
@@ -61,19 +53,11 @@ Potwierdzenie modelu katalogowego ustawia jego moc na fazę w sekcji „Limity u
 
 ![Nieaktywne pola mocy zapisanego modelu katalogowego](preview/screenshots/2.10.5/limity-falownika.png)
 
-![Panel w stylu technicznym](preview/screenshots/2.8.13/styl-techniczny.png)
-
-![Prognoza SoC i ryzyko niedoboru](preview/screenshots/2.8.12/prognoza.png)
-
 Po kliknięciu TOP BALANCE EMS od razu zaczyna przygotowanie. Wiersze pokazują etap i wymagane potwierdzenia falownika.
-
-![Wyrównywanie ogniw i etap uruchamiania](preview/screenshots/2.8.2/top-balance.png)
 
 ### Zintegrowany Solcast
 
 Deye EMS ma własnego klienta Solcast API, dostępnego z panelu Home Assistant. Można skonfigurować jedną lub kilka instalacji PV, ustalić odstęp pobierania i dopasować budżet zapytań do konta. Panel pokazuje prognozy P50 i P10 na dziś, pozostałą część dnia i jutro oraz wskazuje, czy dane pochodzą z API, lokalnego cache czy encji Home Assistant. EMS sprawdza aktualność i pokrycie prognozy przed użyciem jej do planowania. Można też korzystać z prognozy udostępnianej przez istniejące encje Home Assistant. [Konfiguracja Solcast](INSTALL.md#solcast--konfiguracja-w-panelu)
-
-![Wspólna sekcja Solcast z prognozą P10 i P50 oraz licznikiem zapytań](preview/screenshots/dark-2.7.2/solcast.png)
 
 #### Co oznaczają P10 i P50
 
@@ -101,19 +85,11 @@ W trybie obserwacji panel pokazuje poprawne pomiary także wtedy, gdy inny odczy
 
 Przy trwałym niedoborze rzeczywistej mocy PV EMS przelicza plan magazynu z zerową produkcją. Prognozę przywraca po potwierdzonym powrocie produkcji. Aktualizacja z 2.8.x zachowuje zapisany tryb pracy. [Warunki wykrywania](SPECIFICATION.md)
 
-![Plan po wykryciu niedoboru PV, dane syntetyczne](preview/screenshots/2.9.0/niedobor-pv.png)
-
-![Odczyty GRID i LOAD w trybie obserwacji](preview/screenshots/2.8.3/obserwacja.png)
-
-![Odczyty źródłowe ładowania w obserwacji](preview/screenshots/2.8.4/odczyty-ladowania.png)
+![Plan po wykryciu niedoboru PV, dane syntetyczne](preview/screenshots/2.10.5/niedobor-pv.png)
 
 W obserwacji potwierdzona nastawa Deye pojawia się w głównym kafelku także wtedy, gdy brakuje wyliczonego limitu.
 
-![Nastawa prądu Deye w głównym kafelku](preview/screenshots/2.8.8/ladowanie-obserwacja.png)
-
 Panel taryfy pokazuje uwagi przypisane do wybranego profilu.
-
-![Ustawienia taryfy](preview/screenshots/2.8.9/taryfy.png)
 
 ### Własne odbiorniki
 
@@ -130,27 +106,21 @@ Encje mocy i energii dodatkowych odbiorników pokazują zero, gdy źródło nie 
 
 Kafelki dodatkowych odbiorników pokazują energię, bieżącą moc i status udziału w prognozie SoC. Odczyty otwierają historię encji.
 
-![Konfiguracja dodatkowego odbiornika w panelu EMS](preview/screenshots/2.8.11/odbiorniki.png)
-
 ### Taryfy
 
 Do nowej konfiguracji można wybrać **TAURON Dystrybucja G11, G12, G12w i G13**. Kalendarz stosuje reguły danego profilu, w tym sezonowość, dni tygodnia i święta tam, gdzie przewiduje je taryfa. Przy zapisie trzeba potwierdzić zgodność profilu z umową oraz wybrać sposób pracy zegara licznika. Katalog zawiera też profile informacyjne innych operatorów i zachowuje wcześniej zapisane profile zgodnie z ich regułami. Zakres dostępny dla nowej konfiguracji określa selektor taryf. [Katalog taryf](custom_components/deye_ems/tariff_profiles.json) · [Reguły wyboru](custom_components/deye_ems/tariff_settings.py)
 
 Plan pokazuje dzisiejsze strefy i noc do 07:00 czasu lokalnego. Krótkie karty wskazują bieżący przedział i możliwość doładowania. Ustawienia pomiaru można edytować po potwierdzeniu trybu obserwacji przez EMS.
 
-![Plan na dziś i noc do 07:00](preview/screenshots/2.7.10/plan.png)
-
-![Pomiar, sterowanie i ograniczenia falownika](preview/screenshots/2.7.10/ustawienia.png)
-
 ### Bateria, BMS i YamBMS
 
 - **Deye** jest domyślnym źródłem danych. EMS odczytuje z encji falownika SoC, napięcie, bieżący limit prądu ładowania oraz alarmy i błędy baterii dostępne z komunikacji falownika z BMS.
-- **YamBMS** jest opcjonalnym źródłem danych magazynu. Może udostępniać zagregowany SoC, napięcie, limit prądu i blokadę ładowania z jednego lub kilku BMS. EMS odczytuje te dane z encji Home Assistant, a polecenia ładowania nadal przekazuje falownikowi Deye.
+- **YamBMS** wybierz jako źródło danych baterii w kreatorze instalacji lub w sekcji **Źródła danych**. Profil proponuje encje zbiorczego SoC, napięcia, maksymalnego prądu ładowania (CCL) i blokady ładowania. Sprawdź przypisania, zwłaszcza gdy encje mają inny prefiks. EMS respektuje limit i blokadę YamBMS, a nastawę ładowania wysyła do falownika Deye. [Projekt YamBMS](https://github.com/Sleeper85/esphome-yambms) · [Przypisania i wymagania](INSTALL.md#pierwsza-konfiguracja)
 - **Ręczne przypisanie** pozwala wskazać encje z własnej integracji BMS. Przy sprzęcie takim jak JK-BMS zgodność zależy od tego, czy Deye, YamBMS lub osobna integracja poprawnie udostępnia wymagane pomiary oraz sygnały blokady lub alarmu.
 
 Sekcja **Ładowanie akumulatora z sieci**, zaraz pod pomiarami LOAD/CT, pokazuje cztery wartości. Są to limit Deye pomniejszony o 5%, limit baterii, dostępny prąd i aktualny prąd ładowania. Aktualny prąd jest szacowany z mocy i napięcia DC baterii i obejmuje energię z PV oraz sieci.
 
-![Cztery kafelki limitów i aktualnego prądu ładowania](preview/screenshots/dark-2.7.2/bateria-bms.png)
+![Limit ładowania podany przez YamBMS obok limitu Deye i pomiaru baterii](preview/screenshots/2.10.5/bateria-yambms.png)
 
 ### Instalacja i dokumentacja
 
@@ -164,7 +134,7 @@ Zainstaluj integrację przez Marketplace albo użyj paczki ZIP z opublikowanego 
 
 **Deye EMS is designed for Polish prosumers on the legacy net metering scheme (system opustów).**
 
-**Deye EMS is a local energy management system for Home Assistant installations with a Deye hybrid inverter and battery storage.** It sets battery state-of-charge (SoC) targets using the PV forecast, expected household demand, the electricity tariff and a configured reserve. It then adjusts grid charging to measured conditions. The engine runs in Home Assistant. Solcast is an optional source of PV forecasts.
+**Deye EMS is a local energy management system for Home Assistant installations with a Deye hybrid inverter and battery storage.** It sets battery state-of-charge (SoC) targets using the PV forecast, expected household demand, the electricity tariff and a configured reserve. It then adjusts grid charging to measured conditions. The engine runs in Home Assistant. Solcast is an optional source of PV forecasts. The **YamBMS** profile uses aggregated battery readings and limits available in Home Assistant. [YamBMS setup](#battery-bms-and-yambms)
 
 ### How it works
 
@@ -179,31 +149,23 @@ The Deye EMS sidebar entry opens the card on the editable Overview dashboard wit
 
 The overview shows battery SoC and reserve, grid and household power, the next target and grid charging status. Green tiles show a healthy state or an SoC target, red indicates a block or error, and yellow provides information. When a numeric setting is saved from the HA integration, an active EMS enters observation mode and resumes control after confirming a safe pause, fresh measurements and a current plan. [Setup guide](INSTALL.md)
 
-*Deye EMS dashboard screenshots in the dark preview theme with synthetic data.*
+*Panel 2.10.5 screenshots use synthetic data and the `ios-dark-mode-blue-red` theme.*
+
+![EMS section menu, engine message area and overview tiles](preview/screenshots/2.10.5/podsumowanie.png)
 
 The stored Lovelace card module follows the installed EMS version. The engine message area stays visible. Click it to open the native Home Assistant entity dialog and view the history stored by Recorder. Engine messages, history and command diagnostics use plain Polish descriptions in separate light yellow fields. Measurements, counters, forecasts, and table values link to native entity history without underlining. The message area shows “Brak komunikatów” on a light blue background when there is no active message.
 
 The message area remains visible when navigating between sections. Solcast and measurement diagnostics use short, color-coded summaries. The five most recent inverter write attempts have cards with the requested current, reason, and result.
 
-![Solcast forecast dates](preview/screenshots/2.7.9/solcast.png)
-![Inverter write attempt cards](preview/screenshots/2.7.9/zapisy.png)
 Diagnostics validate the freshness of measurements published by HA entities and show the latest fault, its first detection time, severity and current impact on control.
 
-![CT balance diagnostics](preview/screenshots/2.8.1/diagnostyka-ct.png)
-
-Diagnostics marks older readings that the engine used after checking other measurements from the same inverter. An unloaded LOAD phase may retain 0 W while fresh readings confirm the total. In a LOAD installation, the balance can also confirm an older reading from any GRID port phase. When two readings are older, diagnostics shows their values and ages and indicates whether their sum was confirmed.
+Diagnostics marks older readings that the engine used after checking other measurements from the same inverter. An unloaded LOAD phase may retain 0 W while fresh readings confirm the total. In a LOAD installation, the balance can also confirm an older reading from any GRID port phase. When two readings are older, the controller can confirm their sum while diagnostics continues to mark the individual phase readings as stale.
 
 With a three-phase inverter and connection in Zero Export To Load, the controller budgets against the aggregate LOAD reading and checks import on aggregate internal CT. Neither phase imbalance nor the Asymmetric Phase Feeding switch changes this calculation. In CT mode, internal CT protects the inverter GRID port and external CT protects the utility connection. Loads between the meters still count against their own utility phase. Asymmetric pre-charge export through the inverter does not disable balanced charging.
 
-![Diagnostics for older GRID readings](preview/screenshots/2.9.2/diagnostyka-grid.png)
-
-![EMS section menu, engine message area and overview tiles](preview/screenshots/dark-2.7.3/podsumowanie.png)
+![Diagnostics for older GRID readings](preview/screenshots/2.10.5/diagnostyka-grid.png)
 
 Charging status, including the target reached message, appears above the LOAD layout.
-
-![Charging status above the LOAD layout](preview/screenshots/2.8.6/cel-osiagniety.png)
-
-![Small grid import shown in watts](preview/screenshots/2.8.7/grid-waty.png)
 
 The SoC chart ends at the last tariff period covered by a calculated target. The time axis shows each interval’s ending time.
 
@@ -215,19 +177,11 @@ Confirming a catalog inverter sets its per-phase rating under the limits used by
 
 ![Disabled inverter power fields for a saved catalog model](preview/screenshots/2.10.5/limity-falownika.png)
 
-![Technical interface style](preview/screenshots/2.8.13/styl-techniczny.png)
-
-![Projected SoC and energy shortage risk](preview/screenshots/2.8.12/prognoza.png)
-
 TOP BALANCE starts preparing immediately after a click. The status rows show the stage and the required inverter readbacks.
-
-![Cell balancing and startup stage](preview/screenshots/2.8.2/top-balance.png)
 
 ### Built-in Solcast
 
 Deye EMS includes a Solcast API client configured from its Home Assistant panel. You can configure one or more PV sites, set the polling interval and match the request budget to your account. The panel shows P50 and P10 forecasts for today, the rest of today and tomorrow, and identifies whether the data came from the API, the local cache or Home Assistant entities. EMS checks forecast freshness and coverage before using it to plan charging. Forecasts exposed by existing Home Assistant entities are also supported. [Solcast setup](INSTALL.md#solcast--konfiguracja-w-panelu)
-
-![Solcast section with P10 and P50 forecasts and an API request counter](preview/screenshots/dark-2.7.2/solcast.png)
 
 #### What P10 and P50 mean
 
@@ -255,19 +209,11 @@ In observation mode, the panel shows valid readings when another input fails val
 
 When measured PV power remains far below the forecast, EMS recalculates the battery plan with zero PV generation. It restores the forecast after measured production recovers. Upgrading from 2.8.x preserves the saved operating mode. [Detection criteria](SPECIFICATION.md)
 
-![Plan after detecting a PV shortfall, synthetic data](preview/screenshots/2.9.0/niedobor-pv.png)
-
-![GRID and LOAD observations with a failed measurement](preview/screenshots/2.8.3/obserwacja.png)
-
-![Source charging readings in observation mode](preview/screenshots/2.8.4/odczyty-ladowania.png)
+![Plan after detecting a PV shortfall, synthetic data](preview/screenshots/2.10.5/niedobor-pv.png)
 
 In observation mode, the main card shows the validated Deye setting while the calculated limit is unavailable.
 
-![Deye current setting in the main card](preview/screenshots/2.8.8/ladowanie-obserwacja.png)
-
 The tariff panel shows notes specific to the selected profile.
-
-![Tariff settings](preview/screenshots/2.8.9/taryfy.png)
 
 ### Custom loads
 
@@ -284,27 +230,21 @@ Custom load power and energy entities show zero when the source has no valid num
 
 Extra load cards show energy, current power, and whether each load contributes to the SoC forecast. Readings open the entity history.
 
-![Custom load configuration in the EMS dashboard](preview/screenshots/2.8.11/odbiorniki.png)
-
 ### Tariffs
 
 New configurations can select **TAURON Dystrybucja G11, G12, G12w and G13**. The calendar applies each profile’s rules, including seasons, weekdays and public holidays where relevant. Setup asks the operator to confirm that the tariff matches their contract and to select the meter’s clock basis. The catalogue also contains reference profiles for other operators. Existing saved profiles are retained according to their own rules. The tariff selector determines which profiles are available for new configurations. [Tariff catalogue](custom_components/deye_ems/tariff_profiles.json) · [Selection rules](custom_components/deye_ems/tariff_settings.py)
 
 The plan covers today and the overnight period through 07:00 local time. Compact cards mark the current interval and show whether grid charging is allowed. EMS must confirm observation mode before measurement settings can be edited.
 
-![Plan for today and overnight until 07:00](preview/screenshots/2.7.10/plan.png)
-
-![Measurement, control and inverter limits](preview/screenshots/2.7.10/ustawienia.png)
-
 ### Battery, BMS and YamBMS
 
 - **Deye** is the default battery data source. EMS reads the SoC, voltage, current charge limit, alarms and faults that the inverter exposes from its BMS link.
-- **YamBMS** is an optional battery data source. It can expose aggregate SoC, voltage, charge current limit and charge blocking from one or more BMS units. EMS reads those Home Assistant entities and continues to send charge commands to the Deye inverter.
+- Select **YamBMS** as the battery data source in the setup wizard or under **Data sources**. The profile suggests entities for aggregated SoC, voltage, charge current limit (CCL) and charge blocking. Verify the mappings if your entities use a different prefix. EMS respects the YamBMS limit and charge block and sends charging setpoints to the Deye inverter. [YamBMS project](https://github.com/Sleeper85/esphome-yambms) · [Mappings and requirements](INSTALL.md#pierwsza-konfiguracja)
 - **Manual mapping** allows entities from a separate BMS integration. With hardware such as JK-BMS, compatibility depends on whether Deye, YamBMS or another integration exposes the required measurements and charge-blocking or alarm signals correctly.
 
 The **Grid battery charging** section, just below LOAD/CT, shows four values. These are the Deye limit reduced by 5%, the battery limit, the available current and the current charging rate. The charging rate is estimated from battery DC power and voltage and includes both PV and grid energy.
 
-![Four tiles with current limits and live charging current](preview/screenshots/dark-2.7.2/bateria-bms.png)
+![YamBMS charge limit alongside Deye limits and battery current](preview/screenshots/2.10.5/bateria-yambms.png)
 
 ### Installation and documentation
 
