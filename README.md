@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.12.0](https://github.com/gaszu/deye-ems/releases/tag/v2.12.0)
+**Aktualne wydanie / Current release:** [Deye EMS 2.12.1](https://github.com/gaszu/deye-ems/releases/tag/v2.12.1)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -124,9 +124,9 @@ Plan pokazuje dzisiejsze strefy i noc do 07:00 czasu lokalnego. Krótkie karty w
 - **YamBMS** wybierz jako źródło danych baterii w kreatorze instalacji lub w sekcji **Źródła danych**. Profil proponuje encje zbiorczego SoC, napięcia, maksymalnego prądu ładowania (CCL) i blokady ładowania. Sprawdź przypisania, zwłaszcza gdy encje mają inny prefiks. EMS respektuje limit i blokadę YamBMS, a nastawę ładowania wysyła do falownika Deye. [Projekt YamBMS](https://github.com/Sleeper85/esphome-yambms) · [Przypisania i wymagania](INSTALL.md#pierwsza-konfiguracja)
 - **Ręczne przypisanie** pozwala wskazać encje z własnej integracji BMS. Przy sprzęcie takim jak JK-BMS zgodność zależy od tego, czy Deye, YamBMS lub osobna integracja poprawnie udostępnia wymagane pomiary oraz sygnały blokady lub alarmu.
 
-Sekcja **Ładowanie akumulatora z sieci**, zaraz pod pomiarami instalacji, pokazuje cztery wartości. Są to limit Deye pomniejszony o 5%, limit baterii, dostępny prąd i aktualny prąd ładowania. Aktualny prąd jest szacowany z mocy i napięcia DC baterii i obejmuje energię z PV oraz sieci.
+Sekcja **Ładowanie akumulatora z sieci**, zaraz pod pomiarami instalacji, pokazuje cztery wartości. Są to „Limit ustawiony na DEYE -5%”, limit baterii, dostępny prąd i aktualny prąd ładowania. Aktualny prąd jest szacowany z mocy i napięcia DC baterii i obejmuje energię z PV oraz sieci.
 
-![Limit ładowania podany przez YamBMS obok limitu Deye i pomiaru baterii](preview/screenshots/2.11.2/technical/bateria-yambms.png)
+![Limit ładowania podany przez YamBMS obok limitu Deye i pomiaru baterii](preview/screenshots/2.12.1/technical/bateria-yambms.png)
 
 ### Instalacja i dokumentacja
 
@@ -256,7 +256,7 @@ The plan covers today and the overnight period through 07:00 local time. Compact
 
 The **Grid battery charging** section, just below the installation readings, shows four values. These are the Deye limit reduced by 5%, the battery limit, the available current and the current charging rate. The charging rate is estimated from battery DC power and voltage and includes both PV and grid energy.
 
-![YamBMS charge limit alongside Deye limits and battery current](preview/screenshots/2.11.2/technical/bateria-yambms.png)
+![YamBMS charge limit alongside Deye limits and battery current](preview/screenshots/2.12.1/technical/bateria-yambms.png)
 
 ### Installation and documentation
 
@@ -272,13 +272,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.12.0**. The layout below describes release **2.12.0**.
+Poniższy przewodnik opisuje wydanie **2.12.1**. The layout below describes release **2.12.1**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.12.0** |
-| [tests](tests) | Testy offline / Offline tests · **2.12.0** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.12.0** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.12.0** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.12.1** |
+| [tests](tests) | Testy offline / Offline tests · **2.12.1** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.12.1** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.12.1** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-12-0";
-const PANEL_VERSION = "2.12.0";
+const PANEL_TAG = "deye-ems-panel-2-12-1";
+const PANEL_VERSION = "2.12.1";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -2032,7 +2032,7 @@ class DeyeEMSPanel extends HTMLElement {
     const ctTopology=o.topology==="load_with_external_ct",loadTopology=o.topology==="load_only";
     const card=(name,value,unit,sub,tone,historyKey,valueHtml,subHtml)=>'<article class="meter-tile meter-'+tone+'"><span class="label">'+esc(name)+'</span><strong>'+(valueHtml??this.historyValue(historyKey,esc(value)+'<small>'+esc(unit)+'</small>',name))+'</strong><span class="sub">'+(subHtml??esc(sub||""))+'</span></article>';
     const deyeLimitCard=observedDeyeSetting===null
-      ?card("Automatyczny limit Deye −5%",num(deyeLimit),"A",'Maksymalny prąd ładowania ustawiony w Deye: '+num(deyeSetting)+' A.','load','deye_grid_charge_limit')
+      ?card("Limit ustawiony na DEYE -5%",num(deyeLimit),"A",'Maksymalny prąd ładowania ustawiony w Deye: '+num(deyeSetting)+' A.','load','deye_grid_charge_limit')
       :card("Maksymalny prąd ustawiony w Deye",num(observedDeyeSetting),"A","Odczyt nastawy falownika. Automatyczny limit czeka na komplet pomiarów.","load","diagnostic_max_charge_current_number_value");
     const reason=c.runtime_reason||c.reason||d.reason||d.status||"initializing";
     const owners=d.owner?.conflicts||d.owner?.blocking||d.conflicts||[];
