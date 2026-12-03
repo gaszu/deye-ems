@@ -15,7 +15,7 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
 
     async def test_protected_slot_charges_then_restores_at_100_percent(self):
         h = self.prepare()
-        await h.co.async_set_top_balance(True, 100)
+        await h.co.async_set_top_balance(True, 100, 56.0, 2.0)
         for _ in range(6):
             h.advance(10)
             await h.tick()
@@ -39,7 +39,7 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
     async def test_manual_command_prepares_slot_before_requesting_refresh(self):
         h = self.prepare()
         h.co.async_request_refresh = AsyncMock()
-        await h.co.async_set_top_balance(True, 100)
+        await h.co.async_set_top_balance(True, 100, 56.0, 2.0)
         self.assertEqual(float(h.co._state("tou_soc_5").state), 100)
         self.assertFalse(h.current_calls())
         h.co.async_request_refresh.assert_awaited_once()
@@ -60,7 +60,7 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
         await h.co._grid_attempt(0, h.now.timestamp(), force=True)
         h.advance(5)
         start = h.now
-        await h.co.async_set_top_balance(True, 100)
+        await h.co.async_set_top_balance(True, 100, 56.0, 2.0)
         for _ in range(3):
             h.advance(10)
             await h.tick()
@@ -73,7 +73,7 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
         h.set("tou_soc_5", 100, "%", attributes={"max": 100})
         h.set("tou_gc_5", "on")
         h.co.async_request_refresh = AsyncMock()
-        await h.co.async_set_top_balance(True, 100)
+        await h.co.async_set_top_balance(True, 100, 56.0, 2.0)
         self.assertGreater(h.current_calls()[-1], 0)
         h.co.async_request_refresh.assert_awaited_once()
 
@@ -81,7 +81,7 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
         h = self.prepare()
         h.set("tou_soc_5", 40, "%", attributes={"max": 95})
         with self.assertRaisesRegex(ValueError, "falownik"):
-            await h.co.async_set_top_balance(True, 100)
+            await h.co.async_set_top_balance(True, 100, 56.0, 2.0)
         self.assertFalse(h.calls)
 
     async def test_manual_stop_recalculates_charge_from_live_soc(self):
@@ -89,7 +89,7 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
         h.set("tou_soc_6", 95, "%", attributes={"max": 100})
         h.set("soc", 66, "%")
         h.active()
-        await h.co.async_set_top_balance(True, 100)
+        await h.co.async_set_top_balance(True, 100, 56.0, 2.0)
         for _ in range(6):
             h.advance(10)
             await h.tick()
@@ -110,7 +110,7 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
         h.set("tou_soc_5", 40, "%", attributes={"max": 100})
         h.set("tou_soc_6", 95, "%", attributes={"max": 100})
         h.active()
-        await h.co.async_set_top_balance(True, 100)
+        await h.co.async_set_top_balance(True, 100, 56.0, 2.0)
         for _ in range(6):
             h.advance(10)
             await h.tick()
@@ -126,7 +126,7 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
 
     async def test_saved_session_survives_reload_and_requires_exact_goal(self):
         h = self.prepare()
-        await h.co.async_set_top_balance(True, 100)
+        await h.co.async_set_top_balance(True, 100, 56.0, 2.0)
         for _ in range(6):
             h.advance(10)
             await h.tick()
@@ -154,7 +154,7 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
         h.set("tou_soc_5", 40, "%", attributes={"max": 100})
         h.set("tou_soc_6", 95, "%", attributes={"max": 100})
         h.active()
-        await h.co.async_set_top_balance(True, 100)
+        await h.co.async_set_top_balance(True, 100, 56.0, 2.0)
         for _ in range(6):
             h.advance(10)
             await h.tick()
@@ -171,3 +171,45 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
             await h.tick()
         self.assertEqual(h.co._memory["top_balance"]["slot"], 6)
         self.assertEqual(float(h.co._state("tou_soc_6").state), 100)
+
+    async def test_voltage_ceiling_stops_grid_charge_without_finishing(self):
+        h = self.prepare()
+        h.set("tou_soc_5", 100, "%", attributes={"max": 100})
+        h.set("tou_gc_5", "on")
+        await h.co.async_set_top_balance(True, 100, 55.0, 3.0)
+        self.assertGreater(h.current_calls()[-1], 0)
+        h.advance(10)
+        h.set("voltage", 55.0, "V")
+        h.set("battery_power", 0, "W")
+        await h.tick()
+        self.assertEqual(h.current_calls()[-1], 0)
+        self.assertEqual(h.co._state("tou_gc_5").state, "off")
+        self.assertEqual(h.co.data["control"]["top_balance_phase"], "voltage_stopping")
+        h.advance(10)
+        await h.tick()
+        self.assertEqual(h.co.data["control"]["top_balance_phase"], "voltage_limit")
+        self.assertTrue(h.co._memory["top_balance"]["enabled"])
+
+    async def test_configured_taper_ignores_discharge_and_completes_below_threshold(self):
+        h = self.prepare()
+        await h.co.async_set_top_balance(True, 100, 56.0, 3.0)
+        for _ in range(6):
+            h.advance(10)
+            await h.tick()
+        h.set("soc", 100, "%")
+        for power in (75, 0, -162):
+            h.set("battery_power", power, "W")
+            await h.tick()
+            self.assertTrue(h.co._memory["top_balance"]["enabled"])
+        h.set("battery_power", -135, "W")
+        for _ in range(6):
+            h.advance(10)
+            await h.tick()
+        self.assertEqual(h.co._memory["top_balance"], {})
+        self.assertTrue(h.co.data["top_balance_completed"])
+
+    async def test_voltage_limit_is_required_before_any_actuator_write(self):
+        h = self.prepare()
+        with self.assertRaisesRegex(ValueError, "maksymalne napięcie"):
+            await h.co.async_set_top_balance(True, 100, None, 2.0)
+        self.assertFalse(h.calls)

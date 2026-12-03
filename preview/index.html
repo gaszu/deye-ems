@@ -228,7 +228,7 @@
     if(message.command==="check_updates")example.updates={status:"current",latest_version:PANEL_VERSION,checked_at:new Date().toISOString(),retry_at:new Date(Date.now()+60000).toISOString(),reason:null,release_url:"https://github.com/gaszu/deye-ems/releases/tag/v"+PANEL_VERSION,marketplace_url:"/marketplace",stale:false};
     if(message.command==="top_balance"){
       // The demo only updates synthetic state, with no access to real actuators.
-      example.data.top_balance=message.enabled?{enabled:true,target:message.value}:{};
+      example.data.top_balance=message.enabled?{enabled:true,target:message.value,max_voltage_v:message.max_voltage_v,end_current_a:message.end_current_a}:{};
     }
     if(message.command==="appearance"){
       if(message.panel_style!==undefined)example.appearance.panel_style=message.panel_style;

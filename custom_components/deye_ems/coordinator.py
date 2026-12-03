@@ -44,7 +44,6 @@ _LOGGER = logging.getLogger(__name__)
 _UTC = timezone.utc
 _TZ = ZoneInfo("Europe/Warsaw")
 _BAD = {"unknown", "unavailable", "none", ""}
-_TOP_BALANCE_END_CURRENT_A = 2.0
 
 
 def _number(value):
@@ -118,7 +117,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                         "solcast_cache": {}, "solcast_context": {}, "solcast_seed": {}, "pv_shortfall": {},
                         "grid_dispatch": {}, "current_policy": {}, "initial_charge_window": {},
                         "metering_context": {}, "soc_floor_guard": {}, "tariff_slot_history": {},
-                        "top_balance": {}, "runtime_error_history": {"events": []}}
+                        "top_balance": {}, "top_balance_result": {}, "runtime_error_history": {"events": []}}
         self._soc_history = {}
         self._last_save_ts = 0
         self._runtime_history_dirty = False
@@ -741,7 +740,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         self._plan_due = 0
         await self.async_request_refresh()
 
-    async def async_set_top_balance(self, enabled, target=None):
+    async def async_set_top_balance(self, enabled, target=None, max_voltage_v=None, end_current_a=None):
         async with self._lock:
             session = self._memory["top_balance"]
             if enabled is False:
@@ -755,12 +754,15 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     raise ValueError("TOP BALANCE wymaga aktywnego EMS bez konfliktów.")
                 if target is None or not 1 <= target <= 100 or target != int(target):
                     raise ValueError("Wpisz całkowity docelowy SoC od 1 do 100%.")
+                limits = self._top_balance_limits(max_voltage_v, end_current_a)
+                if limits is None:
+                    raise ValueError("Wpisz maksymalne napięcie w zakresie modelu baterii i dodatni prąd końcowy.")
                 inputs = self._read_inputs(now)
                 slot = self._window(now)[4]
                 if not (inputs["soc_valid"] and inputs["telemetry_valid"] and inputs["soc"] < target
                         and self._clocks_ok(now) and self._hardware_modes_ok() and self._tariff_control_ok(now)):
                     raise ValueError("Sprawdź cel SoC, aktualne pomiary i zegar falownika.")
-                if not await self._top_balance_capture(slot, int(target)):
+                if not await self._top_balance_capture(slot, int(target), limits):
                     raise ValueError("Brak prawidłowego odczytu nastaw lub falownik nie przyjmuje zadanego SoC.")
                 # Begin the handshake on the manual command instead of waiting
                 # for the next periodic or debounced coordinator refresh.
@@ -770,7 +772,22 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 raise ValueError("Brak polecenia TOP BALANCE.")
         await self.async_request_refresh()
 
-    async def _top_balance_capture(self, slot, target):
+    def _top_balance_limits(self, max_voltage_v, end_current_a):
+        voltage, current = _number(max_voltage_v), _number(end_current_a)
+        if voltage is None or current is None or not 0 < current:
+            return None
+        hardware = self._hardware()
+        if not hardware.get("battery_min_v", 40) <= voltage <= hardware.get("battery_max_v", 65):
+            return None
+        return {"max_voltage_v": voltage, "end_current_a": current}
+
+    def _top_balance_voltage(self, inputs, now):
+        # Use the exact fresh reading for protection, independently of display precision.
+        if inputs["voltage"] is None:
+            return None
+        return self._measurement("voltage", now, unit="V", age=120, low=0, exact=True)
+
+    async def _top_balance_capture(self, slot, target, limits):
         now = self._now()
         soc_key, gc_key = f"tou_soc_{slot}", f"tou_gc_{slot}"
         setting = self._measurement(soc_key, now, unit="%", low=0, high=100)
@@ -783,10 +800,13 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         old = self._memory["top_balance"]
         self._memory["top_balance"] = dict(enabled=True, target=target, slot=slot, soc=setting, gc=gc.state,
             current_entity=self._sources["grid_current_number"], soc_entity=self._sources[soc_key],
-            gc_entity=self._sources[gc_key])
+            gc_entity=self._sources[gc_key], **limits)
+        previous_result = self._memory["top_balance_result"]
+        self._memory["top_balance_result"] = {}
         try:
             await self._save()
         except BaseException:
+            self._memory["top_balance_result"] = previous_result
             self._memory["top_balance"] = old
             raise
         return True
@@ -814,12 +834,17 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         if not self._top_balance_record_valid(session):
             return False
         slot, goal = session["slot"], session["target"]
-        restoring = session.get("enabled") is not True or self._window(now)[4] != slot
+        limits = self._top_balance_limits(session.get("max_voltage_v"), session.get("end_current_a"))
+        restoring = session.get("enabled") is not True or limits is None or self._window(now)[4] != slot
         grid = self._grid_input(inputs, now, goal, True)
         zero = self._top_balance_zero(inputs, grid)
         if restoring:
             return zero and ((entity == session["soc_entity"] and action == "set_value" and value == session["soc"])
                              or (entity == session["gc_entity"] and action == "turn_on" and session["gc"] == "on"))
+        # Re-read voltage at dispatch so an increase already planned cannot cross the ceiling.
+        voltage = self._top_balance_voltage(inputs, now)
+        if voltage is None or voltage >= limits["max_voltage_v"]:
+            return False
         cap = calculate_grid_charge_cap(grid)
         if not (inputs["soc_valid"] and cap["telemetry_ok"]
                 and cap["grid_within_limits"] and self._hardware_modes_ok() and self._clocks_ok(now)):
@@ -855,14 +880,26 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         # for calculations or display must not finish a 100% session.
         reached = inputs["soc_valid"] and self._measurement(
             "soc", now, unit="%", low=0, high=100, exact=True) >= goal
-        # A low inverter request is not proof of taper. Confirm fresh DC
-        # power near zero in either direction and use battery voltage in V.
-        battery_w, voltage = inputs["battery_power"], inputs["voltage"]
-        tapered = (inputs["telemetry_valid"] and battery_w is not None
-                   and voltage is not None and abs(battery_w) <= voltage * _TOP_BALANCE_END_CURRENT_A)
-        if session.get("enabled") is True and reached and tapered:
+        limits = self._top_balance_limits(session.get("max_voltage_v"), session.get("end_current_a"))
+        voltage = self._top_balance_voltage(inputs, now)
+        below_ceiling = limits is not None and voltage is not None and voltage < limits["max_voltage_v"]
+        battery_w = inputs["battery_power"]
+        # Negative DC power means charging. A paused or discharging battery
+        # cannot satisfy the taper condition through a zero or negative current.
+        tapered = (below_ceiling and inputs["telemetry_valid"] and battery_w is not None
+                   and 0 < -battery_w < voltage * limits["end_current_a"])
+        # Legacy sessions have no operator-approved ceiling. Restore their
+        # original settings before allowing a new, voltage-limited session.
+        if session.get("enabled") is True and (limits is None or reached and tapered):
             session["enabled"] = False
-            await self._save()
+            if limits is not None:
+                session["completed"] = True
+            try:
+                await self._save()
+            except BaseException:
+                session["enabled"] = True
+                session.pop("completed", None)
+                raise
         restoring = session.get("enabled") is not True or slot != active_slot
         grid = self._grid_input(inputs, now, goal, True)
         cap = calculate_grid_charge_cap(grid)
@@ -873,6 +910,17 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         # Report the step reached by this check. A prepared session can still
         # be waiting for readback before it is safe to send positive current.
         control["top_balance_phase"] = "restoring" if restoring else "waiting_for_safety"
+        if not restoring and not below_ceiling:
+            gc = self._state(f"tou_gc_{slot}")
+            stopped = zero and gc is not None and gc.state == "off" and not gc.attributes.get("restored", False)
+            control["top_balance_phase"] = "voltage_limit" if stopped else "voltage_stopping"
+            if voltage is None:
+                control["top_balance_phase"] = "waiting_for_safety"
+            if not zero:
+                await self._grid_attempt(0, now.timestamp(), force=True, reason="top_balance_voltage", top_balance=True)
+            if not stopped:
+                await self._gc(slot, False)
+            return control
         if restoring or not safe:
             if not zero:
                 await self._grid_attempt(0, now.timestamp(), force=True, reason="top_balance_stop", top_balance=True)
@@ -907,13 +955,16 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             if session.get("enabled") is True:
                 # The next slot may lack fresh readback right after a restart
                 # or transition. Retain the intent and retry after zero current.
-                if not await self._top_balance_capture(active_slot, goal):
+                if not await self._top_balance_capture(active_slot, goal, limits):
                     control["top_balance_phase"] = "waiting_for_slot"
                 return control
+            previous_result = self._memory["top_balance_result"]
+            self._memory["top_balance_result"] = {"completed": session.get("completed") is True}
             self._memory["top_balance"] = {}
             try:
                 await self._save()
             except BaseException:
+                self._memory["top_balance_result"] = previous_result
                 self._memory["top_balance"] = session
                 raise
             return None
@@ -3326,7 +3377,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     "error": self._last_error, "conflicts": conflicts,
                     "runtime_error_history": deepcopy(self._memory["runtime_error_history"]["events"]),
                     "startup_control_issue": self._startup_control_issue if self.mode == "active" else None,
-                    "top_balance": {key: self._memory["top_balance"].get(key) for key in ("enabled", "target")},
+                    "top_balance": {key: self._memory["top_balance"].get(key) for key in ("enabled", "target", "max_voltage_v", "end_current_a")},
+                    "top_balance_completed": self._memory["top_balance_result"].get("completed") is True,
                     "inputs": inputs, "plan": public_plan, "tariff_calendar": panel_options["tariff_calendar"],
                     "physical_tou": panel_options.get("physical_tou", {}),
                     "hardware_profile": panel_options["hardware_profile"],

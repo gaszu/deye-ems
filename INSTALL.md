@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 2.11.2](https://github.com/gaszu/deye-ems/releases/tag/v2.11.2).
+Instrukcja dla wydania [Deye EMS 2.12.0](https://github.com/gaszu/deye-ems/releases/tag/v2.12.0).
 
 Do instalacji użyj [najnowszego stabilnego wydania](https://github.com/gaszu/deye-ems/releases/latest). Przed konfiguracją sprawdź połączenie falownika przez mostek Modbus RS-485, przypisanie encji Home Assistant i zgodność profilu taryfy z umową.
 
@@ -49,7 +49,7 @@ W dozwolonych slotach kalendarza EMS uzbraja Grid Charge, gdy spełnione są war
 
 W aktywnym EMS ustaw docelowy SoC jako liczbę całkowitą od 1 do 100% w zakresie akceptowanym przez falownik. Przycisk znajduje się po lewej pod podsumowaniem akumulatora. Tryb włącza Grid Charge w bieżącym slocie także przy drogiej taryfie i wykorzystuje dostępną moc w granicach aktualnych pomiarów i limitów instalacji.
 
-Po osiągnięciu celu SoC i spadku rzeczywistego prądu baterii do około 2 A albo po ręcznym zakończeniu EMS przywraca próg SoC i Grid Charge slotu, a następnie przelicza prąd według zwykłego planu. Przy zmianie slotu najpierw odtwarza nastawy poprzedniego. Po restarcie EMS zachowuje aktywną sesję i kontynuuje ją po potwierdzeniu bieżących pomiarów, nastaw i zabezpieczeń. Gdy nastąpiła zmiana slotu, przywraca nastawy poprzedniego i czeka na poprawny odczyt nowego slotu.
+Przed uruchomieniem wpisz maksymalne napięcie TOP BALANCE zgodne z baterią i prąd końcowy. Przy osiągnięciu napięcia EMS wstrzymuje doładowanie z sieci do spadku odczytu. Po osiągnięciu celu SoC i spadku dodatniego prądu ładowania poniżej zadanego progu albo po ręcznym zakończeniu EMS przywraca próg SoC i Grid Charge slotu, a następnie przelicza prąd według zwykłego planu. Przy zmianie slotu najpierw odtwarza nastawy poprzedniego. Po restarcie EMS zachowuje aktywną sesję i kontynuuje ją po potwierdzeniu bieżących pomiarów, nastaw i zabezpieczeń. Gdy nastąpiła zmiana slotu, przywraca nastawy poprzedniego i czeka na poprawny odczyt nowego slotu.
 
 ## Pierwsza konfiguracja
 
@@ -294,7 +294,7 @@ Zapis nastawy liczbowej z okna integracji lub formularza parametrów HA uruchami
 
 ### Świeżość odczytów baterii i raporty ESPHome
 
-Od wydania 2.11.2 profil **Deye** może nadal korzystać z ostatniego prawidłowego
+Od wydania 2.12.0 profil **Deye** może nadal korzystać z ostatniego prawidłowego
 napięcia baterii, gdy moc portu GRID i moc baterii mają świeże, zgodne czasowo
 raporty z tego samego urządzenia ESPHome. Jeżeli SoC też jest starszy, EMS
 uwzględnia go na tej podstawie, gdy pochodzi z tego samego urządzenia.
