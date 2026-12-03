@@ -14,7 +14,7 @@ Do instalacji użyj [najnowszego stabilnego wydania](https://github.com/gaszu/de
 
 - **Home Assistant 2026.11.0 lub nowszy** i konto administratora.
 - Obsługiwany hybrydowy falownik Deye i magazyn energii. Wybierz dokładny model jedno- lub trójfazowy albo skonfiguruj model własny. [Katalog modeli](custom_components/deye_ems/inverter_models.py)
-- Fizyczny mostek **Modbus RS-485** podłączony do falownika, połączony z HA przez Wi-Fi lub przewodowy LAN. Sprawdź dostępność aktualnych odczytów i zapisywalnych encji ładowania oraz TOU.
+- Fizyczny mostek **Modbus RS-485** podłączony do falownika, połączony z HA przez Wi-Fi lub przewodowy LAN. Preferowane oprogramowanie mostka to [ESPHome Deye Inverter od Lewa-Reka](https://github.com/Lewa-Reka/esphome-deye-inverter). Sprawdź dostępność aktualnych odczytów i zapisywalnych encji ładowania oraz TOU.
 - Dane baterii z Deye, YamBMS lub ręcznie przypisanych encji. Przed włączeniem automatyki sprawdź SoC, napięcie i sygnały ograniczeń BMS wymagane dla profilu.
 - Zastosowanie docelowe to polski system opustów. Nowa konfiguracja taryfy obsługuje TAURON Dystrybucja G11, G12, G12w i G13.
 
