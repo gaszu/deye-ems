@@ -204,6 +204,7 @@ def register_variable_history_entities(coordinator, entry, async_add_entities):
 
 
 class PanelHistorySensor(DeyeEMSEntity, SensorEntity):
+    _attr_suggested_display_precision = 1
     def __init__(self, coordinator, entry, key, name, unit, source):
         super().__init__(coordinator, entry, key, name)
         self._attr_native_unit_of_measurement = unit
@@ -213,6 +214,10 @@ class PanelHistorySensor(DeyeEMSEntity, SensorEntity):
 
     @property
     def native_value(self):
+        value = self._history_value()
+        return round(value, 1) if isinstance(value, float) else value
+
+    def _history_value(self):
         kind, location, *fields = self.source
         if kind in {"forecast", "chart"}:
             rows = self.snapshot.get("plan", {}).get("rows", [])

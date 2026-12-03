@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-10-8";
-const PANEL_VERSION = "2.10.8";
+const PANEL_TAG = "deye-ems-panel-2-11-0";
+const PANEL_VERSION = "2.11.0";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -61,7 +61,7 @@ const reasons = {
 };
 const esc = v => String(v ?? "—").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const numeric = v => (typeof v === "number" || typeof v === "string" && v.trim() !== "") && Number.isFinite(Number(v)) ? Number(v) : null;
-const num = (v,d=1) => numeric(v) === null ? "—" : numeric(v).toLocaleString("pl-PL",{maximumFractionDigits:d});
+const num = (v,d=1) => numeric(v) === null ? "—" : numeric(v).toLocaleString("pl-PL",{maximumFractionDigits:Math.min(d,1)});
 const time = v => v && Number.isFinite(new Date(v).getTime()) ? new Date(v).toLocaleString("pl-PL",{timeZone:"Europe/Warsaw",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}) : "—";
 const soc = value => {const n=numeric(value);return n!==null&&n>=0&&n<=100?n:null;};
 const releaseVersion = value => typeof value==="string"&&/^(0|[1-9]\d{0,4})\.(0|[1-9]\d{0,4})\.(0|0[1-9]|[1-9]\d{0,4})$/.test(value)?value:null;
@@ -407,7 +407,7 @@ class DeyeEMSPanel extends HTMLElement {
     const d=issue?.ct_detail;
     const meter=["CT","GRID","LOAD"].includes(d?.meter)?d.meter:"";
     const phase=["L1","L2","L3"].includes(d?.phase)?d.phase:"łącznie";
-    const watts=value=>num(numeric(value),0)+" W";
+    const watts=value=>num(numeric(value))+" W";
     const sources=Array.isArray(d?.sources)?d.sources.filter(key=>typeof key==="string"&&/^(?:ct_)?grid_(?:l[123]_)?power$/.test(key)).map(key=>this.sourceFieldLabel(key)).join(", "):"";
     switch(d?.code){
       case "ct_and_grid_port_require_distinct_meters": return "Zero Export To CT — bilans odrzucony. Brak osobnego przypisania dla "+sources;
@@ -432,7 +432,8 @@ class DeyeEMSPanel extends HTMLElement {
       waiting_for_headroom:["warning","Brak dostępnego prądu","EMS czeka na zapas w limitach instalacji."],
       reducing_current:["warning","Ograniczanie prądu","EMS dostosowuje nastawę do limitów instalacji."],
       charging_allowed:["source","Nastawa ładowania aktywna","Falownik zgłasza dodatnią nastawę prądu ładowania z sieci."],
-      waiting_for_safety:["warning","Oczekiwanie na bezpieczne warunki","Sprawdź pomiary, limity i stan falownika."],
+      waiting_for_safety:["warning","Oczekiwanie na bezpieczne warunki","Cel jest zapisany. EMS wznowi sesję po potwierdzeniu pomiarów, limitów i stanu falownika."],
+      waiting_for_slot:["warning","Oczekiwanie na odczyt nowego slotu","Cel jest zapisany. EMS czeka na potwierdzenie nastaw bieżącego slotu."],
       restore_error:["warning","Problem z powrotem do taryfy","EMS nie mógł zweryfikować zapamiętanych nastaw."]
     };
     const state=!fresh?["warning","Brak aktualnego odczytu","Oczekiwanie na świeże dane z EMS." ]:
@@ -505,7 +506,7 @@ class DeyeEMSPanel extends HTMLElement {
     const visible=this.telemetryExpanded?rows:rows.filter(row=>!this.telemetryRowValid(row)||row.older_reading_accepted===true);
     const table=visible.length?'<div class="table" id="telemetry-diagnostics-table"><table><thead><tr><th>Źródło / encja</th><th>Odczyt źródła</th><th>Znacznik raportu</th><th>Wiek przy sprawdzeniu</th><th>Dopuszczalny wiek</th><th>Wynik kontroli</th></tr></thead><tbody>'+visible.map(row=>{
       const unit=typeof row.unit==="string"?row.unit:"",entity=typeof row.entity_id==="string"&&row.entity_id?row.entity_id:"brak przypisanej encji";
-      const value=finite(row.value)?num(row.value,3):"—",platform=typeof row.platform==="string"&&row.platform?row.platform:null;
+      const value=finite(row.value)?num(row.value):"—",platform=typeof row.platform==="string"&&row.platform?row.platform:null;
       const native=this.nativeReportProof(row),unproved=row.timestamp_source==="esphome_live"&&!native;
       const unknownStamp=row.timestamp_source!==undefined&&!["home_assistant","esphome_live"].includes(row.timestamp_source);
       const primaryAt=unproved||unknownStamp?row.ha_last_reported:row.last_reported,primaryAge=unproved||unknownStamp?row.ha_age_seconds:row.age_seconds;
@@ -583,7 +584,7 @@ class DeyeEMSPanel extends HTMLElement {
     if(trace.retention!=="since_boot"||since===null||since>now)return heading+'<p class="notice warning">Brak poprawnej informacji o uruchomieniu śladu poleceń.</p>'+note+'</section>';
     const stamp=value=>{const at=updateTimestamp(value);return at!==null&&at>=since&&at<=now?at:null;};
     const clock=at=>new Date(at).toLocaleString("pl-PL",{timeZone:"Europe/Warsaw",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"});
-    const amp=value=>typeof value==="number"&&Number.isFinite(value)&&value>=0&&value<=1000?num(value,2)+" A":"—";
+    const amp=value=>typeof value==="number"&&Number.isFinite(value)&&value>=0&&value<=1000?num(value)+" A":"—";
     const validAmp=value=>Number.isSafeInteger(value)&&value>=0&&value<=1000;
     const counter=value=>Number.isSafeInteger(value)&&value>=0?num(value,0):"—";
     const kinds={ordinary:"Zwykła",safety:"Ochronna"};
@@ -653,7 +654,7 @@ class DeyeEMSPanel extends HTMLElement {
     const setting=typeof rawSetting==="number"&&Number.isFinite(rawSetting)&&rawSetting>=0?rawSetting:null;
     const flag=c.grid_charge_enabled;
     let state=flag===true?"Doładowanie baterii z sieci jest włączone." :flag===false?"Doładowanie baterii z sieci jest wyłączone.":"Brak potwierdzenia włączenia doładowania z sieci.";
-    if(setting!==null&&setting>0)state=flag===false?"Limit "+num(setting,0)+" A zapisany, doładowanie baterii z sieci jest wyłączone.":state+" Limit "+num(setting,0)+" A.";
+    if(setting!==null&&setting>0)state=flag===false?"Limit "+num(setting)+" A zapisany, doładowanie baterii z sieci jest wyłączone.":state+" Limit "+num(setting)+" A.";
     const hold=c.current_hold_reason;
     const next=this.nextCurrentChangeText();
     if(hold==="waiting_valid_measurements"){
@@ -2018,8 +2019,8 @@ class DeyeEMSPanel extends HTMLElement {
     const ctTopology=o.topology==="load_with_external_ct",loadTopology=o.topology==="load_only";
     const card=(name,value,unit,sub,tone,historyKey,valueHtml,subHtml)=>'<article class="meter-tile meter-'+tone+'"><span class="label">'+esc(name)+'</span><strong>'+(valueHtml??this.historyValue(historyKey,esc(value)+'<small>'+esc(unit)+'</small>',name))+'</strong><span class="sub">'+(subHtml??esc(sub||""))+'</span></article>';
     const deyeLimitCard=observedDeyeSetting===null
-      ?card("Automatyczny limit Deye −5%",num(deyeLimit,0),"A",'Maksymalny prąd ładowania ustawiony w Deye: '+num(deyeSetting,0)+' A.','load','deye_grid_charge_limit')
-      :card("Maksymalny prąd ustawiony w Deye",num(observedDeyeSetting,0),"A","Odczyt nastawy falownika. Automatyczny limit czeka na komplet pomiarów.","load","diagnostic_max_charge_current_number_value");
+      ?card("Automatyczny limit Deye −5%",num(deyeLimit),"A",'Maksymalny prąd ładowania ustawiony w Deye: '+num(deyeSetting)+' A.','load','deye_grid_charge_limit')
+      :card("Maksymalny prąd ustawiony w Deye",num(observedDeyeSetting),"A","Odczyt nastawy falownika. Automatyczny limit czeka na komplet pomiarów.","load","diagnostic_max_charge_current_number_value");
     const reason=c.runtime_reason||c.reason||d.reason||d.status||"initializing";
     const owners=d.owner?.conflicts||d.owner?.blocking||d.conflicts||[];
     const statusText=this.currentStatusText(reason);
@@ -2070,7 +2071,7 @@ class DeyeEMSPanel extends HTMLElement {
       '<div class="notice">'+esc(statusText)+'</div>'+
       // Keep live metering visible while the configuration controls stay collapsed.
       this.topologyHtml()+
-      '<section><h2>Ładowanie akumulatora z sieci</h2><div class="grid stats">'+deyeLimitCard+card(batteryLimit.label,num(fresh&&d.inputs?.bms_valid===true?d.inputs.bms_cap_a:null,0),"A",batteryLimit.note,"info","battery_bms_cap")+card("Bieżący dostępny prąd",num(deyeLimitValid&&d.inputs?.telemetry_valid===true?c.cap_a:null,0),"A","Po uwzględnieniu ograniczeń baterii, falownika i przyłącza.",deyeLimitValid&&d.inputs?.telemetry_valid===true&&c.cap_a>0?"good":"info","charge_cap")+card("Aktualny prąd ładowania baterii",num(batteryChargeAmps,1),"A","Wyliczony z mocy i napięcia baterii. Obejmuje PV i sieć.",batteryChargeAmps>0?"good":"info","battery_charge_amps")+'</div><p class="legend">Ładowanie z PV i z sieci korzysta ze wspólnego limitu baterii.</p>'+(!deyeLimitValid?'<p class="notice warning">EMS czeka na komplet pomiarów, żeby wyznaczyć automatyczny limit i dostępny prąd.</p>':'')+this.observationChargeReadingsHtml()+'</section>'+
+      '<section><h2>Ładowanie akumulatora z sieci</h2><div class="grid stats">'+deyeLimitCard+card(batteryLimit.label,num(fresh&&d.inputs?.bms_valid===true?d.inputs.bms_cap_a:null),"A",batteryLimit.note,"info","battery_bms_cap")+card("Bieżący dostępny prąd",num(deyeLimitValid&&d.inputs?.telemetry_valid===true?c.cap_a:null),"A","Po uwzględnieniu ograniczeń baterii, falownika i przyłącza.",deyeLimitValid&&d.inputs?.telemetry_valid===true&&c.cap_a>0?"good":"info","charge_cap")+card("Aktualny prąd ładowania baterii",num(batteryChargeAmps,1),"A","Wyliczony z mocy i napięcia baterii. Obejmuje PV i sieć.",batteryChargeAmps>0?"good":"info","battery_charge_amps")+'</div><p class="legend">Ładowanie z PV i z sieci korzysta ze wspólnego limitu baterii.</p>'+(!deyeLimitValid?'<p class="notice warning">EMS czeka na komplet pomiarów, żeby wyznaczyć automatyczny limit i dostępny prąd.</p>':'')+this.observationChargeReadingsHtml()+'</section>'+
       this.topBalanceHtml({balancing,restoring,balanceTarget,active,fresh,inputs:d.inputs,control:c})+
       (!fresh?'<div class="notice warning">Brak aktualnego odczytu silnika. Pomiary wymagają aktualizacji z ostatnich 30 sekund.</div>':'')+
       (owners.length?'<div class="notice error">Przejęcie sterowania blokują: '+owners.map(esc).join(", ")+'</div>':'')+
@@ -2106,9 +2107,9 @@ class DeyeEMSPanel extends HTMLElement {
         return '<label>'+esc(label)+'<input data-key="'+key+'" type="number" min="'+r[0]+'" max="'+r[1]+'" step="'+r[2]+'" value="'+esc(value)+'"'+(locked?' disabled':'')+'><button data-save="'+key+'" class="secondary" '+(locked||this.busy?'disabled':'')+'>Zapisz</button>'+this.settingHistory(key,label)+'</label>';
       }).join("")+'</div><p class="legend">Przypisanie encji: Ustawienia → Urządzenia i usługi → Deye EMS → Konfiguruj.</p><button id="recalculate" class="secondary" '+(this.busy?'disabled':'')+'>Przelicz plan</button></section>'+
       '<section aria-label="Regulacja ładowania"><h2>Regulacja ładowania</h2>'+this.infoListHtml("Nastawy ładowania",[
-        ["forecast","Żądany limit ładowania",this.historyValue("charge_request",num(request,0)+" A","Żądany limit ładowania")],
-        ["read","Odczyt nastawy",num(readSetting,0)+" A"],
-        ["source","Dostępny prąd",this.historyValue("charge_cap",num(fresh?c.cap_a:null,0)+" A","Dostępny prąd")],
+        ["forecast","Żądany limit ładowania",this.historyValue("charge_request",num(request)+" A","Żądany limit ładowania")],
+        ["read","Odczyt nastawy",num(readSetting)+" A"],
+        ["source","Dostępny prąd",this.historyValue("charge_cap",num(fresh?c.cap_a:null)+" A","Dostępny prąd")],
         ["forecast","Moc portu GRID falownika",this.historyValue("measurement_grid_port_power",num(this.kw("grid_port_power"))+" kW","Moc portu GRID falownika")],
         ["forecast","Moc baterii",this.historyValue("measurement_battery_power",num(this.kw("battery_power"))+" kW","Moc baterii")],
         ["read","Tryb bilansowania",esc(phaseModel)]

@@ -118,3 +118,50 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(float(h.co._state("tou_soc_5").state), 40)
         self.assertEqual(h.co._state("tou_gc_6").state, "on")
         self.assertEqual(float(h.co._state("tou_soc_6").state), 100)
+
+    async def test_saved_session_survives_reload_and_requires_exact_goal(self):
+        h = self.prepare()
+        await h.co.async_set_top_balance(True, 100)
+        for _ in range(6):
+            h.advance(10)
+            await h.tick()
+
+        h.co = type(h.co)(h.hass, h.entry, store=h.store, clock=lambda: h.now,
+                          statistics_provider=h.statistics)
+        await h.co.async_initialize()
+        self.assertTrue(h.co._memory["top_balance"]["enabled"])
+        self.assertEqual(h.co._memory["top_balance"]["target"], 100)
+        h.set("soc", 99.96, "%")
+        await h.tick()
+        self.assertTrue(h.co._memory["top_balance"]["enabled"])
+        self.assertEqual(float(h.co._state("tou_soc_5").state), 100)
+
+        h.set("soc", 100, "%")
+        for _ in range(6):
+            h.advance(10)
+            await h.tick()
+        self.assertEqual(h.co._memory["top_balance"], {})
+        self.assertEqual(float(h.co._state("tou_soc_5").state), 40)
+
+    async def test_waits_for_next_slot_readback_without_discarding_intent(self):
+        h = Harness(when=datetime(2026, 11, 10, 20, 58, tzinfo=TZ))
+        h.set("tou_soc_5", 40, "%", attributes={"max": 100})
+        h.set("tou_soc_6", 95, "%", attributes={"max": 100})
+        h.active()
+        await h.co.async_set_top_balance(True, 100)
+        for _ in range(6):
+            h.advance(10)
+            await h.tick()
+        h.set("tou_soc_6", "unavailable", "%", attributes={"max": 100})
+        for _ in range(10):
+            h.advance(10)
+            await h.tick()
+        self.assertEqual(float(h.co._state("tou_soc_5").state), 40)
+        self.assertTrue(h.co._memory["top_balance"]["enabled"])
+        self.assertEqual(h.co._memory["top_balance"]["slot"], 5)
+        h.set("tou_soc_6", 95, "%", attributes={"max": 100})
+        for _ in range(8):
+            h.advance(10)
+            await h.tick()
+        self.assertEqual(h.co._memory["top_balance"]["slot"], 6)
+        self.assertEqual(float(h.co._state("tou_soc_6").state), 100)

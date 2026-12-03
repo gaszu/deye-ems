@@ -28,6 +28,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 class DeyeEMSSensor(DeyeEMSEntity, SensorEntity):
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_suggested_display_precision = 1
 
     def __init__(self, coordinator, entry, key, name, unit):
         super().__init__(coordinator, entry, key, name)
@@ -42,6 +43,10 @@ class DeyeEMSSensor(DeyeEMSEntity, SensorEntity):
 
     @property
     def native_value(self):
+        value = self._diagnostic_value()
+        return round(value, 1) if isinstance(value, float) else value
+
+    def _diagnostic_value(self):
         plan, control = self.snapshot.get("plan", {}), self.snapshot.get("control", {})
         if self.key == "status":
             return self.snapshot.get("status", "starting")

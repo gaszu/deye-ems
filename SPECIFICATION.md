@@ -4,7 +4,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów.
 
-Specyfikacja wydania [Deye EMS 2.10.8](https://github.com/gaszu/deye-ems/releases/tag/v2.10.8). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
+Specyfikacja wydania [Deye EMS 2.11.0](https://github.com/gaszu/deye-ems/releases/tag/v2.11.0). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
 
 ## Pomiary i topologie
 
@@ -51,7 +51,9 @@ Panel oznacza rodzaj dnia dla dziś i jutra według czasu lokalnego. Informacja 
 
 ## TOP BALANCE
 
-Tryb ręczny w aktywnym EMS. Cel jest liczbą całkowitą do 100% w granicach akceptowanych przez falownik i konfigurację. EMS zapisuje oryginalne nastawy slotu, może włączyć Grid Charge także podczas drogiej strefy i dobiera prąd do aktualnych limitów. Po osiągnięciu celu lub ręcznym zakończeniu odtwarza zapisany próg SoC i ustawienie Grid Charge, a zwykły regulator ponownie oblicza prąd. Przy zmianie slotu najpierw odtwarza poprzedni. Po restarcie odzyskuje zapisane nastawy przerwanej sesji. Wyrównywanie ogniw realizuje BMS.
+Tryb ręczny w aktywnym EMS. Cel jest liczbą całkowitą do 100% w granicach akceptowanych przez falownik i konfigurację. EMS zapisuje oryginalne nastawy slotu, może włączyć Grid Charge także podczas drogiej strefy i dobiera prąd do aktualnych limitów. Po osiągnięciu celu lub ręcznym zakończeniu odtwarza zapisany próg SoC i ustawienie Grid Charge, a zwykły regulator ponownie oblicza prąd. Przy zmianie slotu najpierw odtwarza poprzedni. Po restarcie zachowuje cel i aktywną sesję. Przed kontynuacją sprawdza aktualny slot, tożsamość encji, poprawność pomiarów i bezpieczeństwo zapisu. Brak odczytu następnego slotu wstrzymuje przejście. Cel uważa się za osiągnięty na podstawie dokładnego odczytu SoC z baterii. Wyrównywanie ogniw realizuje BMS.
+
+Bieżące wartości pomiarowe są zaokrąglane do jednego miejsca po przecinku po sprawdzeniu surowych zakresów i jednostek. Nastawy odczytywane z rejestrów falownika, sygnały blokad, próg rezerwy i potwierdzenie osiągnięcia celu TOP BALANCE zachowują precyzję źródła. Liczniki energii są sumowane przed zaokrągleniem prezentacji. EMS nie odczytuje napięć poszczególnych cel.
 
 ## Dokumenty powiązane
 

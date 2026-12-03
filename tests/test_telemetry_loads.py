@@ -52,7 +52,7 @@ class TelemetryLoads(unittest.TestCase):
         channel = {"energy_entity": "sensor.pump_energy", "power_entity": "sensor.pump_power"}
         h = Harness(options={"extra_loads": [channel]})
         for sensor, unit, raw, expected in zip(channel_entities(h), ("Wh", "kW"),
-                                               ("1250", "1.25"), (1.25, 1250)):
+                                               ("1250", "1.25"), (1.2, 1250)):
             sensor.hass = h.co.hass
             entity_id = channel["power_entity" if sensor.power else "energy_entity"]
             state = SimpleNamespace(state=raw, attributes={"unit_of_measurement": unit},

@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.10.8](https://github.com/gaszu/deye-ems/releases/tag/v2.10.8)
+**Aktualne wydanie / Current release:** [Deye EMS 2.11.0](https://github.com/gaszu/deye-ems/releases/tag/v2.11.0)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -43,7 +43,7 @@ W trójfazowym Zero Export To Load regulator liczy budżet z sumarycznej mocy LO
 
 Stabilne napięcie i SoC baterii w profilu Deye mogą pozostać ważne, gdy aktualne i spójne raporty mocy GRID i baterii nadal napływają z tego samego urządzenia ESPHome. Diagnostyka pokazuje rzeczywisty wiek zachowanych odczytów.
 
-![Diagnostyka starszych odczytów baterii przy świeżych raportach mocy](preview/screenshots/2.10.8/technical/diagnostyka-baterii.png)
+![Diagnostyka starszych odczytów baterii przy świeżych raportach mocy](preview/screenshots/2.11.0/technical/diagnostyka-baterii.png)
 
 Status ładowania, w tym komunikat o osiągnięciu celu, pojawia się nad pomiarami układu Zero Export To Load.
 
@@ -57,7 +57,9 @@ Panel pokazuje katalogową moc falownika na fazę. Regulator stosuje ją równie
 
 ![Nieaktywne pola mocy zapisanego modelu katalogowego](preview/screenshots/2.10.8/technical/limity-falownika.png)
 
-Po kliknięciu TOP BALANCE EMS od razu zaczyna przygotowanie. Wiersze pokazują etap i wymagane potwierdzenia falownika.
+Po kliknięciu TOP BALANCE EMS od razu zaczyna przygotowanie. Sesja zachowuje cel po restarcie i kontynuuje po potwierdzeniu wymaganych pomiarów oraz nastaw. Odczyty liczbowe są wyświetlane z dokładnością do jednego miejsca po przecinku.
+
+![TOP BALANCE czeka na poprawne pomiary przed wznowieniem](preview/screenshots/2.11.0/technical/top-balance.png)
 
 ### Zintegrowany Solcast
 
@@ -171,7 +173,7 @@ With a three-phase inverter and connection in Zero Export To Load, the controlle
 
 In the Deye profile, unchanged battery voltage and SoC can remain valid while fresh, time-consistent GRID and battery power reports arrive from the same ESPHome device. Diagnostics show the original age of the retained values.
 
-![Diagnostics for retained battery readings with fresh power reports](preview/screenshots/2.10.8/technical/diagnostyka-baterii.png)
+![Diagnostics for retained battery readings with fresh power reports](preview/screenshots/2.11.0/technical/diagnostyka-baterii.png)
 
 Charging status, including the target reached message, appears above the Zero Export To Load readings.
 
@@ -185,7 +187,9 @@ The inverter phase power field shows the catalog rating. The controller also use
 
 ![Disabled inverter power fields for a saved catalog model](preview/screenshots/2.10.8/technical/limity-falownika.png)
 
-TOP BALANCE starts preparing immediately after a click. The status rows show the stage and the required inverter readbacks.
+TOP BALANCE starts preparing immediately after a click. The session retains its target after a restart and continues after the required measurements and inverter settings are verified. Numeric readings are displayed to one decimal place.
+
+![TOP BALANCE waiting for valid measurements before resuming](preview/screenshots/2.11.0/technical/top-balance.png)
 
 ### Built-in Solcast
 
@@ -268,13 +272,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.10.8**. The layout below describes release **2.10.8**.
+Poniższy przewodnik opisuje wydanie **2.11.0**. The layout below describes release **2.11.0**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.10.8** |
-| [tests](tests) | Testy offline / Offline tests · **2.10.8** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.10.8** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.10.8** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.11.0** |
+| [tests](tests) | Testy offline / Offline tests · **2.11.0** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.11.0** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.11.0** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

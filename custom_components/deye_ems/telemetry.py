@@ -44,6 +44,7 @@ def build_entities(coordinator, entry):
 
 
 class TelemetrySensor(DeyeEMSEntity, SensorEntity):
+    _attr_suggested_display_precision = 1
     def __init__(self, coordinator, entry, key, name, unit, device_class):
         super().__init__(coordinator, entry, "measurement_" + key, name)
         self.key = key
@@ -66,10 +67,12 @@ class TelemetrySensor(DeyeEMSEntity, SensorEntity):
         if self.key == "outside_load_w" and not (
                 inputs.get("topology") == "load_with_external_ct" and inputs.get("outside_power_valid")):
             return None
-        return inputs.get(self.key)
+        value = inputs.get(self.key)
+        return round(value, 1) if value is not None else None
 
 
 class SlotEnergySensor(DeyeEMSEntity, SensorEntity):
+    _attr_suggested_display_precision = 1
     _attr_native_unit_of_measurement = "kWh"
     _attr_device_class = "energy"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
@@ -85,7 +88,8 @@ class SlotEnergySensor(DeyeEMSEntity, SensorEntity):
 
     @property
     def native_value(self):
-        return self.slot.get(self.key)
+        value = self.slot.get(self.key)
+        return round(value, 1) if value is not None else None
 
     @property
     def extra_state_attributes(self):
@@ -95,6 +99,7 @@ class SlotEnergySensor(DeyeEMSEntity, SensorEntity):
 
 
 class ExtraLoadSensor(DeyeEMSEntity, SensorEntity):
+    _attr_suggested_display_precision = 1
     def __init__(self, coordinator, entry, channel, power):
         key = channel.get("id", channel["energy_entity"])
         super().__init__(coordinator, entry, f"load_{key}_{power}",
@@ -123,8 +128,8 @@ class ExtraLoadSensor(DeyeEMSEntity, SensorEntity):
                 return 0
             unit = state.attributes.get("unit_of_measurement")
             if self.power:
-                return value * (1000 if unit == "kW" else 1) if unit in ("W", "kW") else None
-            return value / (1000 if unit == "Wh" else 1) if unit in ("Wh", "kWh") else None
+                return round(value * (1000 if unit == "kW" else 1), 1) if unit in ("W", "kW") else None
+            return round(value / (1000 if unit == "Wh" else 1), 1) if unit in ("Wh", "kWh") else None
         except (ValueError, TypeError, AttributeError):
             return 0
 

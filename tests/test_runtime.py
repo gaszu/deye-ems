@@ -415,6 +415,18 @@ class RuntimeSafety(unittest.IsolatedAsyncioTestCase):
         await h.co._gc(6, False)
         self.assertEqual(h.states[SOURCES["tou_gc_6"]].state, "off")
 
+    def test_measurement_precision_preserves_exact_safety_and_actuator_values(self):
+        h = Harness()
+        for key, raw, unit, expected in (
+                ("voltage", 51.666, "V", 51.7),
+                ("load_power", 1800.27, "W", 1800.3),
+                ("bms_charge_current", 59.99, "A", 59.9),
+                ("bms_blocking_charge", 0.04, None, 0.04),
+                ("grid_current_number", 0.04, "A", 0.04)):
+            with self.subTest(key=key):
+                h.set(key, raw, unit)
+                self.assertEqual(h.co._measurement(key, h.now, unit=unit), expected)
+
     def test_stable_native_battery_readings_are_retained_only_with_live_witnesses(self):
         for failure in (None, "battery_power", "grid_power", "voltage", "soc_origin", "time_skew"):
             with self.subTest(failure=failure):
@@ -431,7 +443,7 @@ class RuntimeSafety(unittest.IsolatedAsyncioTestCase):
                 elif failure == "time_skew":
                     h.set("battery_power", 0, "W", age=27)
                 inputs = h.co._read_inputs(h.now)
-                self.assertEqual(inputs["voltage"], 51.66 if failure in (None, "soc_origin") else None)
+                self.assertEqual(inputs["voltage"], 51.7 if failure in (None, "soc_origin") else None)
                 self.assertEqual(inputs["soc_valid"], failure is None)
                 if failure is None:
                     details = {row["source"]: row for row in inputs["telemetry_details"]}

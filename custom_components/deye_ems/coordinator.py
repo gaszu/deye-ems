@@ -316,9 +316,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 code, description = runtime_message(event["code"])
                 restored.append({"at": timestamp.isoformat(), "code": code, "description": description})
         self._memory["runtime_error_history"] = {"events": restored}
-        # A restarted process restores the journal before any new override is allowed.
-        if self._memory["top_balance"]:
-            self._memory["top_balance"]["enabled"] = False
+        # Keep the operator's TOP BALANCE intent across restarts. The saved
+        # slot, source identities and startup guards are rechecked before writes.
         # A restart retains the target latch and journal; re-read current inputs.
         self._memory["current_policy"]["observed_at"] = None
         dispatch = self._memory["grid_dispatch"]
@@ -821,7 +820,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             return zero and ((entity == session["soc_entity"] and action == "set_value" and value == session["soc"])
                              or (entity == session["gc_entity"] and action == "turn_on" and session["gc"] == "on"))
         cap = calculate_grid_charge_cap(grid)
-        if not (inputs["soc_valid"] and inputs["soc"] < goal and cap["telemetry_ok"]
+        if not (inputs["soc_valid"] and self._measurement(
+                "soc", now, unit="%", low=0, high=100, exact=True) < goal and cap["telemetry_ok"]
                 and cap["grid_within_limits"] and self._hardware_modes_ok() and self._clocks_ok(now)):
             return False
         if entity == session["soc_entity"] and action == "set_value":
@@ -850,7 +850,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             return {"runtime_reason": "top_balance_restoring", "top_balance_phase": "restore_error"}
         slot, goal = session["slot"], session["target"]
         active_slot = self._window(now)[4]
-        if session.get("enabled") is True and inputs["soc_valid"] and inputs["soc"] >= goal:
+        # Require the actual reported SoC to reach the goal; rounding 99.96%
+        # for calculations or display must not finish a 100% session.
+        reached = inputs["soc_valid"] and self._measurement(
+            "soc", now, unit="%", low=0, high=100, exact=True) >= goal
+        if session.get("enabled") is True and reached:
             session["enabled"] = False
             await self._save()
         restoring = session.get("enabled") is not True or slot != active_slot
@@ -858,7 +862,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         cap = calculate_grid_charge_cap(grid)
         zero = self._top_balance_zero(inputs, grid)
         control = {**cap, "next_a": 0, "runtime_reason": "top_balance_restoring" if restoring else "top_balance_active"}
-        safe = (inputs["soc_valid"] and inputs["soc"] < goal and cap["telemetry_ok"]
+        safe = (inputs["soc_valid"] and not reached and cap["telemetry_ok"]
                 and cap["grid_within_limits"] and self._hardware_modes_ok() and self._clocks_ok(now))
         # Report the step reached by this check. A prepared session can still
         # be waiting for readback before it is safe to send positive current.
@@ -894,7 +898,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             return control
         if restoring:
             # At a slot boundary, capture the next slot only after restoring the previous one.
-            if session.get("enabled") is True and await self._top_balance_capture(active_slot, goal):
+            if session.get("enabled") is True:
+                # The next slot may lack fresh readback right after a restart
+                # or transition. Retain the intent and retry after zero current.
+                if not await self._top_balance_capture(active_slot, goal):
+                    control["top_balance_phase"] = "waiting_for_slot"
                 return control
             self._memory["top_balance"] = {}
             try:
@@ -976,7 +984,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         entity_id = self._sources.get(key)
         return self.hass.states.get(entity_id) if entity_id else None
 
-    def _measurement(self, key, now, *, unit=None, age=None, low=None, high=None):
+    def _measurement(self, key, now, *, unit=None, age=None, low=None, high=None, exact=False):
         # HA owns the source connection. Validate the report time published on
         # its state using the same freshness limits as other measurements.
         state = self._state(key)
@@ -992,7 +1000,14 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             return None
         if low is not None and value < low or high is not None and value > high:
             return None
-        return value
+        # Check validity before rounding. Keep exact actuator readbacks,
+        # inhibit flags and reserve limits for their safety comparisons.
+        if exact or key in ("grid_current_number", "bms_blocking_charge", "battery_low_soc") or key.startswith("tou_soc_"):
+            return value
+        if key in ("bms_charge_current", "max_charge_current_number"):
+            # Never grant more current by rounding a hardware ceiling up.
+            return math.floor(value * 10) / 10
+        return round(value, 1)
 
     def _grid_charge_setting_limits(self, now, *, deye_live):
         """Read the independent Deye limit; never use the controlled setpoint.
@@ -2549,7 +2564,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 valid = (value is not None and 0 <= value <= 100 and
                          state.attributes.get("unit_of_measurement") == "%" and
                          not state.attributes.get("restored"))
-                samples.append((state.last_updated.isoformat(), value if valid else None))
+                samples.append((state.last_updated.isoformat(), round(value, 1) if valid else None))
             if not self._stopped and source == self._sources.get("soc"):
                 self._soc_history = {"source": source, "through": now.isoformat(), "samples": samples}
         except Exception:
@@ -3223,7 +3238,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             top_control = None
             if self._memory["top_balance"]:
                 top_control = (await self._top_balance_tick(inputs, now) if active
-                               else {"runtime_reason": "top_balance_restoring", "next_a": 0})
+                               else {"runtime_reason": "top_balance_restoring", "next_a": 0,
+                                     "top_balance_phase": "waiting_for_safety"})
             safety_grid = self._grid_input(inputs, now, floor, False, safety_only=True)
             safety = self._controller(safety_grid)
             modes_ok = self._hardware_modes_ok()
