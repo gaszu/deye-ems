@@ -1,12 +1,12 @@
 # Podgląd panelu Deye EMS
 
-[Podgląd limitów modelu trójfazowego w motywie iOS](screenshots/2.10.7/technical/limity-falownika.png).
+[Podgląd limitów modelu trójfazowego w motywie iOS](screenshots/2.10.8/technical/limity-falownika.png).
 
 Menu boczne EMS zawiera odnośniki do sekcji. Na telefonie jest dostępne pod przyciskiem „Sekcje”.
 
-Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID, a w trybie CT także przyłącza. Odczyty faz są na tych samych kafelkach. Zielony oznacza poprawny stan, czerwony błąd, żółty informację, a niebieski grupuje odczyty odbiorów.
+Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID, a w trybie Zero Export To CT także przyłącza. Odczyty faz są na tych samych kafelkach. Zielony oznacza poprawny stan, czerwony błąd, żółty informację, a niebieski grupuje odczyty odbiorów.
 
-Podgląd dokumentuje wydanie **2.10.7** i ładuje panel z bieżącego drzewa kodu. Boczne menu przewija do sekcji, a karty znikają pod paskiem sterowania z zachowaniem odstępu również podczas ręcznego przewijania.
+Podgląd dokumentuje wydanie **2.10.8** i ładuje panel z bieżącego drzewa kodu. Boczne menu przewija do sekcji, a karty znikają pod paskiem sterowania z zachowaniem odstępu również podczas ręcznego przewijania.
 
 Podgląd dobiera identyfikator i wersję z załadowanego komponentu panelu, więc pokazuje interfejs z bieżącego drzewa kodu.
 
@@ -23,7 +23,7 @@ python -m http.server 8786 --bind 127.0.0.1 --directory .
 - Panel: <http://127.0.0.1:8786/preview/>
 - Przykład w szerokości telefonu: <http://127.0.0.1:8786/preview/phone.html>
 
-Przełączniki nad panelem pozwalają porównać motyw, LOAD/CT, różne liczby
+Przełączniki nad panelem pozwalają porównać motyw, Zero Export To Load i Zero Export To CT, różne liczby
 przedziałów taryfy i brakujące prognozy. Są to przykłady do oceny interfejsu;
 nie zastępują kalendarza operatora obliczanego przez integrację.
 
@@ -37,18 +37,18 @@ Otwarcie podglądu nie instaluje ani nie aktualizuje integracji w HA.
 
 Widok Lovelace korzysta z natywnego paska i menu Home Assistant. W panelu EMS jego boczne menu prowadzi do sekcji. Pasek przycisków sterowania pozostaje widoczny przy przewijaniu.
 
-Prognozę i licznik zapytań pokazuje wspólna sekcja Solcast. Podsumowanie i cele SoC używają kolorowych kafelków w stylu sekcji LOAD/CT.
+Prognozę i licznik zapytań pokazuje wspólna sekcja Solcast. Podsumowanie i cele SoC używają kolorowych kafelków w stylu sekcji pomiarów.
 
-Kafelki limitów i bieżącego prądu ładowania są pod układem LOAD/CT. Prąd jest wyliczany z mocy i napięcia DC baterii.
+Kafelki limitów i bieżącego prądu ładowania są pod pomiarami instalacji. Prąd jest wyliczany z mocy i napięcia DC baterii.
 
-[Aktualne zrzuty strony głównej](screenshots/2.10.7/technical) przedstawiają styl Techniczny panelu w motywie `ios-dark-mode-blue-red` i korzystają z danych syntetycznych. Przy zmianie interfejsu odśwież dotknięte zrzuty i oba opisy w głównym README.
+[Aktualne zrzuty strony głównej](screenshots/2.10.8/technical) przedstawiają styl Techniczny panelu w motywie `ios-dark-mode-blue-red` i korzystają z danych syntetycznych. Przy zmianie interfejsu odśwież dotknięte zrzuty i oba opisy w głównym README.
 
 Zrzuty planu i ustawień w [motywie iOS](screenshots/2.7.10) korzystają z danych syntetycznych.
 
 Użyj `?styl=techniczny` w adresie podglądu, by od razu wyświetlić styl Techniczny, lub zmień styl w sekcji „Wygląd panelu”.
 
-W polu **Jakość planu** wybierz **Trwały niedobór PV**, aby wyświetlić plan z zerową produkcją. [Zrzut danych syntetycznych w motywie iOS](screenshots/2.10.7/technical/niedobor-pv.png).
+W polu **Jakość planu** wybierz **Trwały niedobór PV**, aby wyświetlić plan z zerową produkcją. [Zrzut danych syntetycznych w motywie iOS](screenshots/2.10.8/technical/niedobor-pv.png).
 
-[Diagnostyka GRID](index.html?pomiary=grid) pokazuje dwie starsze fazy z potwierdzoną sumą. [Zrzut danych syntetycznych w motywie iOS](screenshots/2.10.7/technical/diagnostyka-grid.png).
+[Diagnostyka GRID](index.html?pomiary=grid) pokazuje dwie starsze fazy z potwierdzoną sumą. [Zrzut danych syntetycznych w motywie iOS](screenshots/2.10.8/technical/diagnostyka-grid.png).
 
-[Diagnostyka starszych odczytów napięcia i SoC przy bieżących pomiarach mocy](screenshots/2.10.7/technical/diagnostyka-baterii.png).
+[Diagnostyka starszych odczytów napięcia i SoC przy bieżących pomiarach mocy](screenshots/2.10.8/technical/diagnostyka-baterii.png).

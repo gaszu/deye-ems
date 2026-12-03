@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.10.7](https://github.com/gaszu/deye-ems/releases/tag/v2.10.7)
+**Aktualne wydanie / Current release:** [Deye EMS 2.10.8](https://github.com/gaszu/deye-ems/releases/tag/v2.10.8)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -27,7 +27,7 @@ Podsumowanie pokazuje SoC i rezerwę, moc sieci i domu, najbliższy cel oraz sta
 
 *Zrzuty panelu w stylu Technicznym i motywie `ios-dark-mode-blue-red` z danymi syntetycznymi.*
 
-![Menu sekcji EMS, pole komunikatów i kafelki podsumowania](preview/screenshots/2.10.7/technical/podsumowanie.png)
+![Menu sekcji EMS, pole komunikatów i kafelki podsumowania](preview/screenshots/2.10.8/technical/podsumowanie.png)
 
 Zasób modułu karty zapisany w Lovelace jest odświeżany po zmianie wersji EMS. Pole komunikatów silnika jest zawsze widoczne. Kliknij je, aby otworzyć natywne okno encji Home Assistanta i zobaczyć historię zapisaną przez Recorder. Decyzje i błędy są opisane po polsku w jasnożółtych polach, również w historii i diagnostyce. Pomiary, liczniki, prognozy i wartości w tabelach otwierają natywną historię encji bez podkreśleń. Pasek pokazuje bieżący komunikat, a gdy silnik nie zgłasza zdarzenia, wyświetla „Brak komunikatów” na jasnoniebieskim tle.
 
@@ -35,17 +35,17 @@ Pole komunikatów pozostaje widoczne podczas przechodzenia między sekcjami. Sol
 
 Diagnostyka sprawdza aktualność pomiarów publikowanych przez encje HA. Ostatni problem pomiarów zachowuje przyczynę, czas pierwszego wykrycia i ważność. Panel pokazuje też bieżący wpływ na sterowanie.
 
-Diagnostyka wskazuje starsze odczyty, których silnik użył po sprawdzeniu pomiarów z tego samego falownika. Nieobciążona faza LOAD może pozostać na 0 W, gdy świeże pomiary potwierdzają bilans. W układzie LOAD bilans może też potwierdzić starszy odczyt dowolnej fazy portu GRID. Gdy starsze są dwa odczyty, regulator może potwierdzić ich sumę, a diagnostyka nadal oznacza poszczególne fazy jako nieaktualne.
+Diagnostyka wskazuje starsze odczyty, których silnik użył po sprawdzeniu pomiarów z tego samego falownika. Nieobciążona faza LOAD może pozostać na 0 W, gdy świeże pomiary potwierdzają bilans. W trybie Zero Export To Load bilans może też potwierdzić starszy odczyt dowolnej fazy portu GRID. Gdy starsze są dwa odczyty, regulator może potwierdzić ich sumę, a diagnostyka nadal oznacza poszczególne fazy jako nieaktualne.
 
-W trójfazowym Zero Export To Load regulator liczy budżet z sumarycznej mocy LOAD i kontroluje bieżący import przez sumaryczne internal CT. Nierówny rozkład faz i stan przełącznika Asymmetric Phase Feeding nie zmieniają tego rachunku. W CT budżet portu GRID jest kontrolowany na internal CT, a budżet przyłącza na external CT. Odbiory między licznikami nadal obciążają limit własnej fazy przyłącza. Niesymetryczny eksport falownika do tych odbiorów przy wyłączonym ładowaniu nie wyklucza zbilansowanego poboru ładowarki. Łączny zapas 0,5 kW pozostaje uwzględniony.
+W trójfazowym Zero Export To Load regulator liczy budżet z sumarycznej mocy LOAD i kontroluje bieżący import przez sumaryczne internal CT. Nierówny rozkład faz i stan przełącznika Asymmetric Phase Feeding nie zmieniają tego rachunku. W trybie Zero Export To CT budżet portu GRID jest kontrolowany na internal CT, a budżet przyłącza na external CT. Odbiory między licznikami nadal obciążają limit własnej fazy przyłącza. Niesymetryczny eksport falownika do tych odbiorów przy wyłączonym ładowaniu nie wyklucza zbilansowanego poboru ładowarki. Łączny zapas 0,5 kW pozostaje uwzględniony.
 
-![Diagnostyka starszych odczytów GRID](preview/screenshots/2.10.7/technical/diagnostyka-grid.png)
+![Diagnostyka starszych odczytów GRID](preview/screenshots/2.10.8/technical/diagnostyka-grid.png)
 
 Stabilne napięcie i SoC baterii w profilu Deye mogą pozostać ważne, gdy aktualne i spójne raporty mocy GRID i baterii nadal napływają z tego samego urządzenia ESPHome. Diagnostyka pokazuje rzeczywisty wiek zachowanych odczytów.
 
-![Diagnostyka starszych odczytów baterii przy świeżych raportach mocy](preview/screenshots/2.10.7/technical/diagnostyka-baterii.png)
+![Diagnostyka starszych odczytów baterii przy świeżych raportach mocy](preview/screenshots/2.10.8/technical/diagnostyka-baterii.png)
 
-Status ładowania, w tym komunikat o osiągnięciu celu, pojawia się nad układem LOAD.
+Status ładowania, w tym komunikat o osiągnięciu celu, pojawia się nad pomiarami układu Zero Export To Load.
 
 Wykres SoC kończy się na ostatnim okresie taryfowym objętym wyliczonym celem. Oś pokazuje czas końca przedziału.
 
@@ -55,7 +55,7 @@ Wybór fazy L1/L2/L3 pojawia się na ekranie potwierdzenia tylko dla falownika j
 
 Panel pokazuje katalogową moc falownika na fazę. Regulator stosuje ją również do modeli zapisanych wcześniej, z jednym zapasem 500 W w budżecie falownika wyprowadzonym z limitu fazowego. Przy falowniku jednofazowym moc używana przez EMS jest dodatkowo ograniczona limitem łącznym.
 
-![Nieaktywne pola mocy zapisanego modelu katalogowego](preview/screenshots/2.10.7/technical/limity-falownika.png)
+![Nieaktywne pola mocy zapisanego modelu katalogowego](preview/screenshots/2.10.8/technical/limity-falownika.png)
 
 Po kliknięciu TOP BALANCE EMS od razu zaczyna przygotowanie. Wiersze pokazują etap i wymagane potwierdzenia falownika.
 
@@ -85,11 +85,11 @@ Katalog zawiera profile wybranych europejskich, niskonapięciowych falowników h
 
 Konfiguracja własna pozwala ręcznie określić parametry falownika i przypisać wymagane encje. Integracja obsługuje **Zero Export To Load**, gdzie dom jest mierzony na wyjściu LOAD, oraz **Zero Export To CT**, gdzie osobne odczyty portu GRID i licznika CT pozwalają uwzględnić również odbiorniki między falownikiem a przyłączem. Możliwość sterowania zależy od dostępności wymaganych pomiarów i nastaw TOU w Home Assistant. [Katalog modeli](custom_components/deye_ems/inverter_models.py)
 
-W trybie obserwacji panel pokazuje poprawne pomiary także wtedy, gdy inny odczyt wymaga sprawdzenia. Panel pokazuje również poprawne odczyty źródłowe nastaw Deye i limitu BMS. Brakujące wartości oraz niepotwierdzony bilans CT są oznaczone kreską.
+W trybie obserwacji panel pokazuje poprawne pomiary także wtedy, gdy inny odczyt wymaga sprawdzenia. Panel pokazuje również poprawne odczyty źródłowe nastaw Deye i limitu BMS. Brakujące wartości oraz niepotwierdzony bilans w trybie Zero Export To CT są oznaczone kreską.
 
 Przy trwałym niedoborze rzeczywistej mocy PV EMS przelicza plan magazynu z zerową produkcją. Prognozę przywraca po potwierdzonym powrocie produkcji. Aktualizacja z 2.8.x zachowuje zapisany tryb pracy. [Warunki wykrywania](SPECIFICATION.md)
 
-![Plan po wykryciu niedoboru PV, dane syntetyczne](preview/screenshots/2.10.7/technical/niedobor-pv.png)
+![Plan po wykryciu niedoboru PV, dane syntetyczne](preview/screenshots/2.10.8/technical/niedobor-pv.png)
 
 W obserwacji potwierdzona nastawa Deye pojawia się w głównym kafelku także wtedy, gdy brakuje wyliczonego limitu.
 
@@ -122,9 +122,9 @@ Plan pokazuje dzisiejsze strefy i noc do 07:00 czasu lokalnego. Krótkie karty w
 - **YamBMS** wybierz jako źródło danych baterii w kreatorze instalacji lub w sekcji **Źródła danych**. Profil proponuje encje zbiorczego SoC, napięcia, maksymalnego prądu ładowania (CCL) i blokady ładowania. Sprawdź przypisania, zwłaszcza gdy encje mają inny prefiks. EMS respektuje limit i blokadę YamBMS, a nastawę ładowania wysyła do falownika Deye. [Projekt YamBMS](https://github.com/Sleeper85/esphome-yambms) · [Przypisania i wymagania](INSTALL.md#pierwsza-konfiguracja)
 - **Ręczne przypisanie** pozwala wskazać encje z własnej integracji BMS. Przy sprzęcie takim jak JK-BMS zgodność zależy od tego, czy Deye, YamBMS lub osobna integracja poprawnie udostępnia wymagane pomiary oraz sygnały blokady lub alarmu.
 
-Sekcja **Ładowanie akumulatora z sieci**, zaraz pod pomiarami LOAD/CT, pokazuje cztery wartości. Są to limit Deye pomniejszony o 5%, limit baterii, dostępny prąd i aktualny prąd ładowania. Aktualny prąd jest szacowany z mocy i napięcia DC baterii i obejmuje energię z PV oraz sieci.
+Sekcja **Ładowanie akumulatora z sieci**, zaraz pod pomiarami instalacji, pokazuje cztery wartości. Są to limit Deye pomniejszony o 5%, limit baterii, dostępny prąd i aktualny prąd ładowania. Aktualny prąd jest szacowany z mocy i napięcia DC baterii i obejmuje energię z PV oraz sieci.
 
-![Limit ładowania podany przez YamBMS obok limitu Deye i pomiaru baterii](preview/screenshots/2.10.7/technical/bateria-yambms.png)
+![Limit ładowania podany przez YamBMS obok limitu Deye i pomiaru baterii](preview/screenshots/2.10.8/technical/bateria-yambms.png)
 
 ### Instalacja i dokumentacja
 
@@ -155,7 +155,7 @@ The overview shows battery SoC and reserve, grid and household power, the next t
 
 *Panel screenshots use synthetic data, the Technical panel style and the `ios-dark-mode-blue-red` theme.*
 
-![EMS section menu, engine message area and overview tiles](preview/screenshots/2.10.7/technical/podsumowanie.png)
+![EMS section menu, engine message area and overview tiles](preview/screenshots/2.10.8/technical/podsumowanie.png)
 
 The stored Lovelace card module follows the installed EMS version. The engine message area stays visible. Click it to open the native Home Assistant entity dialog and view the history stored by Recorder. Engine messages, history and command diagnostics use plain Polish descriptions in separate light yellow fields. Measurements, counters, forecasts, and table values link to native entity history without underlining. The message area shows “Brak komunikatów” on a light blue background when there is no active message.
 
@@ -163,17 +163,17 @@ The message area remains visible when navigating between sections. Solcast and m
 
 Diagnostics validate the freshness of measurements published by HA entities and show the latest fault, its first detection time, severity and current impact on control.
 
-Diagnostics marks older readings that the engine used after checking other measurements from the same inverter. An unloaded LOAD phase may retain 0 W while fresh readings confirm the total. In a LOAD installation, the balance can also confirm an older reading from any GRID port phase. When two readings are older, the controller can confirm their sum while diagnostics continues to mark the individual phase readings as stale.
+Diagnostics marks older readings that the engine used after checking other measurements from the same inverter. An unloaded LOAD phase may retain 0 W while fresh readings confirm the total. In Zero Export To Load, the balance can also confirm an older reading from any GRID port phase. When two readings are older, the controller can confirm their sum while diagnostics continues to mark the individual phase readings as stale.
 
-With a three-phase inverter and connection in Zero Export To Load, the controller budgets against the aggregate LOAD reading and checks import on aggregate internal CT. Neither phase imbalance nor the Asymmetric Phase Feeding switch changes this calculation. In CT mode, internal CT protects the inverter GRID port and external CT protects the utility connection. Loads between the meters still count against their own utility phase. Asymmetric pre-charge export through the inverter does not disable balanced charging.
+With a three-phase inverter and connection in Zero Export To Load, the controller budgets against the aggregate LOAD reading and checks import on aggregate internal CT. Neither phase imbalance nor the Asymmetric Phase Feeding switch changes this calculation. In Zero Export To CT, internal CT protects the inverter GRID port and external CT protects the utility connection. Loads between the meters still count against their own utility phase. Asymmetric pre-charge export through the inverter does not disable balanced charging.
 
-![Diagnostics for older GRID readings](preview/screenshots/2.10.7/technical/diagnostyka-grid.png)
+![Diagnostics for older GRID readings](preview/screenshots/2.10.8/technical/diagnostyka-grid.png)
 
 In the Deye profile, unchanged battery voltage and SoC can remain valid while fresh, time-consistent GRID and battery power reports arrive from the same ESPHome device. Diagnostics show the original age of the retained values.
 
-![Diagnostics for retained battery readings with fresh power reports](preview/screenshots/2.10.7/technical/diagnostyka-baterii.png)
+![Diagnostics for retained battery readings with fresh power reports](preview/screenshots/2.10.8/technical/diagnostyka-baterii.png)
 
-Charging status, including the target reached message, appears above the LOAD layout.
+Charging status, including the target reached message, appears above the Zero Export To Load readings.
 
 The SoC chart ends at the last tariff period covered by a calculated target. The time axis shows each interval’s ending time.
 
@@ -183,7 +183,7 @@ The L1/L2/L3 selector appears on the confirmation screen only for a single-phase
 
 The inverter phase power field shows the catalog rating. The controller also uses that rating for previously saved models, reserving 500 W once in the inverter budget derived from the phase limit. For a single-phase inverter, its configured total still caps the power used by EMS.
 
-![Disabled inverter power fields for a saved catalog model](preview/screenshots/2.10.7/technical/limity-falownika.png)
+![Disabled inverter power fields for a saved catalog model](preview/screenshots/2.10.8/technical/limity-falownika.png)
 
 TOP BALANCE starts preparing immediately after a click. The status rows show the stage and the required inverter readbacks.
 
@@ -213,11 +213,11 @@ The catalogue includes profiles for selected European low-voltage Deye hybrid in
 
 A custom profile allows manual entry of inverter parameters and mapping of the required entities. The integration supports **Zero Export To Load**, where household demand is measured at the LOAD output, and **Zero Export To CT**, where separate GRID-port and CT readings also account for loads between the inverter and the service connection. Control requires the relevant measurements and writable Time of Use (TOU) settings in Home Assistant. [Inverter catalogue](custom_components/deye_ems/inverter_models.py)
 
-In observation mode, the panel shows valid readings when another input fails validation. The panel also exposes individually valid Deye settings and the reported BMS limit. Missing readings and an unverified CT balance are shown as dashes.
+In observation mode, the panel shows valid readings when another input fails validation. The panel also exposes individually valid Deye settings and the reported BMS limit. Missing readings and an unverified meter balance in Zero Export To CT are shown as dashes.
 
 When measured PV power remains far below the forecast, EMS recalculates the battery plan with zero PV generation. It restores the forecast after measured production recovers. Upgrading from 2.8.x preserves the saved operating mode. [Detection criteria](SPECIFICATION.md)
 
-![Plan after detecting a PV shortfall, synthetic data](preview/screenshots/2.10.7/technical/niedobor-pv.png)
+![Plan after detecting a PV shortfall, synthetic data](preview/screenshots/2.10.8/technical/niedobor-pv.png)
 
 In observation mode, the main card shows the validated Deye setting while the calculated limit is unavailable.
 
@@ -250,9 +250,9 @@ The plan covers today and the overnight period through 07:00 local time. Compact
 - Select **YamBMS** as the battery data source in the setup wizard or under **Data sources**. The profile suggests entities for aggregated SoC, voltage, charge current limit (CCL) and charge blocking. Verify the mappings if your entities use a different prefix. EMS respects the YamBMS limit and charge block and sends charging setpoints to the Deye inverter. [YamBMS project](https://github.com/Sleeper85/esphome-yambms) · [Mappings and requirements](INSTALL.md#pierwsza-konfiguracja)
 - **Manual mapping** allows entities from a separate BMS integration. With hardware such as JK-BMS, compatibility depends on whether Deye, YamBMS or another integration exposes the required measurements and charge-blocking or alarm signals correctly.
 
-The **Grid battery charging** section, just below LOAD/CT, shows four values. These are the Deye limit reduced by 5%, the battery limit, the available current and the current charging rate. The charging rate is estimated from battery DC power and voltage and includes both PV and grid energy.
+The **Grid battery charging** section, just below the installation readings, shows four values. These are the Deye limit reduced by 5%, the battery limit, the available current and the current charging rate. The charging rate is estimated from battery DC power and voltage and includes both PV and grid energy.
 
-![YamBMS charge limit alongside Deye limits and battery current](preview/screenshots/2.10.7/technical/bateria-yambms.png)
+![YamBMS charge limit alongside Deye limits and battery current](preview/screenshots/2.10.8/technical/bateria-yambms.png)
 
 ### Installation and documentation
 
@@ -268,13 +268,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.10.7**. The layout below describes release **2.10.7**.
+Poniższy przewodnik opisuje wydanie **2.10.8**. The layout below describes release **2.10.8**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.10.7** |
-| [tests](tests) | Testy offline / Offline tests · **2.10.7** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.10.7** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.10.7** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.10.8** |
+| [tests](tests) | Testy offline / Offline tests · **2.10.8** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.10.8** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.10.8** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

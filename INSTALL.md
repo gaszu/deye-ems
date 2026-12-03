@@ -2,11 +2,11 @@
 
 Menu boczne EMS zawiera odnośniki do sekcji. Na telefonie jest dostępne pod przyciskiem „Sekcje”.
 
-Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID, a w trybie CT także przyłącza. Odczyty faz są na tych samych kafelkach. Zielony oznacza poprawny stan, czerwony błąd, żółty informację, a niebieski grupuje odczyty odbiorów.
+Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID, a w trybie Zero Export To CT także przyłącza. Odczyty faz są na tych samych kafelkach. Zielony oznacza poprawny stan, czerwony błąd, żółty informację, a niebieski grupuje odczyty odbiorów.
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 2.10.7](https://github.com/gaszu/deye-ems/releases/tag/v2.10.7).
+Instrukcja dla wydania [Deye EMS 2.10.8](https://github.com/gaszu/deye-ems/releases/tag/v2.10.8).
 
 Do instalacji użyj [najnowszego stabilnego wydania](https://github.com/gaszu/deye-ems/releases/latest). Przed konfiguracją sprawdź połączenie falownika przez mostek Modbus RS-485, przypisanie encji Home Assistant i zgodność profilu taryfy z umową.
 
@@ -63,7 +63,7 @@ Wybór fazy L1/L2/L3 pojawia się na ekranie potwierdzenia tylko dla falownika j
 4. Skonfiguruj źródło prognozy PV i ewentualne dodatkowe profile zużycia.
 5. Wybierz operatora, taryfę oraz zegar zgodne z umową i licznikiem. Sprawdź podgląd, a następnie zatwierdź końcowy zapis. Silnik sam sprawdzi świeże pomiary, plan i zabezpieczenia przed włączeniem sterowania. Jeśli nie może go włączyć, pozostanie w obserwacji z podaną przyczyną. Zasady przejścia i powrotu: [MIGRATION.md](MIGRATION.md).
 
-Ustaw limit importu całej instalacji oraz limit fazowy przyłącza w sekcji **Przyłącze sieciowe**. W topologii CT bilans uwzględnia też odbiory pomiędzy portem GRID a licznikiem CT. Dobierz limity do przyłącza i osobno wpisz właściwe parametry falownika.
+Ustaw limit importu całej instalacji oraz limit fazowy przyłącza w sekcji **Przyłącze sieciowe**. W trybie Zero Export To CT bilans uwzględnia też odbiory pomiędzy portem GRID a licznikiem CT. Dobierz limity do przyłącza i osobno wpisz właściwe parametry falownika.
 
 Wymagane pomiary obejmują SoC i napięcie baterii, GRID/LOAD zgodnie z wybraną liczbą faz, moc baterii oraz odczyt nastawy prądu ładowania. Profile YamBMS i ręczny zachowują wymagania limitu i blokady BMS. Sterowanie wymaga zgodnych ustawień trybów falownika i mapowań TOU. Szczegółowe warunki opisuje [SPECIFICATION.md](SPECIFICATION.md). Integracja nie ustawia automatycznie wszystkich trybów sprzętowych.
 
@@ -73,7 +73,7 @@ Dla wybranego falownika jednofazowego i profilu baterii „Deye” formularz źr
 
 W jednofazowym profilu Deye sensory `device_alarm` i `device_fault` opisują stan całego falownika. Tylko prawidłowy stan `OK` potwierdza brak problemu. Opis błędu, `Error`, `N/A`, brak lub niedostępność odczytu blokują sterowanie; wymagane pozostają także żywe pomiary i pozostałe zabezpieczenia EMS.
 
-Recorder HA dostarcza do 42 dni statystyk godzinowych LOAD i liczników energii. Planer porównuje ostatni tydzień z wcześniejszą historią dla tych samych godzin i ogranicza wpływ korekty trendu. Przy braku wystarczających danych stosuje profil łączny lub plan zachowawczy, zależnie od jakości dostępnych danych. W CT Recorder musi też dostarczyć spójną historię pomiaru CT i portu GRID.
+Recorder HA dostarcza do 42 dni statystyk godzinowych LOAD i liczników energii. Planer porównuje ostatni tydzień z wcześniejszą historią dla tych samych godzin i ogranicza wpływ korekty trendu. Przy braku wystarczających danych stosuje profil łączny lub plan zachowawczy, zależnie od jakości dostępnych danych. W trybie Zero Export To CT Recorder musi też dostarczyć spójną historię pomiaru CT i portu GRID.
 
 ## Solcast — konfiguracja w panelu
 
@@ -103,7 +103,7 @@ Import nie zatrzymuje innej integracji. Przy zmianie klienta użytkownik osobno 
 
 W panelu użyj **Dodaj odbiornik**, podaj nazwę, licznik energii Wh/kWh i opcjonalną moc W/kW. **Edytuj** zmienia konfigurację, **Usuń** usuwa kanał, a ON/OFF zachowuje jego dane i identyfikator. Zmiany wymagają obserwacji. Zapis zmienionych opcji uruchamia sprawdzenie warunków wznowienia; wynik jest widoczny u góry panelu.
 
-W LOAD dodawaj odbiorniki ujęte w pomiarze wyjścia LOAD. W CT możesz dodać również odbiorniki między portem GRID a licznikiem CT, jeśli ich moc jest już ujęta w bilansie. EMS aktualizuje prognozę wraz z historią i oddziela prognozę odbiornika od prognozy reszty domu, aby nie doliczać jego energii podwójnie. Przełącznik kanału zmienia modelowanie. Chwilowy limit importu nadal wynika z bieżących pomiarów.
+W trybie Zero Export To Load dodawaj odbiorniki ujęte w pomiarze wyjścia LOAD. W trybie Zero Export To CT możesz dodać również odbiorniki między portem GRID a licznikiem CT, jeśli ich moc jest już ujęta w bilansie. EMS aktualizuje prognozę wraz z historią i oddziela prognozę odbiornika od prognozy reszty domu, aby nie doliczać jego energii podwójnie. Przełącznik kanału zmienia modelowanie. Chwilowy limit importu nadal wynika z bieżących pomiarów.
 
 ## Motyw panelu
 
@@ -150,13 +150,13 @@ Zmiana przypisań wymaga obserwacji. Kreator w istniejącej integracji pokazuje 
 
 W obserwacji wybierz **Konfiguruj → Topologia i moc falownika → Dom pod LOAD i odbiory między GRID a CT**. Wpisz moc znamionową urządzenia (np.10kW) i wspólny limit modelu (np.10kW); limit obejmuje cały falownik, a nie osobno LOAD i port GRID. To parametry obliczeń, nie zapis ograniczenia mocy do urządzenia. Ograniczenia fizyczne zapewnia konfiguracja i znamionowa moc falownika.
 
-W **Źródłach** przypisz niezależne pomiary CT przy przyłączu i portu GRID falownika: suma orazL1/L2/L3. Dodatni znak CT oznacza import z sieci, dodatni znak GRID — dopływ do falownika. Dla standardowych nazw CT są to `external_ct_power` i `external_ct_l1_power`/`external_ct_l2_power`/`external_ct_l3_power` z prefiksem Deye. LOAD musi mierzyć samo wyjście LOAD/UPS, bez odbiorów między GRID a CT.
+W **Źródłach** przypisz niezależne pomiary CT przy przyłączu i portu GRID falownika: suma oraz L1/L2/L3. Dodatni znak CT oznacza import z sieci, dodatni znak GRID — dopływ do falownika. Dla standardowych nazw CT są to `external_ct_power` i `external_ct_l1_power`/`external_ct_l2_power`/`external_ct_l3_power` z prefiksem Deye. LOAD musi mierzyć samo wyjście LOAD/UPS, bez odbiorów między GRID a CT.
 
 Moc odbiorów między CT a GRID = CT − GRID. Przykład: CT0W i GRID−2000W oznaczają2kW zasilania odbiorów przed falownikiem przy zerowej wymianie z siecią. Do LOAD dodajemy tę moc dokładnie raz. Osobny licznik CWU nie jest wymagany do bieżącego bilansu; historia prognozy wymaga wspólnych godzinowych średnich LOAD, CT i portu GRID. Niekompletna historia nie jest zastępowana profilem samego LOAD.
 
 Do bilansu EMS potrzebuje świeżych, spójnych pomiarów CT i portu GRID, z poprawnymi jednostkami, znakami i wartościami poszczególnych faz. Wspólny budżet mocy falownika obejmuje sumę faz oraz odbiorniki uwzględnione w bilansie. Regulator sprawdza zapas przyłącza i odczyty GRID przed zwiększeniem prądu. Wymagany tryb falownika to **Zero Export To CT**. EMS go nie przełącza.
 
-Zmiana topologii lub przypisań unieważnia stary plan i cache celu. Zapis kreatora lub zmienionych opcji, także selektora LOAD/CT w panelu, może wznowić sterowanie dopiero po ponownym sprawdzeniu warunków. Panel pokazuje osobno sieć mierzoną na CT, LOAD, odbiory przed falownikiem i port GRID. Sekcja **Układ LOAD** lub **Układ LOAD i CT** w **Ustawieniach zaawansowanych i szczegółach** opisuje znaczenie pomiarów w zapisanym układzie. W układzie LOAD odbiory między GRID a CT są nieobliczane. Nieaktualny lub niezgodny odczyt jest oznaczony jako brak danych. Testy offline nie potwierdzają kierunków rzeczywistych czujników ani reakcji sprzętu.
+Zmiana topologii lub przypisań unieważnia stary plan i cache celu. Zapis kreatora lub zmienionych opcji, także selektora trybu Zero Export To Load lub Zero Export To CT w panelu, może wznowić sterowanie dopiero po ponownym sprawdzeniu warunków. Panel pokazuje osobno sieć mierzoną na CT, LOAD, odbiory przed falownikiem i port GRID. Sekcja pomiarów pod podsumowaniem nosi nazwę zapisanego trybu, **Zero Export To Load** lub **Zero Export To CT**, i wyjaśnia znaczenie odczytów. W trybie Zero Export To Load odbiory między GRID a CT są nieobliczane. Nieaktualny lub niezgodny odczyt jest oznaczony jako brak danych. Testy offline nie potwierdzają kierunków rzeczywistych czujników ani reakcji sprzętu.
 
 ## Taryfa TAURON i automatyczny start po zapisie
 
@@ -209,7 +209,7 @@ Encja jest wybierana wŹródłach i obsługiwana przez prefiksDeye. Limit obowi�
 
 Brak, restored, niepoprawna jednostka lub wartość encji blokują zmianę rezerwy i aktywację. Przy utracie odczytu w czasie pracy EMS zeruje ładowanie z sieci i wyłączaGC, nie obniżaTOU i zachowuje konserwatywną poprzednią granicę. Nie zmienia samej nastawy Battery low SOC. Wspierany odczyt0–85% zapewnia miejsce na5p.p. zapasu przy maksymalnej rezerwie90%.
 
-Wybór LOAD/CT jest dostępny bezpośrednio w panelu w sekcji **Pomiar i sterowanie**. Selektor konfiguruje model EMS, a odczyt fizycznego trybu falownika jest pokazany oddzielnie. Zapis wymaga obserwacji i nie zmienia sam nastawy fizycznego trybu falownika. Zmienione opcje uruchamiają sprawdzanie warunków wznowienia; niezgodny tryb sprzętowy blokuje aktywację.
+Wybór trybu Zero Export To Load lub Zero Export To CT jest dostępny bezpośrednio w panelu w sekcji **Pomiar i sterowanie**. Selektor konfiguruje model EMS, a odczyt fizycznego trybu falownika jest pokazany oddzielnie. Zapis wymaga obserwacji i nie zmienia sam nastawy fizycznego trybu falownika. Zmienione opcje uruchamiają sprawdzanie warunków wznowienia; niezgodny tryb sprzętowy blokuje aktywację.
 
 ## Ryzyko i diagnostyka planu
 
@@ -294,7 +294,7 @@ Zapis nastawy liczbowej z okna integracji lub formularza parametrów HA uruchami
 
 ### Świeżość odczytów baterii i raporty ESPHome
 
-Od wydania 2.10.7 profil **Deye** może nadal korzystać z ostatniego prawidłowego
+Od wydania 2.10.8 profil **Deye** może nadal korzystać z ostatniego prawidłowego
 napięcia baterii, gdy moc portu GRID i moc baterii mają świeże, zgodne czasowo
 raporty z tego samego urządzenia ESPHome. Jeżeli SoC też jest starszy, EMS
 uwzględnia go na tej podstawie, gdy pochodzi z tego samego urządzenia.
@@ -308,7 +308,7 @@ z wewnętrznego CT falownika. W Zero Export To CT osobna encja zewnętrznego CT
 mierzy przyłącze. W kolumnie **Wynik kontroli** pozycja „Starszy odczyt
 uwzględniony” oznacza, że EMS użył zachowanej wartości. Kolumna **Wiek przy
 sprawdzeniu** nadal pokazuje jej rzeczywisty wiek.
-[Przykład diagnostyki z danymi syntetycznymi](preview/screenshots/2.10.7/technical/diagnostyka-baterii.png)
+[Przykład diagnostyki z danymi syntetycznymi](preview/screenshots/2.10.8/technical/diagnostyka-baterii.png)
 
 #### Gdy brakuje nowych raportów mocy
 

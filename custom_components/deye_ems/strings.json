@@ -133,7 +133,7 @@
       },
       "sources": {
         "title": "Measurements and control",
-        "description": "Select existing Deye or optional YamBMS entities and PV forecast entities. LOAD must cover the total modeled home consumption; verify its scope for the LOAD/CT topology. Do not add consumer channels to the total again. No EMS helpers or automations are required. Change mappings in observation mode.\n\n{prefix_preview}\n\nAfter saving the wizard closes automatically. EMS checks fresh measurements, its plan and safety conditions before enabling control. If conditions are not met, it stays in observation and shows the reason.",
+        "description": "Select existing Deye or optional YamBMS entities and PV forecast entities. In Zero Export To Load, the LOAD reading covers modeled household demand. In Zero Export To CT, LOAD measures the inverter output and EMS uses the meter balance to add demand between GRID and the external CT. Do not add consumer channels to the total again. No EMS helpers or automations are required. Change mappings in observation mode.\n\n{prefix_preview}\n\nAfter saving the wizard closes automatically. EMS checks fresh measurements, its plan and safety conditions before enabling control. If conditions are not met, it stays in observation and shows the reason.",
         "data": {
           "battery_low_soc": "Inverter Battery low SOC (EMS reserve at least 5 percentage points higher)",
           "ct_grid_power": "CT grid exchange total (+ import, - export)",

@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-10-7";
-const PANEL_VERSION = "2.10.7";
+const PANEL_TAG = "deye-ems-panel-2-10-8";
+const PANEL_VERSION = "2.10.8";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -410,14 +410,14 @@ class DeyeEMSPanel extends HTMLElement {
     const watts=value=>num(numeric(value),0)+" W";
     const sources=Array.isArray(d?.sources)?d.sources.filter(key=>typeof key==="string"&&/^(?:ct_)?grid_(?:l[123]_)?power$/.test(key)).map(key=>this.sourceFieldLabel(key)).join(", "):"";
     switch(d?.code){
-      case "ct_and_grid_port_require_distinct_meters": return "Bilans CT odrzucony. Brak osobnego przypisania dla "+sources;
-      case "ct_report_time_missing": return "Bilans CT odrzucony. Brak czasu raportu dla "+sources;
-      case "ct_and_grid_port_not_synchronised": return "Bilans CT odrzucony. Różnica czasu raportów wyniosła "+num(d.seconds,1)+" s przy limicie "+num(d.limit_seconds,0)+" s ("+sources+")";
-      case "invalid_ct_measurements": return "Bilans CT odrzucony. Brak poprawnego pomiaru "+meter+" ("+phase+")";
-      case "invalid_load_measurements": return "Bilans CT odrzucony. Ujemny odczyt LOAD ("+phase+") wyniósł "+watts(d.value_w);
-      case "inconsistent_phase_totals": return "Bilans CT odrzucony. "+meter+" zgłosił "+watts(d.total_w)+", a suma faz wyniosła "+watts(d.sum_w)+". Dopuszczalna różnica to "+watts(d.limit_w);
-      case "negative_outside_load_check_ct_direction": return "Bilans CT odrzucony ("+phase+"). CT "+watts(d.ct_w)+", GRID "+watts(d.grid_w)+". Różnica "+watts(d.difference_w)+" poniżej progu −200 W";
-      default: return "Bilans CT odrzucony. Brak szczegółów tej kontroli";
+      case "ct_and_grid_port_require_distinct_meters": return "Zero Export To CT — bilans odrzucony. Brak osobnego przypisania dla "+sources;
+      case "ct_report_time_missing": return "Zero Export To CT — bilans odrzucony. Brak czasu raportu dla "+sources;
+      case "ct_and_grid_port_not_synchronised": return "Zero Export To CT — bilans odrzucony. Różnica czasu raportów wyniosła "+num(d.seconds,1)+" s przy limicie "+num(d.limit_seconds,0)+" s ("+sources+")";
+      case "invalid_ct_measurements": return "Zero Export To CT — bilans odrzucony. Brak poprawnego pomiaru "+meter+" ("+phase+")";
+      case "invalid_load_measurements": return "Zero Export To CT — bilans odrzucony. Ujemny odczyt LOAD ("+phase+") wyniósł "+watts(d.value_w);
+      case "inconsistent_phase_totals": return "Zero Export To CT — bilans odrzucony. "+meter+" zgłosił "+watts(d.total_w)+", a suma faz wyniosła "+watts(d.sum_w)+". Dopuszczalna różnica to "+watts(d.limit_w);
+      case "negative_outside_load_check_ct_direction": return "Zero Export To CT — bilans odrzucony ("+phase+"). CT "+watts(d.ct_w)+", GRID "+watts(d.grid_w)+". Różnica "+watts(d.difference_w)+" poniżej progu −200 W";
+      default: return "Zero Export To CT — bilans odrzucony. Brak szczegółów tej kontroli";
     }
   }
   topBalanceHtml({balancing,restoring,balanceTarget,active,fresh,inputs,control}){
@@ -450,7 +450,7 @@ class DeyeEMSPanel extends HTMLElement {
       '<p class="legend">Tryb kończy się po osiągnięciu celu. Może ładować z sieci również w drogiej strefie.</p></section>';
   }
   telemetryIssueText(){
-    const sourceNames={battery_power:"moc baterii",grid_power:"moc portu GRID",grid_l1_power:"GRID L1",grid_l2_power:"GRID L2",grid_l3_power:"GRID L3",load_power:"moc LOAD",load_l1_power:"LOAD L1",load_l2_power:"LOAD L2",load_l3_power:"LOAD L3",voltage:"napięcie baterii",bms_charge_current:"limit BMS",bms_blocking_charge:"zgoda BMS",max_charge_current_number:"limit Deye",grid_current_number:"nastawa prądu",battery_low_soc:"próg Battery low SOC",soc:"SoC baterii",reserve:"rezerwa SoC",ct_balance:"bilans CT",charge_power:"zgodność czasowa mocy",ct_grid_power:"moc CT",ct_grid_l1_power:"CT L1",ct_grid_l2_power:"CT L2",ct_grid_l3_power:"CT L3"};
+    const sourceNames={battery_power:"moc baterii",grid_power:"moc portu GRID",grid_l1_power:"GRID L1",grid_l2_power:"GRID L2",grid_l3_power:"GRID L3",load_power:"moc LOAD",load_l1_power:"LOAD L1",load_l2_power:"LOAD L2",load_l3_power:"LOAD L3",voltage:"napięcie baterii",bms_charge_current:"limit BMS",bms_blocking_charge:"zgoda BMS",max_charge_current_number:"limit Deye",grid_current_number:"nastawa prądu",battery_low_soc:"próg Battery low SOC",soc:"SoC baterii",reserve:"rezerwa SoC",ct_balance:"bilans w trybie Zero Export To CT",charge_power:"zgodność czasowa mocy",ct_grid_power:"moc CT",ct_grid_l1_power:"CT L1",ct_grid_l2_power:"CT L2",ct_grid_l3_power:"CT L3"};
     const issueNames={missing:"brak odczytu",restored:"odczyt przywrócony",wrong_unit:"błędna jednostka",invalid:"błędny odczyt",future:"błędny czas odczytu",stale:"oczekiwanie na nowy raport",time_skew:"odczyty z różnych chwil",alias:"powtórzone przypisanie"};
     const issues=this.payload?.data?.inputs?.telemetry_issues;
     if(!Array.isArray(issues))return "";
@@ -992,15 +992,15 @@ class DeyeEMSPanel extends HTMLElement {
     const rawMode=input?.inverter_work_mode,actualMode=fresh&&typeof rawMode==="string"&&rawMode.trim()&&!['unknown','unavailable'].includes(rawMode.trim().toLowerCase())?rawMode.trim():null;
     const mismatch=known&&actualMode!==null&&actualMode!==savedMode;
     const topologyError=fresh&&Boolean(input?.topology_error);
-    const heading=ct?"Układ LOAD i CT":load?"Układ LOAD":"Układ instalacji";
+    const heading=savedMode??"Układ instalacji";
     let notice="";
-    if(!known)notice="Nie rozpoznano zapisanego układu instalacji. Pomiary nie są przypisane do układu LOAD ani CT.";
+    if(!known)notice="Nie rozpoznano zapisanego układu instalacji. Sprawdź, czy w EMS wybrano Zero Export To Load albo Zero Export To CT.";
     else if(!fresh)notice="Brak aktualnego odczytu układu. Pomiary wymagają aktualizacji z ostatnich 30 sekund.";
     else if(!input||input.topology!==topology)notice="Brak odczytu zgodnego z zapisanym układem. Oczekiwanie na aktualizację pomiarów.";
     else if(input.telemetry_valid!==true)notice=this.payload?.mode==="shadow"
       ?"Część pomiarów wymaga sprawdzenia. W obserwacji poprawne odczyty są widoczne, a brakujące oznaczono kreską."
       :"Brak poprawnych pomiarów układu. Nieprawidłowe odczyty są pokazane jako —.";
-    else if(ct&&input.outside_power_valid!==true)notice="Brak poprawnego bilansu CT i portu GRID. Moc odbiorów między GRID a CT jest nieznana.";
+    else if(ct&&input.outside_power_valid!==true)notice="Zero Export To CT — brak poprawnego bilansu licznika CT i portu GRID. Moc odbiorów między GRID a CT jest nieznana.";
     const layout=this.infoListHtml("Układ pomiaru",[
       ["forecast","Zapisany układ EMS",this.historyValue("configured_topology",esc(savedMode??"Nieznany"),"Zapisany układ EMS")],
       [mismatch||!actualMode?"warning":"source","Tryb falownika",this.historyValue("inverter_work_mode",esc(actualMode??"Brak odczytu"),"Odczyt trybu falownika")]
@@ -1016,7 +1016,7 @@ class DeyeEMSPanel extends HTMLElement {
       '<p class="legend">Wspólny limit LOAD i oddawania przez GRID: '+this.historyValue("inverter_max_power_kw",num(numeric(o.inverter_max_power_kw))+' kW',"Moc falownika")+'.</p>'+
       (notice?'<p class="notice warning">'+notice+'</p>':'')+
       (mismatch?'<p class="notice error">Niezgodność trybu falownika z zapisanym układem EMS. Wymagany tryb: '+esc(savedMode)+'. Sprawdź konfigurację przed uruchomieniem sterowania.</p>':'')+
-      (topologyError?'<p class="notice error">Błąd pomiarów układu. Bilans LOAD, portu GRID i CT wymaga sprawdzenia.</p>':'')+'</section>';
+      (topologyError?'<p class="notice error">Błąd pomiarów układu. '+esc(savedMode??"Sprawdź konfigurację pomiarów")+'. '+(ct?'Sprawdź bilans wyjścia LOAD, portu GRID i zewnętrznego licznika CT.':'Sprawdź odczyty wyjścia LOAD i portu GRID.')+'</p>':'')+'</section>';
   }
   topologyEditReady(){
     return this.payload?.mode==="shadow"&&this.snapshotFresh()&&!this.busy&&!this.postSavePending();
@@ -1040,7 +1040,7 @@ class DeyeEMSPanel extends HTMLElement {
     return '<section aria-label="Pomiar i sterowanie"><h2>Pomiar i sterowanie</h2>'+summary+pause+
       '<label>Tryb pomiaru EMS<select id="topology" data-topology="true" '+(ready?'':'disabled')+'><option value="load_only" '+(selected==="load_only"?'selected':'')+'>Zero Export To Load</option><option value="load_with_external_ct" '+(selected==="load_with_external_ct"?'selected':'')+'>Zero Export To CT</option></select></label>'+
       (this.drafts.topology!==undefined&&selected!==saved?'<p role="status" class="legend">Niezapisana zmiana.</p>':'')+
-      '<p class="legend">LOAD mierzy dom na wyjściu falownika. CT mierzy przyłącze i pozwala uwzględnić odbiory między CT a portem GRID.</p>'+
+      '<p class="legend">W trybie Zero Export To Load zużycie domu pochodzi z wyjścia LOAD. W trybie Zero Export To CT zewnętrzny licznik CT mierzy przyłącze, a bilans uwzględnia odbiory między licznikiem CT a portem GRID.</p>'+
       '<p class="legend">Zapis zmienia układ pomiaru w EMS. Przed ponownym włączeniem sterowania sprawdź zgodność trybu falownika i przypisanie encji pomiarowych.</p>'+
       '<button type="button" id="topology-save" '+(ready?'':'disabled')+'>Zapisz tryb pomiaru</button></section>';
   }
@@ -2059,7 +2059,7 @@ class DeyeEMSPanel extends HTMLElement {
       "@media(max-width:760px){main{padding:24px 14px}.grid,.stats,.fields{grid-template-columns:repeat(2,minmax(0,1fr))}header{align-items:flex-start}h1{font-size:24px}header,article,section{padding:16px}strong{font-size:27px}}@media(max-width:600px){header{flex-direction:column;gap:10px}.mode-controls{width:100%;justify-content:space-between}}@media(max-width:420px){.fields{grid-template-columns:1fr}.pill{font-size:12px;padding:8px}header{gap:8px}.sub{font-size:11px}}"+
       (this.savedPanelStyle()==='technical'?TECHNICAL_PANEL_CSS:'')+'</style>'+this.homeAssistantBarHtml()+'<main><div class="ems-controls"><header class="ems-header" aria-label="Sterowanie EMS"><div class="mode-controls"><div class="pill '+modeStyle+(active?'':' shadow')+'">'+this.historyValue('engine_mode',mode,'Tryb pracy EMS')+'</div><button id="mode" '+(this.busy?'disabled':'')+'>'+(active||pendingStart?'Zatrzymaj i obserwuj':'Włącz sterowanie')+'</button></div><button class="secondary ems-menu-toggle" id="ems-menu-toggle" aria-controls="ems-section-menu" aria-expanded="'+Boolean(this.sectionMenuOpen)+'">Sekcje</button></header><div class="ems-current-message">'+this.runtimeMessagesHtml()+'</div></div>'+
       '<div class="ems-layout"><nav id="ems-section-menu" aria-label="Menu boczne" class="ems-side-nav'+(this.sectionMenuOpen?' menu-open':'')+'">'+
-      this.navigationHtml([["ems-overview","Podsumowanie"],["ems-meters",ctTopology?"Układ LOAD i CT":loadTopology?"Układ LOAD":"Układ instalacji"],["ems-balance","TOP BALANCE"],["ems-forecast","Prognoza modelu"],["ems-tariff","Taryfa"],["ems-diagnostics","Diagnostyka"],["ems-settings","Konfiguracja"]])+
+      this.navigationHtml([["ems-overview","Podsumowanie"],["ems-meters",ctTopology?"Zero Export To CT":loadTopology?"Zero Export To Load":"Układ instalacji"],["ems-balance","TOP BALANCE"],["ems-forecast","Prognoza modelu"],["ems-tariff","Taryfa"],["ems-diagnostics","Diagnostyka"],["ems-settings","Konfiguracja"]])+
       '</nav><div class="ems-content">'+
       (this.actionError?'<div role="alert" class="notice error" data-action-error="true"><p><b>Ostatnia nieudana akcja</b></p><p>'+esc(this.actionError.message)+'</p><button id="action-error-dismiss" class="secondary">Zamknij komunikat</button></div>':'')+
       (this.error&&this.error!==this.actionError?.message?'<div role="alert" class="notice error">'+esc(this.error)+'</div>':'')+this.startupControlHtml()+this.postSaveHtml()+
@@ -2092,7 +2092,7 @@ class DeyeEMSPanel extends HTMLElement {
       ])+'</section>'+
       '<section><h2>Fotowoltaika i Solcast</h2><div class="fields">'+basicField("pv_peak_kwp","Zapisz moc PV")+'</div>'+(d.solcast?.status==="cached"?"":'<p>'+esc(solcastStatus)+'</p>')+
       '<p class="legend">Skalowanie prognozy ustawisz w konfiguracji Solcast.</p>'+this.solcastHtml()+'</section>'+
-      '<section><h2>Przyłącze sieciowe</h2><div class="fields">'+basicField("grid_import_limit_kw","Zapisz limit łączny")+basicField("grid_phase_limit_kw","Zapisz limit fazowy")+'</div><p class="legend">Maksymalny dozwolony pobór całej instalacji z sieci, niezależny od mocy falownika. Obowiązuje w LOAD i CT. W CT obejmuje również odbiory między przyłączem a portem GRID. Wpisz limity swojego przyłącza; regulator zachowuje zapas 0,5 kW łącznie i 0,25 kW na fazę. Moc falownika, limit ładowarki i BMS pozostają osobnymi ograniczeniami.</p></section>'+
+      '<section><h2>Przyłącze sieciowe</h2><div class="fields">'+basicField("grid_import_limit_kw","Zapisz limit łączny")+basicField("grid_phase_limit_kw","Zapisz limit fazowy")+'</div><p class="legend">Maksymalny dozwolony pobór całej instalacji z sieci, niezależny od mocy falownika. Obowiązuje w trybach Zero Export To Load i Zero Export To CT. W trybie Zero Export To CT obejmuje również odbiory między przyłączem a portem GRID. Wpisz limity swojego przyłącza; regulator zachowuje zapas 0,5 kW łącznie i 0,25 kW na fazę. Moc falownika, limit ładowarki i BMS pozostają osobnymi ograniczeniami.</p></section>'+
       this.loadsHtml()+
       this.telemetryDiagnosticsHtml()+this.commandDiagnosticsHtml()+this.appearanceHtml()+'<section><h2>Ustawienia limitów i parametrów modelu sterowania</h2><div class="fields">'+Object.entries(labels).filter(([key])=>!["min_soc_percent","capacity_kwh","pv_peak_kwp","grid_import_limit_kw","grid_phase_limit_kw"].includes(key)).map(([key,label])=>{
         // Use the saved profile so an unconfirmed wizard choice cannot lock these fields.

@@ -133,7 +133,7 @@
       },
       "sources": {
         "title": "Pomiary i sterowanie",
-        "description": "Wskaż istniejące encje Deye albo opcjonalnego YamBMS oraz prognoz PV. Wybrany LOAD powinien obejmować całe zużycie modelowanego domu; sprawdź zakres pomiaru dla topologii LOAD/CT. Kanałów odbiorników nie doliczamy ponownie. Nie są wymagane helpery ani automatyzacje EMS. Zmiany przypisań wykonuj w trybie obserwacji.\n\n{prefix_preview}\n\nPo zapisie kreator zamknie się automatycznie. EMS sprawdzi świeże pomiary, plan i zabezpieczenia przed automatycznym włączeniem sterowania. Jeśli warunki nie są spełnione, pozostanie w obserwacji i pokaże przyczynę.",
+        "description": "Wskaż istniejące encje Deye albo opcjonalnego YamBMS oraz prognoz PV. W trybie Zero Export To Load pomiar na wyjściu LOAD obejmuje modelowane zużycie domu. W trybie Zero Export To CT pomiar LOAD obejmuje wyjście falownika, a EMS dolicza odbiory między GRID a zewnętrznym licznikiem CT na podstawie bilansu. Kanałów odbiorników nie doliczamy ponownie. Nie są wymagane helpery ani automatyzacje EMS. Zmiany przypisań wykonuj w trybie obserwacji.\n\n{prefix_preview}\n\nPo zapisie kreator zamknie się automatycznie. EMS sprawdzi świeże pomiary, plan i zabezpieczenia przed automatycznym włączeniem sterowania. Jeśli warunki nie są spełnione, pozostanie w obserwacji i pokaże przyczynę.",
         "data": {
           "battery_low_soc": "Battery low SOC — próg falownika (odczyt, rezerwa EMS co najmniej +5 p.p.)",
           "ct_grid_power": "Wymiana z siecią na CT — suma (+ import, − eksport)",

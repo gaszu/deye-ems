@@ -5,7 +5,7 @@ Measurements and the attempt ledger must
 come from a single validated snapshot.  A proposed value is not a device ACK.
 
 The balanced model is available only with the coordinator's explicit confirmed
-Asymmetric Phase Feeding setting and matching LOAD or CT mode. Otherwise the fallback
+Asymmetric Phase Feeding setting and matching Zero Export To Load or Zero Export To CT mode. Otherwise the fallback
 allows the whole incremental charger power on any phase. LOAD budgets ignore PV so
 a sudden loss of PV cannot create additional charging headroom.
 ``load_w`` and ``load_phases_w`` are native LOAD measurements. Optional

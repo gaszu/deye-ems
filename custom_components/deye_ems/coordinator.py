@@ -1397,7 +1397,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         if mode.state != expected_mode:
             return False
         # This latched setting describes the distribution of charging import.
-        # In CT mode, signed GRID flows before charging may instead describe
+        # In Zero Export To CT, signed GRID flows before charging may instead describe
         # power exported to loads between the inverter and the utility meter.
         return True if inputs["telemetry_valid"] else None
 

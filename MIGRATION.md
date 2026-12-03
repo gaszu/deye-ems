@@ -2,7 +2,7 @@
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Jeżeli zmieniły się efektywne źródła, EMS przechodzi do obserwacji. Przed ponowną aktywacją sprawdź przypisania i bilans mocy.
 
-Instrukcja dla wydania [Deye EMS 2.10.7](https://github.com/gaszu/deye-ems/releases/tag/v2.10.7). Wybierz niżej procedurę odpowiednią do tego, czy aktualizujesz istniejący Deye EMS, przechodzisz z innego sterownika, czy wracasz do poprzedniej wersji.
+Instrukcja dla wydania [Deye EMS 2.10.8](https://github.com/gaszu/deye-ems/releases/tag/v2.10.8). Wybierz niżej procedurę odpowiednią do tego, czy aktualizujesz istniejący Deye EMS, przechodzisz z innego sterownika, czy wracasz do poprzedniej wersji.
 
 Od wydania 2.8.0 świeżość pomiarów ESPHome wynika z raportów encji Home Assistant. Po aktualizacji zweryfikuj w **Diagnostyce pomiarów**, czy wymagane encje raportują wystarczająco często. Zapisane ustawienia źródeł i konfiguracja Solcast pozostają dostępne.
 
@@ -19,7 +19,7 @@ Wydanie 2.7.0 przyspiesza ładowanie w zimowym oknie G13 13:00–16:00 i manualn
 ## Przejście z innego EMS
 
 1. Zapisz kopię konfiguracji dotychczasowego EMS. Spisz wszystkie automatyzacje, aplikacje i inne systemy zapisujące nastawy falownika, w tym mechanizmy automatycznego ponownego uruchamiania.
-2. Dodaj Deye EMS w obserwacji. Sprawdź topologię LOAD lub CT, encje pomiarowe i zapisywalne, jednostki oraz znaki mocy, limity przyłącza i falownika, rezerwę, dane BMS i źródło prognozy. Zweryfikuj plan względem odczytów.
+2. Dodaj Deye EMS w obserwacji. Sprawdź tryb Zero Export To Load lub Zero Export To CT, encje pomiarowe i zapisywalne, jednostki oraz znaki mocy, limity przyłącza i falownika, rezerwę, dane BMS i źródło prognozy. Zweryfikuj plan względem odczytów.
 3. Przed końcowym zapisem, który może uzbroić automatyczne włączenie sterowania, zatrzymaj konkurujące regulatory. Deye EMS sprawdza znane konflikty i warunki startu. Zatrzymaj oczekujący start przyciskiem **Zatrzymaj i obserwuj**, jeśli przejęcie ma nastąpić później.
 4. Po przejęciu sprawdź oddzielnie wyliczone żądanie, przyjęcie polecenia, odczyt nastawy i rzeczywisty przepływ energii. Jeśli wykryjesz konflikt, wstrzymaj przejęcie i ustal, który system zapisuje nastawy.
 
@@ -28,7 +28,7 @@ Przed usunięciem starych automatyzacji lub helperów sprawdź ich zależności.
 ## Powrót do poprzedniego wydania Deye EMS
 
 1. Przejdź do obserwacji. Potwierdź zatrzymanie ładowania sieciowego i sprawdź odczyty nastawy prądu oraz Grid Charge. Sam restart lub wyładowanie integracji nie zeruje falownika.
-2. Zabezpiecz bieżący stan. Wybierz dokładną wersję z wcześniej zachowanej paczki lub z [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Dla powrotu z 2.10.7 do bezpośredniego poprzednika użyj [Deye EMS 2.10.6](https://github.com/gaszu/deye-ems/releases/tag/v2.10.6). Jeżeli aktualizujesz bezpośrednio z 2.3.07, zachowaj paczkę 2.3.07 jako własny punkt powrotu.
+2. Zabezpiecz bieżący stan. Wybierz dokładną wersję z wcześniej zachowanej paczki lub z [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Dla powrotu z 2.10.8 do bezpośredniego poprzednika użyj [Deye EMS 2.10.7](https://github.com/gaszu/deye-ems/releases/tag/v2.10.7). Jeżeli aktualizujesz bezpośrednio z 2.3.07, zachowaj paczkę 2.3.07 jako własny punkt powrotu.
 3. Zainstaluj poprzednią wersję, sprawdź konfigurację HA i uruchom ponownie. Zachowaj wpis integracji. Jeżeli dana ścieżka wymaga starszego formatu konfiguracji lub runtime, odtwórz pasującą kopię zgodnie z notatkami konkretnego wydania. Pełne przywrócenie kopii HA może cofnąć też niezwiązane zmiany.
 4. Potwierdź wersję załadowaną przez HA i wersję panelu, ustawienia i przypisania, bieżące pomiary oraz plan. Po sprawdzeniu jawnie przywróć sterowanie, jeżeli było wcześniej włączone.
 
@@ -40,6 +40,6 @@ Uwagi dotyczące dawnych wydań są dostępne w [archiwum instrukcji](https://gi
 
 Po aktualizacji istniejący panel używa stylu Klasycznego. Styl Techniczny można włączyć w sekcji „Wygląd panelu”.
 
-W wydaniu 2.10.7 obsługa starszego napięcia i SoC działa z istniejącymi przypisaniami profilu Deye. Po restarcie sprawdź wynik kontroli w panelu. [Diagnostyka po aktualizacji](INSTALL.md#świeżość-odczytów-baterii-i-raporty-esphome)
+W wydaniu 2.10.8 obsługa starszego napięcia i SoC działa z istniejącymi przypisaniami profilu Deye. Po restarcie sprawdź wynik kontroli w panelu. [Diagnostyka po aktualizacji](INSTALL.md#świeżość-odczytów-baterii-i-raporty-esphome)
 
-Aktualizacja z 2.8.x do 2.10.7 zachowuje zapisany tryb pracy mimo dodania opcjonalnego pomiaru PV. Jeśli 2.9.0 zapisało już Obserwację, po aktualizacji włącz Sterowanie ręcznie po sprawdzeniu warunków startu.
+Aktualizacja z 2.8.x do 2.10.8 zachowuje zapisany tryb pracy mimo dodania opcjonalnego pomiaru PV. Jeśli 2.9.0 zapisało już Obserwację, po aktualizacji włącz Sterowanie ręcznie po sprawdzeniu warunków startu.

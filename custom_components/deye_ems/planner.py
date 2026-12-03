@@ -545,7 +545,7 @@ def plan_energy(inputs: dict) -> dict:
                                  "Grid charge only in cheap windows; no grid charging for export",
                                  "Phase LOAD is not forecast; live AC/phase/BMS limits and device ACK belong to the controller",
                                  "Grid DC charging power uses live battery voltage times the validated dynamic current limit; AC/DC and storage efficiencies each apply once",
-                                 "Without a future native LOAD/CT-branch split, the entire forecast house demand conservatively reserves inverter GRID-import headroom",
+                                 "Without a future split between native LOAD and the branch between GRID and external CT in Zero Export To CT, the entire forecast house demand conservatively reserves inverter GRID-import headroom",
                                  "Whole-system PV is unchanged; only explicit specific-profile mode normalizes by reference then multiplies by installed kWp; raw peak1.5x nominal is a sanity assumption",
                                  "Beyond complete24h weather coverage, winter tail uses the configured weak-PV target conservatively"])
     except (ValueError, TypeError, KeyError, OverflowError) as exc:
