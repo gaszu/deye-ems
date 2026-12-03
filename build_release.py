@@ -203,14 +203,16 @@ for language, translation in (("pl", doc), ("en", doc_en)):
         "inverter_model": "Model falownika Deye" if pl else "Deye inverter model",
         "inverter_phases": "Liczba faz falownika — dla własnego modelu" if pl else "Inverter phases — for custom model",
         "connection_phases": "Liczba faz przyłącza domu" if pl else "Home grid connection phases",
-        "inverter_phase": "Faza podłączenia falownika jednofazowego" if pl else "Single-phase inverter connection phase",
     }
     title = "Model i fazy falownika" if pl else "Inverter model and phases"
     note = ("Wybierz dokładny model z tabliczki. Model z katalogu wyznacza liczbę faz oraz górne ograniczenia mocy; pole liczby faz falownika dotyczy modelu własnego. Przyłącze domu może być trójfazowe także przy falowniku jednofazowym. Następny ekran pokaże wynik bez zapisu. Modele LV 40–60 V; HV i 24 V nie są jeszcze obsługiwane. Zapis wymaga obserwacji."
         if pl else "Choose the exact nameplate model. A catalog model determines inverter phases and power ceilings; the inverter phase-count field applies to custom models. A home can have a three-phase connection with a single-phase inverter. The next screen previews changes without saving. LV 40–60 V models only; HV and 24 V models are not supported yet. Saving requires observation.")
     confirm = {"title": "Potwierdź model falownika" if pl else "Confirm inverter model",
         "description": "{model_preview}",
-        "data": {"confirm_model": "Potwierdzam wybrany model, fazy i limity" if pl else "Confirm selected model, phases and limits"}}
+        "data": {
+            "inverter_phase": "Faza podłączenia falownika jednofazowego" if pl else "Single-phase inverter connection phase",
+            "confirm_model": "Potwierdzam wybrany model, fazy i limity" if pl else "Confirm selected model, phases and limits",
+        }}
     translation["config"]["step"]["user"]["data"].update(fields)
     translation["config"]["step"]["user"]["description"] += "\n\n" + note
     translation["config"]["step"]["user_inverter_confirm"] = json.loads(json.dumps(confirm))
@@ -301,7 +303,7 @@ COMPONENT.joinpath("translations").mkdir(exist_ok=True)
 for path, content in ((COMPONENT/"strings.json", doc_en), (COMPONENT/"translations/en.json", doc_en),
         (COMPONENT/"translations/pl.json", doc)):
     path.write_text(json.dumps(content, ensure_ascii=False, indent=2)+"\n", encoding="utf-8", newline="\n")
-ROOT.joinpath("hacs.json").write_text(json.dumps({"name":"Deye EMS","homeassistant":"2026.11.0","render_readme":True}, indent=2)+"\n",encoding="utf-8")
+ROOT.joinpath("hacs.json").write_text(json.dumps({"homeassistant":"2026.11.0","name":"Deye EMS","render_readme":True}, indent=2)+"\n",encoding="utf-8")
 
 manifest = json.loads((COMPONENT/"manifest.json").read_text(encoding="utf-8"))
 for path in COMPONENT.rglob("*.py"):

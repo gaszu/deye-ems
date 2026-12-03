@@ -14,7 +14,7 @@ from homeassistant.exceptions import HomeAssistantError
 from .appearance import AppearanceManager, DATA_APPEARANCE
 from .const import DOMAIN, PANEL_MODULE_URL, PLATFORMS, VERSION
 from .coordinator import DeyeEMSCoordinator
-from .lovelace_resource import async_refresh_panel_resource
+from .lovelace_resource import async_ensure_panel_view, async_refresh_panel_resource
 from .post_save import cancel_post_save, get_post_save_manager
 from .updates import UpdateManager, DATA_UPDATES
 from .websocket import async_register
@@ -56,9 +56,10 @@ async def async_setup_entry(hass, entry):
         if lovelace is not None and lovelace.resource_mode == MODE_STORAGE:
             try:
                 await async_refresh_panel_resource(lovelace.resources)
+                await async_ensure_panel_view(lovelace)
             except (HomeAssistantError, OSError):
                 # A dashboard storage failure must not interrupt the loaded engine.
-                _LOGGER.warning("Nie udało się odświeżyć zasobu karty Deye EMS w Lovelace.", exc_info=True)
+                _LOGGER.warning("Nie udało się przygotować widoku Deye EMS w Lovelace.", exc_info=True)
     await _async_enable_update_checks(hass)
     if activate_after_install:
         manager = get_post_save_manager(hass)

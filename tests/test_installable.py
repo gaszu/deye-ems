@@ -218,7 +218,7 @@ class Installation(unittest.IsolatedAsyncioTestCase):
             "UpdateManager": updates_factory, "DATA_UPDATES": "deye_ems_updates",
             "EVENT_HOMEASSISTANT_STARTED": "homeassistant_started", "EVENT_HOMEASSISTANT_STOP": "homeassistant_stop",
             "StaticPathConfig":lambda *a:a,"async_register":Mock(),
-            "async_refresh_panel_resource": refresh_resource,
+            "async_refresh_panel_resource": refresh_resource, "async_ensure_panel_view": AsyncMock(),
             "frontend":SimpleNamespace(async_remove_panel=Mock()),
             "panel_custom":SimpleNamespace(async_register_panel=panel)})
         e=SimpleNamespace(entry_id="one",async_on_unload=Mock(),add_update_listener=Mock())

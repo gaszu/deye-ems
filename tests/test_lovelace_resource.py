@@ -1,12 +1,20 @@
-"""Test the existing Lovelace resource migration without a live dashboard."""
+"""Test Lovelace resources and view provisioning offline."""
 
 import re
 import unittest
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 from test_installable import C, load
 
 PANEL_MODULE_URL = C["PANEL_MODULE_URL"]
-async_refresh_panel_resource = load("lovelace_resource.py", {**C, "re": re})["async_refresh_panel_resource"]
+class ConfigNotFound(Exception):
+    pass
+
+
+functions = load("lovelace_resource.py", {**C, "re": re, "ConfigNotFound": ConfigNotFound})
+async_refresh_panel_resource = functions["async_refresh_panel_resource"]
+async_ensure_panel_view = functions["async_ensure_panel_view"]
 
 
 class ResourceCollection:
@@ -21,6 +29,9 @@ class ResourceCollection:
     def async_items(self):
         assert self.loaded
         return self.rows
+
+    async def async_create_item(self, data):
+        self.rows.append({"id": "new", "url": data["url"], "type": data["res_type"]})
 
     async def async_update_item(self, item_id, changes):
         row = next(row for row in self.rows if row["id"] == item_id)
@@ -42,7 +53,41 @@ class LovelaceResourceTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(resources.updates, ["0", "1"])
         self.assertEqual([row["url"] for row in rows[:3]], [PANEL_MODULE_URL] * 3)
 
-    async def test_no_resource_is_created(self):
+    async def test_adds_missing_module_once(self):
         resources = ResourceCollection([])
         await async_refresh_panel_resource(resources)
-        self.assertEqual(resources.rows, [])
+        await async_refresh_panel_resource(resources)
+        self.assertEqual(resources.rows, [{"id": "new", "type": "module", "url": PANEL_MODULE_URL}])
+
+    async def test_appends_view_without_replacing_existing_views(self):
+        current = {"title": "Dom", "views": [{"path": "dom"}, {"path": "pomiary"}]}
+        dashboard = SimpleNamespace(mode="storage", async_load=AsyncMock(return_value=current),
+                                    async_save=AsyncMock())
+        lovelace = SimpleNamespace(dashboards={"lovelace": dashboard})
+        await async_ensure_panel_view(lovelace)
+        saved = dashboard.async_save.await_args.args[0]
+        self.assertEqual(saved["views"][:-1], current["views"])
+        self.assertEqual(saved["title"], current["title"])
+        self.assertEqual(saved["views"][-1], {
+            "title": "Deye EMS", "path": "deye-ems", "type": "panel", "visible": False,
+            "cards": [{"type": "custom:deye-ems-dashboard-card"}],
+        })
+        dashboard.async_load.return_value = saved
+        await async_ensure_panel_view(lovelace)
+        dashboard.async_save.assert_awaited_once()
+
+    async def test_leaves_generated_yaml_and_conflicting_views_alone(self):
+        for mode, config in (
+            ("storage", ConfigNotFound()),
+            ("storage", {"strategy": {}, "views": [{"path": "dom"}]}),
+            ("storage", {"views": [{"path": "deye-ems", "cards": [{"type": "entities"}]}]}),
+            ("yaml", {"views": [{"path": "dom"}]}),
+        ):
+            with self.subTest(mode=mode, config=config):
+                dashboard = SimpleNamespace(mode=mode, async_save=AsyncMock(), async_load=AsyncMock())
+                if isinstance(config, Exception):
+                    dashboard.async_load.side_effect = config
+                else:
+                    dashboard.async_load.return_value = config
+                await async_ensure_panel_view(SimpleNamespace(dashboards={None: dashboard}))
+                dashboard.async_save.assert_not_awaited()

@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 2.10.3](https://github.com/gaszu/deye-ems/releases/tag/v2.10.3).
+Instrukcja dla wydania [Deye EMS 2.10.4](https://github.com/gaszu/deye-ems/releases/tag/v2.10.4).
 
 Do instalacji użyj [najnowszego stabilnego wydania](https://github.com/gaszu/deye-ems/releases/latest). Przed konfiguracją sprawdź połączenie falownika przez mostek Modbus RS-485, przypisanie encji Home Assistant i zgodność profilu taryfy z umową.
 
@@ -264,8 +264,11 @@ views:
 
 ### Otwieranie pulpitu z lewego menu
 
-Aby pozycja „Deye EMS” w lewym menu otwierała kartę z natywnymi zakładkami
-pulpitu „Przegląd”, dodaj do tego pulpitu jeden widok:
+Jeżeli pulpit „Przegląd” i zasoby Lovelace są zarządzane w interfejsie HA,
+EMS rejestruje moduł karty i uzupełnia pulpit o poniższy widok przy uruchomieniu.
+Zachowuje obecne widoki i kolejność zakładek. Pozycja „Deye EMS” w lewym menu
+otwiera ten widok. W pulpicie zarządzanym przez YAML widok możesz dodać w jego
+pliku, a moduł zarejestrować w konfiguracji zasobów.
 
 ```yaml
 title: Deye EMS
@@ -278,7 +281,10 @@ cards:
 
 Widok jest ukryty w zakładkach podczas przeglądania pozostałych widoków.
 Home Assistant może wyświetlić go jako bieżącą zakładkę po otwarciu EMS.
-Adres `/deye-ems?standalone=1` otwiera samodzielny panel bez przekierowania.
+Automatycznie generowany pulpit oraz widok użytkownika zajmujący ścieżkę
+`deye-ems` zachowują dotychczasową konfigurację. Gdy nie ma odpowiedniego widoku,
+menu boczne otwiera panel samodzielny. Adres `/deye-ems?standalone=1` otwiera
+go bez przekierowania także wtedy, gdy natywny widok jest dostępny.
 
 Stan sterowania i przycisk „Zatrzymaj i obserwuj” pozostają widoczne na półprzezroczystym pasku pod natywnym nagłówkiem HA.
 

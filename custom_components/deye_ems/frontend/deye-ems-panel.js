@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-10-3";
-const PANEL_VERSION = "2.10.3";
+const PANEL_TAG = "deye-ems-panel-2-10-4";
+const PANEL_VERSION = "2.10.4";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -152,10 +152,10 @@ class DeyeEMSPanel extends HTMLElement {
   connectedCallback(){if(this._hass&&!this.started){this.started=true;void this.openNativeDashboard();this.refresh();this.timer=setInterval(()=>this.refresh(),10000);}else this.render();}
   disconnectedCallback(){this.panelScrollListeners?.abort();this.panelScrollListeners=null;++this.updatesSequence;this.updatesBusy=false;this.cancelStoreSync();clearInterval(this.timer);this.started=false;void this.cancelSolcast(false,true);void this.cancelSources(false,true);void this.cancelHardware(false,true);void this.cancelTariff(false,true);}
   nativeDashboardPath(config){
-    // Redirect only after the administrator has created the agreed hidden view.
-    // Existing dashboards without it and the direct recovery URL keep the panel.
+    // A view added before automatic setup may be visible or use HA's legacy panel flag.
+    // Match the EMS card so a user-owned view with the same path keeps its purpose.
     const view=Array.isArray(config?.views)&&config.views.find(row=>
-      row?.path==="deye-ems"&&row.visible===false&&row.type==="panel"&&
+      row?.path==="deye-ems"&&(row.type==="panel"||(!row.type&&row.panel===true))&&
       row.cards?.length===1&&row.cards[0]?.type==="custom:deye-ems-dashboard-card");
     return view?"/lovelace/deye-ems":null;
   }
