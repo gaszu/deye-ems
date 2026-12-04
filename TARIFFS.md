@@ -1,8 +1,10 @@
 # Taryfy i harmonogram sterowania Deye EMS
 
+Sekcja **Taryfa energii** pokazuje ostatnią zapisaną taryfę odczytaną z Home Assistanta oraz bieżący wybór w kreatorze. Zapisana wartość odświeża się po odczycie konfiguracji z HA.
+
 Panel pokazuje dzisiejszy plan i noc do 07:00 czasu Europe/Warsaw. Zakres dotyczy prezentacji planu.
 
-Opis dotyczy wydania [Deye EMS 2.12.7](https://github.com/gaszu/deye-ems/releases/tag/v2.12.7). Nową konfigurację można zapisać dla **TAURON Dystrybucja G11, G12, G12w lub G13**. Wybierz profil zgodny z umową i potwierdź zegar licznika. EMS używa profilu do planowania i sterowania ładowaniem. Rozliczenie energii odbywa się zgodnie z umową z dostawcą. [Dostępne profile](custom_components/deye_ems/tariff_settings.py)
+Opis dotyczy wydania [Deye EMS 2.12.8](https://github.com/gaszu/deye-ems/releases/tag/v2.12.8). Nową konfigurację można zapisać dla **TAURON Dystrybucja G11, G12, G12w lub G13**. Wybierz profil zgodny z umową i potwierdź zegar licznika. EMS używa profilu do planowania i sterowania ładowaniem. Rozliczenie energii odbywa się zgodnie z umową z dostawcą. [Dostępne profile](custom_components/deye_ems/tariff_settings.py)
 
 ## Godziny zapisane w profilach EMS
 

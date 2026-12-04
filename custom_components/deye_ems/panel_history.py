@@ -32,6 +32,7 @@ SCALAR_VALUES = (
     ("hardware_grid_passthrough_a", "Przepustowość GRID do LOAD", "A", ("hardware_profile", "grid_passthrough_a")),
     ("effective_inverter_max_power_kw", "Skuteczna moc falownika", "kW", ("effective_hardware_limits", "inverter_max_power_kw")),
     ("effective_inverter_phase_max_power_kw", "Skuteczna moc falownika na fazę", "kW", ("effective_hardware_limits", "inverter_phase_max_power_kw")),
+    ("saved_tariff", "Zapisana taryfa", None, ("tariff_calendar", "tariff")),
     ("configured_topology", "Zapisany układ EMS", None, ("panel_configuration", "topology")),
     ("inverter_work_mode", "Odczyt trybu falownika", None, ("inputs", "inverter_work_mode")),
     ("minimum_soc_bound", "Minimalna dopuszczalna rezerwa", "%", ("panel_configuration", "min_soc_lower_bound")),
@@ -241,6 +242,10 @@ class PanelHistorySensor(DeyeEMSEntity, SensorEntity):
                 section = self.snapshot.get("inputs", {}).get("report_stream", {})
             else:
                 section = self.snapshot if location == "snapshot" else self.snapshot.get(location, {})
+            if location == "tariff_calendar":
+                # Keep the operator in Recorder so equivalent tariff names remain distinguishable.
+                tariff = section.get("tariff") or section.get("label")
+                return " · ".join(filter(None, (section.get("operator_label"), tariff))) if tariff else None
             if key == "battery_charge_amps":
                 watts, voltage = section.get("battery_power"), section.get("voltage")
                 return max(0, -watts / voltage) if watts is not None and voltage and voltage > 0 else None

@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 2.12.7](https://github.com/gaszu/deye-ems/releases/tag/v2.12.7).
+Instrukcja dla wydania [Deye EMS 2.12.8](https://github.com/gaszu/deye-ems/releases/tag/v2.12.8).
 
 Do instalacji użyj [najnowszego stabilnego wydania](https://github.com/gaszu/deye-ems/releases/latest). Przed konfiguracją sprawdź połączenie falownika przez mostek Modbus RS-485, przypisanie encji Home Assistant i zgodność profilu taryfy z umową.
 
@@ -159,6 +159,8 @@ Do bilansu EMS potrzebuje świeżych, spójnych pomiarów CT i portu GRID, z pop
 Zmiana topologii lub przypisań unieważnia stary plan i cache celu. Zapis kreatora lub zmienionych opcji, także selektora trybu Zero Export To Load lub Zero Export To CT w panelu, może wznowić sterowanie dopiero po ponownym sprawdzeniu warunków. Panel pokazuje osobno sieć mierzoną na CT, LOAD, odbiory przed falownikiem i port GRID. Sekcja pomiarów pod podsumowaniem nosi nazwę zapisanego trybu, **Zero Export To Load** lub **Zero Export To CT**, i wyjaśnia znaczenie odczytów. W trybie Zero Export To Load odbiory między GRID a CT są nieobliczane. Nieaktualny lub niezgodny odczyt jest oznaczony jako brak danych. Testy offline nie potwierdzają kierunków rzeczywistych czujników ani reakcji sprzętu.
 
 ## Taryfa TAURON i automatyczny start po zapisie
+
+Sekcja **Taryfa energii** pokazuje ostatnią zapisaną taryfę odczytaną z Home Assistanta oraz bieżący wybór w kreatorze. Zapisana wartość odświeża się po odczycie konfiguracji z HA.
 
 1. Otwórz **Wybierz taryfę TAURON**. Podczas sterowania najpierw jawnie przejdź do obserwacji.
 2. Operator jest stały: **TAURON Dystrybucja**. Wybierz zgodną z umową taryfę **G11, G13, G12w albo G12**. Nowego profilu innego operatora obecnie nie można wybrać; istniejąca obca lub własna konfiguracja nie jest automatycznie zastępowana.

@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-12-7";
-const PANEL_VERSION = "2.12.7";
+const PANEL_TAG = "deye-ems-panel-2-12-8";
+const PANEL_VERSION = "2.12.8";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -145,7 +145,7 @@ class DeyeEMSPanel extends HTMLElement {
   settingsExpanded=false;settingsElement=null;
   actionError=null;savedWizardNotice="";
   tariffOpen=false;tariffBusy=false;tariffCommitting=false;tariffFlow=null;
-  tariffDraft={};tariffError="";tariffNotice="";tariffSequence=0;tariffCatalog=null;
+  tariffDraft={};tariffSelection="";tariffError="";tariffNotice="";tariffSequence=0;tariffCatalog=null;
   hardwareOpen=false;hardwareBusy=false;hardwareCommitting=false;hardwareFlow=null;
   hardwareDraft={};hardwareError="";hardwareNotice="";hardwareSequence=0;
   storeSyncSequence=0;storeSyncFlight=null;storeSyncAttempts=new Map();storeSyncTimer=null;storeRequestCancel=null;storeSyncStatus="";
@@ -1616,7 +1616,7 @@ class DeyeEMSPanel extends HTMLElement {
   async cancelTariff(render=true,force=false){
     if(this.tariffCommitting&&!force)return;
     ++this.tariffSequence;const id=this.tariffFlow?.flow_id;
-    this.tariffOpen=false;this.tariffFlow=null;this.tariffDraft={};this.tariffError="";this.tariffNotice="";
+    this.tariffOpen=false;this.tariffFlow=null;this.tariffDraft={};this.tariffSelection="";this.tariffError="";this.tariffNotice="";
     if(this.tariffBusy)this.busy=false;
     this.tariffBusy=false;this.tariffCommitting=false;
     if(render)this.render();await this.cleanupSolcastFlow(id);
@@ -1646,13 +1646,14 @@ class DeyeEMSPanel extends HTMLElement {
       if(expected.some(name=>!names.has(name)))throw Error("incomplete_form");
       const retain=previous?.type==="form"&&previous.step_id===flow.step_id;
       this.tariffDraft=Object.fromEntries(flow.fields.map(field=>[field.name,retain&&Object.hasOwn(this.tariffDraft,field.name)?this.tariffDraft[field.name]:field.value]));
+      if(flow.step_id==="tariff_plan")this.updateTariffSelection(flow);
       flow.errors=Object.values(result.errors||{}).map(code=>Object.hasOwn(tariffMessages,code)?tariffMessages[code]:"Sprawdź taryfę TAURON, zegar i warunki umowy. Ustawienia nie zostały zapisane.");
       if(typeof result.description_placeholders?.tariff_preview==="string")flow.note=this.tariffNoticeText(result.description_placeholders.tariff_preview);
       else if(typeof result.description_placeholders?.tariff_notices==="string"&&result.description_placeholders.tariff_notices)flow.note="Pozycje niedostępne do sterowania: "+result.description_placeholders.tariff_notices.replaceAll("unverified_region_schedule","brak zweryfikowanego harmonogramu dla regionu").replaceAll("dynamic_feed_required","wymaga zewnętrznego źródła aktualnych cen / stref");
     }
     if(result.type==="abort")this.tariffError=Object.hasOwn(tariffMessages,result.reason)?tariffMessages[result.reason]:"Kreator zakończono bez zapisu. Otwórz go ponownie, aby sprawdzić taryfę.";
     if(result.type==="create_entry"){
-      flow.flow_id=null;this.savedWizard("tariff","taryfę");
+      flow.flow_id=null;this.tariffSelection="";this.savedWizard("tariff","taryfę");
     }
     this.tariffFlow=flow;return true;
   }
@@ -1705,6 +1706,21 @@ class DeyeEMSPanel extends HTMLElement {
     }
     return this.runTariff(async sequence=>{const result=await this._hass.callApi("POST","config/config_entries/options/flow/"+encodeURIComponent(id),data);this.applyTariffResult(result,sequence);},confirm);
   }
+  updateTariffSelection(flow=this.tariffFlow){
+    // Keep the display label when the confirmation step replaces the select fields.
+    const options=flow?.fields.find(field=>field.name==="profile_id")?.options;
+    this.tariffSelection=options?.find(option=>option.value===this.tariffDraft.profile_id)?.label||"";
+    const value=this.shadowRoot.getElementById("tariff-selected");
+    if(value)value.textContent=this.tariffSelection||"Nie wybrano taryfy";
+  }
+  tariffSelectionHtml(){
+    // Only the engine snapshot identifies the saved calendar. Preview and failed writes leave it intact.
+    const calendar=this.payload?.options?.tariff_calendar;
+    const saved=calendar?.tariff||calendar?.label;
+    const savedLabel=saved?[calendar.operator_label,saved].filter(Boolean).join(" · "):"Brak odczytu zapisanej taryfy";
+    const selected=this.tariffOpen?'<p role="status">Wybrana taryfa: <b id="tariff-selected">'+esc(this.tariffSelection||"Nie wybrano taryfy")+'</b></p>':'';
+    return '<p>Zapisana taryfa: <b>'+this.historyValue("saved_tariff",esc(savedLabel),"Zapisana taryfa")+'</b></p>'+selected;
+  }
   tariffEditorHtml(){
     if(!this.tariffOpen)return '<button id="tariff-open" class="secondary" '+(this.busy?'disabled':'')+'>Wybierz taryfę TAURON</button>';
     const flow=this.tariffFlow,active=this.payload?.mode==="active",disabled=this.busy||active;
@@ -1724,7 +1740,9 @@ class DeyeEMSPanel extends HTMLElement {
     root.getElementById("tariff-reopen")?.addEventListener("click",()=>this.openTariff());
     root.getElementById("tariff-cancel")?.addEventListener("click",()=>this.cancelTariff());
     root.getElementById("tariff-observe")?.addEventListener("click",async()=>{if(await this.command({command:"mode",mode:"shadow"}))await this.openTariff();});
-    root.querySelectorAll("[data-tariff-field]").forEach(input=>input.addEventListener("input",()=>{this.tariffDraft[input.dataset.tariffField]=input.type==="checkbox"?input.checked:input.value;}));
+    root.querySelectorAll("[data-tariff-field]").forEach(input=>input.addEventListener("input",()=>{this.tariffDraft[input.dataset.tariffField]=input.type==="checkbox"?input.checked:input.value;
+      if(input.dataset.tariffField==="profile_id")this.updateTariffSelection();
+    }));
     root.getElementById("tariff-form")?.addEventListener("submit",event=>{event.preventDefault();return this.submitTariff();});
   }
   async cancelHardware(render=true,force=false){
@@ -2127,7 +2145,7 @@ class DeyeEMSPanel extends HTMLElement {
       this.tariffCalendarHtml()+
       '<section class="solcast-panel" aria-label="Solcast"><h2>Solcast</h2>'+this.solcastForecastHtml()+this.solcastUsageHtml()+'</section>'+'<details><summary id="settings-toggle">Ustawienia zaawansowane i szczegóły</summary>'+
       '<section id="ems-settings" tabindex="-1" aria-label="O panelu"><div><h2>Konfiguracja EMS</h2></div></section>'+
-      '<section><h2 id="ems-tariff" tabindex="-1">Taryfa energii</h2>'+this.tariffEditorHtml()+'</section>'+
+      '<section><h2 id="ems-tariff" tabindex="-1">Taryfa energii</h2>'+this.tariffSelectionHtml()+this.tariffEditorHtml()+'</section>'+
       this.hardwareHtml()+this.updatesHtml()+
       this.meteringSettingsHtml()+
       this.sourcesHtml()+
