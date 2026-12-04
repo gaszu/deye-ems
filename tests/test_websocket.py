@@ -405,7 +405,7 @@ class WebSocketTests(unittest.IsolatedAsyncioTestCase):
         module, _ = load_module()
         co = coordinator()
         payload = module["_payload"](co)
-        self.assertEqual(set(payload), {"entry_id", "mode", "data", "options", "sources", "effective_loads", "loads_revision", "appearance", "backend_version", "updates", "post_save_activation"})
+        self.assertEqual(set(payload), {"entry_id", "mode", "data", "options", "sources", "effective_loads", "loads_revision", "appearance", "backend_version", "updates", "post_save_activation", "top_balance_modules"})
         self.assertEqual(payload["appearance"], {"theme": "", "panel_style": "classic"})
         self.assertEqual(set(payload["options"]), set(CONSTANTS["DEFAULT_OPTIONS"]) | {
             "effective_min_soc_percent", "min_soc_bound_valid", "min_soc_lower_bound",

@@ -213,6 +213,43 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(h.co._memory["top_balance"], {})
         self.assertTrue(h.co.data["top_balance_completed"])
 
+    async def test_old_session_populates_list_only_if_list_has_never_been_saved(self):
+        h = self.prepare()
+        entity = "sensor.existing_module_current"
+        h.set_entity(entity, 0, "A")
+        await h.co.async_set_top_balance(True, 100, 56.0, 2.0, [entity])
+        h.store.saved.pop("top_balance_modules")
+        h.co = type(h.co)(h.hass, h.entry, store=h.store, clock=lambda: h.now,
+                          statistics_provider=h.statistics)
+        await h.co.async_initialize()
+        self.assertEqual(h.co.top_balance_modules, [entity])
+        await h.co.async_edit_top_balance_module(entity)
+        h.co = type(h.co)(h.hass, h.entry, store=h.store, clock=lambda: h.now,
+                          statistics_provider=h.statistics)
+        await h.co.async_initialize()
+        self.assertEqual(h.co.top_balance_modules, [])
+
+    async def test_saved_modules_survive_reload_and_edits_do_not_change_active_session(self):
+        h = self.prepare()
+        first, second, replacement = "sensor.first_current", "sensor.second_current", "sensor.replacement_current"
+        await h.co.async_edit_top_balance_module(entity=first)
+        await h.co.async_edit_top_balance_module(entity=second)
+        with self.assertRaisesRegex(ValueError, "już na liście"):
+            await h.co.async_edit_top_balance_module(entity=second)
+        h.co = type(h.co)(h.hass, h.entry, store=h.store, clock=lambda: h.now,
+                          statistics_provider=h.statistics)
+        await h.co.async_initialize()
+        self.assertEqual(h.co.top_balance_modules, [first, second])
+        h.active()
+        for entity in (first, second):
+            h.set_entity(entity, 0, "A")
+        await h.co.async_set_top_balance(True, 100, 56.0, 2.0, use_saved_modules=True)
+        await h.co.async_edit_top_balance_module(first, replacement)
+        await h.co.async_edit_top_balance_module(second)
+        self.assertEqual(h.co.top_balance_modules, [replacement])
+        self.assertEqual(h.store.saved["top_balance"]["module_current_entities"], [first, second])
+        self.assertEqual(h.store.saved["top_balance_modules"]["entities"], [replacement])
+
     async def test_module_taper_requires_every_fresh_reading_strictly_below_threshold(self):
         h = self.prepare()
         modules = ["sensor.module_one_current", "sensor.module_two_current"]

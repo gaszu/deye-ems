@@ -26,6 +26,7 @@ def _payload(coordinator, appearance=None, updates=None):
         "plan_source": None, "plan_reason": None}
     return {"entry_id": coordinator.entry.entry_id, "mode": coordinator.mode, "data": coordinator.data or {},
         "backend_version": VERSION,
+        "top_balance_modules": getattr(coordinator, "top_balance_modules", []),
         "post_save_activation": completion,
         "updates": updates.status if updates is not None else {
             "status": "not_checked", "latest_version": None, "checked_at": None,
@@ -75,7 +76,7 @@ async def tariff_catalog(hass, connection, msg):
 
 
 @websocket_api.websocket_command({vol.Required("type"): "deye_ems/command",
-    vol.Required("command"): vol.In(("recalculate", "mode", "option", "load_save", "load_delete", "load_toggle", "appearance", "check_updates", "top_balance")),
+    vol.Required("command"): vol.In(("recalculate", "mode", "option", "load_save", "load_delete", "load_toggle", "appearance", "check_updates", "top_balance", "top_balance_module")),
     vol.Optional("theme"): str,
     vol.Optional("panel_style"): vol.In(PANEL_STYLES),
     vol.Optional("mode"): vol.In(("shadow", "active")),
@@ -85,6 +86,7 @@ async def tariff_catalog(hass, connection, msg):
     vol.Optional("max_voltage_v"): vol.Any(float, int),
     vol.Optional("end_current_a"): vol.Any(float, int),
     vol.Optional("module_current_entities"): [str],
+    vol.Optional("original_module_entity"): str, vol.Optional("module_entity"): str,
     vol.Optional("key"): str, vol.Optional("value"): vol.Any(float, int, str, type(None))})
 @websocket_api.require_admin
 @websocket_api.async_response
@@ -122,7 +124,10 @@ async def command(hass, connection, msg):
         elif msg["command"] == "top_balance":
             await coordinator.async_set_top_balance(msg.get("enabled"), msg.get("value"),
                                                    msg.get("max_voltage_v"), msg.get("end_current_a"),
-                                                   msg.get("module_current_entities", []))
+                                                   msg.get("module_current_entities"),
+                                                   use_saved_modules="module_current_entities" not in msg)
+        elif msg["command"] == "top_balance_module":
+            await coordinator.async_edit_top_balance_module(msg.get("original_module_entity"), msg.get("module_entity"))
         elif msg["command"] == "load_save":
             await coordinator.async_save_load(msg.get("original_energy_entity", ""), msg.get("channel"),
                 expected_revision=msg.get("expected_loads_revision"))

@@ -20,7 +20,7 @@
   const deadline=night.toISOString();
   // Forecast summaries are valid only for the same Warsaw calendar day as the panel.
   const forecastDate=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Warsaw",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
-  const example={entry_id:"preview-entry",backend_version:PANEL_VERSION,updates:{status:"not_checked",latest_version:null,checked_at:null,retry_at:null,reason:null,release_url:null,marketplace_url:"/marketplace"},appearance:{theme:"synthetic-neutral",panel_style:globalThis.location?.search?.includes("styl=techniczny")?"technical":"classic"},mode:"shadow",loads_revision:"demo-1",effective_loads:[{id:"demo-pump",name:"Pompa ciepła (przykład)",energy_entity:"sensor.demo_pump_energy",power_entity:"",included_in_load:true}],options:{min_soc_percent:50,capacity_kwh:66,
+  const example={entry_id:"preview-entry",backend_version:PANEL_VERSION,top_balance_modules:[],updates:{status:"not_checked",latest_version:null,checked_at:null,retry_at:null,reason:null,release_url:null,marketplace_url:"/marketplace"},appearance:{theme:"synthetic-neutral",panel_style:globalThis.location?.search?.includes("styl=techniczny")?"technical":"classic"},mode:"shadow",loads_revision:"demo-1",effective_loads:[{id:"demo-pump",name:"Pompa ciepła (przykład)",energy_entity:"sensor.demo_pump_energy",power_entity:"",included_in_load:true}],options:{min_soc_percent:50,capacity_kwh:66,
     grid_import_limit_kw:12,grid_phase_limit_kw:5,inverter_max_power_kw:12,reserve_margin_soc_percent:5,
     winter_weather_soc_percent:75,topology:"load_only",
     discharge_max_kw:10,grid_max_soc_percent:95,
@@ -146,8 +146,9 @@
     example.mode="active";
     example.data.inputs.telemetry_valid=true;
     example.data.runtime_activity="TOP BALANCE · falownik potwierdził dodatnią nastawę prądu.";
+    example.top_balance_modules=["sensor.modul_1_prad","sensor.modul_2_prad"];
     example.data.top_balance={enabled:true,target:100,max_voltage_v:56,end_current_a:2,
-      module_current_entities:["sensor.modul_1_prad","sensor.modul_2_prad"]};
+      module_current_entities:[...example.top_balance_modules]};
     Object.assign(example.data.control,{grid_charge_enabled:true,top_balance_phase:"charging_allowed"});
   }
   if(globalThis.location?.search?.includes("komunikaty=otwarte-okno")){
@@ -261,9 +262,14 @@
   },async callWS(message){
     if(message.type==="deye_ems/tariff_catalog")return structuredClone(previewCatalog);
     if(message.command==="check_updates")example.updates={status:"current",latest_version:PANEL_VERSION,checked_at:new Date().toISOString(),retry_at:new Date(Date.now()+60000).toISOString(),reason:null,release_url:"https://github.com/gaszu/deye-ems/releases/tag/v"+PANEL_VERSION,marketplace_url:"/marketplace",stale:false};
+    if(message.command==="top_balance_module"){
+      const index=example.top_balance_modules.indexOf(message.original_module_entity);
+      if(index<0)example.top_balance_modules.push(message.module_entity);
+      else example.top_balance_modules.splice(index,1,...(message.module_entity?[message.module_entity]:[]));
+    }
     if(message.command==="top_balance"){
       // The demo only updates synthetic state, with no access to real actuators.
-      example.data.top_balance=message.enabled?{enabled:true,target:message.value,max_voltage_v:message.max_voltage_v,end_current_a:message.end_current_a}:{};
+      example.data.top_balance=message.enabled?{enabled:true,target:message.value,max_voltage_v:message.max_voltage_v,end_current_a:message.end_current_a,module_current_entities:[...example.top_balance_modules]}:{};
     }
     if(message.command==="appearance"){
       if(message.panel_style!==undefined)example.appearance.panel_style=message.panel_style;

@@ -117,7 +117,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                         "solcast_cache": {}, "solcast_context": {}, "solcast_seed": {}, "pv_shortfall": {},
                         "grid_dispatch": {}, "current_policy": {}, "initial_charge_window": {},
                         "metering_context": {}, "soc_floor_guard": {}, "tariff_slot_history": {},
-                        "top_balance": {}, "top_balance_result": {}, "solar_sell_notice": {},
+                        "top_balance": {}, "top_balance_result": {}, "top_balance_modules": {},
+                        "solar_sell_notice": {},
                         "runtime_error_history": {"events": []}}
         self._soc_history = {}
         self._last_save_ts = 0
@@ -301,6 +302,12 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     self._memory[key] = {"invalid": True}
                 elif isinstance(saved.get(key), dict):
                     self._memory[key] = saved[key]
+        # Older releases stored module IDs only for a running session. Carry
+        # that list forward once, while preserving intentionally empty lists.
+        if "entities" not in self._memory["top_balance_modules"]:
+            existing_modules = self._memory["top_balance"].get("module_current_entities")
+            if isinstance(existing_modules, list):
+                self._memory["top_balance_modules"]["entities"] = existing_modules.copy()
         self._memory = self._redact(self._memory)
         events = self._memory["runtime_error_history"].get("events")
         restored = []
@@ -737,7 +744,42 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         self._plan_due = 0
         await self.async_request_refresh()
 
-    async def async_set_top_balance(self, enabled, target=None, max_voltage_v=None, end_current_a=None, module_current_entities=None):
+    @property
+    def top_balance_modules(self):
+        return list(self._memory["top_balance_modules"].get("entities", []))
+
+    async def async_edit_top_balance_module(self, original=None, entity=None):
+        async with self._lock:
+            previous = self._memory["top_balance_modules"]
+            entities = self.top_balance_modules
+            if original is not None and original not in entities:
+                raise ValueError("Nie ma już tej encji na liście modułów. Odśwież panel.")
+            if entity is not None:
+                entity = entity.strip()
+                if not re.fullmatch(r"sensor\.[a-z0-9_]+", entity):
+                    raise ValueError("Wpisz identyfikator encji pomiaru prądu z domeny sensor.")
+                if entity == original:
+                    return
+                if entity in entities:
+                    raise ValueError("Ta encja jest już na liście modułów.")
+            if original is not None:
+                index = entities.index(original)
+                entities[index:index + 1] = [] if entity is None else [entity]
+            elif entity is not None and len(entities) < 32:
+                entities.append(entity)
+            else:
+                raise ValueError("Lista mieści do 32 encji prądu modułów.")
+            # Session capture already copied the list. Editing sources applies
+            # to future sessions and cannot change an active completion check.
+            self._memory["top_balance_modules"] = {"entities": entities}
+            try:
+                await self._save()
+            except Exception as err:
+                self._memory["top_balance_modules"] = previous
+                raise ValueError("Nie udało się zapisać listy encji modułów.") from err
+
+    async def async_set_top_balance(self, enabled, target=None, max_voltage_v=None, end_current_a=None,
+                                    module_current_entities=None, *, use_saved_modules=False):
         async with self._lock:
             session = self._memory["top_balance"]
             if enabled is False:
@@ -754,6 +796,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 limits = self._top_balance_limits(max_voltage_v, end_current_a)
                 if limits is None:
                     raise ValueError("Wpisz maksymalne napięcie w zakresie modelu baterii i dodatni prąd końcowy.")
+                if use_saved_modules:
+                    module_current_entities = self.top_balance_modules
                 if module_current_entities is not None:
                     if (not 1 <= len(module_current_entities) <= 32
                             or len(set(module_current_entities)) != len(module_current_entities)

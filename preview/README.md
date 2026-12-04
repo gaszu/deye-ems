@@ -8,7 +8,7 @@ Menu boczne EMS zawiera odnośniki do sekcji. Na telefonie jest dostępne pod pr
 
 Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID, a w trybie Zero Export To CT także przyłącza. Odczyty faz są na tych samych kafelkach. Zielony oznacza poprawny stan, czerwony błąd, żółty informację, a niebieski grupuje odczyty odbiorów.
 
-Podgląd dokumentuje wydanie **2.12.20** i ładuje panel z bieżącego drzewa kodu. Boczne menu przewija do sekcji, a karty znikają pod paskiem sterowania z zachowaniem odstępu również podczas ręcznego przewijania.
+Podgląd dokumentuje wydanie **2.12.21** i ładuje panel z bieżącego drzewa kodu. Boczne menu przewija do sekcji, a karty znikają pod paskiem sterowania z zachowaniem odstępu również podczas ręcznego przewijania.
 
 Podgląd dobiera identyfikator i wersję z załadowanego komponentu panelu, więc pokazuje interfejs z bieżącego drzewa kodu.
 
@@ -63,6 +63,8 @@ W polu **Jakość planu** wybierz **Trwały niedobór PV**, aby wyświetlić pla
 
 [Podgląd bieżącego etapu TOP BALANCE i ostrzeżenia](index.html?styl=techniczny&komunikaty=top-balance).
 
-[Podgląd TOP BALANCE z modułami](index.html?styl=techniczny&top-balance=moduly) pokazuje syntetyczny odczyt przełącznika slotu i listę encji prądu modułów. [Podsumowanie](screenshots/2.12.19/technical/podsumowanie.png) · [TOP BALANCE](screenshots/2.12.19/technical/top-balance.png).
+[Podgląd TOP BALANCE z modułami](index.html?styl=techniczny&top-balance=moduly) pokazuje syntetyczny odczyt przełącznika slotu i listę encji prądu modułów. [Podsumowanie](screenshots/2.12.19/technical/podsumowanie.png) · [TOP BALANCE](screenshots/2.12.21/technical/top-balance.png).
 
 [Podgląd komunikatu w otwartym oknie](index.html?styl=techniczny&komunikaty=otwarte-okno) · [zrzut](screenshots/2.12.20/technical/okno-taryfy.png).
+
+W podglądzie TOP BALANCE można dodawać, edytować i usuwać syntetyczne encje modułów.

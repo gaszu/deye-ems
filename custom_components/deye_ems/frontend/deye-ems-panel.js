@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-12-20";
-const PANEL_VERSION = "2.12.20";
+const PANEL_TAG = "deye-ems-panel-2-12-21";
+const PANEL_VERSION = "2.12.21";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -475,7 +475,7 @@ class DeyeEMSPanel extends HTMLElement {
       default: return "Zero Export To CT — bilans odrzucony. Brak szczegółów tej kontroli";
     }
   }
-  topBalanceHtml({balancing,restoring,balanceTarget,balanceVoltage,balanceEndCurrent,balanceModules="",completed,active,fresh,inputs,control,voltageHtml="—",chargeCurrentHtml="—"}){
+  topBalanceHtml({balancing,restoring,balanceTarget,balanceVoltage,balanceEndCurrent,balanceModules=[],completed,active,fresh,inputs,control,voltageHtml="—",chargeCurrentHtml="—"}){
     const phase=control?.top_balance_phase;
     const states={
       waiting_for_zero:["warning","Oczekiwanie na 0 A","EMS czeka na odczyt zerowej nastawy prądu przed zmianą ustawień falownika."],
@@ -503,17 +503,28 @@ class DeyeEMSPanel extends HTMLElement {
       completed?["source","Wyrównywanie zakończone","Prąd ładowania spadł poniżej zadanego progu. EMS przywrócił nastawy taryfy."]:
       ["source","Gotowy do uruchomienia","Wpisz cel SoC, limit napięcia baterii i prąd końcowy."];
     const [tone,status,detail]=state;
+    const editor=this.drafts.topBalanceModule??{};
+    const buttonsDisabled=this.busy?' disabled':'';
+    const moduleRows=balanceModules.map(entity=>'<li><span>'+this.entityHistoryValue(entity,esc(entity),entity)+'</span>'+
+      '<button class="secondary" type="button" data-module-edit="'+esc(entity)+'" aria-label="Edytuj '+esc(entity)+'"'+buttonsDisabled+'>Edytuj</button>'+
+      '<button class="secondary" type="button" data-module-delete="'+esc(entity)+'" aria-label="Usuń '+esc(entity)+'"'+buttonsDisabled+'>Usuń</button></li>').join("");
+    const moduleEditor='<div class="balance-modules"><h3>Encje prądu modułów</h3>'+
+      (moduleRows?'<ul>'+moduleRows+'</ul>':'<p>Dodaj po jednej encji rzeczywistego prądu dla każdego modułu.</p>')+
+      '<div class="actions"><label>'+(editor.original?'Edytowana encja':'Nowa encja prądu')+
+      '<input id="top-balance-modules" data-top-balance-field type="text" placeholder="sensor.modul_1_prad" value="'+esc(editor.value??"")+'"'+buttonsDisabled+'></label>'+
+      '<button type="button" id="top-balance-module-save"'+buttonsDisabled+'>'+(editor.original?'Zapisz zmianę':'Dodaj i zapisz')+'</button>'+
+      (editor.original?'<button type="button" id="top-balance-module-cancel" class="secondary"'+buttonsDisabled+'>Anuluj</button>':'')+'</div>'+
+      (balancing||restoring?'<p class="legend">Zmiany listy obowiązują od następnej sesji.</p>':'')+'</div>';
     return '<section class="top-balance" id="ems-balance" tabindex="-1" aria-label="TOP BALANCE"><h2>Wyrównywanie ogniw <small>TOP BALANCE</small></h2>'+
       this.infoListHtml("Stan wyrównywania ogniw",[
         [tone,"Stan",esc(status)],["forecast","Co robi EMS",esc(detail)],
         ["read","Aktualne napięcie baterii",voltageHtml],
         ["read","Aktualny prąd ładowania baterii",chargeCurrentHtml]
-      ])+
+      ])+moduleEditor+
       '<div class="actions"><label>Docelowy SoC (%)<input id="top-balance-target" data-top-balance-field type="number" min="1" max="100" step="1" value="'+esc(balanceTarget)+'" '+(balancing||restoring||this.busy?'disabled':'')+'></label>'+
       '<label>Maksymalne napięcie baterii (V)<input id="top-balance-voltage" data-top-balance-field type="number" min="0.1" step="0.1" value="'+esc(balanceVoltage)+'" '+(balancing||restoring||this.busy?'disabled':'')+'></label>'+
-      '<label>Encje prądu modułów (oddziel przecinkami)<input id="top-balance-modules" data-top-balance-field type="text" value="'+esc(balanceModules)+'" '+(balancing||restoring||this.busy?'disabled':'')+'></label>'+
       '<label>Prąd końcowy na moduł (A)<input id="top-balance-end-current" data-top-balance-field type="number" min="0.1" step="0.1" value="'+esc(balanceEndCurrent)+'" '+(balancing||restoring||this.busy?'disabled':'')+'></label>'+
-      '<button id="top-balance" class="'+(balancing?'secondary':'')+'" '+(this.busy||restoring||!balancing&&(!active||!fresh)?'disabled':'')+'>'+(restoring?'Przywracanie nastaw…':balancing?'Zakończ wyrównywanie':'Uruchom wyrównywanie')+'</button></div>'+
+      '<button id="top-balance" class="'+(balancing?'secondary':'')+'" '+(this.busy||restoring||!balancing&&(!active||!fresh||!balanceModules.length)?'disabled':'')+'>'+(restoring?'Przywracanie nastaw…':balancing?'Zakończ wyrównywanie':'Uruchom wyrównywanie')+'</button></div>'+
       '<p class="legend">Po osiągnięciu limitu napięcia EMS wstrzymuje doładowanie z sieci. Po potwierdzeniu ładowania sesja kończy się, gdy świeży pomiar prądu każdego modułu spadnie poniżej progu, także poniżej celu SoC.</p></section>';
   }
   telemetryIssueText(){
@@ -2130,7 +2141,7 @@ class DeyeEMSPanel extends HTMLElement {
     const restoring=balance.enabled===false;
     const balanceTarget=balance.target??this.drafts.topBalance??100;
     const balanceVoltage=balance.max_voltage_v??this.drafts.topBalanceVoltage??56;
-    const balanceModules=balance.module_current_entities?.join(", ")??this.drafts.topBalanceModules??"";
+    const balanceModules=Array.isArray(p.top_balance_modules)?p.top_balance_modules:[];
     const balanceEndCurrent=balance.end_current_a??this.drafts.topBalanceEndCurrent??2;
     const lowerBound=numeric(o.min_soc_lower_bound),boundValid=o.min_soc_bound_valid===true&&lowerBound!==null&&lowerBound>=5&&lowerBound<=90;
     const rawFloor=numeric(o.effective_min_soc_percent)??numeric(o.min_soc_percent),floor=rawFloor!==null&&rawFloor>=5&&rawFloor<=90?rawFloor:null;
@@ -2177,7 +2188,7 @@ class DeyeEMSPanel extends HTMLElement {
       ".model-chart{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;margin-top:12px}.model-chart-scale{position:relative;height:230px;color:var(--secondary-text-color);font-size:12px}.model-chart-scale span{position:absolute;right:0;transform:translateY(-50%)}.model-chart-scale{min-width:36px}.model-chart-scale span:nth-child(2){top:50%}.model-chart-scale span:last-child{top:100%}.model-chart-plot{position:relative;border-left:1px solid var(--divider-color);border-bottom:1px solid var(--divider-color)}#model-chart{cursor:crosshair;touch-action:pan-y}#model-chart-crosshair line{stroke:var(--secondary-text-color);stroke-dasharray:4 4;vector-effect:non-scaling-stroke}#model-chart-readout{position:absolute;top:4px;margin:4px;padding:6px 8px;border-radius:6px;background:var(--card-background-color,var(--primary-background-color));color:var(--primary-text-color);border:1px solid var(--divider-color);font-size:12px;pointer-events:none}.model-chart-times{position:relative;height:19px;margin-top:6px;color:var(--secondary-text-color);font-size:12px}.model-chart-times time{position:absolute;white-space:nowrap;transform:translateX(-50%)}.model-chart-times time:first-child{transform:none}.model-chart-times time:last-child:not(:first-child){transform:translateX(-100%)}.model-chart-body>p{margin:0 0 8px}@media(max-width:520px){.model-chart-times time:not(:first-child):not(:last-child){display:none}}"+
       ":host{display:block;min-height:100vh;background:var(--lovelace-background,var(--primary-background-color,#fafafa));color:var(--primary-text-color,#212121);font:15px var(--primary-font-family,var(--ha-font-family-body,system-ui))}*{box-sizing:border-box}main{max-width:1180px;margin:auto;padding:32px 24px 64px}header{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:24px}h1{font-size:28px;margin:0}h2{font-size:19px;margin:0 0 16px}.eyebrow{color:var(--secondary-text-color);font-size:12px;letter-spacing:1.7px;text-transform:uppercase;margin-bottom:8px}.pill{padding:9px 14px;border-radius:var(--ha-border-radius-pill,100px);background:var(--label-badge-background-color,var(--secondary-background-color));color:var(--label-badge-text-color,var(--primary-text-color));border:1px solid var(--divider-color);font-weight:650}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.stats{grid-template-columns:repeat(4,minmax(0,1fr))}header,article,section{background:var(--ha-card-background,var(--card-background-color,#fff));backdrop-filter:var(--ha-card-backdrop-filter,none);border-width:var(--ha-card-border-width,1px);border-style:solid;border-color:var(--ha-card-border-color,var(--divider-color,#e0e0e0));border-radius:var(--ha-card-border-radius,var(--ha-border-radius-lg,12px));box-shadow:var(--ha-card-box-shadow,none);color:var(--primary-text-color);padding:22px}.label,.sub{display:block;color:var(--secondary-text-color);font-size:13px}.sub{margin-top:10px;min-height:16px}strong{display:block;font-size:32px;line-height:1.5;letter-spacing:-1px}strong small{font-weight:450;letter-spacing:0;font-size:16px;margin-left:5px}section{margin-top:18px}.notice{padding:14px 18px;background:var(--secondary-background-color);color:var(--primary-text-color);border-radius:var(--ha-card-border-radius,12px);line-height:1.6;margin:18px 0}.warning{border-inline-start:4px solid var(--warning-color)}.error{border-inline-start:4px solid var(--error-color)}.actions{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}"+
       "button,.button-link{font:inherit;display:inline-flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;line-height:normal;cursor:pointer;border:1px solid transparent;border-radius:var(--ha-button-border-radius,var(--ha-border-radius-pill,20px));padding:11px 16px;background:var(--ems-button-background,var(--ha-color-fill-primary-normal-resting,var(--secondary-background-color)));color:var(--ems-button-text,var(--ha-color-on-primary-normal,var(--primary-color)));font-weight:var(--ha-font-weight-medium,600);box-shadow:var(--ha-button-box-shadow,none)}button.secondary,.button-link.secondary{background:transparent;color:var(--primary-color);border-color:var(--divider-color)}button:hover:not(:disabled),.button-link:hover{background:var(--ems-button-hover,var(--ha-color-fill-primary-normal-hover,var(--secondary-background-color)))}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--ha-color-focus,var(--primary-color));outline-offset:3px}button:disabled,input:disabled,select:disabled{opacity:1;color:var(--input-disabled-ink-color,var(--secondary-text-color));background:var(--input-disabled-fill-color,var(--secondary-background-color));border-color:var(--divider-color);cursor:not-allowed} input:is([data-key=inverter_max_power_kw],[data-key=inverter_phase_max_power_kw]):disabled{color:var(--primary-text-color);-webkit-text-fill-color:var(--primary-text-color)} .mode-controls{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;width:100%}.mode-controls button{white-space:normal}svg{width:100%;height:230px;display:block}svg polyline{stroke:var(--primary-color)}svg line{stroke:var(--warning-color,var(--secondary-text-color))}.legend{font-size:12px;color:var(--secondary-text-color)}.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}label{display:block;font-size:13px;color:var(--input-label-ink-color,var(--secondary-text-color))}input,select{margin-top:7px;width:100%;border:1px solid var(--input-idle-line-color,var(--divider-color));border-radius:var(--ha-border-radius-md,8px);background:var(--input-fill-color,var(--ha-color-form-background,var(--secondary-background-color)));color:var(--input-ink-color,var(--primary-text-color));padding:10px;font:inherit;caret-color:var(--primary-color);accent-color:var(--primary-color)}select option,optgroup{background:var(--primary-background-color,Canvas);color:var(--primary-text-color,CanvasText)}select option:disabled{color:var(--secondary-text-color,GrayText)}label button{margin-top:8px;padding:7px 10px;font-size:12px}.table{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px}#telemetry-diagnostics-table td:last-child{white-space:normal;min-width:12ch}th,td{text-align:right;white-space:nowrap;padding:9px 12px;border-bottom:1px solid var(--divider-color)}th:first-child,td:first-child{text-align:left}footer{color:var(--secondary-text-color);font-size:12px;line-height:1.7;margin-top:24px}a{color:var(--primary-color);text-underline-offset:3px}summary{cursor:pointer;padding:18px 2px;font-weight:650}.reserve label{max-width:320px}.loads{display:grid;gap:12px;list-style:none;padding:0}.load-row{display:grid;gap:12px;min-width:0}.load-title{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.load-title h3{margin:0}.load-readings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:8px}.load-reading{display:grid;gap:4px;padding:10px 12px;border-radius:10px;background:var(--secondary-background-color);overflow-wrap:anywhere}.load-reading b{font-size:1.2em}.load-reading small,.load-reading span{color:var(--secondary-text-color)}.load-row .actions{margin:0}.load-switch{display:flex;align-items:center;gap:7px;min-width:65px}.load-switch input{width:20px;height:20px;margin:0}code{overflow-wrap:anywhere}fieldset{border:0;padding:0;margin:0}.check{display:flex;align-items:center;gap:10px;margin-top:20px}.check input{width:auto;margin:0}form,.solcast-editor{border-top:1px solid var(--divider-color);margin-top:18px;padding-top:6px}.solcast-note{white-space:pre-line}"+
-      ".top-balance{margin-bottom:24px}.top-balance h2 small{display:inline-block;margin-left:8px;font-size:.65em;font-weight:500;color:var(--secondary-text-color)}.top-balance .actions{display:flex;align-items:flex-end;gap:14px;margin:14px 0 0}.top-balance .actions label{display:grid;gap:4px}.top-balance input{max-width:120px}.top-balance #top-balance-modules{width:42ch;max-width:100%}.top-balance .panel-info-list b{text-align:start}"+
+      ".top-balance{margin-bottom:24px}.top-balance h2 small{display:inline-block;margin-left:8px;font-size:.65em;font-weight:500;color:var(--secondary-text-color)}.top-balance .actions{display:flex;align-items:flex-end;gap:14px;margin:14px 0 0}.top-balance .actions label{display:grid;gap:4px}.top-balance input{max-width:120px}.top-balance #top-balance-modules{width:42ch;max-width:100%}.balance-modules ul{list-style:none;padding:0;display:grid;gap:6px}.balance-modules li{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.balance-modules li span{flex:1;overflow-wrap:anywhere}.balance-modules h3{margin:12px 0 6px}.top-balance .panel-info-list b{text-align:start}"+
       // Keep each day on one track. Scroll the row when the cards reach their readable minimum.
       ".slot-plan-heading{margin-top:24px}.slot-plan-heading h3{font-size:21px;margin-bottom:6px}.slot-plan-heading p,.slot-plan-note{line-height:1.6;color:var(--secondary-text-color);font-size:13px;max-width:760px}.slot-day{margin-top:22px}.slot-day>h3{font-size:16px;margin:0 0 12px}.slot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}.slot-card{border-top:3px solid var(--divider-color)}.slot-card:has(.charge-allowed){border-top-color:var(--success-color,#4caf85)}.slot-card:has(.charge-protected){border-top-color:var(--info-color,#64a6e8)}.slot-card .charge-allowed{color:var(--success-color,#4caf85)}.slot-card .charge-protected{color:var(--info-color,#64a6e8)}.slot-card{padding:18px 14px;text-align:center;min-width:0;box-shadow:none;border-radius:16px}.slot-card.is-current{border-color:var(--primary-color);background:var(--ha-color-fill-primary-quiet-resting,var(--ha-card-background,var(--card-background-color,#fff)))}.slot-card.is-past{background:var(--secondary-background-color);color:var(--secondary-text-color)}.slot-card-top{display:flex;justify-content:space-between;align-items:center;gap:6px;text-align:left;min-height:26px}.slot-zone{font-size:12px;font-weight:650;color:var(--secondary-text-color)}.slot-card h4{font-size:15px;line-height:1.5;margin:10px 0 6px}.slot-permission{font-size:12px;min-height:36px;line-height:1.5;margin:0 0 10px;color:var(--secondary-text-color)}.slot-badge{display:inline-block;font-size:10px;line-height:1.5;font-weight:650;padding:3px 7px;border-radius:20px;background:var(--secondary-background-color);color:var(--secondary-text-color)}.slot-badge.current{background:var(--ha-color-primary-90,var(--secondary-background-color));color:var(--primary-text-color)}.slot-badge.fallback{background:var(--ha-color-warning-90,var(--secondary-background-color));color:var(--primary-text-color);margin:6px 0}.slot-gauge{position:relative;width:min(100%,112px);height:112px;margin:0 auto;color:var(--primary-color)}.slot-gauge.reserve{color:var(--secondary-text-color)}.slot-gauge svg{width:112px;height:112px;transform:rotate(-90deg);overflow:visible}.slot-gauge circle{fill:none;stroke-width:8}.gauge-track{stroke:var(--divider-color)}.gauge-value{stroke:currentColor;stroke-linecap:round}.gauge-reading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:2px;color:var(--primary-text-color)}.gauge-reading b{font-size:29px;font-weight:650;letter-spacing:-1px}.gauge-reading span{font-size:13px;color:var(--secondary-text-color)}.slot-role{font-size:13px;font-weight:650;margin:10px 0 4px}.slot-explanation{font-size:11px;line-height:1.5;color:var(--secondary-text-color);min-height:33px;margin:0}.slot-reserve{font-size:11px;color:var(--secondary-text-color);margin:7px 0}.slot-projection{margin-top:14px;padding-top:12px;border-top:1px solid var(--divider-color)}.slot-projection span,.slot-projection small{display:block;color:var(--secondary-text-color);font-size:11px;line-height:1.5}.slot-projection b{display:block;font-size:15px;line-height:1.7;font-weight:600}.slot-plan-note{margin-bottom:0}.stats article{padding:18px}.stats strong{font-size:28px;overflow-wrap:anywhere}.stats .sub{line-height:1.5}.slot-grid article strong{font-size:28px}details>summary{font-size:17px;line-height:1.5}details{border-top:1px solid var(--divider-color);margin-top:24px}details[open]>summary{margin-bottom:4px}@media(max-width:480px){.slot-card{padding:14px 9px}.slot-card h4{font-size:13px}.slot-zone{font-size:10px}.slot-card-top{align-items:flex-start;flex-direction:column}.slot-gauge,.slot-gauge svg{width:100px;height:100px}.slot-explanation{min-height:48px}.stats strong{font-size:24px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}.slot-card .slot-gauge,.slot-card .slot-gauge svg{width:68px;height:68px}.slot-card .slot-gauge .gauge-reading b{font-size:21px}.slot-card .slot-permission,.slot-card .slot-explanation,.slot-card .slot-card-top{min-height:0}.slot-card .slot-projection{margin-top:8px;padding-top:7px}.slot-card .slot-role{margin-top:5px}.slot-badge.current{background:var(--primary-color);color:var(--text-primary-color,#111)}"+
       // Use the HA theme surface and its switch/slider accents. Keep explicit semantic labels and iOS status fallbacks.
@@ -2296,7 +2307,34 @@ class DeyeEMSPanel extends HTMLElement {
     balanceInput?.addEventListener("input",()=>{this.drafts.topBalance=balanceInput.value;});
     const voltageInput=this.shadowRoot.getElementById("top-balance-voltage");
     const moduleInput=this.shadowRoot.getElementById("top-balance-modules");
-    moduleInput?.addEventListener("input",()=>{this.drafts.topBalanceModules=moduleInput.value;});
+    moduleInput?.addEventListener("input",()=>{
+      this.drafts.topBalanceModule={...this.drafts.topBalanceModule,value:moduleInput.value};
+    });
+    const saveModule=this.shadowRoot.getElementById("top-balance-module-save");
+    saveModule?.addEventListener("click",()=>{
+      const entity=moduleInput?.value.trim()??"", original=this.drafts.topBalanceModule?.original;
+      if(!/^sensor\.[a-z0-9_]+$/.test(entity)||balanceModules.some(saved=>saved!==original&&saved===entity)){
+        this.error="Wpisz unikalny identyfikator encji prądu w formacie sensor.nazwa.";this.render();return;
+      }
+      void this.command({command:"top_balance_module",module_entity:entity,...(original?{original_module_entity:original}:{})},
+        "topBalanceModule","Nie udało się zapisać encji modułu. Sprawdź aktualną listę.");
+    });
+    moduleInput?.addEventListener("keydown",event=>{
+      if(event.key==="Enter"){event.preventDefault();saveModule?.click();}
+    });
+    for(const button of this.shadowRoot.querySelectorAll("button[data-module-edit]"))button.addEventListener("click",()=>{
+      const entity=button.dataset.moduleEdit;
+      this.drafts.topBalanceModule={original:entity,value:entity};this.render();
+      this.shadowRoot.getElementById("top-balance-modules")?.focus();
+    });
+    for(const button of this.shadowRoot.querySelectorAll("button[data-module-delete]"))button.addEventListener("click",()=>{
+      const entity=button.dataset.moduleDelete;
+      void this.command({command:"top_balance_module",original_module_entity:entity},
+        this.drafts.topBalanceModule?.original===entity?"topBalanceModule":null,"Nie udało się usunąć encji modułu. Sprawdź aktualną listę.");
+    });
+    this.shadowRoot.getElementById("top-balance-module-cancel")?.addEventListener("click",()=>{
+      delete this.drafts.topBalanceModule;this.render();
+    });
     const endCurrentInput=this.shadowRoot.getElementById("top-balance-end-current");
     voltageInput?.addEventListener("input",()=>{this.drafts.topBalanceVoltage=voltageInput.value;});
     endCurrentInput?.addEventListener("input",()=>{this.drafts.topBalanceEndCurrent=endCurrentInput.value;});
@@ -2306,8 +2344,7 @@ class DeyeEMSPanel extends HTMLElement {
       if(Number.isInteger(value)&&value>=1&&value<=100){
         const max_voltage_v=Number(voltageInput?.value),end_current_a=Number(endCurrentInput?.value);
         if(Number.isFinite(max_voltage_v)&&max_voltage_v>0&&Number.isFinite(end_current_a)&&end_current_a>0){
-          const module_current_entities=(moduleInput?.value??"").split(",").map(entity=>entity.trim()).filter(Boolean);
-          void this.command({command:"top_balance",enabled:true,value,max_voltage_v,end_current_a,module_current_entities});
+          void this.command({command:"top_balance",enabled:true,value,max_voltage_v,end_current_a});
           return;
         }
         this.error="Wpisz dodatnie napięcie maksymalne i prąd końcowy.";

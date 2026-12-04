@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.12.20](https://github.com/gaszu/deye-ems/releases/tag/v2.12.20)
+**Aktualne wydanie / Current release:** [Deye EMS 2.12.21](https://github.com/gaszu/deye-ems/releases/tag/v2.12.21)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -83,9 +83,9 @@ Panel pokazuje katalogową moc falownika na fazę. Regulator stosuje ją równie
 
 ![Budżet sumaryczny w trybie Zero Export To CT](preview/screenshots/2.12.4/technical/regulacja-ct.png)
 
-Po kliknięciu TOP BALANCE EMS od razu zaczyna przygotowanie. Sesja zachowuje cel i zapamiętany odczyt ładowania po restarcie. Warunek zakończenia obowiązuje w Zero Export To Load i Zero Export To CT. Odczyty liczbowe są wyświetlane z dokładnością do jednego miejsca po przecinku.
+Po kliknięciu TOP BALANCE EMS od razu zaczyna przygotowanie. Sesja zachowuje cel i zapamiętany odczyt ładowania po restarcie. Warunek zakończenia obowiązuje w Zero Export To Load i Zero Export To CT. Odczyty liczbowe są wyświetlane z dokładnością do jednego miejsca po przecinku. Listę encji prądu modułów można zapisywać, edytować i usuwać z niej pozycje. Zmiany obowiązują od następnej sesji.
 
-![TOP BALANCE z odczytem przełącznika i encjami prądu modułów](preview/screenshots/2.12.19/technical/top-balance.png)
+![TOP BALANCE z odczytem przełącznika i encjami prądu modułów](preview/screenshots/2.12.21/technical/top-balance.png)
 
 ### Zintegrowany Solcast
 
@@ -243,9 +243,9 @@ The inverter phase power field shows the catalog rating. The controller also use
 
 ![Aggregate grid-charging budget in Zero Export To CT](preview/screenshots/2.12.4/technical/regulacja-ct.png)
 
-TOP BALANCE starts preparing immediately after a click. The session retains its target and observed charging state after a restart. The taper condition applies in Zero Export To Load and Zero Export To CT. Numeric readings are displayed to one decimal place.
+TOP BALANCE starts preparing immediately after a click. The session retains its target and observed charging state after a restart. The taper condition applies in Zero Export To Load and Zero Export To CT. Numeric readings are displayed to one decimal place. Add, edit or remove module current sensors in the persistent list. Changes apply to the next session.
 
-![TOP BALANCE with switch readback and module current sensors](preview/screenshots/2.12.19/technical/top-balance.png)
+![TOP BALANCE with switch readback and module current sensors](preview/screenshots/2.12.21/technical/top-balance.png)
 
 ### Built-in Solcast
 
@@ -332,13 +332,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.12.20**. The layout below describes release **2.12.20**.
+Poniższy przewodnik opisuje wydanie **2.12.21**. The layout below describes release **2.12.21**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.12.20** |
-| [tests](tests) | Testy offline / Offline tests · **2.12.20** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.12.20** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.12.20** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.12.21** |
+| [tests](tests) | Testy offline / Offline tests · **2.12.21** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.12.21** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.12.21** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).
