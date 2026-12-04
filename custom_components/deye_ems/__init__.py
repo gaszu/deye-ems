@@ -15,7 +15,7 @@ from .appearance import AppearanceManager, DATA_APPEARANCE
 from .const import DOMAIN, PANEL_MODULE_URL, PLATFORMS, VERSION
 from .coordinator import DeyeEMSCoordinator
 from .lovelace_resource import async_ensure_panel_view, async_refresh_panel_resource
-from .post_save import cancel_post_save, get_post_save_manager
+from .post_save import ConfigurationPauseUnconfirmed, cancel_post_save, get_post_save_manager
 from .updates import UpdateManager, DATA_UPDATES
 from .websocket import async_register
 
@@ -125,6 +125,9 @@ async def _async_options_changed(hass, entry):
             # normal GC OFF / 0 A commands and requires register readbacks before
             # relinquishing this coordinator. Service acceptance is insufficient.
             await previous.async_set_mode("shadow", activation_guard=lambda: manager.is_current(ticket))
+        except ConfigurationPauseUnconfirmed as error:
+            manager.pause_failed(ticket, error.issues)
+            return
         except Exception:
             manager.pause_failed(ticket)
             return

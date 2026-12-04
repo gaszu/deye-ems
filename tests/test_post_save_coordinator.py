@@ -91,10 +91,14 @@ class PostSaveCoordinator(unittest.IsolatedAsyncioTestCase):
         h.hass.services.async_call = queued
         async def no_delay(_seconds): pass
         h.co._configuration_pause_sleep = no_delay
-        with self.assertRaisesRegex(ValueError, "configuration_pause_unconfirmed"):
+        with self.assertRaisesRegex(ValueError, "configuration_pause_unconfirmed") as caught:
             await h.co.async_set_mode("shadow", activation_guard=lambda: alive["value"])
         self.assertEqual(h.co.mode, "shadow")
         self.assertEqual(h.store.saved["mode"], "shadow")
+        self.assertEqual(caught.exception.issues, [
+            {"source": "grid_current_number", "reason": "zero_current_unconfirmed"},
+            {"source": "tou_gc_6", "reason": "grid_charge_off_unconfirmed"},
+        ])
         self.assertTrue(alive["value"])
 
     async def test_configuration_pause_waits_for_reports_without_repeating_sends_or_store(self):

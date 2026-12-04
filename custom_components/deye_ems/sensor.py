@@ -58,7 +58,17 @@ class DeyeEMSSensor(DeyeEMSEntity, SensorEntity):
         if self.key == "runtime_message":
             # Recorder stores the same Polish states the native history shows.
             code = self.snapshot.get("error")
-            return runtime_message(code)[1] if code else self.snapshot.get("runtime_notice") or "Brak komunikatów"
+            runtime = runtime_message(code)[1] if code else self.snapshot.get("runtime_notice")
+            save = self.snapshot.get("post_save_activation", {})
+            if save.get("status") == "blocked":
+                configuration = {
+                    "configuration_pause_failed": "Nie potwierdzono wyłączenia ładowania przed przeładowaniem. Sprawdź odczyty Deye i ponów zapis.",
+                    "configuration_reload_failed": "Nie udało się załadować zapisanej konfiguracji. EMS pozostaje w obserwacji.",
+                    "activation_conditions_failed": "Warunki automatycznego włączenia nie są spełnione. EMS pozostaje w obserwacji.",
+                    "activation_failed": "Nie udało się bezpiecznie włączyć sterowania. Sprawdź diagnostykę.",
+                }.get(save.get("reason"), "Nie można automatycznie włączyć sterowania. EMS pozostaje w obserwacji.")
+                return (configuration + (" " + runtime if runtime else ""))[:255]
+            return runtime or "Brak komunikatów"
         if self.key == "plan":
             return plan.get("status", "waiting")
         if self.key in ("night_soc", "peak_soc"):

@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.12.8](https://github.com/gaszu/deye-ems/releases/tag/v2.12.8)
+**Aktualne wydanie / Current release:** [Deye EMS 2.12.9](https://github.com/gaszu/deye-ems/releases/tag/v2.12.9)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -26,6 +26,10 @@ Deye EMS w menu bocznym otwiera widok na edytowalnym pulpicie „Przegląd”, z
 Podsumowanie pokazuje SoC, rezerwę, napięcie i prąd akumulatora oraz kierunek przepływu. Obok widać moc sieci i domu, najbliższy cel oraz stan doładowania. Zielone kafelki wskazują stan poprawny lub cel SoC, czerwone blokadę lub błąd, a żółte informację. Po zapisie nastawy liczbowej w integracji HA aktywny EMS przechodzi w obserwację i wznawia sterowanie po potwierdzeniu bezpiecznej pauzy, świeżych pomiarów i aktualnego planu. [Instrukcja konfiguracji](INSTALL.md)
 
 *Zrzuty panelu w stylu Technicznym, z zaokrąglonymi rogami kafelka akumulatora, w motywie `ios-dark-mode-blue-red` z danymi syntetycznymi.*
+
+Górne pole komunikatów pokazuje też przyczyny wstrzymanego przeładowania konfiguracji lub automatycznego startu. Dla prognozy całej instalacji wystarczy moc paneli PV. Pole mocy referencyjnej jest dostępne w trybie skalowania profilu i domyślnie przyjmuje moc paneli.
+
+![Blokada przeładowania konfiguracji EMS](preview/screenshots/2.12.9/technical/konfiguracja.png)
 
 ![Menu sekcji EMS, pole komunikatów i kafelki podsumowania](preview/screenshots/2.12.7/technical/podsumowanie.png)
 
@@ -169,6 +173,10 @@ The overview shows battery SoC, reserve, voltage, current and direction of flow,
 
 *Panel screenshots use synthetic data, the Technical panel style with rounded corners on the battery tile, and the `ios-dark-mode-blue-red` theme.*
 
+The top message area also shows why a configuration reload or automatic start was blocked. Whole-system forecasts only need the installed PV capacity. Profile scaling exposes a reference capacity that defaults to the installed capacity.
+
+![Blocked configuration reload](preview/screenshots/2.12.9/technical/konfiguracja.png)
+
 ![EMS section menu, engine message area and overview tiles](preview/screenshots/2.12.7/technical/podsumowanie.png)
 
 The top banner shows errors and significant charging holds. Click it to open the engine message entity history.
@@ -296,13 +304,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.12.8**. The layout below describes release **2.12.8**.
+Poniższy przewodnik opisuje wydanie **2.12.9**. The layout below describes release **2.12.9**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.12.8** |
-| [tests](tests) | Testy offline / Offline tests · **2.12.8** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.12.8** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.12.8** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.12.9** |
+| [tests](tests) | Testy offline / Offline tests · **2.12.9** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.12.9** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.12.9** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

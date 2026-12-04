@@ -8,7 +8,7 @@ Menu boczne EMS zawiera odnośniki do sekcji. Na telefonie jest dostępne pod pr
 
 Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID, a w trybie Zero Export To CT także przyłącza. Odczyty faz są na tych samych kafelkach. Zielony oznacza poprawny stan, czerwony błąd, żółty informację, a niebieski grupuje odczyty odbiorów.
 
-Podgląd dokumentuje wydanie **2.12.8** i ładuje panel z bieżącego drzewa kodu. Boczne menu przewija do sekcji, a karty znikają pod paskiem sterowania z zachowaniem odstępu również podczas ręcznego przewijania.
+Podgląd dokumentuje wydanie **2.12.9** i ładuje panel z bieżącego drzewa kodu. Boczne menu przewija do sekcji, a karty znikają pod paskiem sterowania z zachowaniem odstępu również podczas ręcznego przewijania.
 
 Podgląd dobiera identyfikator i wersję z załadowanego komponentu panelu, więc pokazuje interfejs z bieżącego drzewa kodu.
 
@@ -54,3 +54,5 @@ W polu **Jakość planu** wybierz **Trwały niedobór PV**, aby wyświetlić pla
 [Diagnostyka GRID](index.html?pomiary=grid) pokazuje dwie starsze fazy z potwierdzoną sumą. [Zrzut danych syntetycznych w motywie iOS](screenshots/2.10.8/technical/diagnostyka-grid.png).
 
 [Diagnostyka starszych odczytów napięcia i SoC przy bieżących pomiarach mocy](screenshots/2.11.0/technical/diagnostyka-baterii.png).
+
+[Blokada przeładowania konfiguracji na danych syntetycznych](screenshots/2.12.9/technical/konfiguracja.png).

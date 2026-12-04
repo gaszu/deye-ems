@@ -164,7 +164,8 @@ def _errors(values):
     margin = values.get("reserve_margin_soc_percent", 5)
     if floor + margin > ceiling:
         return {"base": "invalid_soc_limits"}
-    if values.get("pv_forecast_mode") == "specific_profile" and not values.get("pv_forecast_reference_kwp"):
+    if (values.get("pv_forecast_mode") == "specific_profile"
+            and not (values.get("pv_forecast_reference_kwp") or values.get("pv_peak_kwp"))):
         return {"base": "pv_reference_required"}
     return {}
 

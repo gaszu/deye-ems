@@ -38,7 +38,8 @@ from .inverter_models import hardware_profile, applied_limits
 from .tariff_calendar import describe_calendar
 from .telemetry_diagnostics import describe_telemetry, activation_diagnostics, POWER_TIME_SKEW_SECONDS
 from .runtime_messages import runtime_message, runtime_notice
-from .post_save import cancel_post_save, get_post_save_status, configuration_requires_reload
+from .post_save import (ConfigurationPauseUnconfirmed, cancel_post_save,
+                        get_post_save_status, configuration_requires_reload)
 
 _LOGGER = logging.getLogger(__name__)
 _UTC = timezone.utc
@@ -652,11 +653,19 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     if not permitted():
                         raise ValueError("activation_cancelled")
                     current = self._measurement("grid_current_number", self._now(), unit="A", low=0, high=1000)
-                    if current == 0 and all((state := self._state(f"tou_gc_{i}")) is not None and state.state == "off"
-                            and not state.attributes.get("restored", False) for i in range(1,7)):
+                    pending_slots = []
+                    for i in range(1, 7):
+                        key = f"tou_gc_{i}"
+                        state = self._state(key)
+                        if state is None or state.state != "off" or state.attributes.get("restored", False):
+                            pending_slots.append({"source": key, "reason": "grid_charge_off_unconfirmed"})
+                    if current == 0 and not pending_slots:
                         break
                     if attempt == 30:
-                        raise ValueError("configuration_pause_unconfirmed")
+                        # Keep missing confirmations separate from service acceptance.
+                        issues = [] if current == 0 else [
+                            {"source": "grid_current_number", "reason": "zero_current_unconfirmed"}]
+                        raise ConfigurationPauseUnconfirmed(issues + pending_slots)
                     await self._configuration_pause_sleep(1)
             if mode == "active" and self._last_error == "restored_active_preflight_failed":
                 # An explicit, validated activation with a successful mode
@@ -1555,6 +1564,14 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                    state.state == clock and not state.attributes.get("restored", False)
                    for slot, clock in enumerate(clocks, 1))
 
+    def _pv_reference_capacity(self):
+        # A missing override follows the installed PV power. Explicit profiles
+        # keep their independently configured scaling and cache metadata.
+        reference = self._options.get("pv_forecast_reference_kwp")
+        if reference is None and self._options.get("pv_forecast_mode") == "specific_profile":
+            return self._options.get("pv_peak_kwp")
+        return reference
+
     def _preflight(self, *, retake=False):
         if configuration_requires_reload(self.hass, self.entry.entry_id, self):
             raise ValueError("Zapisano nową konfigurację, ale nie została jeszcze załadowana. Ponów zapis lub przeładuj integrację przed włączeniem sterowania.")
@@ -1582,7 +1599,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         if installed is None or not .1 <= installed <= 1000:
             raise ValueError("Enter the installed PV capacity before activating control")
         if self._options.get("pv_forecast_mode", "whole_system") == "specific_profile":
-            reference = _number(self._options.get("pv_forecast_reference_kwp"))
+            reference = _number(self._pv_reference_capacity())
             if reference is None or not .1 <= reference <= 1000:
                 raise ValueError("A specific PV profile requires its reference capacity")
         inputs = self._read_inputs(now)
@@ -3018,6 +3035,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     "discharge_max_kw", "grid_max_soc_percent",
                     "pv_peak_kwp", "pv_forecast_reference_kwp", "pv_forecast_mode",
                     "tariff_profile", "tariff_clock_basis", "tariff_contract_confirmed")}
+        config["pv_forecast_reference_kwp"] = self._pv_reference_capacity()
         if self._real_tariff() and not self._tariff_clock_explicit:
             config.pop("tariff_clock_basis", None)
         hardware_limits = self._effective_hardware_limits()
@@ -3242,7 +3260,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         installed = _number(self._options.get("pv_peak_kwp"))
         if installed is None or installed != _number(record.get("pv_peak_kwp")):
             return False
-        reference = self._options.get("pv_forecast_reference_kwp")
+        reference = self._pv_reference_capacity()
         if mode == "whole_system" and reference is None:
             return "pv_forecast_reference_kwp" in record and record["pv_forecast_reference_kwp"] is None
         return _number(reference) is not None and _number(reference) == _number(record.get("pv_forecast_reference_kwp"))

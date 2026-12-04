@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 2.12.8](https://github.com/gaszu/deye-ems/releases/tag/v2.12.8).
+Instrukcja dla wydania [Deye EMS 2.12.9](https://github.com/gaszu/deye-ems/releases/tag/v2.12.9).
 
 Do instalacji użyj [najnowszego stabilnego wydania](https://github.com/gaszu/deye-ems/releases/latest). Przed konfiguracją sprawdź połączenie falownika przez mostek Modbus RS-485, przypisanie encji Home Assistant i zgodność profilu taryfy z umową.
 
@@ -84,7 +84,7 @@ P10 służy do ostrożnego wyznaczania zapasu i oceny ryzyka niedoboru. P50 słu
 3. Wpisz klucz API i identyfikatory `rooftop_resource_id` oddzielone przecinkami. Puste identyfikatory pozwalają spróbować wykrywania; jeśli API go nie obsługuje, wpisz je ręcznie.
 4. Dobierz odstęp pobierania i limit konta. Każda instalacja wymaga osobnego zapytania, a wykrywanie oraz nieudane próby mogą również zużyć limit. Dwie instalacje odpytywane co 6 h oznaczają zwykle 8 zapytań na dobę, bez dodatkowych prób. Domyślny limit wynosi 10 na dobę UTC; dopasuj go do planu konta zgodnie z [dokumentacją Solcast](https://docs.solcast.com.au/docs/section/rooftop-sites-hobbyist).
 5. Podaj znane wykorzystanie bieżącej doby. Jeśli jest nieznane, pozostaw pełny limit i poczekaj na następną dobę UTC. Wartość ta nie obniża istniejącego rejestru, lecz może go podnieść.
-6. Dla prognozy całej instalacji pozostaw skalowanie 1:1. Moc kWp nie mnoży ponownie prognozy obliczonej dla instalacji w portalu. Mnożnik stały i 24 korekty godzinowe zmieniaj świadomie; osobny tryb profilu referencyjnego wymaga właściwej mocy odniesienia.
+6. Dla prognozy całej instalacji pozostaw skalowanie 1:1. Moc kWp nie mnoży ponownie prognozy obliczonej dla instalacji w portalu. Mnożnik stały i 24 korekty godzinowe zmieniaj świadomie; w trybie profilu referencyjnego EMS domyślnie używa mocy paneli PV. Wpisz odrębną moc tylko wtedy, gdy wejściowa prognoza odpowiada innej mocy. Puste pole przywraca wartość domyślną.
 7. Wybierz **Zapisz i włącz pobieranie API**. Zapis włącza klienta i kolejne pobrania mogą zużyć limit. Kreator zamknie się, a silnik sprawdzi warunki automatycznego wznowienia. Obserwuj wynik przy trybie pracy u góry panelu.
 
 Otwarcie lub anulowanie kreatora, a także aktualizacja wersji, nie przełączają źródła. **Anuluj kreator** odrzuca niezapisany szkic. Po zapisie kreator zamyka się automatycznie; wynik sprawdzania pozostaje widoczny w panelu. Wyłączenie pobierania w panelu wymaga osobnego potwierdzenia i zachowuje klucz oraz kalibrację.
@@ -337,3 +337,5 @@ Podczas dodawania integracji wybierz styl interfejsu Klasyczny albo Techniczny. 
 W źródłach sprawdź pole **Rzeczywista łączna moc PV (W lub kW)**. Domyślne przypisanie to `sensor.deye_inverter_pv_power`, z uwzględnieniem ustawionego prefiksu Deye. Jeśli używasz innej encji, wybierz pomiar całkowitej mocy odpowiadający zakresowi prognozy. Brak przypisania lub świeżego pomiaru uniemożliwia wykrycie nowego niedoboru.
 
 Sprawdź, czy czas `last_reported` aktualizuje się również przy kolejnych odczytach 0 W. W ESPHome obowiązuje ta sama zasada przekazywania równych odczytów, którą opisano wyżej dla sensora mocy baterii.
+
+Jeśli zapis ustawień zatrzyma się przed przeładowaniem, górne pole komunikatów pokaże, czy brakuje potwierdzenia 0 A lub stanu ładowania w programach TOU. Zapisane opcje mogą jeszcze oczekiwać na załadowanie.

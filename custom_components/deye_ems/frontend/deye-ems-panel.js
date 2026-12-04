@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-12-8";
-const PANEL_VERSION = "2.12.8";
+const PANEL_TAG = "deye-ems-panel-2-12-9";
+const PANEL_VERSION = "2.12.9";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -180,7 +180,9 @@ class DeyeEMSPanel extends HTMLElement {
       if(draftKey!==null)delete this.drafts[draftKey];
       if(this.actionError?.kind===kind)this.actionError=null;
       return true;
-    }catch{this.error=errorMessage||"Home Assistant nie potwierdził wykonania polecenia. Sprawdź stan w panelu.";this.actionError={kind,message:this.error};return false;}
+    }catch{this.error=errorMessage||(kind==="mode"&&args.mode==="active"?"EMS odmówił włączenia sterowania. Sprawdź komunikaty i diagnostykę."
+      :kind.startsWith("option:")?"Home Assistant odrzucił zmianę ustawienia. Sprawdź wartość i limity w konfiguracji."
+      :"Home Assistant nie potwierdził wykonania polecenia. Sprawdź stan w panelu.");this.actionError={kind,message:this.error};return false;}
     finally{this.busy=false;this.render();}
   }
   savedWizard(kind,label){
@@ -310,18 +312,20 @@ class DeyeEMSPanel extends HTMLElement {
       this.payload?.data?.planning===true?'Trwa obliczanie planu. Dotychczasowe ograniczenia pozostają zachowane.':this.planReasonText(plan.reason);
     return '<div role="status" class="notice" data-plan-notice="true">'+esc(text)+'</div>';
   }
-  postSaveHtml(){
+  postSaveHtml(compact=false){
     const state=this.postSaveState();
-    if(state.status==="idle")return this.savedWizardNotice?'<div role="status" class="notice">'+esc(this.savedWizardNotice)+'</div>':"";
+    if(state.status==="idle")return !compact&&this.savedWizardNotice?'<div role="status" class="notice">'+esc(this.savedWizardNotice)+'</div>':"";
     const messages={configuration_pause_failed:"Nie potwierdzono wyłączenia ładowania przed przeładowaniem. Sprawdź odczyty Deye i ponów zapis.",waiting_for_reload:"Oczekiwanie na załadowanie zapisanej konfiguracji.",waiting_for_measurements:"Oczekiwanie na poprawne, świeże pomiary.",waiting_for_plan:"Oczekiwanie na zakończenie obliczania planu.",activation_conditions_failed:"Warunki automatycznego włączenia nie są spełnione. EMS pozostaje w obserwacji.",activation_cancelled:"Automatyczne włączenie anulowano. EMS pozostaje w obserwacji.",configuration_changed:"Konfiguracja zmieniła się w trakcie sprawdzania. Sprawdź aktualne ustawienia.",configuration_reload_failed:"Nie udało się załadować zapisanej konfiguracji. EMS pozostaje w obserwacji.",activation_failed:"Nie udało się bezpiecznie włączyć sterowania. Sprawdź diagnostykę.",activation_completed:"Po sprawdzeniu warunków włączono sterowanie."};
     const fallback={waiting:"Oczekiwanie na sprawdzenie zapisanej konfiguracji.",checking:"Sprawdzanie warunków automatycznego włączenia.",active:this.payload?.mode==="active"?"Sterowanie zostało włączone.":"Odczyt trybu po sprawdzeniu wymaga odświeżenia.",blocked:"Nie można automatycznie włączyć sterowania. EMS pozostaje w obserwacji.",cancelled:"Automatyczne włączenie zostało anulowane."};
     let message=Object.hasOwn(messages,state.reason)?messages[state.reason]:fallback[state.status];
     if(state.status==="active"&&this.payload?.mode!=="active")message=fallback.active;
-    const issueNames={missing:"brak odczytu",restored:"odczyt przywrócony po uruchomieniu",wrong_unit:"błędna jednostka",invalid:"nieprawidłowy odczyt",future:"czas odczytu w przyszłości",stale:"oczekiwanie na nowy raport",time_skew:"odczyty z różnych chwil",alias:"powtórzone przypisanie",telemetry_invalid:"brak poprawnych pomiarów",bms_blocked:"blokada ładowania",incomplete_24h_forecast:"brak kompletnej prognozy",incomplete_48h_forecast:"brak kompletnej prognozy",unavailable:"brak danych",invalid_or_unsupported:"niepoprawna lub nieobsługiwana konfiguracja",provider_unavailable:"źródło danych jest niedostępne"};
+    const issueNames={missing:"brak odczytu",restored:"odczyt przywrócony po uruchomieniu",wrong_unit:"błędna jednostka",invalid:"nieprawidłowy odczyt",future:"czas odczytu w przyszłości",stale:"oczekiwanie na nowy raport",time_skew:"odczyty z różnych chwil",alias:"powtórzone przypisanie",telemetry_invalid:"brak poprawnych pomiarów",bms_blocked:"blokada ładowania",incomplete_24h_forecast:"brak kompletnej prognozy",incomplete_48h_forecast:"brak kompletnej prognozy",unavailable:"brak danych",invalid_or_unsupported:"niepoprawna lub nieobsługiwana konfiguracja",provider_unavailable:"źródło danych jest niedostępne",zero_current_unconfirmed:"brak potwierdzonego odczytu 0 A",grid_charge_off_unconfirmed:"brak potwierdzenia wyłączenia ładowania z sieci"};
     const names={...sourceLabels,reserve:"Rezerwa SoC",forecast:"Prognoza",plan:"Plan",hardware:"Model falownika",battery_alarm:"Alarm baterii",battery_fault:"Błąd baterii",topology:"Układ pomiarowy",grid_setting:"Nastawa ładowania",tariff:"Profil taryfy"};
     for(const kind of ["grid","load","ct_grid"])for(let i=1;i<=3;i++)names[kind+"_l"+i+"_power"]=(kind==="ct_grid"?"CT":kind.toUpperCase())+" L"+i;
+    for(let i=1;i<=6;i++)names["tou_gc_"+i]="Program TOU "+i;
     const issues=(Array.isArray(state.issues)?state.issues:[]).slice(0,24).filter(issue=>issue&&typeof issue==="object"&&Object.hasOwn(names,issue.source)&&Object.hasOwn(issueNames,issue.reason));
-    return '<div role="'+(state.status==="blocked"?'alert':'status')+'" class="notice '+(state.status==="blocked"?'error':state.status==="active"&&this.payload?.mode==="active"&&this.snapshotFresh()?'success':'')+'" data-post-save="'+esc(state.status)+'"><p>'+(!this.snapshotFresh()?'Ostatni odczyt sprawdzania; oczekiwanie na aktualizację. ':'')+esc(message)+'</p>'+issues.map(issue=>'<p>'+esc(names[issue.source])+': '+esc(issueNames[issue.reason])+'.</p>').join("")+(state.plan_source==="own_conservative_fallback"?'<p>'+esc(this.fallbackPlanText(state.plan_reason))+'</p>':state.plan_source==="own_deterministic_planner"?'<p>Silnik używa bieżącego planu opartego na prognozie.</p>':'')+(this.postSavePending()?'<p>Sprawdzanie prowadzi silnik także po zamknięciu panelu. Przycisk „Zatrzymaj i obserwuj” anuluje automatyczne włączenie.</p>':'')+'</div>';
+    if(compact)return '<span role="alert" class="notice ems-message">'+esc([message,...issues.map(issue=>names[issue.source]+": "+issueNames[issue.reason]+".")].join(" "))+'</span>';
+    return '<div role="'+(state.status==="blocked"?'alert':'status')+'" class="notice '+(state.status==="blocked"?'ems-message':state.status==="active"&&this.payload?.mode==="active"&&this.snapshotFresh()?'success':'')+'" data-post-save="'+esc(state.status)+'"><p>'+(!this.snapshotFresh()?'Ostatni odczyt sprawdzania; oczekiwanie na aktualizację. ':'')+esc(message)+'</p>'+issues.map(issue=>'<p>'+esc(names[issue.source])+': '+esc(issueNames[issue.reason])+'.</p>').join("")+(state.plan_source==="own_conservative_fallback"?'<p>'+esc(this.fallbackPlanText(state.plan_reason))+'</p>':state.plan_source==="own_deterministic_planner"?'<p>Silnik używa bieżącego planu opartego na prognozie.</p>':'')+(this.postSavePending()?'<p>Sprawdzanie prowadzi silnik także po zamknięciu panelu. Przycisk „Zatrzymaj i obserwuj” anuluje automatyczne włączenie.</p>':'')+'</div>';
   }
   dismissActionError(){const message=this.actionError?.message;this.actionError=null;if(this.error===message)this.error="";this.render();}
   runtimeErrorHtml(){
@@ -392,7 +396,14 @@ class DeyeEMSPanel extends HTMLElement {
     return this.payload?.history_entities?.[key]?this.historyValue(key,"Historia","Historia ustawienia: "+label,"history-value setting-history"):"";
   }
   runtimeMessagesHtml(){
-    return this.historyValue("runtime_message",this.runtimeErrorHtml(),"Historia komunikatu silnika","runtime-history-toggle");
+    // A blocked configuration and a runtime error can coexist in one history control.
+    const runtime=this.runtimeErrorHtml();
+    const failed=this.actionError;
+    const rejected=failed&&(failed.kind==="mode"||failed.kind.startsWith("option:"))
+      ?'<span role="alert" class="notice ems-message">'+esc(failed.message)+'</span>':"";
+    const configuration=(this.postSaveState().status==="blocked"?this.postSaveHtml(true):"")+rejected;
+    const content=configuration&&runtime.includes("runtime-idle")?configuration:configuration+runtime;
+    return this.historyValue("runtime_message",content,"Historia komunikatu silnika","runtime-history-toggle");
   }
   startupControlHtml(){
     const issue=this.payload?.data?.startup_control_issue;
@@ -2157,7 +2168,7 @@ class DeyeEMSPanel extends HTMLElement {
       '<p class="legend">Skalowanie prognozy ustawisz w konfiguracji Solcast.</p>'+this.solcastHtml()+'</section>'+
       '<section><h2>Przyłącze sieciowe</h2><div class="fields">'+basicField("grid_import_limit_kw","Zapisz limit łączny")+basicField("grid_phase_limit_kw","Zapisz limit fazowy")+'</div><p class="legend">Maksymalny dozwolony pobór całej instalacji z sieci, niezależny od mocy falownika. Obowiązuje w trybach Zero Export To Load i Zero Export To CT. W trybie Zero Export To CT obejmuje również odbiory między przyłączem a portem GRID. Regulator zachowuje zapas 0,5 kW na całym przyłączu. Dla falownika jednofazowego uwzględnia także limit fazowy z zapasem 0,25 kW. Moc falownika, limit ładowarki i BMS pozostają osobnymi ograniczeniami.</p></section>'+
       this.loadsHtml()+
-      this.telemetryDiagnosticsHtml()+this.commandDiagnosticsHtml()+this.appearanceHtml()+'<section><h2>Ustawienia limitów i parametrów modelu sterowania</h2><div class="fields">'+Object.entries(labels).filter(([key])=>!["min_soc_percent","capacity_kwh","pv_peak_kwp","grid_import_limit_kw","grid_phase_limit_kw"].includes(key)).map(([key,label])=>{
+      this.telemetryDiagnosticsHtml()+this.commandDiagnosticsHtml()+this.appearanceHtml()+'<section><h2>Ustawienia limitów i parametrów modelu sterowania</h2><div class="fields">'+Object.entries(labels).filter(([key])=>!["min_soc_percent","capacity_kwh","pv_peak_kwp","grid_import_limit_kw","grid_phase_limit_kw"].includes(key)&&(key!=="pv_forecast_reference_kwp"||o.pv_forecast_mode==="specific_profile")).map(([key,label])=>{
         // Use the saved profile so an unconfirmed wizard choice cannot lock these fields.
         const model=o.hardware_profile?.model_id;
         const locked=Boolean(model&&model!=="custom"&&
@@ -2166,7 +2177,10 @@ class DeyeEMSPanel extends HTMLElement {
         const catalogPhase=key==="inverter_phase_max_power_kw"?o.hardware_profile?.phase_max_power_kw:null;
         const value=locked?(catalogPhase??o.effective_hardware_limits?.[key]??o[key]??""):
           (Object.hasOwn(this.drafts,key)?this.drafts[key]:o[key]??"");
-        return '<label>'+esc(label)+'<input data-key="'+key+'" type="number" min="'+r[0]+'" max="'+r[1]+'" step="'+r[2]+'" value="'+esc(value)+'"'+(locked?' disabled':'')+'><button data-save="'+key+'" class="secondary" '+(locked||this.busy?'disabled':'')+'>Zapisz</button>'+this.settingHistory(key,label)+'</label>';
+        // A placeholder is never persisted as an override when panel power changes.
+        const reference=key==="pv_forecast_reference_kwp";
+        const defaultHint=reference?' placeholder="'+esc(this.drafts.pv_peak_kwp??o.pv_peak_kwp??"")+'"':'';
+        return '<label>'+esc(label)+(reference?' <small>(domyślnie moc paneli PV)</small>':'')+'<input'+defaultHint+' data-key="'+key+'" type="number" min="'+r[0]+'" max="'+r[1]+'" step="'+r[2]+'" value="'+esc(value)+'"'+(locked?' disabled':'')+'><button data-save="'+key+'" class="secondary" '+(locked||this.busy?'disabled':'')+'>Zapisz</button>'+this.settingHistory(key,label)+'</label>';
       }).join("")+'</div><p class="legend">Przypisanie encji: Ustawienia → Urządzenia i usługi → Deye EMS → Konfiguruj.</p><button id="recalculate" class="secondary" '+(this.busy?'disabled':'')+'>Przelicz plan</button></section>'+
       '<section aria-label="Regulacja ładowania"><h2>Regulacja ładowania</h2>'+this.infoListHtml("Nastawy ładowania",[
         ["forecast","Żądany limit ładowania",this.historyValue("charge_request",num(request)+" A","Żądany limit ładowania")],
@@ -2250,10 +2264,18 @@ class DeyeEMSPanel extends HTMLElement {
       if(["load_only","load_with_external_ct"].includes(value))
         this.command({command:"option",key:"topology",value},"topology");
     });
-    this.shadowRoot.querySelectorAll("input[data-key]").forEach(input=>input.addEventListener("input",()=>{this.drafts[input.dataset.key]=input.value;}));
+    this.shadowRoot.querySelectorAll("input[data-key]").forEach(input=>input.addEventListener("input",()=>{this.drafts[input.dataset.key]=input.value;
+      if(input.dataset.key==="pv_peak_kwp"){
+        const reference=this.shadowRoot.querySelector('[data-key="pv_forecast_reference_kwp"]');
+        if(reference)reference.placeholder=input.value;
+      }
+    }));
     this.shadowRoot.querySelectorAll("[data-save]").forEach(b=>b.addEventListener("click",()=>{
       const key=b.dataset.save,input=this.shadowRoot.querySelector('input[data-key="'+key+'"]');
-      if(input.reportValidity())this.command({command:"option",key,value:Number(input.value)},key);
+      if(!input.reportValidity())return;
+      // The suggested capacity is a default only. Clearing the override restores it.
+      const value=key==="pv_forecast_reference_kwp"&&input.value===""?null:Number(input.value);
+      this.command({command:"option",key,value},key);
     }));
   }
 }

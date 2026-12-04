@@ -83,7 +83,7 @@ async def tariff_catalog(hass, connection, msg):
     vol.Optional("enabled"): bool,
     vol.Optional("max_voltage_v"): vol.Any(float, int),
     vol.Optional("end_current_a"): vol.Any(float, int),
-    vol.Optional("key"): str, vol.Optional("value"): vol.Any(float, int, str)})
+    vol.Optional("key"): str, vol.Optional("value"): vol.Any(float, int, str, None)})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def command(hass, connection, msg):

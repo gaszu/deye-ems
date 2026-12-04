@@ -4,7 +4,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów.
 
-Specyfikacja wydania [Deye EMS 2.12.8](https://github.com/gaszu/deye-ems/releases/tag/v2.12.8). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
+Specyfikacja wydania [Deye EMS 2.12.9](https://github.com/gaszu/deye-ems/releases/tag/v2.12.9). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
 
 ## Pomiary i topologie
 
@@ -90,3 +90,5 @@ EMS porównuje świeżą łączną moc PV z P50 w bieżącym półgodzinnym prze
 Przypisanie pomiaru mocy PV ma oddzielny kontekst wykrywania niedoboru. Uaktualnienie domyślnego przypisania nie zmienia zapisanego trybu pracy silnika.
 
 Górny pasek oraz encja „Komunikat silnika” pokazują błędy wykonania i ważne powody wstrzymania sterowania, w tym brak zapasu na przyłączu lub porcie GRID, brak pomiarów i przerwy TOP BALANCE. Przy nieaktualnym odczycie panel informuje o oczekiwaniu na stan silnika.
+
+Brak osobnej mocy referencyjnej w trybie skalowania oznacza użycie mocy paneli PV, również w metadanych planu i kontroli zgodności pamięci podręcznej. Jawna moc referencyjna jest zachowywana.
