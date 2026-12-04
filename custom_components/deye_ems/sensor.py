@@ -3,7 +3,7 @@ from homeassistant.components.sensor import SensorEntity
 from homeassistant.const import EntityCategory
 from .entity import DeyeEMSEntity
 from .panel_history import build_history_entities, register_variable_history_entities
-from .runtime_messages import runtime_message
+from .runtime_messages import CONFIGURATION_MESSAGES, runtime_message
 from .telemetry import build_entities
 
 DESCRIPTIONS = (
@@ -67,6 +67,7 @@ class DeyeEMSSensor(DeyeEMSEntity, SensorEntity):
             save = self.snapshot.get("post_save_activation", {})
             if save.get("status") == "blocked":
                 configuration = {
+                    **CONFIGURATION_MESSAGES,
                     "configuration_pause_failed": "Nie udało się przejść do obserwacji przed przeładowaniem konfiguracji. Sprawdź diagnostykę i ponów zapis.",
                     "configuration_reload_failed": "Nie udało się załadować zapisanej konfiguracji. EMS pozostaje w obserwacji.",
                     "activation_conditions_failed": "Warunki automatycznego włączenia nie są spełnione. EMS pozostaje w obserwacji.",

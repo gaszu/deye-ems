@@ -1,9 +1,28 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-12-13";
-const PANEL_VERSION = "2.12.13";
+const PANEL_TAG = "deye-ems-panel-2-12-14";
+const PANEL_VERSION = "2.12.14";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
+};
+const configurationMessages={
+  "configuration_reload": "Zapisana konfiguracja EMS czeka na przeładowanie. Ponów zapis lub przeładuj integrację przed włączeniem sterowania.",
+  "configuration_tariff": "Sprawdź profil taryfy, potwierdzenie umowy i zegar licznika.",
+  "configuration_hardware": "Sprawdź model falownika, liczbę faz i limity sprzętu.",
+  "configuration_reserve_source": "Brak prawidłowego odczytu Battery low SOC. Sprawdź przypisaną encję i jednostkę procentową.",
+  "configuration_reserve_limit": "Rezerwa SoC wraz z buforem przekracza maksymalny cel ładowania z sieci.",
+  "configuration_topology": "Zapisany układ pomiarowy jest nieprawidłowy. Sprawdź wybór w konfiguracji.",
+  "configuration_owner": "Wykryto inny aktywny lub niedostępny sterownik. Sprawdź poprzednie automatyzacje EMS.",
+  "configuration_pv_capacity": "Uzupełnij moc paneli PV w konfiguracji EMS.",
+  "configuration_pv_reference": "Sprawdź moc referencyjną profilu PV lub użyj mocy paneli PV.",
+  "configuration_ct_measurements": "W układzie Zero Export To CT sprawdź świeżość, kierunek i bilans pomiarów CT oraz portu GRID falownika.",
+  "configuration_measurements": "Brak kompletu świeżych pomiarów mocy i baterii. Otwórz Diagnostykę pomiarów.",
+  "configuration_tou_enabled": "Falownik nie potwierdza włączonego harmonogramu Time of Use. Sprawdź ustawienie i przypisaną encję.",
+  "configuration_energy_priority": "Falownik nie potwierdza priorytetu Load First. Sprawdź ustawienie i przypisaną encję.",
+  "configuration_work_mode": "Tryb pracy odczytany z falownika nie odpowiada ustawieniom EMS. Sprawdź Zero Export To Load lub Zero Export To CT.",
+  "configuration_writable_sources": "Sprawdź przypisania zapisu: limit prądu oraz godziny, cele SoC i flagi Grid Charge programów TOU. Każda encja musi być dostępna i przypisana tylko raz.",
+  "configuration_option_range": "Wartość ustawienia znajduje się poza dopuszczalnym zakresem.",
+  "configuration_reserve_option": "Rezerwa musi wynosić co najmniej Battery low SOC + 5 p.p. Sprawdź odczyt tej nastawy."
 };
 const labels = {
   min_soc_percent: "Minimalny bezpieczny SoC (%)",
@@ -180,7 +199,10 @@ class DeyeEMSPanel extends HTMLElement {
       if(draftKey!==null)delete this.drafts[draftKey];
       if(this.actionError?.kind===kind)this.actionError=null;
       return true;
-    }catch{this.error=errorMessage||(kind==="mode"&&args.mode==="active"?"EMS odmówił włączenia sterowania. Sprawdź komunikaty i diagnostykę."
+    }catch(error){
+      // Only fixed codes map to visible text. Backend exceptions may carry private data.
+      const configurationMessage=Object.hasOwn(configurationMessages,error?.code)?configurationMessages[error.code]:null;
+      this.error=configurationMessage||errorMessage||(kind==="mode"&&args.mode==="active"?"EMS odmówił włączenia sterowania. Sprawdź komunikaty i diagnostykę."
       :kind.startsWith("option:")?"Home Assistant odrzucił zmianę ustawienia. Sprawdź wartość i limity w konfiguracji."
       :"Home Assistant nie potwierdził wykonania polecenia. Sprawdź stan w panelu.");this.actionError={kind,message:this.error};return false;}
     finally{this.busy=false;this.render();}
@@ -317,7 +339,8 @@ class DeyeEMSPanel extends HTMLElement {
     if(state.status==="idle")return !compact&&this.savedWizardNotice?'<div role="status" class="notice">'+esc(this.savedWizardNotice)+'</div>':"";
     const messages={configuration_pause_failed:"Nie udało się przejść do obserwacji przed przeładowaniem konfiguracji. Sprawdź diagnostykę i ponów zapis.",waiting_for_reload:"Oczekiwanie na załadowanie zapisanej konfiguracji.",waiting_for_measurements:"Oczekiwanie na poprawne, świeże pomiary.",waiting_for_plan:"Oczekiwanie na zakończenie obliczania planu.",activation_conditions_failed:"Warunki automatycznego włączenia nie są spełnione. EMS pozostaje w obserwacji.",activation_cancelled:"Automatyczne włączenie anulowano. EMS pozostaje w obserwacji.",configuration_changed:"Konfiguracja zmieniła się w trakcie sprawdzania. Sprawdź aktualne ustawienia.",configuration_reload_failed:"Nie udało się załadować zapisanej konfiguracji. EMS pozostaje w obserwacji.",activation_failed:"Nie udało się bezpiecznie włączyć sterowania. Sprawdź diagnostykę.",activation_completed:"Po sprawdzeniu warunków włączono sterowanie."};
     const fallback={waiting:"Oczekiwanie na sprawdzenie zapisanej konfiguracji.",checking:"Sprawdzanie warunków automatycznego włączenia.",active:this.payload?.mode==="active"?"Sterowanie zostało włączone.":"Odczyt trybu po sprawdzeniu wymaga odświeżenia.",blocked:"Nie można automatycznie włączyć sterowania. EMS pozostaje w obserwacji.",cancelled:"Automatyczne włączenie zostało anulowane."};
-    let message=Object.hasOwn(messages,state.reason)?messages[state.reason]:fallback[state.status];
+    let message=Object.hasOwn(configurationMessages,state.reason)?configurationMessages[state.reason]:
+      Object.hasOwn(messages,state.reason)?messages[state.reason]:fallback[state.status];
     if(state.status==="active"&&this.payload?.mode!=="active")message=fallback.active;
     const issueNames={missing:"brak odczytu",restored:"odczyt przywrócony po uruchomieniu",wrong_unit:"błędna jednostka",invalid:"nieprawidłowy odczyt",future:"czas odczytu w przyszłości",stale:"oczekiwanie na nowy raport",time_skew:"odczyty z różnych chwil",alias:"powtórzone przypisanie",telemetry_invalid:"brak poprawnych pomiarów",bms_blocked:"blokada ładowania",incomplete_24h_forecast:"brak kompletnej prognozy",incomplete_48h_forecast:"brak kompletnej prognozy",unavailable:"brak danych",invalid_or_unsupported:"niepoprawna lub nieobsługiwana konfiguracja",provider_unavailable:"źródło danych jest niedostępne"};
     const names={...sourceLabels,reserve:"Rezerwa SoC",forecast:"Prognoza",plan:"Plan",hardware:"Model falownika",battery_alarm:"Alarm baterii",battery_fault:"Błąd baterii",topology:"Układ pomiarowy",grid_setting:"Nastawa ładowania",tariff:"Profil taryfy"};

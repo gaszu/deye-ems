@@ -17,7 +17,24 @@ import time
 
 DATA_POST_SAVE = "deye_ems_post_save"
 _STATUSES = frozenset(("idle", "waiting", "checking", "active", "blocked", "cancelled"))
-_REASONS = frozenset(("waiting_for_reload", "waiting_for_measurements", "waiting_for_plan",
+_CONFIGURATION_REASONS = frozenset((
+    "configuration_reload",
+    "configuration_tariff",
+    "configuration_hardware",
+    "configuration_reserve_source",
+    "configuration_reserve_limit",
+    "configuration_topology",
+    "configuration_owner",
+    "configuration_pv_capacity",
+    "configuration_pv_reference",
+    "configuration_ct_measurements",
+    "configuration_measurements",
+    "configuration_tou_enabled",
+    "configuration_energy_priority",
+    "configuration_work_mode",
+    "configuration_writable_sources",
+))
+_REASONS = _CONFIGURATION_REASONS | frozenset(("waiting_for_reload", "waiting_for_measurements", "waiting_for_plan",
     "activation_conditions_failed", "activation_cancelled", "configuration_changed",
     "configuration_reload_failed", "configuration_pause_failed", "activation_failed", "activation_completed"))
 _SOURCES = frozenset(("soc", "voltage", "battery_power", "bms_charge_current",
@@ -226,9 +243,11 @@ class PostSaveActivationManager:
                         await coordinator.async_set_mode("active", activation_guard=lambda: self._guard(ticket, coordinator))
                     except asyncio.CancelledError:
                         raise
-                    except Exception:
+                    except Exception as error:
                         if self._current(ticket):
-                            self._status(ticket, "blocked", "activation_failed", last_issues)
+                            reason = getattr(error, "code", None)
+                            self._status(ticket, "blocked", reason if reason in _CONFIGURATION_REASONS
+                                         else "activation_failed", last_issues)
                         return
                     if self._guard(ticket, coordinator):
                         if getattr(coordinator, "mode", None) == "active":
@@ -241,7 +260,8 @@ class PostSaveActivationManager:
                     return
                 last_reason = verdict.get("reason")
                 if last_reason not in ("waiting_for_measurements", "waiting_for_plan"):
-                    self._status(ticket, "blocked", "activation_conditions_failed", last_issues)
+                    self._status(ticket, "blocked", last_reason if last_reason in _CONFIGURATION_REASONS
+                                 else "activation_conditions_failed", last_issues)
                     return
                 self._status(ticket, "waiting", last_reason, last_issues)
                 await self._sleep(self._interval)

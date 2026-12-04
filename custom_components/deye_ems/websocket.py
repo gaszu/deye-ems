@@ -10,6 +10,7 @@ from .updates import DATA_UPDATES
 from .tariff_calendar import calendar_operators, calendar_profiles
 from .tariff_settings import selectable_tariffs
 from .post_save import post_save_status, cancel_all_post_save
+from .runtime_messages import CONFIGURATION_MESSAGES, ConfigurationIssue
 
 
 def _coordinator(hass):
@@ -131,6 +132,9 @@ async def command(hass, connection, msg):
                 expected_revision=msg.get("expected_loads_revision"))
         else:
             await coordinator.async_set_option(msg["key"], msg["value"])
+    except ConfigurationIssue as err:
+        connection.send_error(msg["id"], err.code, CONFIGURATION_MESSAGES[err.code])
+        return
     except (ValueError, KeyError, HomeAssistantError) as err:
         connection.send_error(msg["id"], "invalid_request", str(err))
         return

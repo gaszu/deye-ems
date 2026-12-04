@@ -4,6 +4,35 @@ import re
 
 SOLAR_SELL_OFF_MESSAGE = "Solar Sell jest wyłączone w falowniku. Włącz je w ustawieniach Deye, jeśli instalacja ma oddawać nadwyżki PV do sieci."
 
+# These fixed descriptions can cross the panel API. Exception details and
+# entity states stay in diagnostics.
+CONFIGURATION_MESSAGES = {
+    "configuration_reload": "Zapisana konfiguracja EMS czeka na przeładowanie. Ponów zapis lub przeładuj integrację przed włączeniem sterowania.",
+    "configuration_tariff": "Sprawdź profil taryfy, potwierdzenie umowy i zegar licznika.",
+    "configuration_hardware": "Sprawdź model falownika, liczbę faz i limity sprzętu.",
+    "configuration_reserve_source": "Brak prawidłowego odczytu Battery low SOC. Sprawdź przypisaną encję i jednostkę procentową.",
+    "configuration_reserve_limit": "Rezerwa SoC wraz z buforem przekracza maksymalny cel ładowania z sieci.",
+    "configuration_topology": "Zapisany układ pomiarowy jest nieprawidłowy. Sprawdź wybór w konfiguracji.",
+    "configuration_owner": "Wykryto inny aktywny lub niedostępny sterownik. Sprawdź poprzednie automatyzacje EMS.",
+    "configuration_pv_capacity": "Uzupełnij moc paneli PV w konfiguracji EMS.",
+    "configuration_pv_reference": "Sprawdź moc referencyjną profilu PV lub użyj mocy paneli PV.",
+    "configuration_ct_measurements": "W układzie Zero Export To CT sprawdź świeżość, kierunek i bilans pomiarów CT oraz portu GRID falownika.",
+    "configuration_measurements": "Brak kompletu świeżych pomiarów mocy i baterii. Otwórz Diagnostykę pomiarów.",
+    "configuration_tou_enabled": "Falownik nie potwierdza włączonego harmonogramu Time of Use. Sprawdź ustawienie i przypisaną encję.",
+    "configuration_energy_priority": "Falownik nie potwierdza priorytetu Load First. Sprawdź ustawienie i przypisaną encję.",
+    "configuration_work_mode": "Tryb pracy odczytany z falownika nie odpowiada ustawieniom EMS. Sprawdź Zero Export To Load lub Zero Export To CT.",
+    "configuration_writable_sources": "Sprawdź przypisania zapisu: limit prądu oraz godziny, cele SoC i flagi Grid Charge programów TOU. Każda encja musi być dostępna i przypisana tylko raz.",
+    "configuration_option_range": "Wartość ustawienia znajduje się poza dopuszczalnym zakresem.",
+    "configuration_reserve_option": "Rezerwa musi wynosić co najmniej Battery low SOC + 5 p.p. Sprawdź odczyt tej nastawy.",
+}
+
+
+class ConfigurationIssue(ValueError):
+    def __init__(self, kind, detail=None):
+        self.code = "configuration_" + kind
+        super().__init__(detail if detail is not None else CONFIGURATION_MESSAGES[self.code])
+
+
 RUNTIME_MESSAGES = {
     "attempt_store_failed": "Nie udało się zapisać próby sterowania.",
     "background_plan_failed": "Nie udało się przeliczyć planu ładowania.",

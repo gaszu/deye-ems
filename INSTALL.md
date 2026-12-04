@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 2.12.13](https://github.com/gaszu/deye-ems/releases/tag/v2.12.13).
+Instrukcja dla wydania [Deye EMS 2.12.14](https://github.com/gaszu/deye-ems/releases/tag/v2.12.14).
 
 Do instalacji użyj [najnowszego stabilnego wydania](https://github.com/gaszu/deye-ems/releases/latest). Przed konfiguracją sprawdź połączenie falownika przez mostek Modbus RS-485, przypisanie encji Home Assistant i zgodność profilu taryfy z umową.
 
@@ -342,3 +342,5 @@ Jeśli zapis ustawień zatrzyma się przed przeładowaniem, górne pole komunika
 Górne pole komunikatów informuje o wyłączonym Solar Sell. Ta opcja służy do eksportu nadwyżek PV i jest niezależna od aktywacji sterowania baterią. Kliknij pole, aby otworzyć historię encji.
 
 Ostrzeżenie o wyłączonym Solar Sell pozostaje widoczne po przeładowaniu i restarcie integracji. Usuwa je potwierdzony odczyt włączonej opcji.
+
+Po odmowie ręcznego lub automatycznego startu górne pole komunikatów wskazuje niespełniony warunek konfiguracji, np. wyłączony Time of Use, brak mocy paneli PV albo nieprawidłowe przypisania zapisu.

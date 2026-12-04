@@ -131,6 +131,9 @@
   }
   example.post_save_activation={status:"idle",reason:null,issues:[],updated_at:null};
   if(globalThis.location?.search?.includes("konfiguracja=solar-sell"))example.data.configuration_notice="Solar Sell jest wyłączone w falowniku. Włącz je w ustawieniach Deye, jeśli instalacja ma oddawać nadwyżki PV do sieci.";
+  if(globalThis.location?.search?.includes("konfiguracja=tou")){
+    example.post_save_activation={status:"blocked",reason:"configuration_tou_enabled",issues:[]};
+  }
   // This scenario never changes devices. It represents a failed configuration reload after a simulated save.
   if(globalThis.location?.search?.includes("konfiguracja=blokada")){
     example.post_save_activation={status:"blocked",reason:"configuration_reload_failed",updated_at:new Date().toISOString(),

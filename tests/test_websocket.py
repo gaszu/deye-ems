@@ -5,6 +5,7 @@ async-response wrapper schedules its coroutine. ActiveConnection has no
 require_admin method; keep the stub limited to its actual handler interface.
 """
 import ast
+import runpy
 import asyncio
 from copy import deepcopy
 from functools import wraps
@@ -107,8 +108,11 @@ class API:
 
 def load_module():
     api = API()
+    messages = runpy.run_path(str(ROOT / "runtime_messages.py"))
     values = {
         **CONSTANTS,
+        "ConfigurationIssue": messages["ConfigurationIssue"],
+        "CONFIGURATION_MESSAGES": messages["CONFIGURATION_MESSAGES"],
         "websocket_api": api,
         "callback": lambda func: func,
         "HomeAssistantError": HomeAssistantError,
@@ -148,6 +152,18 @@ def coordinator():
 
 
 class WebSocketTests(unittest.IsolatedAsyncioTestCase):
+    async def test_activation_refusal_returns_only_the_safe_description(self):
+        module, _ = load_module()
+        co = coordinator()
+        co.async_set_mode.side_effect = module["ConfigurationIssue"]("tou_enabled", "synthetic-private-exception")
+        hass, connection = Hass(co), Connection(SimpleNamespace(is_admin=True))
+        module["command"](hass, connection, {"id": 31, "type": "deye_ems/command", "command": "mode", "mode": "active"})
+        await hass.drain()
+        self.assertEqual(connection.errors, [
+            (31, "configuration_tou_enabled", module["CONFIGURATION_MESSAGES"]["configuration_tou_enabled"]),
+        ])
+        self.assertEqual(connection.results, [])
+
     async def test_status_exposes_running_version_and_cached_updates_without_checking(self):
         module, _ = load_module()
         co = coordinator()

@@ -37,7 +37,7 @@ from .soc_policy import reserve_lower_bound
 from .inverter_models import hardware_profile, applied_limits
 from .tariff_calendar import describe_calendar
 from .telemetry_diagnostics import describe_telemetry, activation_diagnostics, POWER_TIME_SKEW_SECONDS
-from .runtime_messages import SOLAR_SELL_OFF_MESSAGE, runtime_message, runtime_notice
+from .runtime_messages import ConfigurationIssue, SOLAR_SELL_OFF_MESSAGE, runtime_message, runtime_notice
 from .post_save import cancel_post_save, get_post_save_status, configuration_requires_reload
 
 _LOGGER = logging.getLogger(__name__)
@@ -405,7 +405,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             number = _number(value)
             low, high = OPTION_RANGES.get(key, (5, 300))[:2]
             if number is None or not low <= number <= high:
-                raise ValueError("Setting outside its allowed range")
+                raise ConfigurationIssue("option_range", "Setting outside its allowed range")
             value = int(number) if key == "update_seconds" else number
         async with self._lock:
             if (key in ("sources", "extra_loads", "topology", "combined_output_limit_kw")
@@ -420,9 +420,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             if key == "min_soc_percent":
                 bound = self._soc_lower_bound()
                 if bound is None or value < bound:
-                    raise ValueError("Rezerwa musi wynosić co najmniej Battery low SOC + 5 p.p.; wymagany poprawny odczyt encji.")
+                    raise ConfigurationIssue("reserve_option", "Rezerwa musi wynosić co najmniej Battery low SOC + 5 p.p.; wymagany poprawny odczyt encji.")
             if max(candidate["min_soc_percent"], self._soc_lower_bound() or 40) + candidate["reserve_margin_soc_percent"] > candidate["grid_max_soc_percent"]:
-                raise ValueError("Minimum SoC plus reserve must not exceed the grid target ceiling")
+                raise ConfigurationIssue("reserve_limit", "Minimum SoC plus reserve must not exceed the grid target ceiling")
             if from_number_entity:
                 if candidate[key] != saved.get(key, self._options[key]):
                     # The options listener owns the guarded pause and readback,
@@ -675,9 +675,12 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             return verdict("activation_conditions_failed")
         try:
             self._preflight(retake=True)
+        except ConfigurationIssue as error:
+            reason = ("waiting_for_measurements" if error.code in
+                      {"configuration_measurements", "configuration_ct_measurements"} else error.code)
+            return verdict(reason, inputs)
         except ValueError:
-            return verdict("waiting_for_measurements" if not inputs.get("telemetry_valid") or not inputs.get("soc_valid")
-                           else "activation_conditions_failed", inputs)
+            return verdict("activation_conditions_failed", inputs)
         if self._stopped:
             return verdict("activation_conditions_failed")
         if recalculate:
@@ -692,9 +695,12 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             return verdict("activation_conditions_failed")
         try:
             self._preflight(retake=True)
+        except ConfigurationIssue as error:
+            reason = ("waiting_for_measurements" if error.code in
+                      {"configuration_measurements", "configuration_ct_measurements"} else error.code)
+            return verdict(reason, inputs)
         except ValueError:
-            return verdict("waiting_for_measurements" if not inputs.get("telemetry_valid") or not inputs.get("soc_valid")
-                           else "activation_conditions_failed", inputs)
+            return verdict("activation_conditions_failed", inputs)
         plan = self._memory.get("plan", {})
         generated = _stamp(plan.get("generated_at"))
         missing_forecast = {"incomplete_24h_forecast", "incomplete_48h_forecast", "invalid_forecast_row", "stale_or_discontinuous_forecast_axis",
@@ -1527,7 +1533,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
     def _hardware_modes_ok(self):
         return not self._hardware_mode_issues()
 
-    def _hardware_mode_issues(self):
+    def _hardware_mode_issues(self, *, keys=None):
         expected_mode = ("Zero Export To CT" if self._options["topology"] == "load_with_external_ct"
                          else "Zero Export To Load")
         # Solar Sell enables PV export. It is advisory and never changes
@@ -1548,6 +1554,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 continue
             entity = self._sources.get(key) or "nie przypisano encji"
             issues.append(f"{label} ({entity}): odczyt [{actual}], wymagane [{expected}]")
+            if keys is not None:
+                keys.append(key)
         return issues
 
     def _clocks_ok(self, now):
@@ -1569,46 +1577,47 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
 
     def _preflight(self, *, retake=False):
         if configuration_requires_reload(self.hass, self.entry.entry_id, self):
-            raise ValueError("Zapisano nową konfigurację, ale nie została jeszcze załadowana. Ponów zapis lub przeładuj integrację przed włączeniem sterowania.")
+            raise ConfigurationIssue("reload", "Zapisano nową konfigurację, ale nie została jeszcze załadowana. Ponów zapis lub przeładuj integrację przed włączeniem sterowania.")
         if self._real_tariff():
             context, program = self._tariff_context(self._now()), self._tou_program(self._now())
             if context.get("valid") is not True or program.get("valid") is not True:
-                raise ValueError("Nie można włączyć sterowania: sprawdź taryfę, potwierdzenie umowy i zegar licznika. "
+                raise ConfigurationIssue("tariff", "Nie można włączyć sterowania: sprawdź taryfę, potwierdzenie umowy i zegar licznika. "
                                  + str(context.get("issue") or program.get("issue")))
         try:
             if self._hardware().get("control_supported") is not True:
                 raise ValueError("unsupported_inverter_model")
             applied_limits(self._options)
         except (ValueError, TypeError) as error:
-            raise ValueError("Sprawdź model falownika, liczbę faz i ograniczenia sprzętu w konfiguracji EMS.") from error
+            raise ConfigurationIssue("hardware", "Sprawdź model falownika, liczbę faz i ograniczenia sprzętu w konfiguracji EMS.") from error
         if self._soc_lower_bound() is None:
-            raise ValueError("Wymagany poprawny odczyt Battery low SOC; sprawdź przypisanie encji i jednostkę %.")
+            raise ConfigurationIssue("reserve_source", "Wymagany poprawny odczyt Battery low SOC; sprawdź przypisanie encji i jednostkę %.")
         if self._effective_min_soc() + self._options["reserve_margin_soc_percent"] > self._options["grid_max_soc_percent"]:
-            raise ValueError("Rezerwa Battery low SOC + 5 p.p. wraz z buforem przekracza maksymalny cel ładowania.")
+            raise ConfigurationIssue("reserve_limit", "Rezerwa Battery low SOC + 5 p.p. wraz z buforem przekracza maksymalny cel ładowania.")
         if self._options["topology"] not in ("load_only", "load_with_external_ct"):
-            raise ValueError("Unknown metering topology")
+            raise ConfigurationIssue("topology", "Unknown metering topology")
         if self._owner_conflicts(ignore_missing=retake):
-            raise ValueError("Existing previous controllers must be OFF and observed controllers available")
+            raise ConfigurationIssue("owner", "Existing previous controllers must be OFF and observed controllers available")
         now = self._now()
         installed = _number(self._options.get("pv_peak_kwp"))
         if installed is None or not .1 <= installed <= 1000:
-            raise ValueError("Enter the installed PV capacity before activating control")
+            raise ConfigurationIssue("pv_capacity", "Enter the installed PV capacity before activating control")
         if self._options.get("pv_forecast_mode", "whole_system") == "specific_profile":
             reference = _number(self._pv_reference_capacity())
             if reference is None or not .1 <= reference <= 1000:
-                raise ValueError("A specific PV profile requires its reference capacity")
+                raise ConfigurationIssue("pv_reference", "A specific PV profile requires its reference capacity")
         inputs = self._read_inputs(now)
         details = activation_diagnostics(inputs.get("telemetry_details", []))
         if inputs.get("topology_error"):
-            raise ValueError("Topologia CT: wymagane są osobne świeże pomiary CT i portu GRID (suma i fazy), zgodne kierunki i bilans faz"
+            raise ConfigurationIssue("ct_measurements", "Topologia CT: wymagane są osobne świeże pomiary CT i portu GRID (suma i fazy), zgodne kierunki i bilans faz"
                 + (f". Źródła wymagające sprawdzenia: {details}." if details else ""))
         if not inputs["telemetry_valid"] or not inputs["soc_valid"]:
-            raise ValueError("Nie można włączyć sterowania: wymagane są świeże, poprawne pomiary mocy i baterii. "
+            raise ConfigurationIssue("measurements", "Nie można włączyć sterowania: wymagane są świeże, poprawne pomiary mocy i baterii. "
                 "W Źródłach wybierz encje swojej instalacji oraz sprawdź jednostki i aktualność odczytów."
                 + (f" Źródła wymagające sprawdzenia: {details}." if details else ""))
-        mode_issues = self._hardware_mode_issues()
+        mode_keys = []
+        mode_issues = self._hardware_mode_issues(keys=mode_keys)
         if mode_issues:
-            raise ValueError("Nie można włączyć sterowania. " + "; ".join(mode_issues))
+            raise ConfigurationIssue(mode_keys[0], "Nie można włączyć sterowania. " + "; ".join(mode_issues))
         writable = [self._sources.get("grid_current_number")]
         for slot in range(1, 7):
             writable += [self._sources.get(f"tou_soc_{slot}"), self._sources.get(f"tou_gc_{slot}"),
@@ -1616,7 +1625,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         if len(set(writable)) != len(writable) or any(
                 not entity_id or (state := self.hass.states.get(entity_id)) is None or
                 state.state in _BAD for entity_id in writable):
-            raise ValueError("Every writable source must exist and have a unique mapping")
+            raise ConfigurationIssue("writable_sources", "Every writable source must exist and have a unique mapping")
 
     @staticmethod
     def _set_ordinary_positive_history(state, *, known, kind, at, previous):

@@ -135,6 +135,14 @@ class PostSaveCoordinator(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(k.startswith("tariff_") for k in h.co._memory["plan"]["targets"]))
         self.assertEqual(h.co.mode, "shadow")
 
+    async def test_automatic_activation_identifies_disabled_tou(self):
+        h = Harness()
+        h.set("tou_enabled", "off")
+        result = await h.co.async_prepare_activation()
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["reason"], "configuration_tou_enabled")
+        self.assertEqual(h.calls, [])
+
     async def test_changed_configuration_during_planning_is_rejected(self):
         h = Harness()
         async def change(*args):
