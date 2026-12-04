@@ -37,7 +37,7 @@ from .soc_policy import reserve_lower_bound
 from .inverter_models import hardware_profile, applied_limits
 from .tariff_calendar import describe_calendar
 from .telemetry_diagnostics import describe_telemetry, activation_diagnostics, POWER_TIME_SKEW_SECONDS
-from .runtime_messages import ConfigurationIssue, SOLAR_SELL_OFF_MESSAGE, runtime_message, runtime_notice
+from .runtime_messages import ConfigurationIssue, SOLAR_SELL_OFF_MESSAGE, runtime_activity, runtime_message, runtime_notice
 from .post_save import cancel_post_save, get_post_save_status, configuration_requires_reload
 
 _LOGGER = logging.getLogger(__name__)
@@ -274,6 +274,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
     def _last_error(self, value):
         previous = getattr(self, "_runtime_error_code", None)
         self._runtime_error_code = value
+        if value:
+            self._runtime_error_sequence = getattr(self, "_runtime_error_sequence", 0) + 1
         if not value or value == previous:
             return
         code, description = runtime_message(value)
@@ -3410,9 +3412,23 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             panel_options = self.options
             configuration_notice = (SOLAR_SELL_OFF_MESSAGE
                 if self._memory["solar_sell_notice"].get("off") is True else None)
+            planning = self._plan_task is not None and not self._plan_task.done()
+            sequence = getattr(self, "_runtime_error_sequence", 0)
+            code = runtime_message(self._last_error)[0] if self._last_error else None
+            # History retains old events. Keep a live occurrence only if it
+            # was observed again or its specific blocking condition persists.
+            ongoing = ((code == "battery_low_soc_unavailable" and bound is None)
+                       or (code == "ownership_conflict" and bool(conflicts))
+                       or (code == "restored_active_preflight_failed" and self._startup_control_issue is not None)
+                       or (code == "top_balance_restore_invalid" and control.get("top_balance_phase") == "restore_error"))
+            current_error = self._last_error if (
+                ongoing or sequence != getattr(self, "_published_error_sequence", 0)) else None
+            self._published_error_sequence = sequence
             return {"mode": self.mode, "owner": {"active": active, "conflicts": self._owner_conflicts()},
                     "status": control.get("runtime_reason", "active" if active else "shadow"),
                     "error": self._last_error, "conflicts": conflicts,
+                    "current_error": current_error,
+                    "runtime_activity": runtime_activity(self.mode, control, inputs, planning=planning),
                     "configuration_notice": configuration_notice,
                     "runtime_notice": runtime_notice(self.mode, control, inputs),
                     "runtime_error_history": deepcopy(self._memory["runtime_error_history"]["events"]),
@@ -3433,7 +3449,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     "slot_measurements": deepcopy(self._memory["slot_measurements"]),
                     "profiles": deepcopy(self._memory["load_profiles"]),
                     "effective_loads": self.effective_loads, "loads_revision": self.loads_revision,
-                    "planning": self._plan_task is not None and not self._plan_task.done(),
+                    "planning": planning,
                     "waiting_for_plan_inputs": self._waiting_for_plan_inputs,
                     "post_save_activation": self._post_save_status(),
                     "solcast": {**self._redact(self._solcast_status),

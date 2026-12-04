@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-12-16";
-const PANEL_VERSION = "2.12.16";
+const PANEL_TAG = "deye-ems-panel-2-12-17";
+const PANEL_VERSION = "2.12.17";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -328,14 +328,16 @@ class DeyeEMSPanel extends HTMLElement {
     const names={...sourceLabels,reserve:"Rezerwa SoC",forecast:"Prognoza",plan:"Plan",hardware:"Model falownika",battery_alarm:"Alarm baterii",battery_fault:"Błąd baterii",topology:"Układ pomiarowy",grid_setting:"Nastawa ładowania",tariff:"Profil taryfy"};
     for(const kind of ["grid","load","ct_grid"])for(let i=1;i<=3;i++)names[kind+"_l"+i+"_power"]=(kind==="ct_grid"?"CT":kind.toUpperCase())+" L"+i;
     const issues=(Array.isArray(state.issues)?state.issues:[]).slice(0,24).filter(issue=>issue&&typeof issue==="object"&&Object.hasOwn(names,issue.source)&&Object.hasOwn(issueNames,issue.reason));
-    if(compact)return '<span role="alert" class="notice ems-message">'+esc([message,...issues.map(issue=>names[issue.source]+": "+issueNames[issue.reason]+".")].join(" "))+'</span>';
+    if(compact)return [message,...issues.map(issue=>names[issue.source]+": "+issueNames[issue.reason]+".")]
+      .map(line=>'<span role="alert" class="notice ems-message">'+esc(line)+'</span>').join("");
     return '<div role="'+(state.status==="blocked"?'alert':'status')+'" class="notice '+(state.status==="blocked"?'ems-message':state.status==="active"&&this.payload?.mode==="active"&&this.snapshotFresh()?'success':'')+'" data-post-save="'+esc(state.status)+'"><p>'+(!this.snapshotFresh()?'Ostatni odczyt sprawdzania; oczekiwanie na aktualizację. ':'')+esc(message)+'</p>'+issues.map(issue=>'<p>'+esc(names[issue.source])+': '+esc(issueNames[issue.reason])+'.</p>').join("")+(state.plan_source==="own_conservative_fallback"?'<p>'+esc(this.fallbackPlanText(state.plan_reason))+'</p>':state.plan_source==="own_deterministic_planner"?'<p>Silnik używa bieżącego planu opartego na prognozie.</p>':'')+(this.postSavePending()?'<p>Sprawdzanie prowadzi silnik także po zamknięciu panelu. Przycisk „Zatrzymaj i obserwuj” anuluje automatyczne włączenie.</p>':'')+'</div>';
   }
   dismissActionError(){const message=this.actionError?.message;this.actionError=null;if(this.error===message)this.error="";this.render();}
   runtimeErrorHtml(){
-    const code=this.payload?.data?.error;
+    const data=this.payload?.data||{};
+    const code=Object.hasOwn(data,"current_error")?data.current_error:data.error;
     if(typeof code!=="string"||!code){
-      const notice=this.payload?.data?.runtime_notice;
+      const notice=data.runtime_notice;
       const message=this.payload?.data?.updated_at&&!this.snapshotFresh()
         ?"Oczekiwanie na aktualny stan silnika."
         :typeof notice==="string"?notice:"";
@@ -400,16 +402,27 @@ class DeyeEMSPanel extends HTMLElement {
     return this.payload?.history_entities?.[key]?this.historyValue(key,"Historia","Historia ustawienia: "+label,"history-value setting-history"):"";
   }
   runtimeMessagesHtml(){
-    // A blocked configuration and a runtime error can coexist in one history control.
-    const runtime=this.runtimeErrorHtml();
+    const data=this.payload?.data||{};
+    const fresh=this.snapshotFresh();
+    const reason=data.control?.runtime_reason||data.control?.reason||data.status;
+    const activity=typeof data.runtime_activity==="string"&&fresh?data.runtime_activity:
+      fresh?this.currentStatusText(reason):"Oczekiwanie na aktualny stan silnika.";
+    const primary='<span role="status" class="notice runtime-idle" data-runtime-activity="true">'+esc(activity)+'</span>';
     const failed=this.actionError;
-    const rejected=failed&&(failed.kind==="mode"||failed.kind.startsWith("option:"))
+    // Keep an unsuccessful user action in its dismissible action card. The
+    // banner shows it while its corresponding command failure is current.
+    const rejected=failed&&(failed.kind==="mode"||failed.kind.startsWith("option:"))&&this.error===failed.message
       ?'<span role="alert" class="notice ems-message">'+esc(failed.message)+'</span>':"";
-    const configurationNotice=this.payload?.data?.configuration_notice;
-    const hardware=typeof configurationNotice==="string"&&configurationNotice
-      ?'<span role="alert" class="notice ems-message">'+esc(configurationNotice)+'</span>':"";
-    const configuration=hardware+(this.postSaveState().status==="blocked"?this.postSaveHtml(true):"")+rejected;
-    const content=configuration&&runtime.includes("runtime-idle")?configuration:configuration+runtime;
+    const notice=typeof data.configuration_notice==="string"&&data.configuration_notice
+      ?'<span role="alert" class="notice ems-message">'+esc(data.configuration_notice)+'</span>':"";
+    const save=this.postSaveState();
+    const configuration=save.status==="blocked"?this.postSaveHtml(true):"";
+    const runtime=this.runtimeErrorHtml();
+    const runtimeAlert=runtime.includes("runtime-idle")||(!fresh&&runtime.includes("Oczekiwanie na aktualny stan silnika."))?"":runtime;
+    // A runtime error must not hide a different, concurrent regulator notice.
+    const capNotice=fresh&&data.runtime_notice&&!runtimeAlert.includes(esc(data.runtime_notice))
+      ?'<span role="status" class="notice ems-message" data-runtime-status="true">'+esc(data.runtime_notice)+'</span>':"";
+    const content=primary+notice+configuration+rejected+runtimeAlert+capNotice;
     return this.historyValue("runtime_message",content,"Historia komunikatu silnika","runtime-history-toggle");
   }
   startupControlHtml(){
@@ -2062,12 +2075,12 @@ class DeyeEMSPanel extends HTMLElement {
     const tariffStage=[this.tariffOpen,this.tariffFlow?.type,this.tariffFlow?.step_id,this.tariffError,this.tariffNotice,this.tariffFlow?.errors?.join("|")].join(":");
     const telemetryStage=this.telemetryDiagnosticStage();
     const appearanceStage=[this.savedPanelStyle(),this.savedPanelTheme(),this.appearanceMissing,this.panelThemeNames().join("|"),this.appearanceError,this.appearanceDraft].join(":");
-    const urgent=this.renderedPostSave!==JSON.stringify(this.payload?.post_save_activation)||this.renderedSavedNotice!==this.savedWizardNotice||this.renderedTariffStage!==tariffStage||this.renderedActionError!==this.actionError?.message||this.renderedRuntimeError!==this.payload?.data?.error||this.renderedRuntimeNotice!==this.payload?.data?.runtime_notice||this.renderedConfigurationNotice!==this.payload?.data?.configuration_notice||this.renderedMode!==this.payload?.mode||this.renderedError!==this.error||this.renderedLoadsReady!==Array.isArray(this.payload?.effective_loads)||this.renderedSolcastStage!==solcastStage||this.renderedSourceStage!==sourceStage||this.renderedSolcastError!==this.solcastError||this.renderedSolcastNotice!==this.solcastNotice||this.renderedAppearanceStage!==appearanceStage||this.renderedHardwareStage!==hardwareStage||this.renderedTelemetryStage!==telemetryStage;
+    const urgent=this.renderedPostSave!==JSON.stringify(this.payload?.post_save_activation)||this.renderedSavedNotice!==this.savedWizardNotice||this.renderedTariffStage!==tariffStage||this.renderedActionError!==this.actionError?.message||this.renderedRuntimeError!==this.payload?.data?.error||this.renderedCurrentError!==this.payload?.data?.current_error||this.renderedRuntimeActivity!==this.payload?.data?.runtime_activity||this.renderedRuntimeNotice!==this.payload?.data?.runtime_notice||this.renderedConfigurationNotice!==this.payload?.data?.configuration_notice||this.renderedMode!==this.payload?.mode||this.renderedError!==this.error||this.renderedLoadsReady!==Array.isArray(this.payload?.effective_loads)||this.renderedSolcastStage!==solcastStage||this.renderedSourceStage!==sourceStage||this.renderedSolcastError!==this.solcastError||this.renderedSolcastNotice!==this.solcastNotice||this.renderedAppearanceStage!==appearanceStage||this.renderedHardwareStage!==hardwareStage||this.renderedTelemetryStage!==telemetryStage;
     if(!urgent&&!this.busy&&this.shadowRoot.activeElement?.matches?.("input[data-key],input[data-top-balance-field],input[data-load-field],input[data-source-field],select[data-source-field],input[data-hardware-field],select[data-hardware-field],input[data-tariff-field],select[data-tariff-field],input[data-solcast-field],select[data-solcast-field],select[data-appearance-theme],select[data-topology]"))return;
     this.renderedMode=this.payload?.mode;this.renderedError=this.error;this.renderedLoadsReady=Array.isArray(this.payload?.effective_loads);
     this.renderedSolcastStage=solcastStage;this.renderedSolcastError=this.solcastError;this.renderedSolcastNotice=this.solcastNotice;
     this.renderedPostSave=JSON.stringify(this.payload?.post_save_activation);this.renderedSavedNotice=this.savedWizardNotice;
-    this.renderedTariffStage=tariffStage;this.renderedActionError=this.actionError?.message;this.renderedRuntimeError=this.payload?.data?.error;this.renderedRuntimeNotice=this.payload?.data?.runtime_notice;this.renderedConfigurationNotice=this.payload?.data?.configuration_notice;
+    this.renderedTariffStage=tariffStage;this.renderedActionError=this.actionError?.message;this.renderedRuntimeError=this.payload?.data?.error;this.renderedCurrentError=this.payload?.data?.current_error;this.renderedRuntimeActivity=this.payload?.data?.runtime_activity;this.renderedRuntimeNotice=this.payload?.data?.runtime_notice;this.renderedConfigurationNotice=this.payload?.data?.configuration_notice;
     this.renderedSourceStage=sourceStage;this.renderedHardwareStage=hardwareStage;this.renderedTelemetryStage=telemetryStage;
     this.renderedAppearanceStage=appearanceStage;
     const p=this.payload||{},d=p.data||{},plan=d.plan||{},c=d.control||{},o=p.options||{},batteryLimit=this.batteryLimitInfo();
@@ -2133,7 +2146,7 @@ class DeyeEMSPanel extends HTMLElement {
       ".ems-header{position:static;flex-direction:column;align-items:stretch;gap:12px}.ems-ha-bar{--ems-ha-bar-height:calc(var(--header-height,56px) + var(--safe-area-inset-top,0px));position:sticky;top:0;z-index:5;height:var(--ems-ha-bar-height);background:var(--primary-background-color,#2c2c2e);--app-header-background-color:var(--primary-background-color,#2c2c2e);color:var(--app-header-text-color,var(--primary-text-color))}.ems-ha-bar.fallback{display:flex;align-items:center;gap:12px;padding:var(--safe-area-inset-top,0px) 16px 0;border-bottom:1px solid var(--divider-color)}.ems-ha-bar a{color:inherit;text-decoration:none;padding:6px}.ems-ha-title{font-weight:650;margin-inline-end:auto}.ems-ha-bar button{padding:6px 9px;color:inherit}.ems-side-nav{display:flex;gap:6px}.ems-side-nav a{display:block;padding:8px 12px;border-radius:10px;color:var(--primary-text-color);text-decoration:none;font-weight:600}.ems-side-nav a:hover{background:var(--secondary-background-color);color:var(--primary-color)}.ems-layout{display:grid;grid-template-columns:154px minmax(0,1fr);gap:16px}.ems-side-nav{position:sticky;top:calc(var(--header-height,56px) + var(--safe-area-inset-top,0px) + 12px);align-self:start;flex-direction:column;padding:8px;background:var(--ems-surface);border-radius:var(--ha-card-border-radius,12px)}.ems-content{min-width:0}.ems-menu-toggle{display:none}[data-panel-section]:focus-visible{outline-offset:1px}[id^=ems-][tabindex]{scroll-margin-top:calc(var(--header-height,56px) + var(--safe-area-inset-top,0px) + 16px)}@media(max-width:900px){.ems-layout{display:block}.ems-menu-toggle{display:inline-flex}.ems-side-nav{display:none;position:static;margin-bottom:12px}.ems-side-nav.menu-open{display:flex;flex-flow:row wrap}}"+
       // The controls share the theme's translucent card surface. Blur the
       // content behind the sticky row so its text never competes with controls.
-      "main{--ems-controls-height:76px;--ems-ha-offset:calc(var(--header-height,56px) + var(--safe-area-inset-top,0px))}.ems-controls{position:sticky;top:var(--ems-ha-offset);z-index:4;min-height:var(--ems-controls-height);display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:8px 16px;margin-bottom:24px;background:var(--ha-card-background,var(--card-background-color,#fff));backdrop-filter:blur(14px);border:1px solid var(--divider-color);border-radius:var(--ha-card-border-radius,12px)}.ems-current-message .notice{display:block;margin:0;padding-block:7px}.ems-controls .ems-header{width:100%;margin:0;padding:0;background:transparent;border:0;box-shadow:none;backdrop-filter:none}.ems-controls .mode-controls{flex-wrap:nowrap}.ems-controls .pill,.ems-controls #mode{white-space:nowrap;font-size:16px}.ems-controls .pill{padding:10px 16px}.ems-controls #mode{padding:12px 18px}[id^=ems-][tabindex],section:has(>[id^=ems-][tabindex]){scroll-margin-top:calc(var(--ems-ha-offset) + var(--ems-sticky-height,var(--ems-controls-height)) + 24px)}.ems-side-nav{top:calc(var(--ems-ha-offset) + var(--ems-sticky-height,var(--ems-controls-height)) + 12px)}@media(max-width:900px){main{--ems-controls-height:106px}.ems-controls{padding:8px 12px}.ems-controls .ems-header{gap:4px}.ems-controls .ems-menu-toggle{align-self:flex-start;padding:4px 9px}.ems-side-nav.menu-open{position:fixed;top:calc(var(--ems-ha-offset) + var(--ems-sticky-height,var(--ems-controls-height)) + 8px);inset-inline:14px;z-index:6;max-height:50vh;overflow:auto;background:var(--primary-background-color,#2c2c2e)}}@media(max-width:420px){.ems-controls .pill,.ems-controls #mode{font-size:14px;padding:9px 10px}}"+
+      "main{--ems-controls-height:76px;--ems-ha-offset:calc(var(--header-height,56px) + var(--safe-area-inset-top,0px))}.ems-controls{position:sticky;top:var(--ems-ha-offset);z-index:4;min-height:var(--ems-controls-height);display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:8px 16px;margin-bottom:24px;background:var(--ha-card-background,var(--card-background-color,#fff));backdrop-filter:blur(14px);border:1px solid var(--divider-color);border-radius:var(--ha-card-border-radius,12px)}.ems-current-message .notice{display:block;margin:0;padding-block:7px}.ems-current-message .notice+.notice{margin-top:4px}.ems-controls .ems-header{width:100%;margin:0;padding:0;background:transparent;border:0;box-shadow:none;backdrop-filter:none}.ems-controls .mode-controls{flex-wrap:nowrap}.ems-controls .pill,.ems-controls #mode{white-space:nowrap;font-size:16px}.ems-controls .pill{padding:10px 16px}.ems-controls #mode{padding:12px 18px}[id^=ems-][tabindex],section:has(>[id^=ems-][tabindex]){scroll-margin-top:calc(var(--ems-ha-offset) + var(--ems-sticky-height,var(--ems-controls-height)) + 24px)}.ems-side-nav{top:calc(var(--ems-ha-offset) + var(--ems-sticky-height,var(--ems-controls-height)) + 12px)}@media(max-width:900px){main{--ems-controls-height:106px}.ems-controls{padding:8px 12px}.ems-controls .ems-header{gap:4px}.ems-controls .ems-menu-toggle{align-self:flex-start;padding:4px 9px}.ems-side-nav.menu-open{position:fixed;top:calc(var(--ems-ha-offset) + var(--ems-sticky-height,var(--ems-controls-height)) + 8px);inset-inline:14px;z-index:6;max-height:50vh;overflow:auto;background:var(--primary-background-color,#2c2c2e)}}@media(max-width:420px){.ems-controls .pill,.ems-controls #mode{font-size:14px;padding:9px 10px}}"+
       // Lovelace supplies the surrounding navigation. The card retains the
       // panel theme's own background, including a configured wallpaper.
       ":host([dashboard-embedded]){min-height:0}:host([dashboard-embedded]) main{padding-top:14px}"+

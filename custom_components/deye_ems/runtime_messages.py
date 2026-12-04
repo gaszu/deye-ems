@@ -75,8 +75,7 @@ def runtime_message(code):
         fallback = "Silnik zgłosił błąd. Sprawdź diagnostykę."
     return code, RUNTIME_MESSAGES.get(code, fallback)
 
-# Only actionable holds and noteworthy TOP BALANCE transitions belong in the
-# banner. Routine steps, tariff windows and steady operation stay in context.
+# Additional notices describe conditions that can coexist with the current activity.
 CHARGE_HOLD_MESSAGES = {
     "connection_headroom_blocked": "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
     "inverter_grid_headroom_blocked": "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -88,6 +87,61 @@ TOP_BALANCE_MESSAGES = {
     "waiting_for_taper": "TOP BALANCE czeka na spadek prądu ładowania poniżej ustawionego progu.",
     "waiting_for_safety": "TOP BALANCE czeka na potwierdzenie pomiarów i warunków ładowania.",
 }
+
+
+TOP_BALANCE_ACTIVITY = {
+    "waiting_for_zero": "czeka na odczyt nastawy 0 A",
+    "setting_target": "ustawia cel SoC i czeka na odczyt",
+    "enabling_charge": "czeka na potwierdzenie włączenia doładowania",
+    "current_requested": "czeka na odczyt nastawy przyjętej przez Home Assistant",
+    "waiting_for_readback": "czeka na odczyt nastawy falownika",
+    "waiting_for_dispatch": "czeka na możliwość wysłania nastawy",
+    "waiting_for_headroom": "czeka na dostępny prąd",
+    "reducing_current": "ogranicza nastawę prądu",
+    "charging_allowed": "falownik potwierdził dodatnią nastawę prądu",
+    "waiting_for_safety": "sprawdza pomiary i warunki bezpieczeństwa",
+    "waiting_for_slot": "czeka na odczyt ustawień bieżącego programu TOU",
+    "voltage_stopping": "wstrzymuje doładowanie przy limicie napięcia",
+    "voltage_limit": "czeka na spadek napięcia",
+    "waiting_for_taper": "czeka na spadek prądu baterii",
+    "restoring": "przywraca nastawy taryfy",
+    "restore_error": "wstrzymał przywracanie nastaw taryfy",
+}
+
+
+def runtime_activity(mode, control, inputs, *, planning=False):
+    """Report what is in progress without inferring physical charging."""
+    reason = control.get("runtime_reason")
+    phase = control.get("top_balance_phase")
+    if mode != "active":
+        if phase in TOP_BALANCE_ACTIVITY:
+            return "Obserwacja · sesja TOP BALANCE czeka na warunki wznowienia."
+        return ("Obserwacja · EMS przelicza plan." if planning
+                else "Obserwacja · EMS odczytuje dane instalacji.")
+    if reason == "waiting_for_startup_control":
+        return "EMS sprawdza warunki wznowienia sterowania."
+    if phase in TOP_BALANCE_ACTIVITY:
+        return f"TOP BALANCE · {TOP_BALANCE_ACTIVITY[phase]}."
+    if planning:
+        return "EMS przelicza plan ładowania."
+    if inputs.get("telemetry_valid") is not True:
+        return "Regulator czeka na prawidłowe pomiary."
+    hold = control.get("current_hold_reason")
+    activities = {
+        "batch_wait": "Regulator czeka na końcową część taniego okna.",
+        "policy_blocked": "Regulator czeka na okno taryfy z dozwolonym ładowaniem.",
+        "target_reached": "Regulator utrzymuje osiągnięty cel SoC.",
+        "pv_covers_charge_need": "Regulator uwzględnia ładowanie pokrywane przez PV.",
+        "waiting_readback": "Regulator czeka na odczyt nastawy z falownika.",
+        "waiting_retry": "Regulator czeka na możliwość ponowienia polecenia.",
+        "initial_start": "Regulator przygotowuje start doładowania z sieci.",
+        "scheduled_regular": "Regulator utrzymuje nastawę do kolejnej dozwolonej korekty.",
+    }
+    if hold in activities:
+        return activities[hold]
+    if control.get("grid_charge_enabled") is True:
+        return "Regulator nadzoruje doładowanie z sieci."
+    return "Regulator nadzoruje plan i limity instalacji."
 
 
 def runtime_notice(mode, control, inputs):

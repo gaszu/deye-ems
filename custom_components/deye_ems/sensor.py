@@ -57,7 +57,7 @@ class DeyeEMSSensor(DeyeEMSEntity, SensorEntity):
             return self.snapshot.get("status", "starting")
         if self.key == "runtime_message":
             # Recorder stores the same Polish states the native history shows.
-            code = self.snapshot.get("error")
+            code = self.snapshot.get("current_error", self.snapshot.get("error"))
             runtime = runtime_message(code)[1] if code else self.snapshot.get("runtime_notice")
             configuration_notice = self.snapshot.get("configuration_notice")
             if configuration_notice:
@@ -74,7 +74,8 @@ class DeyeEMSSensor(DeyeEMSEntity, SensorEntity):
                     "activation_failed": "Nie udało się bezpiecznie włączyć sterowania. Sprawdź diagnostykę.",
                 }.get(save.get("reason"), "Nie można automatycznie włączyć sterowania. EMS pozostaje w obserwacji.")
                 return (configuration + (" " + runtime if runtime else ""))[:255]
-            return runtime or "Brak komunikatów"
+            activity = self.snapshot.get("runtime_activity")
+            return " | ".join(part for part in (activity, runtime) if part)[:255] or "Brak komunikatów"
         if self.key == "plan":
             return plan.get("status", "waiting")
         if self.key in ("night_soc", "peak_soc"):

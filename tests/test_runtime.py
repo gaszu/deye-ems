@@ -493,6 +493,15 @@ class RuntimeSafety(unittest.IsolatedAsyncioTestCase):
         await h.tick()
         self.assertEqual(h.current_calls(), [])
 
+    def test_activity_reports_top_balance_phase_and_returns_to_observation(self):
+        module = importlib.import_module("runtime_offline.runtime_messages")
+        inputs = {"telemetry_valid": True}
+        control = {"top_balance_phase": "waiting_for_readback"}
+        self.assertIn("TOP BALANCE", module.runtime_activity("active", control, inputs))
+        self.assertIn("odczyt nastawy falownika", module.runtime_activity("active", control, inputs))
+        self.assertIn("Obserwacja", module.runtime_activity("shadow", {}, inputs))
+        self.assertNotIn("TOP BALANCE", module.runtime_activity("shadow", {}, inputs))
+
     def test_runtime_notice_explains_actionable_holds_in_active_mode(self):
         for control, valid, expected in (
                 ({"current_hold_reason": "connection_headroom_blocked"}, True, "na przyłączu"),

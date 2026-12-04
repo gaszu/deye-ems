@@ -134,6 +134,13 @@
   if(globalThis.location?.search?.includes("konfiguracja=tou")){
     example.post_save_activation={status:"blocked",reason:"configuration_tou_enabled",issues:[]};
   }
+  if(globalThis.location?.search?.includes("komunikaty=top-balance")){
+    example.mode="active";
+    example.data.runtime_activity="TOP BALANCE · czeka na odczyt nastawy falownika.";
+    example.data.runtime_notice="Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu";
+    example.data.top_balance={enabled:true,target:100,max_voltage_v:56,end_current_a:2};
+    example.data.control.top_balance_phase="waiting_for_readback";
+  }
   // This scenario never changes devices. It represents a failed configuration reload after a simulated save.
   if(globalThis.location?.search?.includes("konfiguracja=blokada")){
     example.post_save_activation={status:"blocked",reason:"configuration_reload_failed",updated_at:new Date().toISOString(),
