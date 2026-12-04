@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 2.12.6](https://github.com/gaszu/deye-ems/releases/tag/v2.12.6).
+Instrukcja dla wydania [Deye EMS 2.12.7](https://github.com/gaszu/deye-ems/releases/tag/v2.12.7).
 
 Do instalacji użyj [najnowszego stabilnego wydania](https://github.com/gaszu/deye-ems/releases/latest). Przed konfiguracją sprawdź połączenie falownika przez mostek Modbus RS-485, przypisanie encji Home Assistant i zgodność profilu taryfy z umową.
 
@@ -49,7 +49,7 @@ W dozwolonych slotach kalendarza EMS uzbraja Grid Charge, gdy spełnione są war
 
 W aktywnym EMS ustaw docelowy SoC jako liczbę całkowitą od 1 do 100% w zakresie akceptowanym przez falownik. Przycisk znajduje się po lewej pod podsumowaniem akumulatora. Tryb włącza Grid Charge w bieżącym slocie także przy drogiej taryfie i wykorzystuje dostępną moc w granicach aktualnych pomiarów i limitów instalacji.
 
-Przed uruchomieniem sprawdź maksymalne napięcie TOP BALANCE, domyślnie 55,2 V, i wpisz prąd końcowy odpowiedni dla baterii. Przy osiągnięciu napięcia EMS wstrzymuje doładowanie z sieci do spadku odczytu. W Zero Export To Load i Zero Export To CT do zakończenia wystarcza potwierdzony spadek prądu, nawet poniżej celu SoC. Po spadku prądu poniżej zadanego progu albo po ręcznym zakończeniu EMS przywraca próg SoC i Grid Charge slotu, a następnie przelicza prąd według zwykłego planu. Przy zmianie slotu najpierw odtwarza nastawy poprzedniego. Po restarcie EMS zachowuje aktywną sesję i kontynuuje ją po potwierdzeniu bieżących pomiarów, nastaw i zabezpieczeń. Gdy nastąpiła zmiana slotu, przywraca nastawy poprzedniego i czeka na poprawny odczyt nowego slotu.
+Przed uruchomieniem sprawdź maksymalne napięcie TOP BALANCE, domyślnie 56 V, i wpisz prąd końcowy odpowiedni dla baterii. Przy osiągnięciu napięcia EMS wstrzymuje doładowanie z sieci do spadku odczytu. W Zero Export To Load i Zero Export To CT do zakończenia wystarcza potwierdzony spadek prądu, nawet poniżej celu SoC. Po spadku prądu poniżej zadanego progu albo po ręcznym zakończeniu EMS przywraca próg SoC i Grid Charge slotu, a następnie przelicza prąd według zwykłego planu. Przy zmianie slotu najpierw odtwarza nastawy poprzedniego. Po restarcie EMS zachowuje aktywną sesję i kontynuuje ją po potwierdzeniu bieżących pomiarów, nastaw i zabezpieczeń. Gdy nastąpiła zmiana slotu, przywraca nastawy poprzedniego i czeka na poprawny odczyt nowego slotu.
 
 ## Pierwsza konfiguracja
 

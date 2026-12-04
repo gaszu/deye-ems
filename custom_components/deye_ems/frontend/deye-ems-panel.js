@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-12-6";
-const PANEL_VERSION = "2.12.6";
+const PANEL_TAG = "deye-ems-panel-2-12-7";
+const PANEL_VERSION = "2.12.7";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -377,7 +377,9 @@ class DeyeEMSPanel extends HTMLElement {
     return '<span role="alert" class="notice ems-message" data-runtime-error="true">'+(!this.snapshotFresh()?'Ostatnio zgłoszony błąd; stan silnika wymaga odświeżenia. ':'')+esc(message)+'</span>';
   }
   historyValue(key,html,label,style="history-value"){
-    const entity=this.payload?.history_entities?.[key];
+    return this.entityHistoryValue(this.payload?.history_entities?.[key],html,label,style);
+  }
+  entityHistoryValue(entity,html,label,style="history-value"){
     if(typeof entity!=="string"||!/^\w+\.\w+$/.test(entity))return html;
     return '<button type="button" class="'+style+'" data-history-entity="'+esc(entity)+'" aria-label="'+esc(label)+'">'+html+'</button>';
   }
@@ -398,6 +400,19 @@ class DeyeEMSPanel extends HTMLElement {
     return '<div role="status" class="notice warning">Sterowanie jest włączone. EMS czeka, aż kontrola startowa dopuści wysyłanie poleceń. '+esc(issue)+'</div>';
   }
   snapshotFresh(){const at=this.payload?.data?.updated_at;if(!at)return false;const age=Date.now()-new Date(at).getTime();return Number.isFinite(age)&&age>=0&&age<=30000;}
+  deyeBatteryReadings(){
+    // The Deye ESPHome package gives battery power, voltage and current the
+    // same device prefix. The EMS voltage source may instead point to a BMS.
+    const power=this.payload?.sources?.battery_power;
+    const prefix=typeof power==="string"&&/^sensor\.\w+_battery_power$/.test(power)
+      ? power.slice(0,-"_battery_power".length):"sensor.deye_inverter";
+    const read=(suffix,unit)=>{
+      const entity=prefix+"_battery_"+suffix;
+      const state=this._hass?.states?.[entity];
+      return {entity:state?entity:null,value:state?.attributes?.unit_of_measurement===unit?numeric(state.state):null};
+    };
+    return {voltage:read("voltage","V"),current:read("current","A")};
+  }
   measurement(key){
     const input=this.payload?.data?.inputs;
     if(!this.snapshotFresh()||!input)return null;
@@ -429,7 +444,7 @@ class DeyeEMSPanel extends HTMLElement {
       default: return "Zero Export To CT — bilans odrzucony. Brak szczegółów tej kontroli";
     }
   }
-  topBalanceHtml({balancing,restoring,balanceTarget,balanceVoltage,balanceEndCurrent,completed,active,fresh,inputs,control}){
+  topBalanceHtml({balancing,restoring,balanceTarget,balanceVoltage,balanceEndCurrent,completed,active,fresh,inputs,control,voltageHtml="—",chargeCurrentHtml="—"}){
     const phase=control?.top_balance_phase;
     const states={
       waiting_for_zero:["warning","Oczekiwanie na 0 A","EMS czeka na odczyt zerowej nastawy prądu przed zmianą ustawień falownika."],
@@ -458,7 +473,11 @@ class DeyeEMSPanel extends HTMLElement {
       ["source","Gotowy do uruchomienia","Wpisz cel SoC, limit napięcia baterii i prąd końcowy."];
     const [tone,status,detail]=state;
     return '<section class="top-balance" id="ems-balance" tabindex="-1" aria-label="TOP BALANCE"><h2>Wyrównywanie ogniw <small>TOP BALANCE</small></h2>'+
-      this.infoListHtml("Stan wyrównywania ogniw",[[tone,"Stan",esc(status)],["forecast","Co robi EMS",esc(detail)]])+
+      this.infoListHtml("Stan wyrównywania ogniw",[
+        [tone,"Stan",esc(status)],["forecast","Co robi EMS",esc(detail)],
+        ["read","Aktualne napięcie baterii",voltageHtml],
+        ["read","Aktualny prąd ładowania baterii",chargeCurrentHtml]
+      ])+
       '<div class="actions"><label>Docelowy SoC (%)<input id="top-balance-target" data-top-balance-field type="number" min="1" max="100" step="1" value="'+esc(balanceTarget)+'" '+(balancing||restoring||this.busy?'disabled':'')+'></label>'+
       '<label>Maksymalne napięcie baterii (V)<input id="top-balance-voltage" data-top-balance-field type="number" min="0.1" step="0.1" value="'+esc(balanceVoltage)+'" '+(balancing||restoring||this.busy?'disabled':'')+'></label>'+
       '<label>Prąd końcowy (A)<input id="top-balance-end-current" data-top-balance-field type="number" min="0.1" step="0.1" value="'+esc(balanceEndCurrent)+'" '+(balancing||restoring||this.busy?'disabled':'')+'></label>'+
@@ -2021,16 +2040,21 @@ class DeyeEMSPanel extends HTMLElement {
     const balance=d.top_balance||{},balancing=balance.enabled===true;
     const restoring=balance.enabled===false;
     const balanceTarget=balance.target??this.drafts.topBalance??100;
-    const balanceVoltage=balance.max_voltage_v??this.drafts.topBalanceVoltage??55.2;
+    const balanceVoltage=balance.max_voltage_v??this.drafts.topBalanceVoltage??56;
     const balanceEndCurrent=balance.end_current_a??this.drafts.topBalanceEndCurrent??2;
     const lowerBound=numeric(o.min_soc_lower_bound),boundValid=o.min_soc_bound_valid===true&&lowerBound!==null&&lowerBound>=5&&lowerBound<=90;
     const rawFloor=numeric(o.effective_min_soc_percent)??numeric(o.min_soc_percent),floor=rawFloor!==null&&rawFloor>=5&&rawFloor<=90?rawFloor:null;
     const fresh=this.snapshotFresh(),request=fresh?c.next_a:null,readSetting=fresh&&d.inputs?.telemetry_valid===true?c.read_setting_a??d.inputs.current_a:this.measurement("current_a");
-    // Battery power is negative when charging. This DC estimate includes PV
-    // and grid input, so it is independent of the inverter's grid setpoint.
-    const batteryWatts=fresh?numeric(d.inputs?.battery_power):null;
-    const batteryVolts=fresh?numeric(d.inputs?.voltage):null;
-    const batteryChargeAmps=batteryWatts!==null&&batteryVolts>0?Math.max(0,-batteryWatts/batteryVolts):null;
+    const {voltage,current}=this.deyeBatteryReadings();
+    // The signed Deye reading is negative during charging. Only interpret
+    // its sign for the status and the charging-only display.
+    const batteryChargeAmps=current.value===null?null:Math.max(0,-current.value);
+    const batteryDirection=current.value===null?"Brak odczytu":Math.abs(current.value)<0.05?"Brak przepływu":current.value<0?"Ładuje się":"Rozładowuje się";
+    const voltageHtml=this.entityHistoryValue(voltage.entity,num(voltage.value,1)+" V","Napięcie baterii Deye");
+    const chargeCurrentHtml=this.entityHistoryValue(current.entity,num(batteryChargeAmps,1)+" A","Prąd ładowania baterii Deye");
+    const batteryDetails=voltageHtml+" · "+
+      this.entityHistoryValue(current.entity,num(current.value,1)+" A","Prąd baterii Deye")+'<br>'+
+      this.entityHistoryValue(current.entity,batteryDirection,"Kierunek przepływu baterii");
     const deyeLimitValid=fresh&&d.inputs?.grid_charge_limit_valid===true;
     const deyeLimit=deyeLimitValid?numeric(d.inputs.deye_grid_charge_limit_a):null;
     const deyeSetting=deyeLimitValid?numeric(d.inputs.deye_max_charge_current_a):null;
@@ -2084,15 +2108,15 @@ class DeyeEMSPanel extends HTMLElement {
       '</nav><div class="ems-content">'+
       (this.actionError?'<div role="alert" class="notice error" data-action-error="true"><p><b>Ostatnia nieudana akcja</b></p><p>'+esc(this.actionError.message)+'</p><button id="action-error-dismiss" class="secondary">Zamknij komunikat</button></div>':'')+
       (this.error&&this.error!==this.actionError?.message?'<div role="alert" class="notice error">'+esc(this.error)+'</div>':'')+this.startupControlHtml()+this.postSaveHtml()+
-      '<div class="grid stats" id="ems-overview" tabindex="-1" aria-label="Podsumowanie">'+card("Akumulator",num(batterySoc),"%",'Rezerwa EMS '+num(floor)+'%',batterySoc===null?"info":batterySoc<floor?"alert":"good","measurement_soc")+
+      '<div class="grid stats" id="ems-overview" tabindex="-1" aria-label="Podsumowanie">'+card("Akumulator",num(batterySoc),"%","",batterySoc===null?"info":batterySoc<floor?"alert":"good","measurement_soc",null,this.historyValue("min_soc_percent","Rezerwa EMS "+num(floor)+"%","Rezerwa EMS")+'<br>'+batteryDetails)+
       card("Sieć / dom",num(this.topologyKw("grid_power"))+' / '+num(this.topologyKw("load_power")),"kW",ctTopology?"Sieć mierzona na CT · dom: LOAD + odbiory między GRID a CT":loadTopology?"Sieć na porcie GRID: + pobór, − eksport · dom: pomiar LOAD":"Oczekiwanie na rozpoznanie zapisanego układu","load",null,this.historyValue("measurement_grid_power",num(this.topologyKw("grid_power")),"Moc sieci")+" / "+this.historyValue("measurement_load_power",num(this.topologyKw("load_power")),"Moc domu")+" <small>kW</small>")+
       card("Następny cel baterii",num(fresh?c.target_soc:null),"%",time(fresh?c.target_deadline:null)+' · '+selectedSource,'target','selected_soc',null,this.historyValue('selected_soc_deadline',esc(time(fresh?c.target_deadline:null)),'Termin następnego celu')+' · '+esc(selectedSource))+
       card("Doładowanie z sieci",chargePaused?"Wstrzymane":fresh&&typeof c.grid_charge_enabled==="boolean"?(c.grid_charge_enabled?"Włączone":"Wyłączone"):"—","",fresh?statusText:"Oczekiwanie na odczyt",chargePaused?"alert":fresh&&c.grid_charge_enabled===true?"good":"info","grid_charge_enabled")+'</div>'+
       '<div class="notice">'+esc(statusText)+'</div>'+
       // Keep live metering visible while the configuration controls stay collapsed.
       this.topologyHtml()+
-      '<section><h2>Ładowanie akumulatora z sieci</h2><div class="grid stats">'+deyeLimitCard+card(batteryLimit.label,num(fresh&&d.inputs?.bms_valid===true?d.inputs.bms_cap_a:null),"A",batteryLimit.note,"info","battery_bms_cap")+card("Bieżący dostępny prąd",num(deyeLimitValid&&d.inputs?.telemetry_valid===true?c.cap_a:null),"A","Po uwzględnieniu ograniczeń baterii, falownika i przyłącza.",deyeLimitValid&&d.inputs?.telemetry_valid===true&&c.cap_a>0?"good":"info","charge_cap")+card("Aktualny prąd ładowania baterii",num(batteryChargeAmps,1),"A","Wyliczony z mocy i napięcia baterii. Obejmuje PV i sieć.",batteryChargeAmps>0?"good":"info","battery_charge_amps")+'</div><p class="legend">Ładowanie z PV i z sieci korzysta ze wspólnego limitu baterii.</p>'+(!deyeLimitValid?'<p class="notice warning">EMS czeka na komplet pomiarów, żeby wyznaczyć automatyczny limit i dostępny prąd.</p>':'')+this.observationChargeReadingsHtml()+'</section>'+
-      this.topBalanceHtml({balancing,restoring,balanceTarget,balanceVoltage,balanceEndCurrent,completed:d.top_balance_completed===true,active,fresh,inputs:d.inputs,control:c})+
+      '<section><h2>Ładowanie akumulatora z sieci</h2><div class="grid stats">'+deyeLimitCard+card(batteryLimit.label,num(fresh&&d.inputs?.bms_valid===true?d.inputs.bms_cap_a:null),"A",batteryLimit.note,"info","battery_bms_cap")+card("Bieżący dostępny prąd",num(deyeLimitValid&&d.inputs?.telemetry_valid===true?c.cap_a:null),"A","Po uwzględnieniu ograniczeń baterii, falownika i przyłącza.",deyeLimitValid&&d.inputs?.telemetry_valid===true&&c.cap_a>0?"good":"info","charge_cap")+card("Aktualny prąd ładowania baterii",num(batteryChargeAmps,1),"A","Dane pobrane z falownika Deye.",batteryChargeAmps>0?"good":"info",null,chargeCurrentHtml)+'</div><p class="legend">Ładowanie z PV i z sieci korzysta ze wspólnego limitu baterii.</p>'+(!deyeLimitValid?'<p class="notice warning">EMS czeka na komplet pomiarów, żeby wyznaczyć automatyczny limit i dostępny prąd.</p>':'')+this.observationChargeReadingsHtml()+'</section>'+
+      this.topBalanceHtml({balancing,restoring,balanceTarget,balanceVoltage,balanceEndCurrent,completed:d.top_balance_completed===true,active,fresh,inputs:d.inputs,control:c,voltageHtml,chargeCurrentHtml})+
       (!fresh?'<div class="notice warning">Brak aktualnego odczytu silnika. Pomiary wymagają aktualizacji z ostatnich 30 sekund.</div>':'')+
       (owners.length?'<div class="notice error">Przejęcie sterowania blokują: '+owners.map(esc).join(", ")+'</div>':'')+
 

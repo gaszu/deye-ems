@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.12.6](https://github.com/gaszu/deye-ems/releases/tag/v2.12.6)
+**Aktualne wydanie / Current release:** [Deye EMS 2.12.7](https://github.com/gaszu/deye-ems/releases/tag/v2.12.7)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -17,17 +17,17 @@
 1. **Planowanie.** EMS łączy prognozę PV, profil zużycia z historii Home Assistant i kalendarz taryfy. Panel pokazuje prognozę SoC, cele ładowania i plan na dziś oraz jutro.
 2. **Sterowanie.** W slotach dopuszczających ładowanie EMS zarządza ustawieniem Grid Charge i reguluje prąd. Bierze pod uwagę aktualne pomiary, dostępną moc, limity falownika i przyłącza oraz ograniczenia BMS. W dozwolonym oknie nocnym oraz zimą w G13 od 13:00 do 16:00 EMS dochodzi do celu możliwie szybko przy bezpiecznym prądzie. Po osiągnięciu celu histereza zapobiega częstemu wznawianiu ładowania.
 3. **Zabezpieczenia.** Ustawienia rezerwy, stan baterii, aktualność pomiarów i zgodność odczytów z konfiguracją ograniczają działanie regulatora. Tryb obserwacji pokazuje plan i diagnostykę bez przejmowania sterowania falownikiem.
-4. **TOP BALANCE.** Operator może zadać własny cel SoC do 100%, w zakresie akceptowanym przez falownik, oraz wpisać maksymalne napięcie baterii (domyślnie 55,2 V) i prąd końcowy. Przy limicie napięcia EMS wstrzymuje doładowanie z sieci. Po potwierdzonym spadku prądu poniżej zadanej wartości, również przed osiągnięciem celu SoC, przywraca nastawy slotu i wraca do zwykłego planu. Balansowaniem ogniw zajmuje się BMS.
+4. **TOP BALANCE.** Operator może zadać własny cel SoC do 100%, w zakresie akceptowanym przez falownik, oraz wpisać maksymalne napięcie baterii (domyślnie 56 V) i prąd końcowy. Przy limicie napięcia EMS wstrzymuje doładowanie z sieci. Po potwierdzonym spadku prądu poniżej zadanej wartości, również przed osiągnięciem celu SoC, przywraca nastawy slotu i wraca do zwykłego planu. Balansowaniem ogniw zajmuje się BMS.
 
 ### Panel w Home Assistant
 
 Deye EMS w menu bocznym otwiera widok na edytowalnym pulpicie „Przegląd”, zachowując natywne zakładki Home Assistant. Menu sekcji EMS prowadzi do pomiarów, prognozy, taryfy i ustawień. Pasek sterowania pozostaje widoczny przy przewijaniu. Po zapisaniu modelu katalogowego oba pola mocy falownika w sekcji „Ustawienia limitów i parametrów modelu sterowania” są nieaktywne. W konfiguracji własnej można je edytować.
 
-Podsumowanie pokazuje SoC i rezerwę, moc sieci i domu, najbliższy cel oraz stan doładowania. Zielone kafelki wskazują stan poprawny lub cel SoC, czerwone blokadę lub błąd, a żółte informację. Po zapisie nastawy liczbowej w integracji HA aktywny EMS przechodzi w obserwację i wznawia sterowanie po potwierdzeniu bezpiecznej pauzy, świeżych pomiarów i aktualnego planu. [Instrukcja konfiguracji](INSTALL.md)
+Podsumowanie pokazuje SoC, rezerwę, napięcie i prąd akumulatora oraz kierunek przepływu. Obok widać moc sieci i domu, najbliższy cel oraz stan doładowania. Zielone kafelki wskazują stan poprawny lub cel SoC, czerwone blokadę lub błąd, a żółte informację. Po zapisie nastawy liczbowej w integracji HA aktywny EMS przechodzi w obserwację i wznawia sterowanie po potwierdzeniu bezpiecznej pauzy, świeżych pomiarów i aktualnego planu. [Instrukcja konfiguracji](INSTALL.md)
 
 *Zrzuty panelu w stylu Technicznym, z zaokrąglonymi rogami kafelka akumulatora, w motywie `ios-dark-mode-blue-red` z danymi syntetycznymi.*
 
-![Menu sekcji EMS, pole komunikatów i kafelki podsumowania](preview/screenshots/2.11.2/technical/podsumowanie.png)
+![Menu sekcji EMS, pole komunikatów i kafelki podsumowania](preview/screenshots/2.12.7/technical/podsumowanie.png)
 
 Górny pasek pokazuje błędy i ważne powody wstrzymania ładowania. Kliknięcie otwiera historię encji „Komunikat silnika”.
 
@@ -67,7 +67,7 @@ Panel pokazuje katalogową moc falownika na fazę. Regulator stosuje ją równie
 
 Po kliknięciu TOP BALANCE EMS od razu zaczyna przygotowanie. Sesja zachowuje cel i zapamiętany odczyt ładowania po restarcie. Warunek zakończenia obowiązuje w Zero Export To Load i Zero Export To CT. Odczyty liczbowe są wyświetlane z dokładnością do jednego miejsca po przecinku.
 
-![Formularz TOP BALANCE z domyślnym napięciem 55,2 V](preview/screenshots/2.12.6/technical/top-balance.png)
+![Formularz TOP BALANCE z domyślnym napięciem 56 V](preview/screenshots/2.12.7/technical/top-balance.png)
 
 ### Zintegrowany Solcast
 
@@ -132,9 +132,9 @@ Plan pokazuje dzisiejsze strefy i noc do 07:00 czasu lokalnego. Krótkie karty w
 - **YamBMS** wybierz jako źródło danych baterii w kreatorze instalacji lub w sekcji **Źródła danych**. Profil proponuje encje zbiorczego SoC, napięcia, maksymalnego prądu ładowania (CCL) i blokady ładowania. Sprawdź przypisania, zwłaszcza gdy encje mają inny prefiks. EMS respektuje limit i blokadę YamBMS, a nastawę ładowania wysyła do falownika Deye. [Projekt YamBMS](https://github.com/Sleeper85/esphome-yambms) · [Przypisania i wymagania](INSTALL.md#pierwsza-konfiguracja)
 - **Ręczne przypisanie** pozwala wskazać encje z własnej integracji BMS. Przy sprzęcie takim jak JK-BMS zgodność zależy od tego, czy Deye, YamBMS lub osobna integracja poprawnie udostępnia wymagane pomiary oraz sygnały blokady lub alarmu.
 
-Sekcja **Ładowanie akumulatora z sieci**, zaraz pod pomiarami instalacji, pokazuje cztery wartości. Są to „Limit ustawiony na DEYE -5%”, limit baterii, dostępny prąd i aktualny prąd ładowania. Aktualny prąd jest szacowany z mocy i napięcia DC baterii i obejmuje energię z PV oraz sieci.
+Sekcja **Ładowanie akumulatora z sieci**, zaraz pod pomiarami instalacji, pokazuje cztery wartości. Są to „Limit ustawiony na DEYE -5%”, limit baterii, dostępny prąd i aktualny prąd ładowania baterii. Kafelek odczytuje prąd bezpośrednio z encji Deye i obejmuje ładowanie zarówno z PV, jak i z sieci. Sekcja **Wyrównywanie ogniw** pokazuje także aktualne napięcie z Deye.
 
-![Limit ładowania podany przez YamBMS obok limitu Deye i pomiaru baterii](preview/screenshots/2.12.1/technical/bateria-yambms.png)
+![Limit ładowania podany przez YamBMS obok limitu Deye i pomiaru baterii](preview/screenshots/2.12.7/technical/bateria-yambms.png)
 
 ### Instalacja i dokumentacja
 
@@ -155,17 +155,17 @@ Zainstaluj integrację przez Marketplace albo użyj paczki ZIP z opublikowanego 
 1. **Planning.** The engine combines the PV forecast, a demand profile derived from Home Assistant history and the tariff calendar. The dashboard shows the projected SoC, charge targets and the plan for today and tomorrow.
 2. **Control.** In slots that allow grid charging, EMS manages the inverter’s Grid Charge setting and adjusts the charge current. It uses live measurements, available power, inverter and service connection limits, and BMS constraints. In eligible overnight windows and the winter G13 window from 13:00 to 16:00, EMS charges to the target at the safe available current. After reaching the target, hysteresis avoids frequent restarts.
 3. **Safeguards.** The battery reserve, battery status, measurement freshness and consistency with the configured installation all constrain control. Observation mode shows the plan and diagnostics without taking control of the inverter.
-4. **TOP BALANCE.** An operator can set an SoC target up to 100%, within the inverter’s accepted range, and enter the battery voltage ceiling (55.2 V by default) and end current. EMS pauses grid charging at the voltage ceiling. It restores the slot settings and resumes the normal plan once confirmed charging current falls below the configured threshold, even if SoC is below target. The BMS handles cell balancing.
+4. **TOP BALANCE.** An operator can set an SoC target up to 100%, within the inverter’s accepted range, and enter the battery voltage ceiling (56 V by default) and end current. EMS pauses grid charging at the voltage ceiling. It restores the slot settings and resumes the normal plan once confirmed charging current falls below the configured threshold, even if SoC is below target. The BMS handles cell balancing.
 
 ### Home Assistant dashboard
 
 The Deye EMS sidebar entry opens the card on the editable Overview dashboard with the native Home Assistant tabs. The EMS section menu jumps to measurements, forecasts, tariffs and settings. The control bar stays visible while scrolling. After saving a catalog model, the inverter total and per-phase power fields in the control model settings are disabled. They remain editable for a custom model.
 
-The overview shows battery SoC and reserve, grid and household power, the next target and grid charging status. Green tiles show a healthy state or an SoC target, red indicates a block or error, and yellow provides information. When a numeric setting is saved from the HA integration, an active EMS enters observation mode and resumes control after confirming a safe pause, fresh measurements and a current plan. [Setup guide](INSTALL.md)
+The overview shows battery SoC, reserve, voltage, current and direction of flow, alongside grid and household power, the next target, and grid charging status. Green tiles show a healthy state or an SoC target, red indicates a block or error, and yellow provides information. When a numeric setting is saved from the HA integration, an active EMS enters observation mode and resumes control after confirming a safe pause, fresh measurements and a current plan. [Setup guide](INSTALL.md)
 
 *Panel screenshots use synthetic data, the Technical panel style with rounded corners on the battery tile, and the `ios-dark-mode-blue-red` theme.*
 
-![EMS section menu, engine message area and overview tiles](preview/screenshots/2.11.2/technical/podsumowanie.png)
+![EMS section menu, engine message area and overview tiles](preview/screenshots/2.12.7/technical/podsumowanie.png)
 
 The top banner shows errors and significant charging holds. Click it to open the engine message entity history.
 
@@ -205,7 +205,7 @@ The inverter phase power field shows the catalog rating. The controller also use
 
 TOP BALANCE starts preparing immediately after a click. The session retains its target and observed charging state after a restart. The taper condition applies in Zero Export To Load and Zero Export To CT. Numeric readings are displayed to one decimal place.
 
-![TOP BALANCE form with the default 55.2 V ceiling](preview/screenshots/2.12.6/technical/top-balance.png)
+![TOP BALANCE form with the default 56 V ceiling](preview/screenshots/2.12.7/technical/top-balance.png)
 
 ### Built-in Solcast
 
@@ -270,9 +270,9 @@ The plan covers today and the overnight period through 07:00 local time. Compact
 - Select **YamBMS** as the battery data source in the setup wizard or under **Data sources**. The profile suggests entities for aggregated SoC, voltage, charge current limit (CCL) and charge blocking. Verify the mappings if your entities use a different prefix. EMS respects the YamBMS limit and charge block and sends charging setpoints to the Deye inverter. [YamBMS project](https://github.com/Sleeper85/esphome-yambms) · [Mappings and requirements](INSTALL.md#pierwsza-konfiguracja)
 - **Manual mapping** allows entities from a separate BMS integration. With hardware such as JK-BMS, compatibility depends on whether Deye, YamBMS or another integration exposes the required measurements and charge-blocking or alarm signals correctly.
 
-The **Grid battery charging** section, just below the installation readings, shows four values. These are the Deye limit reduced by 5%, the battery limit, the available current and the current charging rate. The charging rate is estimated from battery DC power and voltage and includes both PV and grid energy.
+The **Grid battery charging** section, just below the installation readings, shows four values. These are the Deye limit reduced by 5%, the battery limit, the available current and the current battery charging rate. The tile reads current directly from the Deye entity, including charging from both PV and grid. The **Cell balancing** section also shows live battery voltage from Deye.
 
-![YamBMS charge limit alongside Deye limits and battery current](preview/screenshots/2.12.1/technical/bateria-yambms.png)
+![YamBMS charge limit alongside Deye limits and battery current](preview/screenshots/2.12.7/technical/bateria-yambms.png)
 
 ### Installation and documentation
 
@@ -288,13 +288,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.12.6**. The layout below describes release **2.12.6**.
+Poniższy przewodnik opisuje wydanie **2.12.7**. The layout below describes release **2.12.7**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.12.6** |
-| [tests](tests) | Testy offline / Offline tests · **2.12.6** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.12.6** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.12.6** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.12.7** |
+| [tests](tests) | Testy offline / Offline tests · **2.12.7** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.12.7** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.12.7** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

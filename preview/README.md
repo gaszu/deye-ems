@@ -6,7 +6,7 @@ Menu boczne EMS zawiera odnośniki do sekcji. Na telefonie jest dostępne pod pr
 
 Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID, a w trybie Zero Export To CT także przyłącza. Odczyty faz są na tych samych kafelkach. Zielony oznacza poprawny stan, czerwony błąd, żółty informację, a niebieski grupuje odczyty odbiorów.
 
-Podgląd dokumentuje wydanie **2.12.6** i ładuje panel z bieżącego drzewa kodu. Boczne menu przewija do sekcji, a karty znikają pod paskiem sterowania z zachowaniem odstępu również podczas ręcznego przewijania.
+Podgląd dokumentuje wydanie **2.12.7** i ładuje panel z bieżącego drzewa kodu. Boczne menu przewija do sekcji, a karty znikają pod paskiem sterowania z zachowaniem odstępu również podczas ręcznego przewijania.
 
 Podgląd dobiera identyfikator i wersję z załadowanego komponentu panelu, więc pokazuje interfejs z bieżącego drzewa kodu.
 
@@ -39,7 +39,7 @@ Widok Lovelace korzysta z natywnego paska i menu Home Assistant. W panelu EMS je
 
 Prognozę i licznik zapytań pokazuje wspólna sekcja Solcast. Podsumowanie i cele SoC używają kolorowych kafelków w stylu sekcji pomiarów.
 
-Kafelki limitów i bieżącego prądu ładowania są pod pomiarami instalacji. Prąd jest wyliczany z mocy i napięcia DC baterii.
+Kafelki limitów i bieżącego prądu ładowania są pod pomiarami instalacji. W podsumowaniu i sekcji wyrównywania panel korzysta z przykładowych stanów encji napięcia i prądu Deye.
 
 [Aktualne zrzuty strony głównej](../README.md#panel-w-home-assistant) przedstawiają styl Techniczny panelu w motywie `ios-dark-mode-blue-red` i korzystają z danych syntetycznych. Przy zmianie interfejsu odśwież dotknięte zrzuty i oba opisy w głównym README.
 
