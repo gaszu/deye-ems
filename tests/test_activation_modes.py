@@ -48,7 +48,9 @@ class ActivationModes(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(h.co.mode, "active")
         self.assertTrue(h.co._hardware_modes_ok())
         self.assertEqual(h.co._state("solar_sell").state, "off")
-        self.assertEqual(h.calls, [])
+        entities = [data["entity_id"] for _, _, data in h.calls]
+        self.assertIn(SOURCES["grid_current_number"], entities)
+        self.assertNotIn(SOURCES["solar_sell"], entities)
 
     def test_matching_modes_have_no_issues(self):
         h = Harness()
