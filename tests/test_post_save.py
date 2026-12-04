@@ -278,7 +278,8 @@ class PostSaveTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(entry_id, "synthetic")
             return True
         h.hass.config_entries.async_reload = reload
-        namespace = {"get_post_save_manager": lambda _: manager}
+        namespace = {"get_post_save_manager": lambda _: manager,
+                     "ConfigurationPauseUnconfirmed": POST.ConfigurationPauseUnconfirmed}
         exec(compile(tree, "__init__.py", "exec"), namespace)
         await namespace["_async_options_changed"](h.hass, h.entry)
         manager.after_reload.assert_called_once_with(ticket, True)
@@ -417,7 +418,8 @@ class PostSaveTests(unittest.IsolatedAsyncioTestCase):
         tree = ast.parse((ROOT / "__init__.py").read_text(encoding="utf-8"))
         tree.body = [node for node in tree.body if isinstance(node, ast.AsyncFunctionDef)
                      and node.name == "_async_options_changed"]
-        namespace = {"get_post_save_manager": lambda _: h.manager}
+        namespace = {"get_post_save_manager": lambda _: h.manager,
+                     "ConfigurationPauseUnconfirmed": POST.ConfigurationPauseUnconfirmed}
         exec(compile(tree, "__init__.py", "exec"), namespace)
         return namespace["_async_options_changed"]
 
@@ -446,13 +448,19 @@ class PostSaveTests(unittest.IsolatedAsyncioTestCase):
         h.old.mode = "active"
         async def pause(*args, **kwargs):
             h.old.mode = "shadow"
-            raise ValueError("configuration_pause_unconfirmed: synthetic-private-secret")
+            raise POST.ConfigurationPauseUnconfirmed([
+                {"source": "grid_current_number", "reason": "zero_current_unconfirmed",
+                 "extra": "synthetic-private-secret"},
+            ])
         h.old.async_set_mode = pause
         h.hass.config_entries.async_reload = AsyncMock()
         await self.listener(h)(h.hass, h.entry)
         h.hass.config_entries.async_reload.assert_not_awaited()
         status = h.manager.get_status("synthetic")
         self.assertEqual((status["status"], status["reason"]), ("blocked", "configuration_pause_failed"))
+        self.assertEqual(status["issues"], [
+            {"source": "grid_current_number", "reason": "zero_current_unconfirmed"},
+        ])
         self.assertNotIn("synthetic-private-secret", json.dumps(status))
         self.assertEqual(h.old.mode, "shadow")
         self.assertEqual(h.manager._tasks, set())
