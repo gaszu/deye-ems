@@ -37,7 +37,7 @@ from .soc_policy import reserve_lower_bound
 from .inverter_models import hardware_profile, applied_limits
 from .tariff_calendar import describe_calendar
 from .telemetry_diagnostics import describe_telemetry, activation_diagnostics, POWER_TIME_SKEW_SECONDS
-from .runtime_messages import runtime_message, runtime_notice
+from .runtime_messages import SOLAR_SELL_OFF_MESSAGE, runtime_message, runtime_notice
 from .post_save import cancel_post_save, get_post_save_status, configuration_requires_reload
 
 _LOGGER = logging.getLogger(__name__)
@@ -3383,9 +3383,15 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 except Exception:
                     self._last_error = "periodic_store_failed"
             panel_options = self.options
+            # Use the same mapped state as preflight. Unknown or restored
+            # states do not establish that Solar Sell is actually off.
+            solar_sell = self._state("solar_sell")
+            configuration_notice = SOLAR_SELL_OFF_MESSAGE if (solar_sell is not None
+                and solar_sell.state == "off" and not solar_sell.attributes.get("restored", False)) else None
             return {"mode": self.mode, "owner": {"active": active, "conflicts": self._owner_conflicts()},
                     "status": control.get("runtime_reason", "active" if active else "shadow"),
                     "error": self._last_error, "conflicts": conflicts,
+                    "configuration_notice": configuration_notice,
                     "runtime_notice": runtime_notice(self.mode, control, inputs),
                     "runtime_error_history": deepcopy(self._memory["runtime_error_history"]["events"]),
                     "startup_control_issue": self._startup_control_issue if self.mode == "active" else None,

@@ -2,6 +2,8 @@
 
 import re
 
+SOLAR_SELL_OFF_MESSAGE = "Solar Sell jest wyłączone w falowniku. EMS wymaga włączonego Solar Sell, aby dopuścić sterowanie."
+
 RUNTIME_MESSAGES = {
     "attempt_store_failed": "Nie udało się zapisać próby sterowania.",
     "background_plan_failed": "Nie udało się przeliczyć planu ładowania.",
