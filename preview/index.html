@@ -141,6 +141,15 @@
     example.data.top_balance={enabled:true,target:100,max_voltage_v:56,end_current_a:2};
     example.data.control.top_balance_phase="waiting_for_readback";
   }
+  if(globalThis.location?.search?.includes("top-balance=moduly")){
+    // Synthetic switch readback and separate current sources for the two modules.
+    example.mode="active";
+    example.data.inputs.telemetry_valid=true;
+    example.data.runtime_activity="TOP BALANCE · falownik potwierdził dodatnią nastawę prądu.";
+    example.data.top_balance={enabled:true,target:100,max_voltage_v:56,end_current_a:2,
+      module_current_entities:["sensor.modul_1_prad","sensor.modul_2_prad"]};
+    Object.assign(example.data.control,{grid_charge_enabled:true,top_balance_phase:"charging_allowed"});
+  }
   // This scenario never changes devices. It represents a failed configuration reload after a simulated save.
   if(globalThis.location?.search?.includes("konfiguracja=blokada")){
     example.post_save_activation={status:"blocked",reason:"configuration_reload_failed",updated_at:new Date().toISOString(),

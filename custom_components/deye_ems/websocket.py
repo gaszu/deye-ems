@@ -84,6 +84,7 @@ async def tariff_catalog(hass, connection, msg):
     vol.Optional("enabled"): bool,
     vol.Optional("max_voltage_v"): vol.Any(float, int),
     vol.Optional("end_current_a"): vol.Any(float, int),
+    vol.Optional("module_current_entities"): [str],
     vol.Optional("key"): str, vol.Optional("value"): vol.Any(float, int, str, type(None))})
 @websocket_api.require_admin
 @websocket_api.async_response
@@ -120,7 +121,8 @@ async def command(hass, connection, msg):
             await coordinator.async_set_mode(msg["mode"])
         elif msg["command"] == "top_balance":
             await coordinator.async_set_top_balance(msg.get("enabled"), msg.get("value"),
-                                                   msg.get("max_voltage_v"), msg.get("end_current_a"))
+                                                   msg.get("max_voltage_v"), msg.get("end_current_a"),
+                                                   msg.get("module_current_entities", []))
         elif msg["command"] == "load_save":
             await coordinator.async_save_load(msg.get("original_energy_entity", ""), msg.get("channel"),
                 expected_revision=msg.get("expected_loads_revision"))

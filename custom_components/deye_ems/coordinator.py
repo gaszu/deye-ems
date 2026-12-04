@@ -737,7 +737,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         self._plan_due = 0
         await self.async_request_refresh()
 
-    async def async_set_top_balance(self, enabled, target=None, max_voltage_v=None, end_current_a=None):
+    async def async_set_top_balance(self, enabled, target=None, max_voltage_v=None, end_current_a=None, module_current_entities=None):
         async with self._lock:
             session = self._memory["top_balance"]
             if enabled is False:
@@ -754,6 +754,15 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 limits = self._top_balance_limits(max_voltage_v, end_current_a)
                 if limits is None:
                     raise ValueError("Wpisz maksymalne napięcie w zakresie modelu baterii i dodatni prąd końcowy.")
+                if module_current_entities is not None:
+                    if (not 1 <= len(module_current_entities) <= 32
+                            or len(set(module_current_entities)) != len(module_current_entities)
+                            or any(not re.fullmatch(r"sensor\.[a-z0-9_]+", entity)
+                                   for entity in module_current_entities)):
+                        raise ValueError("Podaj po jednej unikalnej encji prądu dla każdego modułu baterii.")
+                    if self._top_balance_module_currents(module_current_entities, now) is None:
+                        raise ValueError("Brak świeżego odczytu prądu w amperach dla co najmniej jednego modułu baterii.")
+                    limits["module_current_entities"] = list(module_current_entities)
                 inputs = self._read_inputs(now)
                 slot = self._window(now)[4]
                 if not (inputs["soc_valid"] and inputs["telemetry_valid"] and inputs["soc"] < target
@@ -783,6 +792,15 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         if inputs["voltage"] is None:
             return None
         return self._measurement("voltage", now, unit="V", age=120, low=0, exact=True)
+
+    def _top_balance_module_currents(self, entities, now):
+        # BMS vendors use different current signs. For completion compare
+        # magnitudes, and separately require measured charging of the bank to arm.
+        values = [self._measurement("module_current", now, unit="A", age=30, exact=True, entity_id=entity)
+                  for entity in entities]
+        if not values or None in values:
+            return None
+        return [abs(value) for value in values]
 
     async def _top_balance_capture(self, slot, target, limits, *, observed_charge=False):
         now = self._now()
@@ -885,8 +903,19 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         # not count. Keep the observation across restarts and tariff slots.
         threshold_w = (voltage * limits["end_current_a"]
                        if limits is not None and voltage is not None and inputs["telemetry_valid"] else None)
-        if (session.get("enabled") is True and session.get("observed_charge") is not True
-                and threshold_w is not None and battery_w is not None and -battery_w >= threshold_w):
+        module_entities = session.get("module_current_entities")
+        if module_entities is not None and limits is not None:
+            limits["module_current_entities"] = module_entities
+        armed_now = threshold_w is not None and battery_w is not None and -battery_w >= threshold_w
+        tapered_now = threshold_w is not None and battery_w is not None and 0 <= -battery_w < threshold_w
+        if module_entities is not None and limits is not None:
+            module_currents = self._top_balance_module_currents(module_entities, now)
+            # Missing reports block success. Preserve the same list across tariff slots.
+            armed_now = (threshold_w is not None and battery_w is not None and battery_w < 0
+                         and module_currents is not None and max(module_currents) >= limits["end_current_a"])
+            tapered_now = (threshold_w is not None and battery_w is not None and battery_w <= 0
+                           and module_currents is not None and max(module_currents) < limits["end_current_a"])
+        if session.get("enabled") is True and session.get("observed_charge") is not True and armed_now:
             session["observed_charge"] = True
             try:
                 await self._save()
@@ -895,8 +924,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 raise
         # The ceiling controls grid charging. Completion instead compares
         # measured charge current, including zero, independently of SoC.
-        tapered = (session.get("observed_charge") is True and threshold_w is not None
-                   and battery_w is not None and 0 <= -battery_w < threshold_w)
+        tapered = session.get("observed_charge") is True and tapered_now
         # Legacy sessions have no operator-approved ceiling. Restore their
         # original settings before allowing a new, voltage-limited session.
         if session.get("enabled") is True and (limits is None or tapered):
@@ -1056,10 +1084,10 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         entity_id = self._sources.get(key)
         return self.hass.states.get(entity_id) if entity_id else None
 
-    def _measurement(self, key, now, *, unit=None, age=None, low=None, high=None, exact=False):
+    def _measurement(self, key, now, *, unit=None, age=None, low=None, high=None, exact=False, entity_id=None):
         # HA owns the source connection. Validate the report time published on
         # its state using the same freshness limits as other measurements.
-        state = self._state(key)
+        state = self.hass.states.get(entity_id) if entity_id is not None else self._state(key)
         if state is None or state.attributes.get("restored", False):
             return None
         value = _number(state.state)
@@ -3383,7 +3411,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             control.update(describe_current_wait(request_grid))
             modes_ok = self._hardware_modes_ok()
             if top_control is not None:
-                control = top_control
+                # TOP BALANCE supplies its own decision, while the shared input
+                # still has the validated switch readback for the current slot.
+                control = {**top_control, "grid_charge_enabled": request_grid["grid_charge_enabled"]}
             elif self.mode == "active" and self._startup_control_issue is not None:
                 control["runtime_reason"] = "waiting_for_startup_control"
             elif active and not modes_ok:
@@ -3433,7 +3463,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     "runtime_notice": runtime_notice(self.mode, control, inputs),
                     "runtime_error_history": deepcopy(self._memory["runtime_error_history"]["events"]),
                     "startup_control_issue": self._startup_control_issue if self.mode == "active" else None,
-                    "top_balance": {key: self._memory["top_balance"].get(key) for key in ("enabled", "target", "max_voltage_v", "end_current_a")},
+                    "top_balance": {key: self._memory["top_balance"].get(key) for key in ("enabled", "target", "max_voltage_v", "end_current_a", "module_current_entities")},
                     "top_balance_completed": self._memory["top_balance_result"].get("completed") is True,
                     "inputs": inputs, "plan": public_plan, "tariff_calendar": panel_options["tariff_calendar"],
                     "physical_tou": panel_options.get("physical_tou", {}),

@@ -27,6 +27,7 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
         await h.tick()
         self.assertTrue(h.co._memory["top_balance"]["enabled"])
         self.assertEqual(h.co.data["control"]["top_balance_phase"], "waiting_for_taper")
+        self.assertIs(h.co.data["control"]["grid_charge_enabled"], True)
         h.set("battery_power", -100, "W")
         for _ in range(6):
             h.advance(10)
@@ -191,6 +192,7 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
         h.advance(10)
         await h.tick()
         self.assertEqual(h.co.data["control"]["top_balance_phase"], "voltage_limit")
+        self.assertIs(h.co.data["control"]["grid_charge_enabled"], False)
         self.assertTrue(h.co._memory["top_balance"]["enabled"])
 
     async def test_configured_taper_ignores_discharge_and_completes_below_threshold(self):
@@ -210,6 +212,28 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
             await h.tick()
         self.assertEqual(h.co._memory["top_balance"], {})
         self.assertTrue(h.co.data["top_balance_completed"])
+
+    async def test_module_taper_requires_every_fresh_reading_strictly_below_threshold(self):
+        h = self.prepare()
+        modules = ["sensor.module_one_current", "sensor.module_two_current"]
+        for entity in modules:
+            h.set_entity(entity, 0, "A")
+        await h.co.async_set_top_balance(True, 100, 56.0, 2.0, modules)
+        self.assertFalse(h.co._memory["top_balance"]["observed_charge"])
+        h.set("battery_power", -320, "W")
+        h.set_entity(modules[0], -3, "A")
+        h.set_entity(modules[1], 3, "A")
+        await h.tick()
+        self.assertTrue(h.co._memory["top_balance"]["observed_charge"])
+        h.set("battery_power", -185, "W")
+        h.set_entity(modules[0], -1.9, "A")
+        for value, age in [(2, 0), (1.9, 31), ("unavailable", 0)]:
+            h.set_entity(modules[1], value, "A", age=age)
+            await h.tick()
+            self.assertTrue(h.co._memory["top_balance"]["enabled"])
+        h.set_entity(modules[1], 1.9, "A")
+        await h.tick()
+        self.assertFalse(h.co._memory["top_balance"].get("enabled", False))
 
     async def test_voltage_limit_is_required_before_any_actuator_write(self):
         h = self.prepare()
