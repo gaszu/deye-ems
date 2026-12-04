@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 2.12.15](https://github.com/gaszu/deye-ems/releases/tag/v2.12.15).
+Instrukcja dla wydania [Deye EMS 2.12.16](https://github.com/gaszu/deye-ems/releases/tag/v2.12.16).
 
 Do instalacji użyj [najnowszego stabilnego wydania](https://github.com/gaszu/deye-ems/releases/latest). Przed konfiguracją sprawdź połączenie falownika przez mostek Modbus RS-485, przypisanie encji Home Assistant i zgodność profilu taryfy z umową.
 
@@ -265,33 +265,16 @@ views:
 
 ### Otwieranie pulpitu z lewego menu
 
-Jeżeli pulpit „Przegląd” i zasoby Lovelace są zarządzane w interfejsie HA,
-EMS rejestruje moduł karty i uzupełnia pulpit o poniższy widok przy uruchomieniu.
-Zachowuje obecne widoki i kolejność zakładek. Pozycja „Deye EMS” w lewym menu
-otwiera ten widok. W pulpicie zarządzanym przez YAML widok możesz dodać w jego
-pliku, a moduł zarejestrować w konfiguracji zasobów.
-
-```yaml
-title: Deye EMS
-path: deye-ems
-type: panel
-visible: false
-cards:
-  - type: custom:deye-ems-dashboard-card
-```
-
-Widok jest ukryty w zakładkach podczas przeglądania pozostałych widoków.
-Home Assistant może wyświetlić go jako bieżącą zakładkę po otwarciu EMS.
-Automatycznie generowany pulpit oraz widok użytkownika zajmujący ścieżkę
-`deye-ems` zachowują dotychczasową konfigurację. Gdy nie ma odpowiedniego widoku,
-menu boczne otwiera panel samodzielny. Adres `/deye-ems?standalone=1` otwiera
-go bez przekierowania także wtedy, gdy natywny widok jest dostępny.
+EMS rejestruje moduł karty, gdy HA zarządza zasobami Lovelace. Pozycja
+„Deye EMS” w menu bocznym otwiera osobny panel pod adresem `/deye-ems`.
+Jeśli chcesz użyć karty w swoim pulpicie, dodaj ją ręcznie. W pulpicie
+zarządzanym przez YAML zarejestruj też moduł w konfiguracji zasobów.
 
 Stan sterowania i przycisk „Zatrzymaj i obserwuj” pozostają widoczne na półprzezroczystym pasku pod natywnym nagłówkiem HA.
 
 Przejście z bocznego menu przewija do górnej krawędzi sekcji, z odstępem pod paskiem sterowania.
 
-Zapis nastawy liczbowej z okna integracji lub formularza parametrów HA uruchamia kontrolowane przejście w obserwację. Po potwierdzeniu bezpiecznych nastaw i ponownym sprawdzeniu konfiguracji EMS może wznowić sterowanie. Ręczny STOP odwołuje oczekujące wznowienie.
+Zapis nastawy liczbowej z okna integracji lub formularza parametrów HA uruchamia kontrolowane przejście w obserwację. Po przeładowaniu i sprawdzeniu pomiarów, planu i zabezpieczeń EMS może wznowić sterowanie. Ręczny STOP odwołuje oczekujące wznowienie.
 
 ### Świeżość odczytów baterii i raporty ESPHome
 
@@ -345,4 +328,4 @@ Ostrzeżenie o wyłączonym Solar Sell pozostaje widoczne po przeładowaniu i re
 
 Po odmowie ręcznego lub automatycznego startu górne pole komunikatów wskazuje niespełniony warunek konfiguracji, np. wyłączony Time of Use, brak mocy paneli PV albo nieprawidłowe przypisania zapisu.
 
-Po otwarciu widoku Deye EMS lewy pasek zaznacza Deye EMS, a górny zachowuje zakładki pulpitu. Po przejściu do innego widoku Home Assistant dobiera zaznaczenie według jego adresu.
+Z menu bocznego otwórz osobny panel Deye EMS pod adresem `/deye-ems`. Pozycję zaznacza Home Assistant. Własną kartę EMS możesz dodać ręcznie na pulpicie.

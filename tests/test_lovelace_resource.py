@@ -14,7 +14,7 @@ class ConfigNotFound(Exception):
 
 functions = load("lovelace_resource.py", {**C, "re": re, "ConfigNotFound": ConfigNotFound})
 async_refresh_panel_resource = functions["async_refresh_panel_resource"]
-async_ensure_panel_view = functions["async_ensure_panel_view"]
+async_remove_legacy_panel_view = functions["async_remove_legacy_panel_view"]
 
 
 class ResourceCollection:
@@ -59,21 +59,20 @@ class LovelaceResourceTest(unittest.IsolatedAsyncioTestCase):
         await async_refresh_panel_resource(resources)
         self.assertEqual(resources.rows, [{"id": "new", "type": "module", "url": PANEL_MODULE_URL}])
 
-    async def test_appends_view_without_replacing_existing_views(self):
-        current = {"title": "Dom", "views": [{"path": "dom"}, {"path": "pomiary"}]}
+    async def test_removes_only_unedited_legacy_view_once(self):
+        legacy = {"title": "Deye EMS", "path": "deye-ems", "type": "panel", "visible": False,
+                  "cards": [{"type": "custom:deye-ems-dashboard-card"}]}
+        edited = {**legacy, "visible": True}
+        current = {"title": "Dom", "views": [{"path": "dom"}, legacy, edited]}
         dashboard = SimpleNamespace(mode="storage", async_load=AsyncMock(return_value=current),
                                     async_save=AsyncMock())
         lovelace = SimpleNamespace(dashboards={"lovelace": dashboard})
-        await async_ensure_panel_view(lovelace)
+        await async_remove_legacy_panel_view(lovelace)
         saved = dashboard.async_save.await_args.args[0]
-        self.assertEqual(saved["views"][:-1], current["views"])
-        self.assertEqual(saved["title"], current["title"])
-        self.assertEqual(saved["views"][-1], {
-            "title": "Deye EMS", "path": "deye-ems", "type": "panel", "visible": False,
-            "cards": [{"type": "custom:deye-ems-dashboard-card"}],
-        })
+        self.assertEqual(saved, {"title": "Dom", "views": [{"path": "dom"}, edited]})
+        self.assertEqual(current["views"][1], legacy)
         dashboard.async_load.return_value = saved
-        await async_ensure_panel_view(lovelace)
+        await async_remove_legacy_panel_view(lovelace)
         dashboard.async_save.assert_awaited_once()
 
     async def test_leaves_generated_yaml_and_conflicting_views_alone(self):
@@ -89,5 +88,5 @@ class LovelaceResourceTest(unittest.IsolatedAsyncioTestCase):
                     dashboard.async_load.side_effect = config
                 else:
                     dashboard.async_load.return_value = config
-                await async_ensure_panel_view(SimpleNamespace(dashboards={None: dashboard}))
+                await async_remove_legacy_panel_view(SimpleNamespace(dashboards={None: dashboard}))
                 dashboard.async_save.assert_not_awaited()

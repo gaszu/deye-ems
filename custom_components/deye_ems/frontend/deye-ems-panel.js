@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-12-15";
-const PANEL_VERSION = "2.12.15";
+const PANEL_TAG = "deye-ems-panel-2-12-16";
+const PANEL_VERSION = "2.12.16";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -169,27 +169,9 @@ class DeyeEMSPanel extends HTMLElement {
   hardwareDraft={};hardwareError="";hardwareNotice="";hardwareSequence=0;
   storeSyncSequence=0;storeSyncFlight=null;storeSyncAttempts=new Map();storeSyncTimer=null;storeRequestCancel=null;storeSyncStatus="";
   constructor(){super();this.attachShadow({mode:"open"});this.busy=false;this.error="";this.payload=null;this.drafts={};this.requestSequence=0;this.loadDraft=null;this.loadDelete=null;this.loadError="";this.solcastOpen=false;this.solcastBusy=false;this.solcastCommitting=false;this.solcastFlow=null;this.solcastDraft={};this.solcastSecret="";this.solcastError="";this.solcastNotice="";this.solcastSequence=0;this.solcastConfirmDisable=false;this.solcastRefreshTimer=null;this.solcastSavedAt=0;this.appearanceDraft=null;this.appearanceError="";this.appliedThemeValues=new Map();this.appearanceMissing=false;this.updatesBusy=false;this.updatesError="";this.updatesSequence=0;this.sourceOpen=false;this.sourceBusy=false;this.sourceCommitting=false;this.sourceFlow=null;this.sourceDraft={};this.sourceError="";this.sourceNotice="";this.sourceSequence=0;}
-  set hass(value){this._hass=value;const themeChanged=this.applyPanelTheme();if(this.isConnected&&!this.started){this.started=true;void this.openNativeDashboard();this.refresh();this.timer=setInterval(()=>this.refresh(),10000);}else if(themeChanged)this.render();}
-  connectedCallback(){if(this._hass&&!this.started){this.started=true;void this.openNativeDashboard();this.refresh();this.timer=setInterval(()=>this.refresh(),10000);}else this.render();}
+  set hass(value){this._hass=value;const themeChanged=this.applyPanelTheme();if(this.isConnected&&!this.started){this.started=true;this.refresh();this.timer=setInterval(()=>this.refresh(),10000);}else if(themeChanged)this.render();}
+  connectedCallback(){if(this._hass&&!this.started){this.started=true;this.refresh();this.timer=setInterval(()=>this.refresh(),10000);}else this.render();}
   disconnectedCallback(){this.panelScrollListeners?.abort();this.panelScrollListeners=null;++this.updatesSequence;this.updatesBusy=false;this.cancelStoreSync();clearInterval(this.timer);this.started=false;void this.cancelSolcast(false,true);void this.cancelSources(false,true);void this.cancelHardware(false,true);void this.cancelTariff(false,true);}
-  nativeDashboardPath(config){
-    // A view added before automatic setup may be visible or use HA's legacy panel flag.
-    // Match the EMS card so a user-owned view with the same path keeps its purpose.
-    const view=Array.isArray(config?.views)&&config.views.find(row=>
-      row?.path==="deye-ems"&&(row.type==="panel"||(!row.type&&row.panel===true))&&
-      row.cards?.length===1&&row.cards[0]?.type==="custom:deye-ems-dashboard-card");
-    return view?"/lovelace/deye-ems":null;
-  }
-  async openNativeDashboard(){
-    if(location.pathname!=="/deye-ems"||new URLSearchParams(location.search).has("standalone")||
-       this._hass?.user?.is_admin!==true)return;
-    try{
-      const path=this.nativeDashboardPath(await this._hass.callWS({type:"lovelace/config"}));
-      if(path&&this.isConnected&&location.pathname==="/deye-ems"&&!this.hasUnsavedChanges())location.replace(path);
-    }catch{
-      // Without readable dashboard configuration the original panel remains usable.
-    }
-  }
   async refresh(){if(!this._hass||this.busy)return;const request=++this.requestSequence;try{const payload=await this._hass.callWS({type:"deye_ems/status"});if(request!==this.requestSequence||this.busy)return;this.payload=this.mergeUpdateStatus(payload);this.error="";}catch{if(request!==this.requestSequence||this.busy)return;this.error="Nie udało się odczytać stanu Deye EMS. Spróbuj ponownie.";}void this.syncStoreMetadata();this.render();}
   async command(args,draftKey=null,errorMessage=null){
     if(this.busy)return false;
@@ -2309,69 +2291,6 @@ if(!customElements.get(PANEL_TAG))customElements.define(PANEL_TAG,DeyeEMSPanel);
 
 class DeyeEMSDashboardCard extends DeyeEMSPanel {
   get dashboardEmbedded(){return true;}
-  set hass(value){
-    super.hass=value;
-    this.queueSidebarSelection();
-  }
-  get hass(){return super.hass;}
-  connectedCallback(){
-    super.connectedCallback();
-    this.sidebarNavigation=new AbortController();
-    const update=()=>this.queueSidebarSelection();
-    const options={signal:this.sidebarNavigation.signal};
-    globalThis.addEventListener?.("location-changed",update,options);
-    globalThis.addEventListener?.("popstate",update,options);
-    this.queueSidebarSelection();
-  }
-  disconnectedCallback(){
-    this.sidebarNavigation?.abort();
-    if(this.sidebarFrame!==undefined)cancelAnimationFrame(this.sidebarFrame);
-    this.sidebarFrame=undefined;
-    this.restoreSidebarSelection();
-    super.disconnectedCallback();
-  }
-  queueSidebarSelection(){
-    if(!this.isConnected||this.sidebarFrame!==undefined||typeof requestAnimationFrame!=="function")return;
-    // Run after HA has propagated its route through the drawer and Lovelace.
-    this.sidebarFrame=requestAnimationFrame(()=>{
-      this.sidebarFrame=undefined;
-      const path=globalThis.location?.pathname?.replace(/\/$/,"");
-      if(path!=="/lovelace/deye-ems"){
-        this.restoreSidebarSelection();
-        return;
-      }
-      let root=this.getRootNode();
-      while(root.host&&root.host.localName!=="home-assistant-main")root=root.host.getRootNode();
-      this.selectEmsSidebar(root.host?.localName==="home-assistant-main"?root.querySelector("ha-sidebar"):null);
-    });
-  }
-  selectEmsSidebar(sidebar){
-    if(this.sidebarSelection&&this.sidebarSelection.sidebar!==sidebar)this.restoreSidebarSelection();
-    const item=sidebar?.shadowRoot?.getElementById("sidebar-panel-deye-ems");
-    if(!item){
-      this.restoreSidebarSelection();
-      return;
-    }
-    const route=sidebar.route;
-    const property=typeof route?.path==="string"?"route":"hass";
-    const original=sidebar[property];
-    if(this.sidebarSelection?.replacement===original)return;
-    const path=property==="route"?original?.path:original?.panelUrl;
-    if(path!=="lovelace"&&path!=="/lovelace"&&path!=="/lovelace/deye-ems"&&path!=="/lovelace/deye-ems/")return;
-    // Let HA render its own selected item. Only the sidebar receives the
-    // presentation route; the router, dashboard tabs and keyboard focus stay native.
-    const replacement=property==="route"?{...original,path:"/deye-ems"}:{...original,panelUrl:"deye-ems"};
-    this.sidebarSelection={sidebar,property,original,replacement};
-    sidebar[property]=replacement;
-  }
-  restoreSidebarSelection(){
-    const current=this.sidebarSelection;
-    if(!current)return;
-    this.sidebarSelection=null;
-    // A real navigation may already have supplied the next native route.
-    if(current.sidebar[current.property]===current.replacement)
-      current.sidebar[current.property]=current.original;
-  }
   setConfig(config){
     if(config?.type!=="custom:deye-ems-dashboard-card")throw new Error("Nieprawidłowy typ karty Deye EMS.");
     const sections={overview:"ems-overview",meters:"ems-meters",forecast:"ems-forecast",settings:"ems-settings"};

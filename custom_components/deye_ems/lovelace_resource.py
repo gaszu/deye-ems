@@ -1,4 +1,4 @@
-"""Provision the EMS view and its module in Home Assistant-managed storage."""
+"""Maintain the optional EMS card and remove its old auto-created view in Home Assistant-managed storage."""
 
 from homeassistant.components.lovelace.const import ConfigNotFound, MODE_STORAGE
 
@@ -10,7 +10,7 @@ _EMS_RESOURCE = re.compile(rf"{re.escape(PANEL_MODULE_PATH)}(?:\?v=\d+\.\d+\.\d+
 
 
 async def async_refresh_panel_resource(resources):
-    """Register the module needed by the native view and retain existing resource IDs."""
+    """Register the module needed by manually embedded EMS cards and retain existing resource IDs."""
     # HA loads the storage collection lazily. Use its public collection methods
     # so the resource list and persisted data see the same change.
     await resources.async_get_info()
@@ -26,27 +26,27 @@ async def async_refresh_panel_resource(resources):
         await resources.async_create_item({"url": PANEL_MODULE_URL, "res_type": "module"})
 
 
-async def async_ensure_panel_view(lovelace):
-    """Append a hidden view to an existing, editable Overview dashboard."""
-    # Newer HA keeps Overview under its explicit path. Older HA uses None.
+async def async_remove_legacy_panel_view(lovelace):
+    """Remove only the unedited view that old versions inserted into Overview."""
     dashboard = lovelace.dashboards.get("lovelace") or lovelace.dashboards.get(None)
     if dashboard is None or dashboard.mode != MODE_STORAGE:
         return
     try:
         config = await dashboard.async_load(False)
     except ConfigNotFound:
-        # Saving a static config would replace the automatically generated dashboard.
         return
     views = config.get("views")
-    if "strategy" in config or not isinstance(views, list) or not views:
+    if "strategy" in config or not isinstance(views, list):
         return
-    if any(isinstance(view, dict) and view.get("path") == "deye-ems" for view in views):
-        return
-    # Keep HA's cached config intact until its save API publishes the new dashboard.
-    await dashboard.async_save({**config, "views": [*views, {
+    legacy_view = {
         "title": "Deye EMS",
         "path": "deye-ems",
         "type": "panel",
         "visible": False,
         "cards": [{"type": "custom:deye-ems-dashboard-card"}],
-    }]})
+    }
+    # The old installer had no ownership marker. Exact shape is the only
+    # fingerprint available. Keep edited views and never empty the dashboard.
+    if sum(view == legacy_view for view in views) != 1 or len(views) < 2:
+        return
+    await dashboard.async_save({**config, "views": [view for view in views if view != legacy_view]})
