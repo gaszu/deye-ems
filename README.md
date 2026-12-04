@@ -65,7 +65,7 @@ Panel pokazuje katalogową moc falownika na fazę. Regulator stosuje ją równie
 
 ![Budżet sumaryczny w trybie Zero Export To CT](preview/screenshots/2.12.4/technical/regulacja-ct.png)
 
-Po kliknięciu TOP BALANCE EMS od razu zaczyna przygotowanie. Sesja zachowuje cel po restarcie i kontynuuje po potwierdzeniu wymaganych pomiarów oraz nastaw. Odczyty liczbowe są wyświetlane z dokładnością do jednego miejsca po przecinku.
+Po kliknięciu TOP BALANCE EMS od razu zaczyna przygotowanie. Sesja zachowuje cel i zapamiętany odczyt ładowania po restarcie. Warunek zakończenia obowiązuje w Zero Export To Load i Zero Export To CT. Odczyty liczbowe są wyświetlane z dokładnością do jednego miejsca po przecinku.
 
 ![Formularz TOP BALANCE z domyślnym napięciem 55,2 V](preview/screenshots/2.12.6/technical/top-balance.png)
 
@@ -203,7 +203,7 @@ The inverter phase power field shows the catalog rating. The controller also use
 
 ![Aggregate grid-charging budget in Zero Export To CT](preview/screenshots/2.12.4/technical/regulacja-ct.png)
 
-TOP BALANCE starts preparing immediately after a click. The session retains its target after a restart and continues after the required measurements and inverter settings are verified. Numeric readings are displayed to one decimal place.
+TOP BALANCE starts preparing immediately after a click. The session retains its target and observed charging state after a restart. The taper condition applies in Zero Export To Load and Zero Export To CT. Numeric readings are displayed to one decimal place.
 
 ![TOP BALANCE form with the default 55.2 V ceiling](preview/screenshots/2.12.6/technical/top-balance.png)
 
