@@ -5,7 +5,7 @@ from test_runtime import Harness, SOURCES
 
 class ActivationModes(unittest.IsolatedAsyncioTestCase):
     async def test_each_incompatible_mode_names_entity_actual_and_expected(self):
-        cases = (("solar_sell", "off", "on"), ("tou_enabled", "off", "on"),
+        cases = (("tou_enabled", "off", "on"),
                  ("energy_priority", "Battery First", "Load First"),
                  ("work_mode", "Selling First", "Zero Export To Load"))
         for key, actual, expected in cases:
@@ -23,14 +23,14 @@ class ActivationModes(unittest.IsolatedAsyncioTestCase):
 
     def test_missing_restored_and_unavailable_are_distinguished_and_all_reported(self):
         h = Harness()
-        del h.states[SOURCES["solar_sell"]]
+        del h.states[SOURCES["work_mode"]]
         h.set("tou_enabled", "on", attributes={"restored": True})
         h.set("energy_priority", "unavailable")
         issues = h.co._hardware_mode_issues()
         self.assertEqual(len(issues), 3)
-        self.assertIn("brak encji", issues[0])
-        self.assertIn("stan odtworzony", issues[1])
-        self.assertIn("unavailable", issues[2])
+        self.assertIn("brak encji", issues[2])
+        self.assertIn("stan odtworzony", issues[0])
+        self.assertIn("unavailable", issues[1])
         self.assertFalse(h.co._hardware_modes_ok())
         self.assertEqual(h.calls, [])
 
@@ -40,6 +40,15 @@ class ActivationModes(unittest.IsolatedAsyncioTestCase):
         message = h.co._hardware_mode_issues()[0]
         self.assertIn("select.second_inverter_mode", message)
         self.assertNotIn(SOURCES["work_mode"], message)
+
+    async def test_solar_sell_off_allows_activation_without_enabling_export(self):
+        h = Harness()
+        h.set("solar_sell", "off")
+        await h.co.async_set_mode("active")
+        self.assertEqual(h.co.mode, "active")
+        self.assertTrue(h.co._hardware_modes_ok())
+        self.assertEqual(h.co._state("solar_sell").state, "off")
+        self.assertEqual(h.calls, [])
 
     def test_matching_modes_have_no_issues(self):
         h = Harness()

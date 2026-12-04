@@ -2,7 +2,7 @@
 
 import re
 
-SOLAR_SELL_OFF_MESSAGE = "Solar Sell jest wyłączone w falowniku. EMS wymaga włączonego Solar Sell, aby dopuścić sterowanie."
+SOLAR_SELL_OFF_MESSAGE = "Solar Sell jest wyłączone w falowniku. Włącz je w ustawieniach Deye, jeśli instalacja ma oddawać nadwyżki PV do sieci."
 
 RUNTIME_MESSAGES = {
     "attempt_store_failed": "Nie udało się zapisać próby sterowania.",

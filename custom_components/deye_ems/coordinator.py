@@ -1515,8 +1515,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
     def _hardware_mode_issues(self):
         expected_mode = ("Zero Export To CT" if self._options["topology"] == "load_with_external_ct"
                          else "Zero Export To Load")
-        required = (("solar_sell", "Solar Sell", "on"),
-                    ("tou_enabled", "Time of Use", "on"),
+        # Solar Sell enables PV export. It is advisory and never changes
+        # the user-selected export policy or the charging safety checks.
+        required = (("tou_enabled", "Time of Use", "on"),
                     ("energy_priority", "Energy Management Priority", "Load First"),
                     ("work_mode", "System Work Mode", expected_mode))
         issues = []
@@ -3383,7 +3384,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 except Exception:
                     self._last_error = "periodic_store_failed"
             panel_options = self.options
-            # Use the same mapped state as preflight. Unknown or restored
+            # Read the optional export setting. Unknown or restored
             # states do not establish that Solar Sell is actually off.
             solar_sell = self._state("solar_sell")
             configuration_notice = SOLAR_SELL_OFF_MESSAGE if (solar_sell is not None
