@@ -124,12 +124,15 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(h.co._state("tou_gc_6").state, "on")
         self.assertEqual(float(h.co._state("tou_soc_6").state), 100)
 
-    async def test_saved_session_survives_reload_and_requires_exact_goal(self):
+    async def test_saved_session_survives_reload_and_finishes_below_soc_goal(self):
         h = self.prepare()
         await h.co.async_set_top_balance(True, 100, 56.0, 2.0)
         for _ in range(6):
             h.advance(10)
             await h.tick()
+
+        h.set("battery_power", -160, "W")
+        await h.tick()
 
         h.co = type(h.co)(h.hass, h.entry, store=h.store, clock=lambda: h.now,
                           statistics_provider=h.statistics)
@@ -141,8 +144,8 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(h.co._memory["top_balance"]["enabled"])
         self.assertEqual(float(h.co._state("tou_soc_5").state), 100)
 
-        h.set("soc", 100, "%")
-        h.set("battery_power", -100, "W")
+        h.set("soc", 97, "%")
+        h.set("battery_power", 0, "W")
         for _ in range(6):
             h.advance(10)
             await h.tick()
@@ -197,7 +200,7 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
             h.advance(10)
             await h.tick()
         h.set("soc", 100, "%")
-        for power in (75, 0, -162):
+        for power in (0, -162, 75):
             h.set("battery_power", power, "W")
             await h.tick()
             self.assertTrue(h.co._memory["top_balance"]["enabled"])
@@ -213,3 +216,25 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(ValueError, "maksymalne napięcie"):
             await h.co.async_set_top_balance(True, 100, None, 2.0)
         self.assertFalse(h.calls)
+
+    async def test_real_taper_finishes_at_voltage_ceiling_in_both_topologies(self):
+        for topology in ("load_only", "load_with_external_ct"):
+            with self.subTest(topology=topology):
+                if topology == "load_only":
+                    h = self.prepare()
+                else:
+                    from test_ct_topology import ct_harness
+                    h = ct_harness()
+                    h.set("tou_soc_6", 40, "%", attributes={"max": 100})
+                    h.active()
+                await h.co.async_set_top_balance(True, 100, 55.2, 2.0)
+                h.advance(10)
+                h.set("battery_power", -160, "W")
+                await h.co._top_balance_tick(h.co._read_inputs(h.now), h.now)
+                self.assertTrue(h.co._memory["top_balance"]["observed_charge"])
+                h.advance(10)
+                h.set("soc", 97, "%")
+                h.set("voltage", 55.2, "V")
+                h.set("battery_power", 0, "W")
+                await h.co._top_balance_tick(h.co._read_inputs(h.now), h.now)
+                self.assertFalse(h.co._memory["top_balance"].get("enabled", False))

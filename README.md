@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.12.5](https://github.com/gaszu/deye-ems/releases/tag/v2.12.5)
+**Aktualne wydanie / Current release:** [Deye EMS 2.12.6](https://github.com/gaszu/deye-ems/releases/tag/v2.12.6)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -17,7 +17,7 @@
 1. **Planowanie.** EMS łączy prognozę PV, profil zużycia z historii Home Assistant i kalendarz taryfy. Panel pokazuje prognozę SoC, cele ładowania i plan na dziś oraz jutro.
 2. **Sterowanie.** W slotach dopuszczających ładowanie EMS zarządza ustawieniem Grid Charge i reguluje prąd. Bierze pod uwagę aktualne pomiary, dostępną moc, limity falownika i przyłącza oraz ograniczenia BMS. W dozwolonym oknie nocnym oraz zimą w G13 od 13:00 do 16:00 EMS dochodzi do celu możliwie szybko przy bezpiecznym prądzie. Po osiągnięciu celu histereza zapobiega częstemu wznawianiu ładowania.
 3. **Zabezpieczenia.** Ustawienia rezerwy, stan baterii, aktualność pomiarów i zgodność odczytów z konfiguracją ograniczają działanie regulatora. Tryb obserwacji pokazuje plan i diagnostykę bez przejmowania sterowania falownikiem.
-4. **TOP BALANCE.** Operator może zadać własny cel SoC do 100%, w zakresie akceptowanym przez falownik, oraz wpisać maksymalne napięcie baterii (domyślnie 55,2 V) i prąd końcowy. Przy limicie napięcia EMS wstrzymuje doładowanie z sieci. Po osiągnięciu celu SoC i spadku dodatniego prądu ładowania poniżej zadanej wartości przywraca nastawy slotu i wraca do zwykłego planu. Balansowaniem ogniw zajmuje się BMS.
+4. **TOP BALANCE.** Operator może zadać własny cel SoC do 100%, w zakresie akceptowanym przez falownik, oraz wpisać maksymalne napięcie baterii (domyślnie 55,2 V) i prąd końcowy. Przy limicie napięcia EMS wstrzymuje doładowanie z sieci. Po potwierdzonym spadku prądu poniżej zadanej wartości, również przed osiągnięciem celu SoC, przywraca nastawy slotu i wraca do zwykłego planu. Balansowaniem ogniw zajmuje się BMS.
 
 ### Panel w Home Assistant
 
@@ -67,7 +67,7 @@ Panel pokazuje katalogową moc falownika na fazę. Regulator stosuje ją równie
 
 Po kliknięciu TOP BALANCE EMS od razu zaczyna przygotowanie. Sesja zachowuje cel po restarcie i kontynuuje po potwierdzeniu wymaganych pomiarów oraz nastaw. Odczyty liczbowe są wyświetlane z dokładnością do jednego miejsca po przecinku.
 
-![Formularz TOP BALANCE z domyślnym napięciem 55,2 V](preview/screenshots/2.12.3/technical/top-balance.png)
+![Formularz TOP BALANCE z domyślnym napięciem 55,2 V](preview/screenshots/2.12.6/technical/top-balance.png)
 
 ### Zintegrowany Solcast
 
@@ -155,7 +155,7 @@ Zainstaluj integrację przez Marketplace albo użyj paczki ZIP z opublikowanego 
 1. **Planning.** The engine combines the PV forecast, a demand profile derived from Home Assistant history and the tariff calendar. The dashboard shows the projected SoC, charge targets and the plan for today and tomorrow.
 2. **Control.** In slots that allow grid charging, EMS manages the inverter’s Grid Charge setting and adjusts the charge current. It uses live measurements, available power, inverter and service connection limits, and BMS constraints. In eligible overnight windows and the winter G13 window from 13:00 to 16:00, EMS charges to the target at the safe available current. After reaching the target, hysteresis avoids frequent restarts.
 3. **Safeguards.** The battery reserve, battery status, measurement freshness and consistency with the configured installation all constrain control. Observation mode shows the plan and diagnostics without taking control of the inverter.
-4. **TOP BALANCE.** An operator can set an SoC target up to 100%, within the inverter’s accepted range, and enter the battery voltage ceiling (55.2 V by default) and end current. EMS pauses grid charging at the voltage ceiling. It restores the slot settings and resumes the normal plan once SoC reaches its target and positive battery charging current falls below the configured threshold. The BMS handles cell balancing.
+4. **TOP BALANCE.** An operator can set an SoC target up to 100%, within the inverter’s accepted range, and enter the battery voltage ceiling (55.2 V by default) and end current. EMS pauses grid charging at the voltage ceiling. It restores the slot settings and resumes the normal plan once confirmed charging current falls below the configured threshold, even if SoC is below target. The BMS handles cell balancing.
 
 ### Home Assistant dashboard
 
@@ -205,7 +205,7 @@ The inverter phase power field shows the catalog rating. The controller also use
 
 TOP BALANCE starts preparing immediately after a click. The session retains its target after a restart and continues after the required measurements and inverter settings are verified. Numeric readings are displayed to one decimal place.
 
-![TOP BALANCE form with the default 55.2 V ceiling](preview/screenshots/2.12.3/technical/top-balance.png)
+![TOP BALANCE form with the default 55.2 V ceiling](preview/screenshots/2.12.6/technical/top-balance.png)
 
 ### Built-in Solcast
 
@@ -288,13 +288,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.12.5**. The layout below describes release **2.12.5**.
+Poniższy przewodnik opisuje wydanie **2.12.6**. The layout below describes release **2.12.6**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.12.5** |
-| [tests](tests) | Testy offline / Offline tests · **2.12.5** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.12.5** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.12.5** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.12.6** |
+| [tests](tests) | Testy offline / Offline tests · **2.12.6** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.12.6** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.12.6** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).
