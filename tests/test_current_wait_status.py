@@ -93,6 +93,17 @@ class CurrentWaitStatus(unittest.TestCase):
         g["current_policy"]["deadline"] = g["policy_deadline"]
         self.assertIsNone(runtime.describe_current_wait(g)["next_current_change_at"])
 
+    def test_open_window_is_not_reported_as_closed_on_policy_hold(self):
+        for changes, expected in (
+                (dict(cheap_window=True, winter=False, emergency_allowed=False), "policy_blocked"),
+                (dict(cheap_window=True, hardware_ok=False), "charging_conditions_unconfirmed"),
+                (dict(cheap_window=False), "tariff_window_closed")):
+            with self.subTest(changes=changes):
+                status = runtime.describe_current_wait(self.sample(**changes))
+                self.assertEqual(status["current_hold_reason"], expected)
+                activity = runtime.runtime_activity("active", status, {"telemetry_valid": True})
+                self.assertEqual("czeka na okno taryfy" in activity, expected == "tariff_window_closed")
+
     def test_describing_does_not_mutate_input_or_control_decision(self):
         g = self.sample()
         original = deepcopy(g)

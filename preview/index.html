@@ -150,6 +150,14 @@
       module_current_entities:["sensor.modul_1_prad","sensor.modul_2_prad"]};
     Object.assign(example.data.control,{grid_charge_enabled:true,top_balance_phase:"charging_allowed"});
   }
+  if(globalThis.location?.search?.includes("komunikaty=otwarte-okno")){
+    // Synthetic policy hold within an open tariff window.
+    example.mode="active";
+    example.data.inputs.telemetry_valid=true;
+    example.data.runtime_activity="Regulator wstrzymał zwykłe doładowanie zgodnie z bieżącymi warunkami sterowania.";
+    Object.assign(example.data.control,{grid_charge_enabled:false,current_hold_reason:"policy_blocked",
+      runtime_reason:"window_or_policy_blocked"});
+  }
   // This scenario never changes devices. It represents a failed configuration reload after a simulated save.
   if(globalThis.location?.search?.includes("konfiguracja=blokada")){
     example.post_save_activation={status:"blocked",reason:"configuration_reload_failed",updated_at:new Date().toISOString(),

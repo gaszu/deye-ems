@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.12.19](https://github.com/gaszu/deye-ems/releases/tag/v2.12.19)
+**Aktualne wydanie / Current release:** [Deye EMS 2.12.20](https://github.com/gaszu/deye-ems/releases/tag/v2.12.20)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -40,6 +40,10 @@ Gdy odczyt falownika wskazuje wyłączone **Solar Sell**, górny komunikat infor
 ![Bieżący etap TOP BALANCE i ostrzeżenie o limicie przyłącza](preview/screenshots/2.12.17/technical/komunikaty.png)
 
 ![Osobny panel Deye EMS w symulacji Home Assistanta](preview/screenshots/2.12.18/technical/menu.png)
+
+Silnik odróżnia zamknięte okno taryfy od wstrzymania doładowania przez warunki sterowania.
+
+![Informacja o wstrzymaniu doładowania w otwartym oknie](preview/screenshots/2.12.20/technical/okno-taryfy.png)
 
 ![Podsumowanie podczas TOP BALANCE z potwierdzonym stanem doładowania](preview/screenshots/2.12.19/technical/podsumowanie.png)
 
@@ -197,6 +201,10 @@ When the inverter reports **Solar Sell** off, the top banner reports that surplu
 
 ![Dedicated Deye EMS panel in a simulated Home Assistant layout](preview/screenshots/2.12.18/technical/menu.png)
 
+The controller distinguishes a closed tariff window from a charging hold caused by control conditions.
+
+![Charging hold message during an open window](preview/screenshots/2.12.20/technical/okno-taryfy.png)
+
 ![Overview during TOP BALANCE with confirmed grid charging status](preview/screenshots/2.12.19/technical/podsumowanie.png)
 
 The top banner shows errors and significant charging holds. Click it to open the engine message entity history.
@@ -324,13 +332,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.12.19**. The layout below describes release **2.12.19**.
+Poniższy przewodnik opisuje wydanie **2.12.20**. The layout below describes release **2.12.20**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.12.19** |
-| [tests](tests) | Testy offline / Offline tests · **2.12.19** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.12.19** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.12.19** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.12.20** |
+| [tests](tests) | Testy offline / Offline tests · **2.12.20** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.12.20** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.12.20** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

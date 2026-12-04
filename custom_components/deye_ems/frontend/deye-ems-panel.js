@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-12-19";
-const PANEL_VERSION = "2.12.19";
+const PANEL_TAG = "deye-ems-panel-2-12-20";
+const PANEL_VERSION = "2.12.20";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -72,7 +72,7 @@ const reasons = {
   awaiting_readback:"Oczekiwanie na odczyt nastawy", retry_unconfirmed:"Ponowienie niepotwierdzonej nastawy",
   waiting_setting_readback:"Oczekiwanie na odczyt nastawy", deadband:"Nastawa w dopuszczalnym przedziale",
   ledger_missing_or_future:"Brak poprawnego rejestru poprzedniej próby",
-  window_or_policy_blocked:"Ładowanie z sieci teraz niedozwolone",
+  window_or_policy_blocked:"Regulator wstrzymał zwykłe doładowanie",
   hardware_mode_mismatch:"Tryby falownika wymagają sprawdzenia",
   owner_conflict:"Działa inny sterownik", ownership_conflict:"Konflikt sterowników",
   forecast_energy_or_power_deficit:"Prognoza wskazuje niedobór energii lub mocy",
@@ -716,6 +716,9 @@ class DeyeEMSPanel extends HTMLElement {
     const hard=new Set(["bms_blocked","hardware_mode_mismatch","owner_conflict","ownership_conflict","grid_headroom","inverter_grid_headroom","deye_charge_cap","actuator_cap","converter_cap","battery_charge_headroom"]);
     if(hard.has(plain)&&Object.hasOwn(reasons,plain))return reasons[plain];
     if(input.telemetry_valid!==true||c.current_hold_reason==="telemetry_invalid"){const issues=this.telemetryIssueText();return "Brak poprawnych, świeżych pomiarów."+(issues?" "+issues+".":"");}
+    // Use the same activity as the engine history for tariff and policy holds.
+    if(["tariff_window_closed","charging_conditions_unconfirmed","policy_blocked"].includes(c.current_hold_reason)
+        &&typeof d.runtime_activity==="string")return d.runtime_activity;
     const routine=new Set(["batch_wait","scheduled_hold","scheduled_setpoint","scheduled_retry","scheduled_deadband","initial_charge_start","fresh_data_wait","target_taper","ramp_wait","dispatch_retry_wait","pending_readback","awaiting_readback","retry_unconfirmed","waiting_setting_readback","deadband","ramp_up","ramp_down","active","initializing"]);
     if(!routine.has(plain))return Object.hasOwn(reasons,reason)?reasons[reason]:Object.hasOwn(reasons,plain)?reasons[plain]:"Silnik sprawdza plan i dostępne dane";
     const rawSetting=c.read_setting_a??input.current_a;
@@ -728,7 +731,7 @@ class DeyeEMSPanel extends HTMLElement {
     if(hold==="waiting_valid_measurements"){
       return state+" Oczekiwanie na poprawne, świeże pomiary.";
     }
-    const notes={batch_wait:"Małe doładowanie czeka na końcową część taniego okna. Wcześniejszy start przy niedoborze mocy lub zagrożeniu rezerwy.",policy_blocked:"Ładowanie z sieci jest teraz niedozwolone.",target_reached:"Cel SoC został osiągnięty.",pv_covers_charge_need:"PV pokrywa potrzebę ładowania.",waiting_readback:"Oczekiwanie na potwierdzenie nastawy z falownika.",waiting_retry:"Oczekiwanie po poprzedniej próbie polecenia.",initial_start:"Przygotowanie pierwszego startu w tanim oknie.",ready:"Regulator może teraz zmienić prąd."};
+    const notes={batch_wait:"Małe doładowanie czeka na końcową część taniego okna. Wcześniejszy start przy niedoborze mocy lub zagrożeniu rezerwy.",policy_blocked:"Regulator wstrzymał zwykłe doładowanie zgodnie z bieżącymi warunkami sterowania.",target_reached:"Cel SoC został osiągnięty.",pv_covers_charge_need:"PV pokrywa potrzebę ładowania.",waiting_readback:"Oczekiwanie na potwierdzenie nastawy z falownika.",waiting_retry:"Oczekiwanie po poprzedniej próbie polecenia.",initial_start:"Przygotowanie pierwszego startu w tanim oknie.",ready:"Regulator może teraz zmienić prąd."};
     if(Object.hasOwn(notes,hold))state+=" "+notes[hold];
     if(next)return state+" Następna zmiana prądu najwcześniej "+next+".";
     if(hold==="scheduled_regular"||plain==="scheduled_hold")return state+" Termin kolejnej zmiany prądu nie jest jeszcze potwierdzony.";

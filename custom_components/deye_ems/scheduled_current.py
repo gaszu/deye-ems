@@ -292,8 +292,15 @@ def describe_current_wait(g):
         if result["inverter_port_excess_w"] > 0 or headroom["port_step_headroom_a"] == 0:
             status["current_hold_reason"] = "inverter_grid_headroom_blocked"
             return status
-    if (g.get("hardware_ok") is not True or g.get("cheap_window") is not True
-            or result.get("safety") or result.get("need_a", 0) <= 0 and not tapering(g)):
+    # A rejected charging decision may also mean a hardware/TOU mismatch,
+    # a safety hold or an ineligible target within an open tariff window.
+    if g.get("hardware_ok") is not True:
+        status["current_hold_reason"] = "charging_conditions_unconfirmed"
+        return status
+    if g.get("cheap_window") is False:
+        status["current_hold_reason"] = "tariff_window_closed"
+        return status
+    if g.get("cheap_window") is not True or result.get("safety") or result.get("need_a", 0) <= 0 and not tapering(g):
         return status
     policy = g.get("current_policy", {})
     if not isinstance(policy, dict):

@@ -129,7 +129,9 @@ def runtime_activity(mode, control, inputs, *, planning=False):
     hold = control.get("current_hold_reason")
     activities = {
         "batch_wait": "Regulator czeka na końcową część taniego okna.",
-        "policy_blocked": "Regulator czeka na okno taryfy z dozwolonym ładowaniem.",
+        "tariff_window_closed": "Regulator czeka na okno taryfy z dozwolonym ładowaniem.",
+        "charging_conditions_unconfirmed": "Regulator czeka na potwierdzenie warunków falownika i harmonogramu TOU.",
+        "policy_blocked": "Regulator wstrzymał zwykłe doładowanie zgodnie z bieżącymi warunkami sterowania.",
         "target_reached": "Regulator utrzymuje osiągnięty cel SoC.",
         "pv_covers_charge_need": "Regulator uwzględnia ładowanie pokrywane przez PV.",
         "waiting_readback": "Regulator czeka na odczyt nastawy z falownika.",
