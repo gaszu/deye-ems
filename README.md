@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.12.12](https://github.com/gaszu/deye-ems/releases/tag/v2.12.12)
+**Aktualne wydanie / Current release:** [Deye EMS 2.12.13](https://github.com/gaszu/deye-ems/releases/tag/v2.12.13)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -29,7 +29,7 @@ Podsumowanie pokazuje SoC, rezerwę, napięcie i prąd akumulatora oraz kierunek
 
 Przeładowanie konfiguracji zachowuje program TOU i bieżący limit prądu. Po ponownym uruchomieniu EMS wylicza potrzebną nastawę. Górne pole komunikatów pokazuje też przyczyny wstrzymanego przeładowania konfiguracji lub automatycznego startu. Dla prognozy całej instalacji wystarczy moc paneli PV. Pole mocy referencyjnej jest dostępne w trybie skalowania profilu i domyślnie przyjmuje moc paneli.
 
-Gdy odczyt falownika wskazuje wyłączone **Solar Sell**, górny komunikat informuje o wyłączonym eksporcie nadwyżek PV. EMS może sterować baterią. Kliknięcie otwiera historię komunikatów.
+Gdy odczyt falownika wskazuje wyłączone **Solar Sell**, górny komunikat informuje o wyłączonym eksporcie nadwyżek PV. EMS może sterować baterią. Komunikat pozostaje widoczny do potwierdzenia włączenia Solar Sell przez odczyt EMS. Kliknięcie otwiera historię komunikatów.
 
 ![Informacja o wyłączonym Solar Sell](preview/screenshots/2.12.12/technical/solar-sell.png)
 
@@ -179,7 +179,7 @@ The overview shows battery SoC, reserve, voltage, current and direction of flow,
 
 Reloading settings preserves the TOU schedule and current limit. After restart, EMS calculates the required setting. The top message area also shows why a configuration reload or automatic start was blocked. Whole-system forecasts only need the installed PV capacity. Profile scaling exposes a reference capacity that defaults to the installed capacity.
 
-When the inverter reports **Solar Sell** off, the top banner reports that surplus PV export is disabled. EMS can still control battery charging. Selecting the banner opens its message history.
+When the inverter reports **Solar Sell** off, the top banner reports that surplus PV export is disabled. EMS can still control battery charging. The notice stays visible until EMS reads back Solar Sell on. Selecting the banner opens its message history.
 
 ![Solar Sell off notice](preview/screenshots/2.12.12/technical/solar-sell.png)
 
@@ -312,13 +312,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.12.12**. The layout below describes release **2.12.12**.
+Poniższy przewodnik opisuje wydanie **2.12.13**. The layout below describes release **2.12.13**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.12.12** |
-| [tests](tests) | Testy offline / Offline tests · **2.12.12** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.12.12** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.12.12** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.12.13** |
+| [tests](tests) | Testy offline / Offline tests · **2.12.13** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.12.13** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.12.13** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

@@ -52,6 +52,23 @@ class ActivationModes(unittest.IsolatedAsyncioTestCase):
         self.assertIn(SOURCES["grid_current_number"], entities)
         self.assertNotIn(SOURCES["solar_sell"], entities)
 
+    async def test_solar_sell_notice_survives_reload_until_confirmed_on(self):
+        h = Harness()
+        h.set("solar_sell", "off")
+        self.assertTrue(h.co._update_solar_sell_notice())
+        await h.co._save()
+        h.co._memory["solar_sell_notice"] = {}
+        h.set("solar_sell", "unavailable")
+        await h.co.async_initialize()
+        self.assertFalse(h.co._update_solar_sell_notice())
+        self.assertTrue(h.co._memory["solar_sell_notice"]["off"])
+        h.set("solar_sell", "on", attributes={"restored": True})
+        self.assertFalse(h.co._update_solar_sell_notice())
+        self.assertTrue(h.co._memory["solar_sell_notice"]["off"])
+        h.set("solar_sell", "on")
+        self.assertTrue(h.co._update_solar_sell_notice())
+        self.assertFalse(h.co._memory["solar_sell_notice"]["off"])
+
     def test_matching_modes_have_no_issues(self):
         h = Harness()
         self.assertEqual(h.co._hardware_mode_issues(), [])

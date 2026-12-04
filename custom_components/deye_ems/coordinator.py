@@ -117,7 +117,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                         "solcast_cache": {}, "solcast_context": {}, "solcast_seed": {}, "pv_shortfall": {},
                         "grid_dispatch": {}, "current_policy": {}, "initial_charge_window": {},
                         "metering_context": {}, "soc_floor_guard": {}, "tariff_slot_history": {},
-                        "top_balance": {}, "top_balance_result": {}, "runtime_error_history": {"events": []}}
+                        "top_balance": {}, "top_balance_result": {}, "solar_sell_notice": {},
+                        "runtime_error_history": {"events": []}}
         self._soc_history = {}
         self._last_save_ts = 0
         self._runtime_history_dirty = False
@@ -1508,6 +1509,20 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         return [entity_id for entity_id in OWNER_ENTITIES
                 if ((state := self.hass.states.get(entity_id)) is not None and state.state != "off")
                 or (not ignore_missing and state is None and entity_id in self._memory["observed_owners"])]
+
+    def _update_solar_sell_notice(self):
+        # Missing, unavailable and restored readings must not clear an observed
+        # warning. Keep it across reloads until the mapped switch confirms ON.
+        solar_sell = self._state("solar_sell")
+        if (solar_sell is None or solar_sell.state not in ("on", "off")
+                or solar_sell.attributes.get("restored", False)):
+            return False
+        previous = self._memory["solar_sell_notice"].get("off") is True
+        off = solar_sell.state == "off"
+        if off == previous:
+            return False
+        self._memory["solar_sell_notice"] = {"off": off}
+        return True
 
     def _hardware_modes_ok(self):
         return not self._hardware_mode_issues()
@@ -3378,17 +3393,14 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 self._memory["tariff_slot_history"])
             history = self._soc_history if self._soc_history.get("source") == self._sources.get("soc") else {}
             public_plan["tariff_slot_targets"] = add_actual_soc(public_plan["tariff_slot_targets"], history)
-            if now.timestamp()-self._last_save_ts >= 60:
+            if self._update_solar_sell_notice() or now.timestamp()-self._last_save_ts >= 60:
                 try:
                     await self._save()
                 except Exception:
                     self._last_error = "periodic_store_failed"
             panel_options = self.options
-            # Read the optional export setting. Unknown or restored
-            # states do not establish that Solar Sell is actually off.
-            solar_sell = self._state("solar_sell")
-            configuration_notice = SOLAR_SELL_OFF_MESSAGE if (solar_sell is not None
-                and solar_sell.state == "off" and not solar_sell.attributes.get("restored", False)) else None
+            configuration_notice = (SOLAR_SELL_OFF_MESSAGE
+                if self._memory["solar_sell_notice"].get("off") is True else None)
             return {"mode": self.mode, "owner": {"active": active, "conflicts": self._owner_conflicts()},
                     "status": control.get("runtime_reason", "active" if active else "shadow"),
                     "error": self._last_error, "conflicts": conflicts,
