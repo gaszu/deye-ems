@@ -66,82 +66,23 @@ class PostSaveCoordinator(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(h.co.mode, "shadow")
         self.assertEqual(h.calls, [])
 
-    async def test_internal_configuration_pause_stops_and_confirms_without_cancelling_intent(self):
-        h = Harness()
-        alive = self.manager(h)
-        h.active()
-        h.set("grid_current_number", 20, "A")
-        h.set("tou_gc_6", "on")
-        await h.co.async_set_mode("shadow", activation_guard=lambda: alive["value"])
-        self.assertTrue(alive["value"])
-        self.assertEqual(alive["cancels"], 0)
-        self.assertEqual(h.co.mode, "shadow")
-        self.assertEqual(h.co._state("tou_gc_6").state, "off")
-        self.assertEqual(h.co._state("grid_current_number").state, "0")
-        self.assertTrue(any(action == "turn_off" for _,action,_ in h.calls))
-
-    async def test_unconfirmed_configuration_pause_is_shadow_but_does_not_allow_reload(self):
-        h = Harness()
-        alive = self.manager(h)
-        h.active()
-        h.set("grid_current_number", 20, "A")
-        h.set("tou_gc_6", "on")
-        async def queued(domain, action, data, **kw):
-            h.calls.append((domain,action,deepcopy(data)))
-        h.hass.services.async_call = queued
-        async def no_delay(_seconds): pass
-        h.co._configuration_pause_sleep = no_delay
-        with self.assertRaisesRegex(ValueError, "configuration_pause_unconfirmed") as caught:
-            await h.co.async_set_mode("shadow", activation_guard=lambda: alive["value"])
-        self.assertEqual(h.co.mode, "shadow")
-        self.assertEqual(h.store.saved["mode"], "shadow")
-        self.assertEqual(caught.exception.issues, [
-            {"source": "grid_current_number", "reason": "zero_current_unconfirmed"},
-            {"source": "tou_gc_6", "reason": "grid_charge_off_unconfirmed"},
-        ])
-        self.assertTrue(alive["value"])
-
-    async def test_configuration_pause_waits_for_reports_without_repeating_sends_or_store(self):
-        h = Harness()
-        alive = self.manager(h)
-        h.active()
-        h.set("grid_current_number", 20, "A")
-        h.set("tou_gc_6", "on")
-        async def queued(domain, action, data, **kw):
-            h.calls.append((domain,action,deepcopy(data)))
-        h.hass.services.async_call = queued
-        snapshots = []
-        async def delayed(_seconds):
-            self.assertEqual(h.co.mode, "shadow")
-            self.assertEqual(h.store.saved["mode"], "shadow")
-            snapshots.append((len(h.calls), len(h.store.history)))
-            if len(snapshots) == 2:
-                h.set("grid_current_number", 0, "A")
-                h.set("tou_gc_6", "off")
-        h.co._configuration_pause_sleep = delayed
-        await h.co.async_set_mode("shadow", activation_guard=lambda: alive["value"])
-        self.assertEqual(len(snapshots), 2)
-        self.assertEqual(snapshots[0], snapshots[1])
-        self.assertTrue(alive["value"])
-
-    async def test_manual_stop_during_report_wait_revokes_auto_intent(self):
-        h = Harness()
-        alive = self.manager(h)
-        h.active()
-        h.set("grid_current_number", 20, "A")
-        async def queued(domain, action, data, **kw):
-            h.calls.append((domain,action,deepcopy(data)))
-        h.hass.services.async_call = queued
-        stops = []
-        async def stop_during_wait(_seconds):
-            stops.append(asyncio.create_task(h.co.async_set_mode("shadow")))
-            await asyncio.sleep(0)
-        h.co._configuration_pause_sleep = stop_during_wait
-        with self.assertRaisesRegex(ValueError, "activation_cancelled"):
-            await h.co.async_set_mode("shadow", activation_guard=lambda: alive["value"])
-        await stops[0]
-        self.assertFalse(alive["value"])
-        self.assertEqual(h.co.mode, "shadow")
+    async def test_configuration_handoff_preserves_tou_and_current(self):
+        for active in (True, False):
+            with self.subTest(active=active):
+                h = Harness()
+                alive = self.manager(h)
+                if active:
+                    h.active()
+                h.set("grid_current_number", 40, "A")
+                h.set("tou_gc_1", "on")
+                h.set("tou_gc_2", "on")
+                await h.co.async_set_mode("shadow", activation_guard=lambda: alive["value"])
+                self.assertEqual(h.co._state("grid_current_number").state, "40")
+                self.assertEqual(h.co._state("tou_gc_1").state, "on")
+                self.assertEqual(h.co._state("tou_gc_2").state, "on")
+                self.assertEqual(h.store.saved["mode"], "shadow")
+                self.assertEqual(h.calls, [])
+                self.assertEqual(alive["cancels"], 0)
 
     async def test_pending_reload_does_not_restore_active_before_preparation(self):
         h = Harness()

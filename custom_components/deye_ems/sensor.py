@@ -62,7 +62,7 @@ class DeyeEMSSensor(DeyeEMSEntity, SensorEntity):
             save = self.snapshot.get("post_save_activation", {})
             if save.get("status") == "blocked":
                 configuration = {
-                    "configuration_pause_failed": "Nie potwierdzono wyłączenia ładowania przed przeładowaniem. Sprawdź odczyty Deye i ponów zapis.",
+                    "configuration_pause_failed": "Nie udało się przejść do obserwacji przed przeładowaniem konfiguracji. Sprawdź diagnostykę i ponów zapis.",
                     "configuration_reload_failed": "Nie udało się załadować zapisanej konfiguracji. EMS pozostaje w obserwacji.",
                     "activation_conditions_failed": "Warunki automatycznego włączenia nie są spełnione. EMS pozostaje w obserwacji.",
                     "activation_failed": "Nie udało się bezpiecznie włączyć sterowania. Sprawdź diagnostykę.",

@@ -15,7 +15,7 @@ from .appearance import AppearanceManager, DATA_APPEARANCE
 from .const import DOMAIN, PANEL_MODULE_URL, PLATFORMS, VERSION
 from .coordinator import DeyeEMSCoordinator
 from .lovelace_resource import async_ensure_panel_view, async_refresh_panel_resource
-from .post_save import ConfigurationPauseUnconfirmed, cancel_post_save, get_post_save_manager
+from .post_save import cancel_post_save, get_post_save_manager
 from .updates import UpdateManager, DATA_UPDATES
 from .websocket import async_register
 
@@ -114,20 +114,16 @@ async def async_update_panel(hass):
 async def _async_options_changed(hass, entry):
     manager = get_post_save_manager(hass)
     previous = getattr(entry, "runtime_data", None)
-    # A superseded pause can already have saved shadow but still be waiting
-    # for register readback. The next save must also verify that old owner.
+    # A superseded pause may have persisted observation on the old runtime.
+    # A later save must still fence that runtime until its replacement is ready.
     needs_pause = previous is not None and (getattr(previous, "mode", None) == "active"
         or manager.requires_reload(entry.entry_id, previous) is True)
     ticket = manager.begin(entry)
     if needs_pause:
         try:
-            # Internal guarded pause keeps the saved activation intent, but uses
-            # normal GC OFF / 0 A commands and requires register readbacks before
-            # relinquishing this coordinator. Service acceptance is insufficient.
+            # Persist observation before handing off to the replacement.
+            # The existing TOU program and current setting stay in place.
             await previous.async_set_mode("shadow", activation_guard=lambda: manager.is_current(ticket))
-        except ConfigurationPauseUnconfirmed as error:
-            manager.pause_failed(ticket, error.issues)
-            return
         except Exception:
             manager.pause_failed(ticket)
             return

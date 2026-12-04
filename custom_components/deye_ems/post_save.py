@@ -23,12 +23,10 @@ _REASONS = frozenset(("waiting_for_reload", "waiting_for_measurements", "waiting
 _SOURCES = frozenset(("soc", "voltage", "battery_power", "bms_charge_current",
     "bms_blocking_charge", "battery_alarm", "battery_fault", "battery_low_soc",
     "max_charge_current_number", "grid_current_number", "charge_power", "hardware",
-    *(f"tou_gc_{i}" for i in range(1, 7)),
     "topology", "grid_power", "load_power", "ct_grid_power", "grid_setting", "tariff",
     *(f"{kind}_l{i}_power" for kind in ("grid", "load", "ct_grid") for i in (1, 2, 3))))
 _ISSUE_REASONS = frozenset(("missing", "restored", "invalid", "future", "wrong_unit",
-    "alias", "stale", "time_skew", "invalid_or_unsupported", "provider_unavailable",
-    "zero_current_unconfirmed", "grid_charge_off_unconfirmed"))
+    "alias", "stale", "time_skew", "invalid_or_unsupported", "provider_unavailable"))
 _PLAN_SOURCES = frozenset(("own_deterministic_planner", "own_conservative_fallback"))
 _PLAN_REASONS = frozenset(("planned", "unreachable", "forecast_energy_or_power_deficit",
     "incomplete_24h_forecast", "incomplete_48h_forecast", "invalid_forecast_row", "stale_or_discontinuous_forecast_axis",
@@ -68,14 +66,6 @@ class _Ticket:
         self.cancelled = False
         self.task = None
         self.status = {"status": "waiting", "reason": "waiting_for_reload", "issues": [], "updated_at": None}
-
-
-class ConfigurationPauseUnconfirmed(ValueError):
-    """Report only the readbacks that failed the existing pause check."""
-
-    def __init__(self, issues):
-        super().__init__("configuration_pause_unconfirmed")
-        self.issues = issues
 
 
 class PostSaveActivationManager:
@@ -150,11 +140,11 @@ class PostSaveActivationManager:
         return (entry is not None and not getattr(entry, "disabled_by", None)
                 and ticket.fingerprint is not None and _fingerprint(entry) == ticket.fingerprint)
 
-    def pause_failed(self, ticket, issues=None):
-        """Do not unload an owner whose GC OFF / 0 A readback is unconfirmed."""
+    def pause_failed(self, ticket):
+        """Keep the old runtime loaded when the transition to observation fails."""
         if self._current(ticket):
             ticket.cancelled = True
-            self._status(ticket, "blocked", "configuration_pause_failed", issues)
+            self._status(ticket, "blocked", "configuration_pause_failed")
 
     def requires_reload(self, entry_id, coordinator):
         """An old runtime cannot resume using settings superseded by a save.

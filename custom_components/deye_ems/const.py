@@ -1,6 +1,6 @@
 """User-editable defaults for the independent Deye EMS engine."""
 DOMAIN = "deye_ems"
-VERSION = "2.12.9"
+VERSION = "2.12.10"
 PANEL_MODULE_PATH = "/deye_ems_static/deye-ems-panel.js"
 PANEL_MODULE_URL = f"{PANEL_MODULE_PATH}?v={VERSION}"
 PLATFORMS = ["sensor", "binary_sensor", "number", "select", "button", "update"]

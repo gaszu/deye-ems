@@ -130,10 +130,10 @@
     if(refresh)previewPanel.refresh();
   }
   example.post_save_activation={status:"idle",reason:null,issues:[],updated_at:null};
-  // This scenario never changes devices. It represents two missing HA readbacks after a simulated save.
+  // This scenario never changes devices. It represents a failed configuration reload after a simulated save.
   if(globalThis.location?.search?.includes("konfiguracja=blokada")){
-    example.post_save_activation={status:"blocked",reason:"configuration_pause_failed",updated_at:new Date().toISOString(),
-      issues:[{source:"grid_current_number",reason:"zero_current_unconfirmed"},{source:"tou_gc_6",reason:"grid_charge_off_unconfirmed"}]};
+    example.post_save_activation={status:"blocked",reason:"configuration_reload_failed",updated_at:new Date().toISOString(),
+      issues:[]};
   }
   const previewForecastRows=structuredClone(example.data.plan.rows);
   applyPreviewScenario("g13","forecast",false);

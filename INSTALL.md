@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 2.12.9](https://github.com/gaszu/deye-ems/releases/tag/v2.12.9).
+Instrukcja dla wydania [Deye EMS 2.12.10](https://github.com/gaszu/deye-ems/releases/tag/v2.12.10).
 
 Do instalacji użyj [najnowszego stabilnego wydania](https://github.com/gaszu/deye-ems/releases/latest). Przed konfiguracją sprawdź połączenie falownika przez mostek Modbus RS-485, przypisanie encji Home Assistant i zgodność profilu taryfy z umową.
 
@@ -171,7 +171,7 @@ Sekcja **Taryfa energii** pokazuje ostatnią zapisaną taryfę odczytaną z Home
 
 Sprawdzanie po zapisie obejmuje wszystkie zmienione opcje wpisu integracji, także odbiorniki i parametry panelu. Motyw i widoczność menu bocznego są osobne: ich zapis, odczyty katalogu, podgląd, anulowanie oraz ręczny STOP nie inicjują automatycznej aktywacji.
 
-Przy przeładowaniu aktywnej konfiguracji silnik najpierw żąda wyłączenia Grid Charge i 0 A oraz wymaga poprawnych odczytów potwierdzających. Brak potwierdzenia blokuje przeładowanie i jest pokazywany jako błąd. Potwierdzenie nastaw nie jest pomiarem fizycznej reakcji urządzenia.
+Przy przeładowaniu aktywnej konfiguracji silnik zapisuje tryb obserwacji, zachowując program TOU i bieżący limit prądu. Nowy silnik sprawdza aktualne pomiary i plan przed aktywacją.
 
 Tabela taryfy rozdziela zgodę strefy, cel doładowania, stałą rezerwę i projekcję SoC. Projekcja bieżącego przedziału zaczyna się od podanej chwili. Wartości minione lub nieznane nie otrzymują sztucznego 0%. Sześć wpisów TOU ma stałe godziny sezonowego szablonu. W G13 EMS zachowuje jednakowe godziny sterowania każdego dnia danego sezonu. W G12w weekend lub święto może oznaczać tanią strefę przez całą dobę. Panel pokazuje to dla dziś i jutra, gdy kalendarz jest potwierdzony. Podział nie tworzy nowych stref OSD ani sześciu nowych terminów celu. Dla cyklicznego szablonu lub stałego CET lokalna doba może pokazywać fragmenty jednego wpisu po obu stronach północy. Godziny i fragmenty pochodzą z backendu. Po instalacji osobno sprawdź przyjęcie programu i rzeczywiste odczyty godzin oraz flag; sam podgląd ich nie potwierdza. [Źródła i warunki taryf](TARIFFS.md).
 
@@ -338,4 +338,4 @@ W źródłach sprawdź pole **Rzeczywista łączna moc PV (W lub kW)**. Domyśln
 
 Sprawdź, czy czas `last_reported` aktualizuje się również przy kolejnych odczytach 0 W. W ESPHome obowiązuje ta sama zasada przekazywania równych odczytów, którą opisano wyżej dla sensora mocy baterii.
 
-Jeśli zapis ustawień zatrzyma się przed przeładowaniem, górne pole komunikatów pokaże, czy brakuje potwierdzenia 0 A lub stanu ładowania w programach TOU. Zapisane opcje mogą jeszcze oczekiwać na załadowanie.
+Jeśli zapis ustawień zatrzyma się przed przeładowaniem, górne pole komunikatów pokaże przyczynę. Zapisane opcje mogą jeszcze oczekiwać na załadowanie.

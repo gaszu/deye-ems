@@ -38,8 +38,7 @@ from .inverter_models import hardware_profile, applied_limits
 from .tariff_calendar import describe_calendar
 from .telemetry_diagnostics import describe_telemetry, activation_diagnostics, POWER_TIME_SKEW_SECONDS
 from .runtime_messages import runtime_message, runtime_notice
-from .post_save import (ConfigurationPauseUnconfirmed, cancel_post_save,
-                        get_post_save_status, configuration_requires_reload)
+from .post_save import cancel_post_save, get_post_save_status, configuration_requires_reload
 
 _LOGGER = logging.getLogger(__name__)
 _UTC = timezone.utc
@@ -124,7 +123,6 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         self._runtime_history_dirty = False
         self._last_error = None
         self._tariff_runtime_cache = {}
-        self._configuration_pause_sleep = asyncio.sleep
         # Evidence of an accepted service call, never a physical charging ACK.
         # Kept only in RAM: a restart must re-establish settled readback.
         self._pending_grid_reduction = None
@@ -630,9 +628,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                         self._memory["initial_charge_window"] = {"version": 1,
                             "deadline": deadline.isoformat(), "at": now.timestamp(),
                             "id": uuid4().hex, "spent": False}
-            elif self.mode == "active" and self._startup_control_issue is None and not self._owner_conflicts():
-                # Explicit relinquishing is cleaned up while we still own the
-                # hardware. A conflict is different: never touch another owner.
+            elif (activation_guard is None and self.mode == "active"
+                    and self._startup_control_issue is None and not self._owner_conflicts()):
+                # Manual stop cleans up while we still own the hardware. An
+                # internal handoff preserves TOU and the last current setting
+                # until the replacement has validated and calculated its plan.
                 await self._disable_gc()
                 await self._grid_attempt(0, self._now().timestamp(), force=True, reason="mode_stop")
             self._memory["mode"] = mode
@@ -646,27 +646,6 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 self._memory["mode"] = "shadow"
                 await self._save()
                 raise ValueError("activation_cancelled")
-            if mode == "shadow" and activation_guard is not None:
-                # Native reports can arrive after service acceptance. Wait only
-                # for RAM readbacks; never repeat commands or saves in this loop.
-                for attempt in range(31):
-                    if not permitted():
-                        raise ValueError("activation_cancelled")
-                    current = self._measurement("grid_current_number", self._now(), unit="A", low=0, high=1000)
-                    pending_slots = []
-                    for i in range(1, 7):
-                        key = f"tou_gc_{i}"
-                        state = self._state(key)
-                        if state is None or state.state != "off" or state.attributes.get("restored", False):
-                            pending_slots.append({"source": key, "reason": "grid_charge_off_unconfirmed"})
-                    if current == 0 and not pending_slots:
-                        break
-                    if attempt == 30:
-                        # Keep missing confirmations separate from service acceptance.
-                        issues = [] if current == 0 else [
-                            {"source": "grid_current_number", "reason": "zero_current_unconfirmed"}]
-                        raise ConfigurationPauseUnconfirmed(issues + pending_slots)
-                    await self._configuration_pause_sleep(1)
             if mode == "active" and self._last_error == "restored_active_preflight_failed":
                 # An explicit, validated activation with a successful mode
                 # save supersedes only this historical startup diagnostic.

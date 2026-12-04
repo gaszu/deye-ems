@@ -278,8 +278,7 @@ class PostSaveTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(entry_id, "synthetic")
             return True
         h.hass.config_entries.async_reload = reload
-        namespace = {"get_post_save_manager": lambda _: manager,
-                     "ConfigurationPauseUnconfirmed": POST.ConfigurationPauseUnconfirmed}
+        namespace = {"get_post_save_manager": lambda _: manager}
         exec(compile(tree, "__init__.py", "exec"), namespace)
         await namespace["_async_options_changed"](h.hass, h.entry)
         manager.after_reload.assert_called_once_with(ticket, True)
@@ -418,22 +417,21 @@ class PostSaveTests(unittest.IsolatedAsyncioTestCase):
         tree = ast.parse((ROOT / "__init__.py").read_text(encoding="utf-8"))
         tree.body = [node for node in tree.body if isinstance(node, ast.AsyncFunctionDef)
                      and node.name == "_async_options_changed"]
-        namespace = {"get_post_save_manager": lambda _: h.manager,
-                     "ConfigurationPauseUnconfirmed": POST.ConfigurationPauseUnconfirmed}
+        namespace = {"get_post_save_manager": lambda _: h.manager}
         exec(compile(tree, "__init__.py", "exec"), namespace)
         return namespace["_async_options_changed"]
 
-    async def test_active_options_reload_waits_for_confirmed_shadow_before_unloading_owner(self):
+    async def test_active_options_reload_waits_for_observation_before_unloading_owner(self):
         h, order = Harness(), []
         h.old.mode = "active"
         async def pause(mode, *, activation_guard):
             self.assertEqual(mode, "shadow")
             self.assertTrue(activation_guard())
-            order.extend(("gc_off_readback", "current_zero_readback"))
+            order.append("observation_saved")
             h.old.mode = "shadow"
         h.old.async_set_mode = pause
         async def reload(_):
-            self.assertEqual(order, ["gc_off_readback", "current_zero_readback"])
+            self.assertEqual(order, ["observation_saved"])
             order.append("unload_old_owner")
             h.entry.runtime_data = Authority()
             return True
@@ -448,19 +446,14 @@ class PostSaveTests(unittest.IsolatedAsyncioTestCase):
         h.old.mode = "active"
         async def pause(*args, **kwargs):
             h.old.mode = "shadow"
-            raise POST.ConfigurationPauseUnconfirmed([
-                {"source": "grid_current_number", "reason": "zero_current_unconfirmed",
-                 "extra": "synthetic-private-secret"},
-            ])
+            raise ValueError("configuration_pause_failed: synthetic-private-secret")
         h.old.async_set_mode = pause
         h.hass.config_entries.async_reload = AsyncMock()
         await self.listener(h)(h.hass, h.entry)
         h.hass.config_entries.async_reload.assert_not_awaited()
         status = h.manager.get_status("synthetic")
         self.assertEqual((status["status"], status["reason"]), ("blocked", "configuration_pause_failed"))
-        self.assertEqual(status["issues"], [
-            {"source": "grid_current_number", "reason": "zero_current_unconfirmed"},
-        ])
+        self.assertEqual(status["issues"], [])
         self.assertNotIn("synthetic-private-secret", json.dumps(status))
         self.assertEqual(h.old.mode, "shadow")
         self.assertEqual(h.manager._tasks, set())
@@ -469,7 +462,7 @@ class PostSaveTests(unittest.IsolatedAsyncioTestCase):
         h = Harness()
         h.old.mode = "shadow"
         h.manager.begin(h.entry)
-        h.old.async_set_mode = AsyncMock(side_effect=ValueError("configuration_pause_unconfirmed"))
+        h.old.async_set_mode = AsyncMock(side_effect=ValueError("configuration_pause_failed"))
         h.hass.config_entries.async_reload = AsyncMock()
         await self.listener(h)(h.hass, h.entry)
         h.old.async_set_mode.assert_awaited_once()

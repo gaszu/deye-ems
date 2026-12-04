@@ -1,5 +1,5 @@
 name: Test and release integration
-# Deye EMS release: 2.12.9
+# Deye EMS release: 2.12.10
 
 on:
   push:
