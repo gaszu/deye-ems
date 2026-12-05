@@ -289,6 +289,7 @@ class TariffFlowMixin:
                         now=self._tariff_time(), describe=describe_calendar)
                 except ValueError as error:
                     return self.async_abort(reason=str(error))
+                draft["_tariff_save_id"] = uuid4().hex
                 if self._tariff_is_options:
                     return self.async_create_entry(title="", data={**dict(self.config_entry.options), **draft})
                 await self.async_set_unique_id("deye_ems_local")

@@ -166,6 +166,11 @@
   }
   const previewForecastRows=structuredClone(example.data.plan.rows);
   applyPreviewScenario("g13","forecast",false);
+  if(globalThis.location?.search?.includes("tou=rozbieznosc")){
+    // Synthetic manual override for the first eligible slot.
+    const row=example.options.physical_tou?.rows.find(row=>row.grid_charge_allowed);
+    if(row)example.data.tou_switch_mismatches=[{slot:row.slot,expected:true,actual:false}];
+  }
   let previewActivationTimer=null;
   function previewActivateAfterSave(){
     clearTimeout(previewActivationTimer);example.post_save_activation={status:"waiting",reason:"waiting_for_measurements",issues:[],updated_at:new Date().toISOString()};

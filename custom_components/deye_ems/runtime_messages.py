@@ -34,6 +34,7 @@ class ConfigurationIssue(ValueError):
 
 
 RUNTIME_MESSAGES = {
+    "observation_grid_limit_unavailable": "Nie można potwierdzić nastawy limitu prądu przy przejściu do obserwacji.",
     "attempt_store_failed": "Nie udało się zapisać próby sterowania.",
     "background_plan_failed": "Nie udało się przeliczyć planu ładowania.",
     "battery_low_soc_unavailable": "Brak poprawnego odczytu dolnego progu SoC baterii.",
@@ -122,6 +123,15 @@ def runtime_activity(mode, control, inputs, *, planning=False):
         return "EMS sprawdza warunki wznowienia sterowania."
     if phase in TOP_BALANCE_ACTIVITY:
         return f"TOP BALANCE · {TOP_BALANCE_ACTIVITY[phase]}."
+    tou_activity = {
+        "waiting_tou_charge_off_readback": "EMS czeka na potwierdzenie wyłączenia Grid Charge przed zmianą godzin TOU.",
+        "waiting_tou_zero_current_readback": "EMS czeka na potwierdzenie 0 A przed synchronizacją TOU.",
+        "waiting_tou_clock_readback": "EMS czeka na odczyt zmienionej godziny TOU.",
+        "waiting_tou_charge_defaults": "EMS czeka na potwierdzenie stanów Grid Charge zapisanej taryfy.",
+        "tariff_program_updated": "EMS sprawdza aktualny program TOU po zapisie.",
+    }
+    if reason in tou_activity:
+        return tou_activity[reason]
     if planning:
         return "EMS przelicza plan ładowania."
     if inputs.get("telemetry_valid") is not True:

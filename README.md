@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.12.21](https://github.com/gaszu/deye-ems/releases/tag/v2.12.21)
+**Aktualne wydanie / Current release:** [Deye EMS 2.14.01](https://github.com/gaszu/deye-ems/releases/tag/v2.14.01)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -44,6 +44,10 @@ Gdy odczyt falownika wskazuje wyłączone **Solar Sell**, górny komunikat infor
 Silnik odróżnia zamknięte okno taryfy od wstrzymania doładowania przez warunki sterowania.
 
 ![Informacja o wstrzymaniu doładowania w otwartym oknie](preview/screenshots/2.12.20/technical/okno-taryfy.png)
+
+Przy zatrzymaniu EMS przekazuje nastawę 90% limitu prądu baterii. Zapis taryfy i zmiana sezonowa synchronizują godziny oraz przełączniki TOU. Panel wskazuje ręczne rozbieżności Grid Charge.
+
+![Ręczna zmiana Grid Charge w planie wpisów TOU](preview/screenshots/2.14.01/technical/tou.png)
 
 ![Podsumowanie podczas TOP BALANCE z potwierdzonym stanem doładowania](preview/screenshots/2.12.19/technical/podsumowanie.png)
 
@@ -205,6 +209,10 @@ The controller distinguishes a closed tariff window from a charging hold caused 
 
 ![Charging hold message during an open window](preview/screenshots/2.12.20/technical/okno-taryfy.png)
 
+A manual stop sets the grid charge limit to 90% of the observed battery limit. Saving a tariff and seasonal changes synchronize TOU clocks and switches. The panel shows manual Grid Charge overrides.
+
+![A manual Grid Charge override in the TOU table](preview/screenshots/2.14.01/technical/tou.png)
+
 ![Overview during TOP BALANCE with confirmed grid charging status](preview/screenshots/2.12.19/technical/podsumowanie.png)
 
 The top banner shows errors and significant charging holds. Click it to open the engine message entity history.
@@ -332,13 +340,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.12.21**. The layout below describes release **2.12.21**.
+Poniższy przewodnik opisuje wydanie **2.14.01**. The layout below describes release **2.14.01**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.12.21** |
-| [tests](tests) | Testy offline / Offline tests · **2.12.21** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.12.21** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.12.21** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.14.01** |
+| [tests](tests) | Testy offline / Offline tests · **2.14.01** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.14.01** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.14.01** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

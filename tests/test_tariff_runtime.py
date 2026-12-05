@@ -189,6 +189,7 @@ class OperatorRuntime(unittest.IsolatedAsyncioTestCase):
                 h = Harness(when=datetime(2026, 11, 10, hour, tzinfo=TZ), options=options("tauron_g13_2026"))
                 for row in h.co._tou_program(h.now)["rows"]:
                     h.set(f"tou_time_{row['slot']}", row["time"])
+                    h.set(f"tou_gc_{row['slot']}", "on" if row["grid_charge_allowed"] else "off")
                 h.active()
                 slot = h.co._window(h.now)[4]
                 gc = f"tou_gc_{slot}"
@@ -219,7 +220,7 @@ class OperatorRuntime(unittest.IsolatedAsyncioTestCase):
                 await h.tick()
                 self.assertGreater(h.current_calls()[-1], 10)
                 self.assertEqual([action for _, action, data in h.calls
-                                  if data["entity_id"] == h.co._sources[gc]], ["turn_on"])
+                                  if data["entity_id"] == h.co._sources[gc]], [])
                 h.advance(int((end - h.now).total_seconds()))
                 await h.tick()
                 self.assertEqual(h.current_calls()[-1], 0)
@@ -234,6 +235,7 @@ class OperatorRuntime(unittest.IsolatedAsyncioTestCase):
                 program = h.co._tou_program(h.now)
                 for row in program["rows"]:
                     h.set(f"tou_time_{row['slot']}", row["time"])
+                h.co._options["_tariff_save_id"] = "explicit-tariff-selection"
                 h.active()
                 await h.tick()
                 self.assertFalse(h.co._slot_charge_eligible(h.now, h.co._window(h.now)[4]))
@@ -241,6 +243,50 @@ class OperatorRuntime(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(h.co._state(f"tou_gc_{row['slot']}").state,
                                      "on" if row["grid_charge_allowed"] else "off")
                 self.assertFalse(any(h.current_calls()))
+
+    async def test_manual_override_survives_ticks_but_not_tariff_save_or_season_change(self):
+        h = Harness(when=datetime(2026, 9, 30, 12, tzinfo=TZ), options=options("tauron_g13_2026"))
+        for row in h.co._tou_program(h.now)["rows"]:
+            h.set(f"tou_time_{row['slot']}", row["time"])
+            h.set(f"tou_gc_{row['slot']}", "on" if row["grid_charge_allowed"] else "off")
+        h.active()
+        await h.tick()
+        row = next(row for row in h.co._tou_program(h.now)["rows"] if row["grid_charge_allowed"])
+        slot = row["slot"]
+        h.set(f"tou_gc_{slot}", "off")
+        await h.tick()
+        self.assertIn({"slot": slot, "expected": True, "actual": False}, h.co.data["tou_switch_mismatches"])
+        self.assertEqual(h.co._state(f"tou_gc_{slot}").state, "off")
+        h.co._options["_tariff_save_id"] = "saved-again"
+        h.advance(60)
+        await h.tick()
+        self.assertEqual(h.co._state(f"tou_gc_{slot}").state, "on")
+        self.assertFalse(h.co.data["tou_switch_mismatches"])
+        h.set(f"tou_gc_{slot}", "off")
+        h.advance(86400)
+        await h.tick()
+        h.advance(15)
+        await h.tick()
+        self.assertTrue(h.co._clocks_ok(h.now))
+        self.assertFalse(h.co.data["tou_switch_mismatches"])
+
+    async def test_top_balance_restores_tariff_default_for_protected_slot(self):
+        h = Harness(when=datetime(2026, 11, 10, 17, tzinfo=TZ), options=options("tauron_g13_2026"))
+        program = h.co._tou_program(h.now)
+        slot = program["active_slot"]
+        self.assertFalse(h.co._slot_charge_eligible(h.now, slot))
+        for row in program["rows"]:
+            h.set(f"tou_time_{row['slot']}", row["time"])
+        h.set(f"tou_gc_{slot}", "on")
+        h.set(f"tou_soc_{slot}", 40, "%", attributes={"max": 100})
+        h.active()
+        await h.co.async_set_top_balance(True, 100, 56.0, 2.0)
+        await h.co.async_set_top_balance(False)
+        for _ in range(3):
+            h.advance(10)
+            await h.tick()
+        self.assertEqual(h.co._memory["top_balance"], {})
+        self.assertEqual(h.co._state(f"tou_gc_{slot}").state, "off")
 
     async def test_real_window_does_not_use_old_midday_or_old_night_boundaries(self):
         for hour, expected in ((13, False), (20, False), (21, True), (5, True), (6, False)):

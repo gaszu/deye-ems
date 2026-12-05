@@ -307,11 +307,12 @@ class RuntimeSafety(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(await h.co._grid_attempt(2, h.now.timestamp()))
         self.assertEqual(h.calls, [])
 
-    async def test_explicit_shadow_cleanup_only_while_still_owner(self):
+    async def test_explicit_shadow_hands_off_90_percent_only_while_still_owner(self):
         for conflict in (False, True):
             h = Harness()
             h.active()
-            h.set("grid_current_number", 20, "A")
+            h.set("grid_current_number", 20, "A", attributes={"min": 0, "max": 200, "step": 1})
+            h.set("max_charge_current_number", 180, "A")
             h.set("tou_gc_6", "on")
             if conflict:
                 h.set_entity(OWNERS[0], "on")
@@ -320,8 +321,8 @@ class RuntimeSafety(unittest.IsolatedAsyncioTestCase):
             if conflict:
                 self.assertEqual(h.calls, [])
             else:
-                self.assertEqual(h.current_calls(), [0])
-                self.assertEqual(h.states[SOURCES["tou_gc_6"]].state, "off")
+                self.assertEqual(h.current_calls(), [162])
+                self.assertEqual(h.states[SOURCES["tou_gc_6"]].state, "on")
 
     async def test_tariff_boundary_during_store_blocks_positive_request(self):
         h = Harness(when=datetime(2026, 11, 10, 6, 59, 59, tzinfo=TZ))

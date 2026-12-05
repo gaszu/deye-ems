@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 2.12.21](https://github.com/gaszu/deye-ems/releases/tag/v2.12.21).
+Instrukcja dla wydania [Deye EMS 2.14.01](https://github.com/gaszu/deye-ems/releases/tag/v2.14.01).
 
 Do instalacji użyj [najnowszego stabilnego wydania](https://github.com/gaszu/deye-ems/releases/latest). Przed konfiguracją sprawdź połączenie falownika przez mostek Modbus RS-485, przypisanie encji Home Assistant i zgodność profilu taryfy z umową.
 
@@ -43,7 +43,7 @@ Alternatywnie w Marketplace użyj **Dodaj z linku** i adresu `https://github.com
 
 W potwierdzonej taryfie, w dozwolonych oknach od 21:00 do 07:00, EMS priorytetowo ładuje do porannego celu SoC z dostępną mocą. Między dodatnimi poleceniami zachowuje co najmniej 120 s. Po osiągnięciu celu ustawia 0 A, a histereza wznowienia wynosi 5 p.p. Poza tym trybem zwykła korekta nastawy wynosi najwyżej 10 A co 600 s, z uwzględnieniem kroku urządzenia. Po osiągnięciu celu prąd maleje stopniowo. Maksymalny SoC, niedozwolone okno, stan BMS, utrata prawidłowych pomiarów lub nagły wzrost poboru mogą spowodować natychmiastową redukcję.
 
-W dozwolonych slotach kalendarza EMS uzbraja Grid Charge, gdy spełnione są warunki bezpieczeństwa. Gdy wystarczy przerwać doładowanie po osiągnięciu celu, prąd 0 A pozwala zachować uzbrojenie slotu. Przy ocenie efektu rozróżniaj wysłane polecenie, odczyt nastawy i rzeczywistą moc baterii.
+EMS zapisuje domyślne stany Grid Charge przy zapisie taryfy i zmianie sezonowej po weryfikacji warunków synchronizacji. Między tymi zmianami operator wybiera stan przełączników, a rozbieżności są widoczne w planie wpisów TOU. Gdy wystarczy przerwać doładowanie po osiągnięciu celu, prąd 0 A pozwala zachować uzbrojenie slotu. Przy ocenie efektu rozróżniaj wysłane polecenie, odczyt nastawy i rzeczywistą moc baterii.
 
 ## TOP BALANCE
 
@@ -335,3 +335,9 @@ Pierwszy wiersz górnego pola opisuje bieżącą pracę EMS. Kolejne wiersze pok
 Górny pasek osobnego panelu EMS pokazuje widoki pulpitu w kolejności z konfiguracji Home Assistant i respektuje widoczność dla bieżącego użytkownika.
 
 Do nowej sesji TOP BALANCE przygotuj identyfikator encji rzeczywistego prądu w amperach dla każdego fizycznego modułu baterii. W sekcji **TOP BALANCE** wpisz jedną encję w polu **Nowa encja prądu** i wybierz **Dodaj i zapisz**. Powtórz dla pozostałych modułów. Obok zapisanych encji dostępne są przyciski **Edytuj** i **Usuń**. Zapis obowiązuje po ponownym otwarciu panelu i restarcie HA.
+
+### Przełączniki Grid Charge i obserwacja
+
+- Ręczne przejście do obserwacji przekazuje nastawę ładowania z sieci na poziomie 90% odczytanego limitu baterii, bez zmieniania przełączników slotów.
+- Zapis taryfy i sezonowa zmiana programu synchronizują godziny TOU oraz domyślne stany Grid Charge. Panel pokazuje trwałe rozbieżności dla pozostałych ręcznych zmian.
+- TOP BALANCE przywraca wyłączenie Grid Charge w chronionych slotach zapisanej taryfy.

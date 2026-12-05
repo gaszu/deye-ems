@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-12-21";
-const PANEL_VERSION = "2.12.21";
+const PANEL_TAG = "deye-ems-panel-2-14-01";
+const PANEL_VERSION = "2.14.01";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -50,7 +50,8 @@ const reasons = {
   planned:"Plan gotowy", initializing:"Uruchamianie", shadow:"Obserwacja",
   telemetry_invalid:"Brak poprawnych, świeżych pomiarów",
   waiting_tou_zero_current_readback:"Oczekiwanie na odczyt nastawy prądu z sieci równy 0 A przed zmianą godzin TOU",
-  waiting_tou_charge_off_readback:"Oczekiwanie na potwierdzenie wyłączenia ładowania przed zmianą TOU",waiting_tou_clock_readback:"Oczekiwanie na odczyt godzin TOU po zmianie",tariff_program_updated:"Przygotowano nowy harmonogram TOU — trwa weryfikacja",invalid_tou_clock_readback:"Nieprawidłowy odczyt godzin TOU falownika",
+  waiting_tou_charge_off_readback:"Oczekiwanie na potwierdzenie wyłączenia ładowania przed zmianą TOU",waiting_tou_charge_defaults:"Oczekiwanie na potwierdzenie stanów Grid Charge zapisanej taryfy",
+  waiting_tou_clock_readback:"Oczekiwanie na odczyt godzin TOU po zmianie",tariff_program_updated:"Przygotowano nowy harmonogram TOU — trwa weryfikacja",invalid_tou_clock_readback:"Nieprawidłowy odczyt godzin TOU falownika",
   bms_blocked:"Blokada ładowania baterii", grid_headroom:"Ograniczenie poborem z sieci",
   connection_other_phase_headroom:"Ograniczenie przyłącza na fazie poza falownikiem — ładowanie wstrzymane",
   deye_charge_cap:"Limit Deye po odjęciu 5%", actuator_cap:"Zakres nastawy ładowania w Deye",
@@ -1291,6 +1292,17 @@ class DeyeEMSPanel extends HTMLElement {
     }).join("")+'</div></div>';
     }).join("")+'<p class="legend slot-plan-note">Taryfa wyznacza możliwe okna. O ładowaniu decydują też SoC, produkcja PV i limity.</p>';
   }
+  touOverrideHtml(){
+    const mismatches=this.payload?.data?.tou_switch_mismatches;
+    const warnings=Array.isArray(mismatches)?mismatches.map(row=>{
+      const slot=Number(row.slot);
+      if(!Number.isInteger(slot)||slot<1||slot>6||typeof row.actual!=="boolean"||typeof row.expected!=="boolean")return "";
+      const state=flag=>flag?"Włączone":"Wyłączone";
+      const actual=this.entityHistoryValue(this.payload?.sources?.["tou_gc_"+slot],state(row.actual),"Odczyt Grid Charge dla slotu "+slot);
+      return '<p class="ems-message">Slot '+slot+' · Grid Charge: '+actual+' · według taryfy: '+state(row.expected)+'.</p>';
+    }).join(""):"";
+    return warnings?'<div class="tou-override-notices" aria-label="Rozbieżności Grid Charge">'+warnings+'</div>':"";
+  }
   physicalTariffHtml(){
     const program=this.payload?.options?.physical_tou;
     if(!program||typeof program!=="object"||Array.isArray(program))return "";
@@ -2225,7 +2237,7 @@ class DeyeEMSPanel extends HTMLElement {
         (plan.quality==="valid"&&plan.pv_shortfall===true?'<p role="status" class="notice ems-message">Rzeczywista produkcja PV jest znacznie niższa od prognozy. Plan zakłada zerową produkcję do potwierdzenia jej powrotu.</p>':'')+this.modelTargetsHtml()+
       this.modelChartHtml(chart.points,floor,chart.limited)+this.pvPriorityHtml()+
       '</section>'+
-      this.tariffCalendarHtml()+
+      this.touOverrideHtml()+this.tariffCalendarHtml()+
       '<section class="solcast-panel" aria-label="Solcast"><h2>Solcast</h2>'+this.solcastForecastHtml()+this.solcastUsageHtml()+'</section>'+'<details><summary id="settings-toggle">Ustawienia zaawansowane i szczegóły</summary>'+
       '<section id="ems-settings" tabindex="-1" aria-label="O panelu"><div><h2>Konfiguracja EMS</h2></div></section>'+
       '<section><h2 id="ems-tariff" tabindex="-1">Taryfa energii</h2>'+this.tariffSelectionHtml()+this.tariffEditorHtml()+'</section>'+

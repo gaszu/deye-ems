@@ -4,7 +4,7 @@ Sekcja **Taryfa energii** pokazuje ostatnią zapisaną taryfę odczytaną z Home
 
 Panel pokazuje dzisiejszy plan i noc do 07:00 czasu Europe/Warsaw. Zakres dotyczy prezentacji planu.
 
-Opis dotyczy wydania [Deye EMS 2.12.21](https://github.com/gaszu/deye-ems/releases/tag/v2.12.21). Nową konfigurację można zapisać dla **TAURON Dystrybucja G11, G12, G12w lub G13**. Wybierz profil zgodny z umową i potwierdź zegar licznika. EMS używa profilu do planowania i sterowania ładowaniem. Rozliczenie energii odbywa się zgodnie z umową z dostawcą. [Dostępne profile](custom_components/deye_ems/tariff_settings.py)
+Opis dotyczy wydania [Deye EMS 2.14.01](https://github.com/gaszu/deye-ems/releases/tag/v2.14.01). Nową konfigurację można zapisać dla **TAURON Dystrybucja G11, G12, G12w lub G13**. Wybierz profil zgodny z umową i potwierdź zegar licznika. EMS używa profilu do planowania i sterowania ładowaniem. Rozliczenie energii odbywa się zgodnie z umową z dostawcą. [Dostępne profile](custom_components/deye_ems/tariff_settings.py)
 
 ## Godziny zapisane w profilach EMS
 
@@ -37,3 +37,9 @@ Silnik zachowuje wcześniej zapisane profile zgodnie z ich dostępnością, waż
 W zimowym oknie G13 13:00–16:00 EMS ładuje do popołudniowego celu z możliwie wysokim bezpiecznym prądem. Po dojściu do celu zatrzymuje ładowanie i wznawia je po spadku o 5 p.p. w otwartym oknie.
 
 W trybach Zero Export To Load i Zero Export To CT ostatni odrzucony bilans w Diagnostyce pomiarów pokazuje przyczynę z chwili błędu. Wpis może podawać źródła rozbieżnych czasów raportowania, moc całkowitą i sumę faz albo różnicę CT − GRID na wskazanej fazie. Bieżący wynik kontroli jest wyświetlany osobno.
+
+### Przełączniki Grid Charge i obserwacja
+
+- Ręczne przejście do obserwacji przekazuje nastawę ładowania z sieci na poziomie 90% odczytanego limitu baterii, bez zmieniania przełączników slotów.
+- Zapis taryfy i sezonowa zmiana programu synchronizują godziny TOU oraz domyślne stany Grid Charge. Panel pokazuje trwałe rozbieżności dla pozostałych ręcznych zmian.
+- TOP BALANCE przywraca wyłączenie Grid Charge w chronionych slotach zapisanej taryfy.
