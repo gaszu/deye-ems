@@ -49,7 +49,9 @@ class TariffWizard(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(saved["type"], "create_entry")
         self.assertEqual(saved["data"], {**before, "tariff_profile": "tauron_g13_2026",
             "tariff_clock_basis": "local", "tariff_contract_confirmed": True,
-            "_configuration_save_id": saved["data"]["_configuration_save_id"]})
+            "_configuration_save_id": saved["data"]["_configuration_save_id"],
+            "_tariff_save_id": saved["data"]["_tariff_save_id"]})
+        self.assertRegex(saved["data"]["_tariff_save_id"], r"^[a-f0-9]{32}$")
         self.assertEqual(flow.config_entry.options, before)  # HA commits only after return.
 
     async def test_active_mode_cannot_change_tariff_or_confirm_old_preview(self):
@@ -138,8 +140,10 @@ class TariffWizard(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(first_id), 32)
         self.assertEqual(len(second_id), 32)
         self.assertNotEqual(first_id, second_id)
-        self.assertEqual({key: value for key, value in first["data"].items() if key != "_configuration_save_id"},
-                         {key: value for key, value in second["data"].items() if key != "_configuration_save_id"})
+        self.assertNotEqual(first["data"]["_tariff_save_id"], second["data"]["_tariff_save_id"])
+        identifiers = {"_configuration_save_id", "_tariff_save_id"}
+        self.assertEqual({key: value for key, value in first["data"].items() if key not in identifiers},
+                         {key: value for key, value in second["data"].items() if key not in identifiers})
 
 
 class TariffPreview(unittest.TestCase):
