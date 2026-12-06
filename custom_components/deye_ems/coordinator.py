@@ -789,9 +789,14 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         async with self._lock:
             session = self._memory["top_balance"]
             if enabled is False:
-                if session:
-                    session["enabled"] = False
-                    await self._save()
+                if session.get("enabled") is True:
+                    session.update(enabled=False, ended_at=self._now().isoformat(timespec="seconds"))
+                    try:
+                        await self._save()
+                    except BaseException:
+                        session["enabled"] = True
+                        session.pop("ended_at", None)
+                        raise
             elif enabled is True:
                 now = self._now()
                 target = _number(target)
@@ -1016,7 +1021,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         # Legacy sessions have no operator-approved ceiling. Restore their
         # original settings before allowing a new, voltage-limited session.
         if session.get("enabled") is True and (limits is None or tapered):
-            session["enabled"] = False
+            # Record the decision before restoration, which can span several ticks
+            # or a restart. Older records without a time retain an unknown time.
+            session.update(enabled=False, ended_at=now.isoformat(timespec="seconds"))
             if limits is not None:
                 session["completed"] = True
             try:
@@ -1024,6 +1031,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             except BaseException:
                 session["enabled"] = True
                 session.pop("completed", None)
+                session.pop("ended_at", None)
                 raise
         restoring = session.get("enabled") is not True or slot != active_slot
         zero = self._top_balance_zero(inputs, grid)
@@ -1085,7 +1093,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     control["top_balance_phase"] = "waiting_for_slot"
                 return control
             previous_result = self._memory["top_balance_result"]
-            self._memory["top_balance_result"] = {"completed": session.get("completed") is True}
+            self._memory["top_balance_result"] = {
+                "completed": session.get("completed") is True, "ended_at": session.get("ended_at"),
+            }
             self._memory["top_balance"] = {}
             try:
                 await self._save()
@@ -3660,6 +3670,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     "startup_control_issue": self._startup_control_issue if self.mode == "active" else None,
                     "top_balance": {key: self._memory["top_balance"].get(key) for key in ("enabled", "target", "max_voltage_v", "end_current_a", "module_current_entities")},
                     "top_balance_completed": self._memory["top_balance_result"].get("completed") is True,
+                    "top_balance_ended_at": self._memory["top_balance_result"].get("ended_at"),
                     "inputs": inputs, "plan": public_plan, "tariff_calendar": panel_options["tariff_calendar"],
                     "physical_tou": panel_options.get("physical_tou", {}),
                     "tou_switch_mismatches": [row for row in self._tou_switch_mismatches(

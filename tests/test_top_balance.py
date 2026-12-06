@@ -1,5 +1,5 @@
 """TOP BALANCE uses real coordinator guards with an offline inverter."""
-from datetime import datetime
+from datetime import datetime, timedelta
 import unittest
 from unittest.mock import AsyncMock
 
@@ -189,10 +189,12 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
 
         h.set("soc", 97, "%")
         h.set("battery_power", 0, "W")
+        expected_end = (h.now + timedelta(seconds=10)).isoformat(timespec="seconds")
         for _ in range(6):
             h.advance(10)
             await h.tick()
         self.assertEqual(h.co._memory["top_balance"], {})
+        self.assertEqual(h.store.saved["top_balance_result"], {"completed": True, "ended_at": expected_end})
         self.assertEqual(float(h.co._state("tou_soc_5").state), 40)
 
     async def test_waits_for_next_slot_readback_without_discarding_intent(self):

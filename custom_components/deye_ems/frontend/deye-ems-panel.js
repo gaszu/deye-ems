@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-14-6";
-const PANEL_VERSION = "2.14.6";
+const PANEL_TAG = "deye-ems-panel-2-14-7";
+const PANEL_VERSION = "2.14.7";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -476,7 +476,7 @@ class DeyeEMSPanel extends HTMLElement {
       default: return "Zero Export To CT — bilans odrzucony. Brak szczegółów tej kontroli";
     }
   }
-  topBalanceHtml({balancing,restoring,balanceTarget,balanceVoltage,balanceEndCurrent,balanceModules=[],completed,active,fresh,inputs,control,voltageHtml="—",chargeCurrentHtml="—"}){
+  topBalanceHtml({balancing,restoring,balanceTarget,balanceVoltage,balanceEndCurrent,balanceModules=[],completed,endedAt,active,fresh,inputs,control,voltageHtml="—",chargeCurrentHtml="—"}){
     const phase=control?.top_balance_phase;
     const states={
       waiting_for_zero:["warning","Oczekiwanie na 0 A","EMS czeka na odczyt zerowej nastawy prądu przed zmianą ustawień falownika."],
@@ -505,6 +505,9 @@ class DeyeEMSPanel extends HTMLElement {
       completed?["source","Wyrównywanie zakończone","Prąd ładowania spadł poniżej zadanego progu. EMS przywrócił nastawy taryfy."]:
       ["source","Gotowy do uruchomienia","Wpisz cel SoC, limit napięcia baterii i prąd końcowy."];
     const [tone,status,detail]=state;
+    const ended=updateTimestamp(endedAt);
+    const endTime=ended===null?[]:[["read","Koniec ostatniej sesji",
+      '<time datetime="'+esc(endedAt)+'">'+esc(new Date(ended).toLocaleString("pl-PL",{timeZone:"Europe/Warsaw",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}))+'</time>']];
     const editor=this.drafts.topBalanceModule??{};
     const buttonsDisabled=this.busy?' disabled':'';
     const moduleRows=balanceModules.map(entity=>'<li><span>'+this.entityHistoryValue(entity,esc(entity),entity)+'</span>'+
@@ -519,7 +522,7 @@ class DeyeEMSPanel extends HTMLElement {
       (balancing||restoring?'<p class="legend">Zmiany listy obowiązują od następnej sesji.</p>':'')+'</div>';
     return '<section class="top-balance" id="ems-balance" tabindex="-1" aria-label="TOP BALANCE"><h2>Wyrównywanie ogniw <small>TOP BALANCE</small></h2>'+
       this.infoListHtml("Stan wyrównywania ogniw",[
-        [tone,"Stan",esc(status)],["forecast","Co robi EMS",esc(detail)],
+        [tone,"Stan",esc(status)],["forecast","Co robi EMS",esc(detail)],...endTime,
         ["read","Aktualne napięcie baterii",voltageHtml],
         ["read","Aktualny prąd ładowania baterii",chargeCurrentHtml]
       ])+moduleEditor+
@@ -2230,7 +2233,7 @@ class DeyeEMSPanel extends HTMLElement {
       // Keep live metering visible while the configuration controls stay collapsed.
       this.topologyHtml()+
       '<section><h2>Ładowanie akumulatora z sieci</h2><div class="grid stats">'+deyeLimitCard+card(batteryLimit.label,num(fresh&&d.inputs?.bms_valid===true?d.inputs.bms_cap_a:null),"A",batteryLimit.note,"info","battery_bms_cap")+card("Bieżący dostępny prąd",num(deyeLimitValid&&d.inputs?.telemetry_valid===true?c.cap_a:null),"A","Po uwzględnieniu ograniczeń baterii, falownika i przyłącza.",deyeLimitValid&&d.inputs?.telemetry_valid===true&&c.cap_a>0?"good":"info","charge_cap")+card("Aktualny prąd ładowania baterii",num(batteryChargeAmps,1),"A","Dane pobrane z falownika Deye.",batteryChargeAmps>0?"good":"info",null,chargeCurrentHtml)+'</div><p class="legend">Ładowanie z PV i z sieci korzysta ze wspólnego limitu baterii.</p>'+(!deyeLimitValid?'<p class="notice warning">EMS czeka na komplet pomiarów, żeby wyznaczyć automatyczny limit i dostępny prąd.</p>':'')+this.observationChargeReadingsHtml()+'</section>'+
-      this.topBalanceHtml({balancing,restoring,balanceTarget,balanceVoltage,balanceEndCurrent,balanceModules,completed:d.top_balance_completed===true,active,fresh,inputs:d.inputs,control:c,voltageHtml,chargeCurrentHtml})+
+      this.topBalanceHtml({balancing,restoring,balanceTarget,balanceVoltage,balanceEndCurrent,balanceModules,completed:d.top_balance_completed===true,endedAt:d.top_balance_ended_at,active,fresh,inputs:d.inputs,control:c,voltageHtml,chargeCurrentHtml})+
       (!fresh?'<div class="notice warning">Brak aktualnego odczytu silnika. Pomiary wymagają aktualizacji z ostatnich 30 sekund.</div>':'')+
       (owners.length?'<div class="notice error">Przejęcie sterowania blokują: '+owners.map(esc).join(", ")+'</div>':'')+
 

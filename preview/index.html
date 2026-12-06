@@ -159,6 +159,16 @@
     Object.assign(example.data.control,{grid_charge_enabled:false,current_hold_reason:"policy_blocked",
       runtime_reason:"window_or_policy_blocked"});
   }
+  if(globalThis.location?.search?.includes("top-balance=zakonczony")){
+    // Synthetic archived result for the technical TOP BALANCE preview.
+    example.mode="active";
+    example.top_balance_modules=["sensor.modul_1_prad","sensor.modul_2_prad"];
+    example.data.inputs.telemetry_valid=true;
+    example.data.inputs.soc_valid=true;
+    example.data.inputs.battery_power=0;
+    example.data.top_balance_completed=true;
+    example.data.top_balance_ended_at="2026-11-10T16:12:34Z";
+  }
   if(globalThis.location?.search?.includes("top-balance=grid-hold")){
     // Synthetic GRID pause with zero physical battery charging current.
     example.mode="active";
@@ -314,6 +324,7 @@
   const previewPanel=document.createElement(PANEL_TAG);
   document.getElementById("preview").append(previewPanel);
   if(gridDiagnostics)previewPanel.pendingDashboardSection="ems-diagnostics";
+  if(globalThis.location?.search?.includes("top-balance=zakonczony"))previewPanel.pendingDashboardSection="ems-balance";
   previewPanel.hass=previewHass;
   function updatePreviewScenario(){
     const selection=document.getElementById("preview-quality").value;
