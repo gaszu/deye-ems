@@ -8,7 +8,7 @@ Menu boczne EMS zawiera odnośniki do sekcji. Na telefonie jest dostępne pod pr
 
 Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID, a w trybie Zero Export To CT także przyłącza. Odczyty faz są na tych samych kafelkach. Zielony oznacza poprawny stan, czerwony błąd, żółty informację, a niebieski grupuje odczyty odbiorów.
 
-Podgląd dokumentuje wydanie **2.14.01** i ładuje panel z bieżącego drzewa kodu. Boczne menu przewija do sekcji, a karty znikają pod paskiem sterowania z zachowaniem odstępu również podczas ręcznego przewijania.
+Podgląd dokumentuje wydanie **2.14.2** i ładuje panel z bieżącego drzewa kodu. Boczne menu przewija do sekcji, a karty znikają pod paskiem sterowania z zachowaniem odstępu również podczas ręcznego przewijania.
 
 Podgląd dobiera identyfikator i wersję z załadowanego komponentu panelu, więc pokazuje interfejs z bieżącego drzewa kodu.
 
@@ -70,3 +70,6 @@ W polu **Jakość planu** wybierz **Trwały niedobór PV**, aby wyświetlić pla
 W podglądzie TOP BALANCE można dodawać, edytować i usuwać syntetyczne encje modułów.
 
 [Podgląd ręcznej zmiany Grid Charge](index.html?styl=techniczny&tou=rozbieznosc) · [zrzut](screenshots/2.14.01/technical/tou.png).
+
+[Bilans portu GRID i wyjścia LOAD](screenshots/2.14.2/technical/grid-load.png).
+[Bilans z zewnętrznym CT](screenshots/2.14.2/technical/grid-ct.png).

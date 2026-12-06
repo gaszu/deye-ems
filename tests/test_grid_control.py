@@ -104,6 +104,28 @@ class GridChargeScenarios(unittest.TestCase):
         self.assertEqual(calculate_grid_charge_cap(data)["cap_a"], math.floor(4500 * .9 / 53.7))
         self.assertEqual(calculate_grid_charge_cap({**g, "bms_cap_a": 80})["cap_a"], 80)
 
+    def test_three_phase_grid_sum_does_not_use_the_load_output_phase_rating(self):
+        for external_ct in (False, True):
+            with self.subTest(external_ct=external_ct):
+                g = snapshot(external_ct=external_ct, grid_port_w=10000,
+                             grid_port_phases_w=[6200, 1700, 2100],
+                             conversion_phase_limit_w=6000, inverter_grid_phase_limit_w=None,
+                             grid_port_load_w=4000, grid_port_load_phases_w=[2000, 1500, 500],
+                             grid_w=11000 if external_ct else 10000,
+                             grid_phases_w=[6200, 2200, 2600] if external_ct else [6200, 1700, 2100],
+                             total_limit_w=15000)
+                result = calculate_grid_charge_cap(g)
+                self.assertEqual(result["inverter_port_excess_w"], 0)
+                self.assertGreater(calculate_grid_charge_increase_cap(g)["increase_cap_a"], 0)
+                g.update(grid_port_load_w=7500, grid_port_load_phases_w=[6200, 900, 400])
+                result = calculate_grid_charge_cap(g)
+                # LOAD can include power passed through from GRID. The
+                # asymmetric converter rating must not trip on that reading.
+                self.assertEqual(result["inverter_port_excess_w"], 0)
+                self.assertGreater(calculate_grid_charge_increase_cap(g)["increase_cap_a"], 0)
+                g["grid_port_w"] = 11600
+                self.assertEqual(calculate_grid_charge_cap(g)["inverter_port_excess_w"], 100)
+
     def test_confirmed_balanced_grid_does_not_charge_the_worst_load_phase(self):
         g = snapshot(load_w=5500, load_phases_w=[500, 4500, 500],
                      grid_w=6000, grid_phases_w=[2000, 2000, 2000])

@@ -2575,7 +2575,10 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 # Retain the user's conservative GRID-port policy. Catalog
                 # passthrough is displayed separately and never raises it.
                 "inverter_grid_import_limit_w": limits["inverter_max_power_kw"] * 1000,
-                "inverter_grid_phase_limit_w": limits["inverter_phase_max_power_kw"] * 1000,
+                # A three-phase GRID input uses its own sum. The asymmetric
+                # output rating cannot stand in for a GRID input rating.
+                "inverter_grid_phase_limit_w": (limits["inverter_phase_max_power_kw"] * 1000
+                    if self._options.get("inverter_phases", 3) == 1 else None),
                 "conversion_total_limit_w": min(limits["inverter_max_power_kw"],
                     limits["combined_output_limit_kw"] if self._options["topology"] == "load_with_external_ct"
                     else limits["inverter_max_power_kw"]) * 1000,

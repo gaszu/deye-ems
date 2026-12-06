@@ -4,6 +4,7 @@ import math
 import unittest
 
 from test_installable import MODELS as models
+from test_runtime import Harness
 
 
 class InverterModels(unittest.TestCase):
@@ -32,6 +33,18 @@ class InverterModels(unittest.TestCase):
         self.assertEqual(models.INVERTER_MODELS["SUN-6K-SG05LP3-EU-SM2"]["max_charge_current_a"], 135)
         with self.assertRaises(ValueError):
             models.model_selection({"inverter_model": "SUN-10K-SG05LP3-EU-SM2-P"})
+
+    def test_sg04_and_sg05_do_not_map_output_phase_power_to_grid_input(self):
+        for model in ("SUN-12K-SG04LP3-EU", "SUN-12K-SG05LP3-EU-SM2"):
+            for topology in ("load_only", "load_with_external_ct"):
+                with self.subTest(model=model, topology=topology):
+                    h = Harness(options={"inverter_model": model, "topology": topology,
+                                         "inverter_max_power_kw": 12})
+                    inputs = h.co._read_inputs(h.now)
+                    grid = h.co._grid_input(inputs, h.now, 75, False)
+                    self.assertEqual(grid["conversion_phase_limit_w"], 6000)
+                    self.assertEqual(grid["inverter_grid_import_limit_w"], 12000)
+                    self.assertIsNone(grid["inverter_grid_phase_limit_w"])
 
     def test_sun10k_replaces_legacy_phase_limit_without_mutating_other_settings(self):
         settings = dict(inverter_model="SUN-10K-SG05LP3-EU-SM2", inverter_phases=3,

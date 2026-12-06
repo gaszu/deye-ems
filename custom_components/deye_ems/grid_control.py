@@ -122,17 +122,21 @@ def calculate_grid_charge_cap(g: dict) -> dict:
     converter_total = g.get("conversion_total_limit_w", 12000)
     converter_phase = g.get("conversion_phase_limit_w", 5000)
     port_total = g.get("inverter_grid_import_limit_w")
+    # The asymmetric output rating is not a phase rating for GRID import.
+    # Both mapped three-phase topologies use the native GRID sum.
     port_phase = g.get("inverter_grid_phase_limit_w")
+    if not aggregate and not (_number(port_phase) and port_phase_margin < port_phase <= 500000):
+        return result
     if not (all(_number(v) for v in (total, phase, margin, phase_margin, catalog_margin, eta, bms, outside,
                                      converter_total, converter_phase, deye, actuator,
-                                     port_total, port_phase, storage_eta))
+                                     port_total, storage_eta))
             and 0 < total <= 30000 and 0 < phase <= 15000
             and 0 <= margin < total and 0 <= phase_margin < phase
             and 0 <= catalog_margin <= 500
             and .5 <= eta <= 1 and 0 <= bms <= 1000 and 0 <= outside <= 60000
             and .5 <= storage_eta <= 1
             and 0 <= deye <= 1000 and 0 <= actuator <= 1000
-            and margin < port_total <= 1000000 and port_phase_margin < port_phase <= 500000
+            and margin < port_total <= 1000000
             and 0 < converter_total <= 1000000 and 0 < converter_phase <= 500000):
         return result
     per_amp = voltage / eta
@@ -249,16 +253,15 @@ def calculate_grid_charge_increase_cap(g: dict) -> dict:
     phase_available = (g.get("phase_limit_w", 5000) - g.get("phase_headroom_w", 250)
                        - (g["grid_phases_w"][layout[2]] if single else max(g["grid_phases_w"])))
     port_available = g["inverter_grid_import_limit_w"] - g.get("headroom_w", 500) - measured_port
-    port_phase_margin = g.get("catalog_phase_headroom_w", 0) or g.get("phase_headroom_w", 250)
-    port_phase_available = (g["inverter_grid_phase_limit_w"] - port_phase_margin
-                            - (g["grid_port_phases_w"][layout[2]] if single else max(g["grid_port_phases_w"])))
     balanced = not single and g.get("grid_charge_balanced") is True
     # Compare each aggregate meter with its own limit before any increase.
     connection_available = total_available
     if not aggregate and not balanced:
         connection_available = min(total_available, phase_available)
     if not balanced and not aggregate:
-        port_available = min(port_available, port_phase_available)
+        port_phase_margin = g.get("catalog_phase_headroom_w", 0) or g.get("phase_headroom_w", 250)
+        native_phase_power = g["grid_port_phases_w"][layout[2]] if single else max(g["grid_port_phases_w"])
+        port_available = min(port_available, g["inverter_grid_phase_limit_w"] - port_phase_margin - native_phase_power)
     available = max(0, min(connection_available, port_available))
     per_amp = g["battery_voltage_v"] / g.get("charge_efficiency", .9)
     delta = math.floor(available / per_amp)

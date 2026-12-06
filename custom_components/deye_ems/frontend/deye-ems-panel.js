@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-14-01";
-const PANEL_VERSION = "2.14.01";
+const PANEL_TAG = "deye-ems-panel-2-14-2";
+const PANEL_VERSION = "2.14.2";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -961,7 +961,7 @@ class DeyeEMSPanel extends HTMLElement {
     // Keep signed phase readings. The total uses a magnitude and a verbal
     // direction so an inverter export is never described as grid import.
     let direction="";
-    if(phases)direction=power===null?"Brak odczytu":power===0?"Brak przepływu":
+    if(phases)direction=power===null?"Brak odczytu":power===0?(key==="grid_power"?"Bilans łączny: 0 W":"Brak przepływu"):
       key==="grid_power"?(power>0?"Pobór z sieci":"Oddawanie do sieci"):
       (power>0?"Pobór przez falownik":"Oddawanie z falownika");
     const style=phases?" meter-info":" meter-load";
@@ -1129,7 +1129,7 @@ class DeyeEMSPanel extends HTMLElement {
     return '<section aria-label="Układ instalacji"><h2 id="ems-meters" tabindex="-1">'+heading+'</h2>'+layout+
       (known?'<div class="meter-grid">'+
         (ct?this.meteringTile("Przyłącze","grid_power","Zewnętrzny CT",this.meteringPhases()):"")+
-        this.meteringTile("Port GRID falownika","grid_port_power","Wewnętrzny CT",this.meteringPhases(true))+
+        this.meteringTile("Port GRID falownika","grid_port_power","Wewnętrzny CT · limit sumaryczny w układzie trójfazowym",this.meteringPhases(true))+
         this.meteringTile(ct?"Dom · łącznie":"Dom · LOAD",ct?"load_power":"raw_load_power",
           ct?"Wyjście LOAD: "+num(this.topologyKw("raw_load_power"))+" kW":"Odbiory za wyjściem LOAD")+
         (ct?this.meteringTile("Odbiory między GRID a CT","outside_load_w","Pobór poza falownikiem"):"")+'</div>':"")+
@@ -1189,7 +1189,7 @@ class DeyeEMSPanel extends HTMLElement {
       ["forecast","Przepustowość GRID → LOAD",number("hardware_grid_passthrough_a",h.grid_passthrough_a,"A","Przepustowość GRID do LOAD",0)]);
     const effective=this.infoListHtml("Limity używane przez EMS",[
       ["source","Moc falownika łącznie",number("effective_inverter_max_power_kw",limits.inverter_max_power_kw,"kW","Skuteczna moc falownika")],
-      ["source","Moc falownika na fazę",number("effective_inverter_phase_max_power_kw",limits.inverter_phase_max_power_kw,"kW","Skuteczna moc na fazę")],
+      ["source","Moc wyjściowa falownika na fazę",number("effective_inverter_phase_max_power_kw",limits.inverter_phase_max_power_kw,"kW","Skuteczna moc na fazę")],
       ["read","Pobór z sieci łącznie",number("grid_import_limit_kw",o.grid_import_limit_kw,"kW","Limit przyłącza")],
       ["read","Pobór z sieci na fazę",number("grid_phase_limit_kw",o.grid_phase_limit_kw,"kW","Limit przyłącza na fazę")]
     ]);

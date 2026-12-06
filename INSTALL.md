@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 2.14.01](https://github.com/gaszu/deye-ems/releases/tag/v2.14.01).
+Instrukcja dla wydania [Deye EMS 2.14.2](https://github.com/gaszu/deye-ems/releases/tag/v2.14.2).
 
 Do instalacji użyj [najnowszego stabilnego wydania](https://github.com/gaszu/deye-ems/releases/latest). Przed konfiguracją sprawdź połączenie falownika przez mostek Modbus RS-485, przypisanie encji Home Assistant i zgodność profilu taryfy z umową.
 
@@ -341,3 +341,5 @@ Do nowej sesji TOP BALANCE przygotuj identyfikator encji rzeczywistego prądu w 
 - Ręczne przejście do obserwacji przekazuje nastawę ładowania z sieci na poziomie 90% odczytanego limitu baterii, bez zmieniania przełączników slotów.
 - Zapis taryfy i sezonowa zmiana programu synchronizują godziny TOU oraz domyślne stany Grid Charge. Panel pokazuje trwałe rozbieżności dla pozostałych ręcznych zmian.
 - TOP BALANCE przywraca wyłączenie Grid Charge w chronionych slotach zapisanej taryfy.
+
+W obu trybach trójfazowych porównuj odczyt portu GRID z limitem sumarycznym. Katalogowa moc wyjściowa konwertera na fazę i przepust sieciowy do LOAD są osobnymi parametrami. W Zero Export To CT zewnętrzny CT mierzy przyłącze i obejmuje odbiory poza LOAD.

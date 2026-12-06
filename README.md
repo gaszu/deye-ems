@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.14.01](https://github.com/gaszu/deye-ems/releases/tag/v2.14.01)
+**Aktualne wydanie / Current release:** [Deye EMS 2.14.2](https://github.com/gaszu/deye-ems/releases/tag/v2.14.2)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -48,6 +48,12 @@ Silnik odróżnia zamknięte okno taryfy od wstrzymania doładowania przez warun
 Przy zatrzymaniu EMS przekazuje nastawę 90% limitu prądu baterii. Zapis taryfy i zmiana sezonowa synchronizują godziny oraz przełączniki TOU. Panel wskazuje ręczne rozbieżności Grid Charge.
 
 ![Ręczna zmiana Grid Charge w planie wpisów TOU](preview/screenshots/2.14.01/technical/tou.png)
+
+W obu układach trójfazowych limit portu GRID jest sumaryczny, a katalogowa moc wyjściowa na fazę jest osobnym parametrem. Dotyczy to SG04LP3-EU i SG05LP3-EU-SM2. W Zero Export To CT zewnętrzny licznik osobno mierzy całe przyłącze.
+
+![Port GRID i wyjście LOAD w Zero Export To Load](preview/screenshots/2.14.2/technical/grid-load.png)
+
+![Port GRID i zewnętrzny CT w Zero Export To CT](preview/screenshots/2.14.2/technical/grid-ct.png)
 
 ![Podsumowanie podczas TOP BALANCE z potwierdzonym stanem doładowania](preview/screenshots/2.12.19/technical/podsumowanie.png)
 
@@ -213,6 +219,12 @@ A manual stop sets the grid charge limit to 90% of the observed battery limit. S
 
 ![A manual Grid Charge override in the TOU table](preview/screenshots/2.14.01/technical/tou.png)
 
+In both three-phase layouts, the GRID port limit applies to total power, while the catalog phase output rating is a separate parameter. This covers SG04LP3-EU and SG05LP3-EU-SM2. In Zero Export To CT the external meter independently measures the service connection.
+
+![GRID port and LOAD output in Zero Export To Load](preview/screenshots/2.14.2/technical/grid-load.png)
+
+![GRID port and external CT in Zero Export To CT](preview/screenshots/2.14.2/technical/grid-ct.png)
+
 ![Overview during TOP BALANCE with confirmed grid charging status](preview/screenshots/2.12.19/technical/podsumowanie.png)
 
 The top banner shows errors and significant charging holds. Click it to open the engine message entity history.
@@ -340,13 +352,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.14.01**. The layout below describes release **2.14.01**.
+Poniższy przewodnik opisuje wydanie **2.14.2**. The layout below describes release **2.14.2**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.14.01** |
-| [tests](tests) | Testy offline / Offline tests · **2.14.01** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.14.01** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.14.01** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.14.2** |
+| [tests](tests) | Testy offline / Offline tests · **2.14.2** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.14.2** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.14.2** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).
