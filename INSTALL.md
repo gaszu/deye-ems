@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 2.14.4](https://github.com/gaszu/deye-ems/releases/tag/v2.14.4).
+Instrukcja dla wydania [Deye EMS 2.14.5](https://github.com/gaszu/deye-ems/releases/tag/v2.14.5).
 
 Do instalacji użyj [najnowszego stabilnego wydania](https://github.com/gaszu/deye-ems/releases/latest). Przed konfiguracją sprawdź połączenie falownika przez mostek Modbus RS-485, przypisanie encji Home Assistant i zgodność profilu taryfy z umową.
 
@@ -346,4 +346,4 @@ W obu trybach trójfazowych porównuj odczyt portu GRID z limitem sumarycznym. K
 
 Komunikat o oczekiwaniu na zapas mocy oznacza, że sesja TOP BALANCE pozostaje aktywna i czeka na możliwość wznowienia ładowania.
 
-Starszy odczyt 0 A z modułu raportującego tylko zmiany jest dopuszczalny przy starcie TOP BALANCE. Do potwierdzenia ładowania i zakończenia sesji potrzebne są świeże odczyty prądów modułów.
+Przy starcie TOP BALANCE starszy odczyt prądu spoczynkowego do ±0,2 A jest dopuszczalny przy potwierdzonej nastawie Deye 0 A. Do potwierdzenia ładowania i zakończenia sesji potrzebne są świeże odczyty prądów modułów.

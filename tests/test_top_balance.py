@@ -292,16 +292,22 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(h.store.saved["top_balance"]["module_current_entities"], [first, second])
         self.assertEqual(h.store.saved["top_balance_modules"]["entities"], [replacement])
 
-    async def test_start_accepts_latched_zero_only_as_module_availability(self):
+    async def test_start_accepts_latched_idle_currents_only_at_zero_grid_setting(self):
         h = self.prepare()
         first, second = "sensor.idle_module", "sensor.active_module"
-        h.set_entity(second, -0.114, "A", age=25)
-        for value, unit, attrs in [(0.01, "A", {}), (0, "mA", {}), (0, "A", {"restored": True})]:
+        h.set_entity(second, -0.114, "A", age=125)
+        for value, unit, attrs in [(0.21, "A", {}), (0, "mA", {}), (0, "A", {"restored": True})]:
+            h.set_entity(second, -0.114, "A", age=25)
             h.set_entity(first, value, unit, age=1222, attributes=attrs)
             with self.assertRaisesRegex(ValueError, "Brak świeżego odczytu"):
                 await h.co.async_set_top_balance(True, 100, 56, 2, [first, second])
         self.assertFalse(h.calls)
-        h.set_entity(first, 0, "A", age=1222)
+        h.set_entity(first, 0, "A", age=128)
+        h.set_entity(second, -0.114, "A", age=125)
+        h.set("grid_current_number", 1, "A")
+        with self.assertRaisesRegex(ValueError, "Brak świeżego odczytu"):
+            await h.co.async_set_top_balance(True, 100, 56, 2, [first, second])
+        h.set("grid_current_number", 0, "A")
         await h.co.async_set_top_balance(True, 100, 56, 2, [first, second])
         self.assertTrue(h.co._memory["top_balance"]["enabled"])
         # The startup exception does not make an old zero a live taper sample.
