@@ -292,6 +292,22 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(h.store.saved["top_balance"]["module_current_entities"], [first, second])
         self.assertEqual(h.store.saved["top_balance_modules"]["entities"], [replacement])
 
+    async def test_start_accepts_latched_zero_only_as_module_availability(self):
+        h = self.prepare()
+        first, second = "sensor.idle_module", "sensor.active_module"
+        h.set_entity(second, -0.114, "A", age=25)
+        for value, unit, attrs in [(0.01, "A", {}), (0, "mA", {}), (0, "A", {"restored": True})]:
+            h.set_entity(first, value, unit, age=1222, attributes=attrs)
+            with self.assertRaisesRegex(ValueError, "Brak świeżego odczytu"):
+                await h.co.async_set_top_balance(True, 100, 56, 2, [first, second])
+        self.assertFalse(h.calls)
+        h.set_entity(first, 0, "A", age=1222)
+        await h.co.async_set_top_balance(True, 100, 56, 2, [first, second])
+        self.assertTrue(h.co._memory["top_balance"]["enabled"])
+        # The startup exception does not make an old zero a live taper sample.
+        self.assertIsNone(h.co._top_balance_module_currents([first, second], h.now))
+        self.assertFalse(h.co._memory["top_balance"]["observed_charge"])
+
     async def test_module_taper_requires_every_fresh_reading_strictly_below_threshold(self):
         h = self.prepare()
         modules = ["sensor.module_one_current", "sensor.module_two_current"]

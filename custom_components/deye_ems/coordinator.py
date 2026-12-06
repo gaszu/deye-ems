@@ -810,7 +810,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                             or any(not re.fullmatch(r"sensor\.[a-z0-9_]+", entity)
                                    for entity in module_current_entities)):
                         raise ValueError("Podaj po jednej unikalnej encji prądu dla każdego modułu baterii.")
-                    if self._top_balance_module_currents(module_current_entities, now) is None:
+                    if self._top_balance_module_currents(module_current_entities, now, starting=True) is None:
                         raise ValueError("Brak świeżego odczytu prądu w amperach dla co najmniej jednego modułu baterii.")
                     limits["module_current_entities"] = list(module_current_entities)
                 inputs = self._read_inputs(now)
@@ -843,11 +843,20 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             return None
         return self._measurement("voltage", now, unit="V", age=120, low=0, exact=True)
 
-    def _top_balance_module_currents(self, entities, now):
+    def _top_balance_module_currents(self, entities, now, *, starting=False):
         # BMS vendors use different current signs. For completion compare
         # magnitudes, and separately require measured charging of the bank to arm.
-        values = [self._measurement("module_current", now, unit="A", age=30, exact=True, entity_id=entity)
-                  for entity in entities]
+        values = []
+        for entity in entities:
+            value = self._measurement("module_current", now, unit="A", age=30, exact=True, entity_id=entity)
+            if starting and value is None:
+                # Some BMS integrations publish only on change. A latched zero
+                # may qualify the source for startup but never arms or finishes
+                # a session. The normal read still checks units and provenance.
+                idle = self._measurement("module_current", now, unit="A", exact=True, entity_id=entity)
+                if idle == 0:
+                    value = idle
+            values.append(value)
         if not values or None in values:
             return None
         return [abs(value) for value in values]
