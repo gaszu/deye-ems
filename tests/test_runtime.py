@@ -529,7 +529,7 @@ class RuntimeSafety(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(g["conversion_total_limit_w"], 4000)
         self.assertEqual(g["conversion_phase_limit_w"], 1500)
         self.assertEqual(g["inverter_grid_import_limit_w"], 4000)
-        self.assertEqual(g["inverter_grid_phase_limit_w"], 1500)
+        self.assertIsNone(g["inverter_grid_phase_limit_w"])
         # The aggregate port budget uses native LOAD and the total reserve.
         # The independent converter rating limits the final charge current.
         cap = runtime.calculate_grid_charge_cap(g)
