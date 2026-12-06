@@ -846,17 +846,15 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
     def _top_balance_module_currents(self, entities, now, *, starting=False):
         # BMS vendors use different current signs. For completion compare
         # magnitudes, and separately require measured charging of the bank to arm.
-        idle_start = starting and self._measurement("grid_current_number", now, unit="A", exact=True) == 0
+        allow_older_start_readings = starting and self._measurement("grid_current_number", now, unit="A", exact=True) == 0
         values = []
         for entity in entities:
             value = self._measurement("module_current", now, unit="A", age=30, exact=True, entity_id=entity)
-            if idle_start and value is None:
-                # A BMS may suppress unchanged resting current or report a small
-                # signed offset. With Deye at zero, accept it only for startup.
-                # Completion and confirmation still use fresh measurements.
-                idle = self._measurement("module_current", now, unit="A", exact=True, entity_id=entity)
-                if idle is not None and abs(idle) <= 0.2:
-                    value = idle
+            if allow_older_start_readings and value is None:
+                # A latched report can reflect earlier charging or discharge. Its
+                # magnitude is irrelevant to startup at a confirmed 0 A setting.
+                # Charge confirmation and completion still use fresh measurements.
+                value = self._measurement("module_current", now, unit="A", exact=True, entity_id=entity)
             values.append(value)
         if not values or None in values:
             return None

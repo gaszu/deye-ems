@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.14.5](https://github.com/gaszu/deye-ems/releases/tag/v2.14.5)
+**Aktualne wydanie / Current release:** [Deye EMS 2.14.6](https://github.com/gaszu/deye-ems/releases/tag/v2.14.6)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -95,7 +95,7 @@ Panel pokazuje katalogową moc falownika na fazę. Regulator stosuje ją równie
 
 Po kliknięciu TOP BALANCE EMS od razu zaczyna przygotowanie. Sesja zachowuje cel i zapamiętany odczyt ładowania po restarcie. Warunek zakończenia obowiązuje w Zero Export To Load i Zero Export To CT. Odczyty liczbowe są wyświetlane z dokładnością do jednego miejsca po przecinku. Listę encji prądu modułów można zapisywać, edytować i usuwać z niej pozycje. Zmiany obowiązują od następnej sesji.
 
-Przy braku zapasu na GRID lub przyłączu TOP BALANCE czeka na możliwość wznowienia. Spadek prądu w przerwie nie kończy sesji. Na starcie poprawny odczyt do ±0,2 A może pochodzić sprzed ponad 30 sekund, gdy Deye potwierdza nastawę 0 A. Zakończenie wymaga świeżych pomiarów.
+Przy braku zapasu na GRID lub przyłączu TOP BALANCE czeka na możliwość wznowienia. Spadek prądu w przerwie nie kończy sesji. Na starcie poprawny odczyt prądu modułu o dowolnej wartości może pochodzić sprzed ponad 30 sekund, gdy Deye potwierdza nastawę 0 A. Zakończenie wymaga świeżych pomiarów.
 
 ![TOP BALANCE czekający na zapas mocy](preview/screenshots/2.14.3/technical/top-balance.png)
 
@@ -267,7 +267,7 @@ The inverter phase power field shows the catalog rating. The controller also use
 
 TOP BALANCE starts preparing immediately after a click. The session retains its target and observed charging state after a restart. The taper condition applies in Zero Export To Load and Zero Export To CT. Numeric readings are displayed to one decimal place. Add, edit or remove module current sensors in the persistent list. Changes apply to the next session.
 
-During a GRID or service connection power hold, TOP BALANCE waits to resume. A drop in current during the hold does not finish the session. At startup, a valid reading within ±0.2 A may be older than 30 seconds when Deye reports a 0 A setting. Completion still requires fresh readings.
+During a GRID or service connection power hold, TOP BALANCE waits to resume. A drop in current during the hold does not finish the session. At startup, a valid module current reading of any magnitude may be older than 30 seconds when Deye reports a 0 A setting. Completion still requires fresh readings.
 
 ![TOP BALANCE waiting for power headroom](preview/screenshots/2.14.3/technical/top-balance.png)
 
@@ -356,13 +356,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.14.5**. The layout below describes release **2.14.5**.
+Poniższy przewodnik opisuje wydanie **2.14.6**. The layout below describes release **2.14.6**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.14.5** |
-| [tests](tests) | Testy offline / Offline tests · **2.14.5** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.14.5** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.14.5** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.14.6** |
+| [tests](tests) | Testy offline / Offline tests · **2.14.6** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.14.6** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.14.6** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).
