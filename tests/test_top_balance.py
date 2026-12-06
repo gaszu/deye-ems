@@ -37,6 +37,48 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(float(h.co._state("tou_soc_5").state), 40)
         self.assertEqual(h.co._memory["top_balance"], {})
 
+    async def test_grid_pause_does_not_finish_and_recovery_allows_natural_taper(self):
+        h = self.prepare()
+        modules = ["sensor.first_current", "sensor.second_current"]
+        for entity in modules:
+            h.set_entity(entity, 5, "A")
+        await h.co.async_set_top_balance(True, 100, 56, 2, modules)
+        h.set("battery_power", -540, "W")
+        await h.tick()
+        self.assertTrue(h.co._memory["top_balance"]["observed_charge"])
+        h.advance(10)
+        h.set("grid_power", 13000, "W")
+        for i, power in enumerate((4300, 4300, 4400), 1):
+            h.set(f"grid_l{i}_power", power, "W")
+        h.set("battery_power", 0, "W")
+        for entity in modules:
+            h.set_entity(entity, 0, "A")
+        await h.tick()
+        self.assertTrue(h.store.saved["top_balance"]["grid_taper_blocked"])
+        self.assertTrue(h.co._memory["top_balance"]["enabled"])
+        h.advance(30)
+        h.set("grid_power", 1800, "W")
+        for i in range(1, 4):
+            h.set(f"grid_l{i}_power", 600, "W")
+        await h.tick()
+        self.assertTrue(h.co._memory["top_balance"]["enabled"])
+        for _ in range(3):
+            h.advance(10)
+            await h.tick()
+        self.assertGreater(h.current_calls()[-1], 0)
+        h.set("battery_power", -540, "W")
+        for entity in modules:
+            h.set_entity(entity, 5, "A")
+        await h.tick()
+        self.assertFalse(h.co._memory["top_balance"]["grid_taper_blocked"])
+        h.set("battery_power", -155, "W")
+        for entity in modules:
+            h.set_entity(entity, 1.5, "A")
+        for _ in range(5):
+            h.advance(10)
+            await h.tick()
+        self.assertTrue(h.co.data["top_balance_completed"])
+
     async def test_manual_command_prepares_slot_before_requesting_refresh(self):
         h = self.prepare()
         h.co.async_request_refresh = AsyncMock()

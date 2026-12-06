@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-14-2";
-const PANEL_VERSION = "2.14.2";
+const PANEL_TAG = "deye-ems-panel-2-14-3";
+const PANEL_VERSION = "2.14.3";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -485,6 +485,7 @@ class DeyeEMSPanel extends HTMLElement {
       current_requested:["forecast","Polecenie przyjęte przez HA","EMS czeka na odczyt nowej nastawy falownika."],
       waiting_for_readback:["forecast","Oczekiwanie na odczyt nastawy","EMS czeka na potwierdzenie wcześniejszego polecenia."],
       waiting_for_dispatch:["warning","Oczekiwanie na możliwość wysłania","Kontrola świeżych pomiarów i poprzednich poleceń nadal obowiązuje."],
+      waiting_for_grid_headroom:["warning","Oczekiwanie na zapas mocy","EMS wznowi TOP BALANCE po odzyskaniu zapasu na GRID lub przyłączu."],
       waiting_for_headroom:["warning","Brak dostępnego prądu","EMS czeka na zapas w limitach instalacji."],
       reducing_current:["warning","Ograniczanie prądu","EMS dostosowuje nastawę do limitów instalacji."],
       charging_allowed:["source","Nastawa ładowania aktywna","Falownik zgłasza dodatnią nastawę prądu ładowania z sieci."],

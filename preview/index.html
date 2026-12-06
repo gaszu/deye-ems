@@ -159,6 +159,17 @@
     Object.assign(example.data.control,{grid_charge_enabled:false,current_hold_reason:"policy_blocked",
       runtime_reason:"window_or_policy_blocked"});
   }
+  if(globalThis.location?.search?.includes("top-balance=grid-hold")){
+    // Synthetic GRID pause with zero physical battery charging current.
+    example.mode="active";
+    example.data.inputs.telemetry_valid=true;
+    example.data.inputs.battery_power=0;
+    example.top_balance_modules=["sensor.modul_1_prad","sensor.modul_2_prad"];
+    example.data.top_balance={enabled:true,target:100,max_voltage_v:56,end_current_a:2,
+      module_current_entities:[...example.top_balance_modules]};
+    example.data.runtime_activity="TOP BALANCE · czeka na zapas mocy na GRID lub przyłączu, aby wznowić ładowanie.";
+    Object.assign(example.data.control,{grid_charge_enabled:false,top_balance_phase:"waiting_for_grid_headroom"});
+  }
   // This scenario never changes devices. It represents a failed configuration reload after a simulated save.
   if(globalThis.location?.search?.includes("konfiguracja=blokada")){
     example.post_save_activation={status:"blocked",reason:"configuration_reload_failed",updated_at:new Date().toISOString(),
@@ -218,7 +229,7 @@
     }
   }},selectedTheme:{dark:false},states:{
     "sensor.deye_inverter_battery_voltage":{state:"52.55",attributes:{unit_of_measurement:"V"}},
-    "sensor.deye_inverter_battery_current":{state:"-23.4",attributes:{unit_of_measurement:"A"}},
+    "sensor.deye_inverter_battery_current":{state:globalThis.location?.search?.includes("top-balance=grid-hold")?"0":"-23.4",attributes:{unit_of_measurement:"A"}},
     "sensor.demo_pump_energy":{state:"123",attributes:{friendly_name:"Pompa ciepła — energia",unit_of_measurement:"kWh"}},
     "sensor.demo_cwu_energy":{state:"456",attributes:{friendly_name:"CWU — energia",unit_of_measurement:"kWh"}},
     "sensor.demo_cwu_power":{state:"500",attributes:{friendly_name:"CWU — moc",unit_of_measurement:"W"}}

@@ -34,6 +34,7 @@ class ConfigurationIssue(ValueError):
 
 
 RUNTIME_MESSAGES = {
+    "top_balance_hold_store_failed": "Nie udało się zapisać stanu przerwy TOP BALANCE.",
     "observation_grid_limit_unavailable": "Nie można potwierdzić nastawy limitu prądu przy przejściu do obserwacji.",
     "attempt_store_failed": "Nie udało się zapisać próby sterowania.",
     "background_plan_failed": "Nie udało się przeliczyć planu ładowania.",
@@ -97,6 +98,7 @@ TOP_BALANCE_ACTIVITY = {
     "current_requested": "czeka na odczyt nastawy przyjętej przez Home Assistant",
     "waiting_for_readback": "czeka na odczyt nastawy falownika",
     "waiting_for_dispatch": "czeka na możliwość wysłania nastawy",
+    "waiting_for_grid_headroom": "czeka na zapas mocy na GRID lub przyłączu, aby wznowić ładowanie",
     "waiting_for_headroom": "czeka na dostępny prąd",
     "reducing_current": "ogranicza nastawę prądu",
     "charging_allowed": "falownik potwierdził dodatnią nastawę prądu",

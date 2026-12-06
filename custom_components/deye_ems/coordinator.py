@@ -852,7 +852,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             return None
         return [abs(value) for value in values]
 
-    async def _top_balance_capture(self, slot, target, limits, *, observed_charge=False):
+    async def _top_balance_capture(self, slot, target, limits, *, observed_charge=False, grid_taper_blocked=False):
         now = self._now()
         soc_key, gc_key = f"tou_soc_{slot}", f"tou_gc_{slot}"
         setting = self._measurement(soc_key, now, unit="%", low=0, high=100)
@@ -865,7 +865,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         old = self._memory["top_balance"]
         self._memory["top_balance"] = dict(enabled=True, target=target, slot=slot, soc=setting, gc=gc.state,
             current_entity=self._sources["grid_current_number"], soc_entity=self._sources[soc_key],
-            gc_entity=self._sources[gc_key], observed_charge=observed_charge, **limits)
+            gc_entity=self._sources[gc_key], observed_charge=observed_charge,
+            grid_taper_blocked=grid_taper_blocked, **limits)
         previous_result = self._memory["top_balance_result"]
         self._memory["top_balance_result"] = {}
         try:
@@ -958,6 +959,12 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         voltage = self._top_balance_voltage(inputs, now)
         below_ceiling = limits is not None and voltage is not None and voltage < limits["max_voltage_v"]
         battery_w = inputs["battery_power"]
+        grid = self._grid_input(inputs, now, goal, True)
+        cap = calculate_grid_charge_cap(grid)
+        grid_limited = cap["telemetry_ok"] and (
+            not cap["grid_within_limits"] or (cap["cap_a"] == 0 and cap["reason"] in (
+                "load_headroom", "inverter_grid_load_headroom", "inverter_grid_headroom", "grid_headroom")))
+        grid_taper_blocked = session.get("grid_taper_blocked") is True
         # Arm completion from measured charging so 0 A during startup does
         # not count. Keep the observation across restarts and tariff slots.
         threshold_w = (voltage * limits["end_current_a"]
@@ -974,16 +981,30 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                          and module_currents is not None and max(module_currents) >= limits["end_current_a"])
             tapered_now = (threshold_w is not None and battery_w is not None and battery_w <= 0
                            and module_currents is not None and max(module_currents) < limits["end_current_a"])
-        if session.get("enabled") is True and session.get("observed_charge") is not True and armed_now:
-            session["observed_charge"] = True
-            try:
-                await self._save()
-            except BaseException:
-                session.pop("observed_charge", None)
-                raise
-        # The ceiling controls grid charging. Completion instead compares
-        # measured charge current, including zero, independently of SoC.
-        tapered = session.get("observed_charge") is True and tapered_now
+        if session.get("enabled") is True:
+            # Journal the hold before an artificial current drop has a chance
+            # to look like taper. Require actual charging above the threshold
+            # again; positive readback alone may precede the BMS measurements.
+            resumed = (grid_taper_blocked and not grid_limited and slot == active_slot
+                       and cap["telemetry_ok"] and (inputs["current_a"] or 0) > 0 and armed_now)
+            blocked_now = grid_limited or grid_taper_blocked and not resumed
+            observed = session.get("observed_charge") is True or (armed_now and not blocked_now)
+            if blocked_now != grid_taper_blocked or observed != (session.get("observed_charge") is True):
+                previous_observed = session.get("observed_charge") is True
+                session.update(grid_taper_blocked=blocked_now, observed_charge=observed)
+                try:
+                    await self._save()
+                except Exception:
+                    # A storage fault must not suppress a safety reduction or
+                    # enable successful taper without a durable first sample.
+                    session.update(grid_taper_blocked=grid_taper_blocked or blocked_now,
+                                   observed_charge=previous_observed)
+                    blocked_now = session["grid_taper_blocked"]
+                    self._last_error = "top_balance_hold_store_failed"
+            grid_taper_blocked = blocked_now
+        # Voltage protection still applies independently. A GRID pause must
+        # never be mistaken for natural taper, even after the readings settle.
+        tapered = session.get("observed_charge") is True and tapered_now and not grid_taper_blocked
         # Legacy sessions have no operator-approved ceiling. Restore their
         # original settings before allowing a new, voltage-limited session.
         if session.get("enabled") is True and (limits is None or tapered):
@@ -997,15 +1018,14 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 session.pop("completed", None)
                 raise
         restoring = session.get("enabled") is not True or slot != active_slot
-        grid = self._grid_input(inputs, now, goal, True)
-        cap = calculate_grid_charge_cap(grid)
         zero = self._top_balance_zero(inputs, grid)
         control = {**cap, "next_a": 0, "runtime_reason": "top_balance_restoring" if restoring else "top_balance_active"}
         safe = (inputs["soc_valid"] and cap["telemetry_ok"]
                 and cap["grid_within_limits"] and self._hardware_modes_ok() and self._clocks_ok(now))
         # Report the step reached by this check. A prepared session can still
         # be waiting for readback before it is safe to send positive current.
-        control["top_balance_phase"] = "restoring" if restoring else "waiting_for_safety"
+        control["top_balance_phase"] = ("restoring" if restoring else
+                                        "waiting_for_grid_headroom" if grid_limited else "waiting_for_safety")
         if not restoring and not below_ceiling:
             gc = self._state(f"tou_gc_{slot}")
             stopped = zero and gc is not None and gc.state == "off" and not gc.attributes.get("restored", False)
@@ -1052,7 +1072,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 # The next slot may lack fresh readback right after a restart
                 # or transition. Retain the intent and retry after zero current.
                 if not await self._top_balance_capture(
-                        active_slot, goal, limits, observed_charge=session.get("observed_charge") is True):
+                        active_slot, goal, limits, observed_charge=session.get("observed_charge") is True,
+                        grid_taper_blocked=grid_taper_blocked):
                     control["top_balance_phase"] = "waiting_for_slot"
                 return control
             previous_result = self._memory["top_balance_result"]
@@ -1073,7 +1094,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             # the battery tapers. Do not send a new upward request.
             wanted = min(wanted, current)
         control["next_a"] = wanted
-        control["top_balance_phase"] = ("waiting_for_taper" if reached else
+        control["top_balance_phase"] = ("waiting_for_grid_headroom" if grid_limited else
+                                        "waiting_for_taper" if reached and not grid_taper_blocked else
                                         "charging_allowed" if current > 0 else "waiting_for_headroom")
         if current > cap["cap_a"] or (grid["pending_current_a"] or 0) > cap["cap_a"]:
             ceiling = self._current_intent_ceiling(inputs, self._dispatch_history(now))
