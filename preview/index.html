@@ -329,6 +329,11 @@
   }};
   // Use the loaded panel’s registration so the demo follows future version bumps.
   const previewPanel=document.createElement(PANEL_TAG);
+  // Demonstrate the application header with links to synthetic views.
+  previewPanel.dashboardViewLinks=[
+    {href:"#ems-overview",title:"Dom"},
+    {href:"#ems-meters",title:"Energia"},
+  ];
   document.getElementById("preview").append(previewPanel);
   if(gridDiagnostics)previewPanel.pendingDashboardSection="ems-diagnostics";
   if(globalThis.location?.search?.includes("top-balance=zakonczony"))previewPanel.pendingDashboardSection="ems-balance";
