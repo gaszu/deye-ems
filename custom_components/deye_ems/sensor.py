@@ -59,7 +59,9 @@ class DeyeEMSSensor(DeyeEMSEntity, SensorEntity):
             # Recorder stores the same Polish states the native history shows.
             code = self.snapshot.get("current_error", self.snapshot.get("error"))
             runtime = runtime_message(code)[1] if code else self.snapshot.get("runtime_notice")
-            configuration_notice = self.snapshot.get("configuration_notice")
+            configuration_notice = " ".join(filter(None, (
+                self.snapshot.get("tou_switch_notice"), self.snapshot.get("configuration_notice"),
+            )))
             if configuration_notice:
                 # The configuration block takes precedence in Recorder; keep
                 # the actionable message intact within HA's state length.

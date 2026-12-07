@@ -256,12 +256,14 @@ class OperatorRuntime(unittest.IsolatedAsyncioTestCase):
         h.set(f"tou_gc_{slot}", "off")
         await h.tick()
         self.assertIn({"slot": slot, "expected": True, "actual": False}, h.co.data["tou_switch_mismatches"])
+        self.assertIn(f"Sloty TOU: {slot}.", h.co.data["tou_switch_notice"])
         self.assertEqual(h.co._state(f"tou_gc_{slot}").state, "off")
         h.co._options["_tariff_save_id"] = "saved-again"
         h.advance(60)
         await h.tick()
         self.assertEqual(h.co._state(f"tou_gc_{slot}").state, "on")
         self.assertFalse(h.co.data["tou_switch_mismatches"])
+        self.assertIsNone(h.co.data["tou_switch_notice"])
         h.set(f"tou_gc_{slot}", "off")
         h.advance(86400)
         await h.tick()
@@ -269,6 +271,7 @@ class OperatorRuntime(unittest.IsolatedAsyncioTestCase):
         await h.tick()
         self.assertTrue(h.co._clocks_ok(h.now))
         self.assertFalse(h.co.data["tou_switch_mismatches"])
+        self.assertIsNone(h.co.data["tou_switch_notice"])
 
     async def test_top_balance_restores_tariff_default_for_protected_slot(self):
         h = Harness(when=datetime(2026, 11, 10, 17, tzinfo=TZ), options=options("tauron_g13_2026"))

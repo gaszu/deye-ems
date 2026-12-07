@@ -4,7 +4,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów.
 
-Specyfikacja wydania [Deye EMS 2.14.7](https://github.com/gaszu/deye-ems/releases/tag/v2.14.7). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
+Specyfikacja wydania [Deye EMS 2.14.8](https://github.com/gaszu/deye-ems/releases/tag/v2.14.8). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
 
 ## Pomiary i topologie
 
@@ -43,7 +43,7 @@ Panel oznacza rodzaj dnia dla dziś i jutra według czasu lokalnego. Informacja 
 
 ## Regulacja ładowania
 
-- **Grid Charge.** W zapisanej taryfie domyślne stany slotów są ustawiane po zapisaniu taryfy i przy zmianie programu sezonowego. Zwykła regulacja respektuje ręczne wybory i ogranicza prąd zgodnie z zabezpieczeniami. Rozbieżności pozostają widoczne aż do zgodnego odczytu.
+- **Grid Charge.** W zapisanej taryfie domyślne stany slotów są ustawiane po zapisaniu taryfy i przy zmianie programu sezonowego. Zwykła regulacja respektuje ręczne wybory i ogranicza prąd zgodnie z zabezpieczeniami. Potwierdzone rozbieżności pozostają w górnym komunikacie i szczegółach slotów aż do zgodnego odczytu. Historia encji komunikatu rejestruje ich wystąpienie.
 - **Szybkie okna ładowania.** W dozwolonym oknie potwierdzonej taryfy od 21:00 do 07:00 oraz zimą w G13 od 13:00 do 16:00 EMS dąży do celu SoC z bieżącą bezpieczną mocą. Między dodatnimi poleceniami zachowuje co najmniej 120 s. Po osiągnięciu celu ustawia 0 A. Zatrzask celu stosuje histerezę 5 p.p. z uwzględnieniem rezerwy.
 - **Zwykłe ładowanie.** Poza szybkim oknem EMS dopasowuje prąd do potrzeb i czasu pozostałego do celu. Zwykłe korekty mają rampę do 10 A i co najmniej 600 s między dodatnimi poleceniami, z uwzględnieniem progów, kroku urządzenia i limitów. Po miękkim celu prąd może być stopniowo wygaszany. Twardy limit SoC może zatrzymać go od razu.
 - **Ochrona.** Nagły wzrost obciążenia, ograniczenie BMS albo nieprawidłowe dane mogą spowodować natychmiastową redukcję. Po ustaniu ograniczenia dodatnie korekty podlegają odstępom regulatora. Przed wysłaniem polecenia EMS ponownie sprawdza pomiary, uprawnienie i nastawy.

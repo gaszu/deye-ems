@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-2-14-7";
-const PANEL_VERSION = "2.14.7";
+const PANEL_VERSION = "2.14.8";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -416,6 +416,9 @@ class DeyeEMSPanel extends HTMLElement {
       ?'<span role="alert" class="notice ems-message">'+esc(failed.message)+'</span>':"";
     const notice=typeof data.configuration_notice==="string"&&data.configuration_notice
       ?'<span role="alert" class="notice ems-message">'+esc(data.configuration_notice)+'</span>':"";
+    // Use the same message as Recorder so opening history shows when the mismatch appeared.
+    const touNotice=fresh&&data.tou_switch_notice
+      ?'<span role="status" class="notice ems-message">'+esc(data.tou_switch_notice)+'</span>':"";
     const save=this.postSaveState();
     const configuration=save.status==="blocked"?this.postSaveHtml(true):"";
     const runtime=this.runtimeErrorHtml();
@@ -423,7 +426,7 @@ class DeyeEMSPanel extends HTMLElement {
     // A runtime error must not hide a different, concurrent regulator notice.
     const capNotice=fresh&&data.runtime_notice&&!runtimeAlert.includes(esc(data.runtime_notice))
       ?'<span role="status" class="notice ems-message" data-runtime-status="true">'+esc(data.runtime_notice)+'</span>':"";
-    const content=primary+notice+configuration+rejected+runtimeAlert+capNotice;
+    const content=primary+touNotice+notice+configuration+rejected+runtimeAlert+capNotice;
     return this.historyValue("runtime_message",content,"Historia komunikatu silnika","runtime-history-toggle");
   }
   startupControlHtml(){
@@ -2142,11 +2145,12 @@ class DeyeEMSPanel extends HTMLElement {
     const tariffStage=[this.tariffOpen,this.tariffFlow?.type,this.tariffFlow?.step_id,this.tariffError,this.tariffNotice,this.tariffFlow?.errors?.join("|")].join(":");
     const telemetryStage=this.telemetryDiagnosticStage();
     const appearanceStage=[this.savedPanelStyle(),this.savedPanelTheme(),this.appearanceMissing,this.panelThemeNames().join("|"),this.appearanceError,this.appearanceDraft].join(":");
-    const urgent=this.renderedPostSave!==JSON.stringify(this.payload?.post_save_activation)||this.renderedSavedNotice!==this.savedWizardNotice||this.renderedTariffStage!==tariffStage||this.renderedActionError!==this.actionError?.message||this.renderedRuntimeError!==this.payload?.data?.error||this.renderedCurrentError!==this.payload?.data?.current_error||this.renderedRuntimeActivity!==this.payload?.data?.runtime_activity||this.renderedRuntimeNotice!==this.payload?.data?.runtime_notice||this.renderedConfigurationNotice!==this.payload?.data?.configuration_notice||this.renderedMode!==this.payload?.mode||this.renderedError!==this.error||this.renderedLoadsReady!==Array.isArray(this.payload?.effective_loads)||this.renderedSolcastStage!==solcastStage||this.renderedSourceStage!==sourceStage||this.renderedSolcastError!==this.solcastError||this.renderedSolcastNotice!==this.solcastNotice||this.renderedAppearanceStage!==appearanceStage||this.renderedHardwareStage!==hardwareStage||this.renderedTelemetryStage!==telemetryStage;
+    const urgent=this.renderedPostSave!==JSON.stringify(this.payload?.post_save_activation)||this.renderedSavedNotice!==this.savedWizardNotice||this.renderedTariffStage!==tariffStage||this.renderedActionError!==this.actionError?.message||this.renderedRuntimeError!==this.payload?.data?.error||this.renderedCurrentError!==this.payload?.data?.current_error||this.renderedRuntimeActivity!==this.payload?.data?.runtime_activity||this.renderedRuntimeNotice!==this.payload?.data?.runtime_notice||this.renderedTouSwitchNotice!==this.payload?.data?.tou_switch_notice||this.renderedConfigurationNotice!==this.payload?.data?.configuration_notice||this.renderedMode!==this.payload?.mode||this.renderedError!==this.error||this.renderedLoadsReady!==Array.isArray(this.payload?.effective_loads)||this.renderedSolcastStage!==solcastStage||this.renderedSourceStage!==sourceStage||this.renderedSolcastError!==this.solcastError||this.renderedSolcastNotice!==this.solcastNotice||this.renderedAppearanceStage!==appearanceStage||this.renderedHardwareStage!==hardwareStage||this.renderedTelemetryStage!==telemetryStage;
     if(!urgent&&!this.busy&&this.shadowRoot.activeElement?.matches?.("input[data-key],input[data-top-balance-field],input[data-load-field],input[data-source-field],select[data-source-field],input[data-hardware-field],select[data-hardware-field],input[data-tariff-field],select[data-tariff-field],input[data-solcast-field],select[data-solcast-field],select[data-appearance-theme],select[data-topology]"))return;
     this.renderedMode=this.payload?.mode;this.renderedError=this.error;this.renderedLoadsReady=Array.isArray(this.payload?.effective_loads);
     this.renderedSolcastStage=solcastStage;this.renderedSolcastError=this.solcastError;this.renderedSolcastNotice=this.solcastNotice;
     this.renderedPostSave=JSON.stringify(this.payload?.post_save_activation);this.renderedSavedNotice=this.savedWizardNotice;
+    this.renderedTouSwitchNotice=this.payload?.data?.tou_switch_notice;
     this.renderedTariffStage=tariffStage;this.renderedActionError=this.actionError?.message;this.renderedRuntimeError=this.payload?.data?.error;this.renderedCurrentError=this.payload?.data?.current_error;this.renderedRuntimeActivity=this.payload?.data?.runtime_activity;this.renderedRuntimeNotice=this.payload?.data?.runtime_notice;this.renderedConfigurationNotice=this.payload?.data?.configuration_notice;
     this.renderedSourceStage=sourceStage;this.renderedHardwareStage=hardwareStage;this.renderedTelemetryStage=telemetryStage;
     this.renderedAppearanceStage=appearanceStage;

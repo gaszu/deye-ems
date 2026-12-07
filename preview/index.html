@@ -190,7 +190,10 @@
   if(globalThis.location?.search?.includes("tou=rozbieznosc")){
     // Synthetic manual override for the first eligible slot.
     const row=example.options.physical_tou?.rows.find(row=>row.grid_charge_allowed);
-    if(row)example.data.tou_switch_mismatches=[{slot:row.slot,expected:true,actual:false}];
+    if(row){
+      example.data.tou_switch_mismatches=[{slot:row.slot,expected:true,actual:false}];
+      example.data.tou_switch_notice="Grid Charge różni się od ustawień wybranej taryfy. Sloty TOU: "+row.slot+".";
+    }
   }
   let previewActivationTimer=null;
   function previewActivateAfterSave(){

@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 2.14.7](https://github.com/gaszu/deye-ems/releases/tag/v2.14.7).
+Instrukcja dla wydania [Deye EMS 2.14.8](https://github.com/gaszu/deye-ems/releases/tag/v2.14.8).
 
 Do instalacji użyj [najnowszego stabilnego wydania](https://github.com/gaszu/deye-ems/releases/latest). Przed konfiguracją sprawdź połączenie falownika przez mostek Modbus RS-485, przypisanie encji Home Assistant i zgodność profilu taryfy z umową.
 
@@ -43,7 +43,7 @@ Alternatywnie w Marketplace użyj **Dodaj z linku** i adresu `https://github.com
 
 W potwierdzonej taryfie, w dozwolonych oknach od 21:00 do 07:00, EMS priorytetowo ładuje do porannego celu SoC z dostępną mocą. Między dodatnimi poleceniami zachowuje co najmniej 120 s. Po osiągnięciu celu ustawia 0 A, a histereza wznowienia wynosi 5 p.p. Poza tym trybem zwykła korekta nastawy wynosi najwyżej 10 A co 600 s, z uwzględnieniem kroku urządzenia. Po osiągnięciu celu prąd maleje stopniowo. Maksymalny SoC, niedozwolone okno, stan BMS, utrata prawidłowych pomiarów lub nagły wzrost poboru mogą spowodować natychmiastową redukcję.
 
-EMS zapisuje domyślne stany Grid Charge przy zapisie taryfy i zmianie sezonowej po weryfikacji warunków synchronizacji. Między tymi zmianami operator wybiera stan przełączników, a rozbieżności są widoczne w planie wpisów TOU. Gdy wystarczy przerwać doładowanie po osiągnięciu celu, prąd 0 A pozwala zachować uzbrojenie slotu. Przy ocenie efektu rozróżniaj wysłane polecenie, odczyt nastawy i rzeczywistą moc baterii.
+EMS zapisuje domyślne stany Grid Charge przy zapisie taryfy i zmianie sezonowej po weryfikacji warunków synchronizacji. Między tymi zmianami operator wybiera stan przełączników, a potwierdzone rozbieżności pojawiają się w górnym komunikacie i jego historii. Szczegóły poszczególnych slotów są widoczne obok planu taryfy. Gdy wystarczy przerwać doładowanie po osiągnięciu celu, prąd 0 A pozwala zachować uzbrojenie slotu. Przy ocenie efektu rozróżniaj wysłane polecenie, odczyt nastawy i rzeczywistą moc baterii.
 
 ## TOP BALANCE
 

@@ -3647,6 +3647,15 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             panel_options = self.options
             configuration_notice = (SOLAR_SELL_OFF_MESSAGE
                 if self._memory["solar_sell_notice"].get("off") is True else None)
+            # Report confirmed differences without overriding the operator or the
+            # slot temporarily controlled by TOP BALANCE.
+            tou_mismatches = [row for row in self._tou_switch_mismatches(
+                self._tou_program(now), include_unknown=False)
+                if self._real_tariff() and row["slot"] != self._memory["top_balance"].get("slot")]
+            tou_notice = None
+            if tou_mismatches:
+                slots = ", ".join(str(row["slot"]) for row in tou_mismatches)
+                tou_notice = f"Grid Charge różni się od ustawień wybranej taryfy. Sloty TOU: {slots}."
             planning = self._plan_task is not None and not self._plan_task.done()
             sequence = getattr(self, "_runtime_error_sequence", 0)
             code = runtime_message(self._last_error)[0] if self._last_error else None
@@ -3673,9 +3682,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     "top_balance_ended_at": self._memory["top_balance_result"].get("ended_at"),
                     "inputs": inputs, "plan": public_plan, "tariff_calendar": panel_options["tariff_calendar"],
                     "physical_tou": panel_options.get("physical_tou", {}),
-                    "tou_switch_mismatches": [row for row in self._tou_switch_mismatches(
-                        self._tou_program(now), include_unknown=False)
-                        if self._real_tariff() and row["slot"] != self._memory["top_balance"].get("slot")],
+                    "tou_switch_mismatches": tou_mismatches,
+                    "tou_switch_notice": tou_notice,
                     "hardware_profile": panel_options["hardware_profile"],
                     "effective_hardware_limits": panel_options["effective_hardware_limits"],
                     "panel_configuration": {key: panel_options.get(key) for key in ("topology", "min_soc_lower_bound")},
