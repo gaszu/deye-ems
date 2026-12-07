@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "2.17.0";
+const PANEL_VERSION = "2.17.1";
 let panelAppearance;
 async function readAppearance(path){
   try{
@@ -362,10 +362,16 @@ class DeyeEMSPanel extends HTMLElement {
     for(const kind of ["grid","load","ct_grid"])for(let i=1;i<=3;i++)names[kind+"_l"+i+"_power"]=(kind==="ct_grid"?"CT":kind.toUpperCase())+" L"+i;
     const issues=(Array.isArray(state.issues)?state.issues:[]).slice(0,24).filter(issue=>issue&&typeof issue==="object"&&Object.hasOwn(names,issue.source)&&Object.hasOwn(issueNames,issue.reason));
     if(compact)return [message,...issues.map(issue=>names[issue.source]+": "+issueNames[issue.reason]+".")]
-      .map(line=>'<span role="alert" class="notice ems-message">'+esc(line)+'</span>').join("");
+      .map((line,index)=>this.runtimeNoticeHtml(index===0?"error":"warning",line)).join("");
     return '<div role="'+(state.status==="blocked"?'alert':'status')+'" class="notice '+(state.status==="blocked"?'ems-message':state.status==="active"&&this.payload?.mode==="active"&&this.snapshotFresh()?'success':'')+'" data-post-save="'+esc(state.status)+'"><p>'+(!this.snapshotFresh()?'Ostatni odczyt sprawdzania; oczekiwanie na aktualizację. ':'')+esc(message)+'</p>'+issues.map(issue=>'<p>'+esc(names[issue.source])+': '+esc(issueNames[issue.reason])+'.</p>').join("")+(state.plan_source==="own_conservative_fallback"?'<p>'+esc(this.fallbackPlanText(state.plan_reason))+'</p>':state.plan_source==="own_deterministic_planner"?'<p>Silnik używa bieżącego planu opartego na prognozie.</p>':'')+(this.postSavePending()?'<p>Sprawdzanie prowadzi silnik także po zamknięciu panelu. Przycisk „Zatrzymaj i obserwuj” anuluje automatyczne włączenie.</p>':'')+'</div>';
   }
   dismissActionError(){const message=this.actionError?.message;this.actionError=null;if(this.error===message)this.error="";this.render();}
+  runtimeNoticeHtml(level,message,marker=""){
+    const label={info:"Info",warning:"Ostrzeżenie",error:"Błąd",blocking:"Blokada"}[level];
+    // The label conveys severity even when the theme colors cannot be distinguished.
+    return '<span role="'+(["error","blocking"].includes(level)?"alert":"status")+'" class="notice ems-message" data-severity="'+level+'"'+
+      (marker?' data-runtime-'+marker+'="true"':'')+'><strong class="ems-severity-label">'+label+'</strong> '+esc(message)+'</span>';
+  }
   runtimeErrorHtml(){
     const data=this.payload?.data||{};
     const code=Object.hasOwn(data,"current_error")?data.current_error:data.error;
@@ -375,26 +381,26 @@ class DeyeEMSPanel extends HTMLElement {
         ?"Oczekiwanie na aktualny stan silnika."
         :typeof notice==="string"?notice:"";
       if(message){
-        return '<span role="status" class="notice ems-message" data-runtime-status="true">'+esc(message)+'</span>';
+        return this.runtimeNoticeHtml("warning",message,"status");
       }
       return '<span role="status" class="notice runtime-idle">Brak komunikatów</span>';
     }
     if(code==="last_moment_charge_need_guard"){
-      return '<span role="status" class="notice ems-message" data-runtime-status="true">Ostatnie wstrzymane polecenie: EMS ponownie przeliczył potrzebny prąd ładowania z sieci i wstrzymał zmianę nastawy.</span>';
+      return this.runtimeNoticeHtml("warning","Ostatnie wstrzymane polecenie: EMS ponownie przeliczył potrzebny prąd ładowania z sieci i wstrzymał zmianę nastawy.","status");
     }
     if(code==="last_moment_dispatch_guard"){
-      return '<span role="status" class="notice ems-message" data-runtime-status="true">EMS wstrzymał ostatnią zmianę limitu prądu ładowania z sieci po ponownym sprawdzeniu warunków.</span>';
+      return this.runtimeNoticeHtml("warning","EMS wstrzymał ostatnią zmianę limitu prądu ładowania z sieci po ponownym sprawdzeniu warunków.","status");
     }
     // Silnik wskazuje wstrzymaną operację bez podania niespełnionego warunku.
     if(code==="last_moment_gc_guard"){
-      return '<span role="status" class="notice ems-message" data-runtime-status="true">EMS wstrzymał włączenie ładowania z sieci, ponieważ końcowa kontrola nie potwierdziła warunków potrzebnych do jego uruchomienia.</span>';
+      return this.runtimeNoticeHtml("warning","EMS wstrzymał włączenie ładowania z sieci, ponieważ końcowa kontrola nie potwierdziła warunków potrzebnych do jego uruchomienia.","status");
     }
     if(code==="last_moment_grid_step_guard"){
-      return '<span role="status" class="notice ems-message" data-runtime-status="true">EMS wstrzymał zwiększenie prądu ładowania z sieci. Żądana nastawa przekroczyła limit wyliczony tuż przed wysłaniem polecenia.</span>';
+      return this.runtimeNoticeHtml("warning","EMS wstrzymał zwiększenie prądu ładowania z sieci. Żądana nastawa przekroczyła limit wyliczony tuż przed wysłaniem polecenia.","status");
     }
     // Nieznane zabezpieczenia opisujemy ogólnie, bo kod nie wyjaśnia przyczyny decyzji.
     if(/^last_moment_[a-z_]+_guard$/.test(code)&&code!=="last_moment_current_guard"){
-      return '<span role="status" class="notice ems-message" data-runtime-status="true">EMS wstrzymał polecenie po końcowej kontroli warunków sterowania.</span>';
+      return this.runtimeNoticeHtml("warning","EMS wstrzymał polecenie po końcowej kontroli warunków sterowania.","status");
     }
     const messages={last_moment_current_guard:"EMS wstrzymał zmianę prądu ładowania z sieci, ponieważ końcowa kontrola bezpieczeństwa jej nie dopuściła.",restored_active_preflight_failed:"Po uruchomieniu nie wznowiono sterowania. Sprawdź świeże pomiary i plan, a następnie włącz sterowanie jawnie.",ownership_conflict:"Inny sterownik jest aktywny. EMS obserwuje.",battery_low_soc_unavailable:"Brak poprawnego odczytu Battery low SOC. Sprawdź diagnostykę i przypisanie encji."};
     // Kody i wyjątki silnika pozostają w diagnostyce, a panel pokazuje polski opis.
@@ -417,7 +423,8 @@ class DeyeEMSPanel extends HTMLElement {
       native_report_shutdown_failed:"Nie udało się poprawnie zamknąć połączenia odbierającego pomiary."
     };
     const message=Object.hasOwn(descriptions,reason)?descriptions[reason]:"Silnik zgłasza błąd. Sprawdź diagnostykę.";
-    return '<span role="alert" class="notice ems-message" data-runtime-error="true">'+(!this.snapshotFresh()?'Ostatnio zgłoszony błąd; stan silnika wymaga odświeżenia. ':'')+esc(message)+'</span>';
+    const level=reason==="safety_current_intent_guard"?"warning":"error";
+    return this.runtimeNoticeHtml(level,(!this.snapshotFresh()?"Ostatnio zgłoszony błąd; stan silnika wymaga odświeżenia. ":"")+message,"error");
   }
   historyValue(key,html,label,style="history-value"){
     return this.entityHistoryValue(this.payload?.history_entities?.[key],html,label,style);
@@ -440,18 +447,19 @@ class DeyeEMSPanel extends HTMLElement {
     const reason=data.control?.runtime_reason||data.control?.reason||data.status;
     const activity=typeof data.runtime_activity==="string"&&fresh?data.runtime_activity:
       fresh?this.currentStatusText(reason):"Oczekiwanie na aktualny stan silnika.";
-    const status=message=>'<span class="notice ems-message">'+esc(message)+'</span>';
-    const activityHtml='<span role="status" class="notice runtime-idle" data-runtime-activity="true">'+esc(activity)+'</span>';
+    const warning=message=>this.runtimeNoticeHtml("warning",message);
+    const error=message=>this.runtimeNoticeHtml("error",message);
+    const activityHtml=this.runtimeNoticeHtml("info",activity,"activity");
     const runtime=this.runtimeErrorHtml();
     const runtimeAlert=runtime.includes("runtime-idle")||(!fresh&&runtime.includes("Oczekiwanie na aktualny stan silnika."))?"":runtime;
     // Keep a concurrent safety limit visible even when the last command failed.
     const capNotice=fresh&&data.runtime_notice&&!runtimeAlert.includes(esc(data.runtime_notice))
-      ?status(data.runtime_notice):"";
+      ?warning(data.runtime_notice):"";
     const owners=data.owner?.conflicts||data.owner?.blocking||data.conflicts||[];
-    const ownerNotice=owners.length?status("Przejęcie sterowania blokują: "+owners.join(", ")+"."):"";
-    const stale=this.payload&&!fresh?status("Brak aktualnego odczytu silnika. Pomiary wymagają aktualizacji z ostatnich 30 sekund."):"";
+    const ownerNotice=owners.length?this.runtimeNoticeHtml("blocking","Przejęcie sterowania blokują: "+owners.join(", ")+"."):"";
+    const stale=this.payload&&!fresh?warning("Brak aktualnego odczytu silnika. Pomiary wymagają aktualizacji z ostatnich 30 sekund."):"";
     const important=ownerNotice+stale+runtimeAlert+capNotice;
-    const rejected=this.actionError?.message?status(this.actionError.message):!this.actionError&&this.error?status(this.error):"";
+    const rejected=this.actionError?.message?error(this.actionError.message):!this.actionError&&this.error?error(this.error):"";
     const code=Object.hasOwn(data,"current_error")?data.current_error:data.error;
     const actions={
       ownership_conflict:"Sprawdź, który sterownik ma zarządzać falownikiem.",
@@ -464,10 +472,10 @@ class DeyeEMSPanel extends HTMLElement {
     const modeNames=["Zero Export To Load","Zero Export To CT"];
     const topologyNotice=mismatch&&modeNames.includes(actualMode)
       ?"Tryb pracy falownika to "+actualMode+", a EMS ustawiono na "+savedMode+". Sprawdź, który tryb odpowiada instalacji.":"";
-    const manual=(fresh&&Object.hasOwn(actions,code)?status(actions[code]):"")+
-      (fresh&&data.tou_switch_notice?status(data.tou_switch_notice):"")+
-      (tariffNotice?status(tariffNotice):"")+(topologyNotice?status(topologyNotice):"")+
-      (data.configuration_notice?status(data.configuration_notice):"")+
+    const manual=(fresh&&Object.hasOwn(actions,code)?warning(actions[code]):"")+
+      (fresh&&data.tou_switch_notice?warning(data.tou_switch_notice):"")+
+      (tariffNotice?this.runtimeNoticeHtml("blocking",tariffNotice):"")+(topologyNotice?warning(topologyNotice):"")+
+      (data.configuration_notice?warning(data.configuration_notice):"")+
       (this.postSaveState().status==="blocked"?this.postSaveHtml(true):"")+rejected;
     const row=(name,label,body)=>'<span class="ems-message-row" data-message-row="'+name+'"><span class="ems-message-label">'+label+'</span><span class="ems-message-body">'+body+'</span></span>';
     // Omit empty groups and keep every concurrent issue visible in priority order.
@@ -2204,7 +2212,7 @@ class DeyeEMSPanel extends HTMLElement {
       ":host([dashboard-embedded]){min-height:0}:host([dashboard-embedded]) main{padding-top:14px}"+
       "@media(max-width:760px){main{padding:24px 14px}.grid,.stats,.fields{grid-template-columns:repeat(2,minmax(0,1fr))}header{align-items:flex-start}h1{font-size:24px}header,article,section{padding:16px}strong{font-size:27px}}@media(max-width:600px){header{flex-direction:column;gap:10px}.mode-controls{width:100%;justify-content:space-between}}@media(max-width:420px){.fields{grid-template-columns:1fr}.pill{font-size:12px;padding:8px}header{gap:8px}.sub{font-size:11px}}"+
       TECHNICAL_PANEL_CSS+sectionStyles+
-      "main[data-ems-section] .ems-content>details{display:contents}main[data-ems-section] #settings-toggle{display:none}.ems-message-row{display:flex;align-items:flex-start;gap:8px;margin-block:4px}.ems-message-label{flex:0 0 125px;padding:5px 2px;font-size:13px;font-weight:600}.ems-message-body{flex:1;min-width:0}.ems-message-body .notice{min-height:27px}@media(max-width:580px){.ems-message-row{display:block}.ems-message-label{display:block;padding:2px}.ems-message-body{display:block}}" +
+      "main[data-ems-section] .ems-content>details{display:contents}main[data-ems-section] #settings-toggle{display:none}.ems-message-row{display:flex;align-items:flex-start;gap:8px;margin-block:4px}.ems-message-label{flex:0 0 125px;padding:5px 2px;font-size:13px;font-weight:600}.ems-message-body{flex:1;min-width:0}.ems-message-body .notice{min-height:27px}.ems-message-body [data-severity=info]{--ems-tone:#43b963;--ems-tint:#43b96326}.ems-message-body [data-severity=warning]{--ems-tone:#f49735;--ems-tint:#f4973530}.ems-message-body :is([data-severity=error],[data-severity=blocking]){--ems-tone:#ef5350;--ems-tint:#ef535032}.ems-severity-label{font-size:.875em;margin-inline-end:.4em}@media(max-width:580px){.ems-message-row{display:block}.ems-message-label{display:block;padding:2px}.ems-message-body{display:block}}" +
       '</style>'+this.homeAssistantBarHtml()+'<main'+(this.dashboardEmbedded?'':' data-ems-section="'+this.activePanelSection+'"')+'><div class="ems-controls"><header class="ems-header" aria-label="Sterowanie EMS"><div class="mode-controls"><div class="pill '+modeStyle+(active?'':' shadow')+'">'+this.historyValue('engine_mode',mode,'Tryb pracy EMS')+'</div><button id="mode" '+(this.busy?'disabled':'')+'>'+(active||pendingStart?'Zatrzymaj i obserwuj':'Włącz sterowanie')+'</button></div>' +(this.dashboardEmbedded?'<button class="secondary ems-menu-toggle" id="ems-menu-toggle" aria-controls="ems-section-menu" aria-expanded="'+Boolean(this.sectionMenuOpen)+'">Sekcje</button>':'')+'</header><div class="ems-current-message">'+this.runtimeMessagesHtml()+'</div></div>'+
       '<div class="ems-layout">'+(this.dashboardEmbedded?'<nav id="ems-section-menu" aria-label="Sekcje Deye EMS" class="ems-side-nav'+(this.sectionMenuOpen?' menu-open':'')+'">'+
       this.navigationHtml(this.panelSections())+'</nav>':'')+'<div class="ems-content">'+
