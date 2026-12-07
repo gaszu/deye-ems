@@ -20,7 +20,7 @@
   const deadline=night.toISOString();
   // Forecast summaries are valid only for the same Warsaw calendar day as the panel.
   const forecastDate=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Warsaw",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
-  const example={entry_id:"preview-entry",backend_version:PANEL_VERSION,top_balance_modules:[],updates:{status:"not_checked",latest_version:null,checked_at:null,retry_at:null,reason:null,release_url:null,marketplace_url:"/marketplace"},appearance:{theme:"synthetic-neutral",panel_style:globalThis.location?.search?.includes("styl=techniczny")?"technical":"classic"},mode:"shadow",loads_revision:"demo-1",effective_loads:[{id:"demo-pump",name:"Pompa ciepła (przykład)",energy_entity:"sensor.demo_pump_energy",power_entity:"",included_in_load:true}],options:{min_soc_percent:50,capacity_kwh:66,
+  const example={entry_id:"preview-entry",backend_version:PANEL_VERSION,top_balance_modules:[],updates:{status:"not_checked",latest_version:null,checked_at:null,retry_at:null,reason:null,release_url:null,marketplace_url:"/marketplace"},mode:"shadow",loads_revision:"demo-1",effective_loads:[{id:"demo-pump",name:"Pompa ciepła (przykład)",energy_entity:"sensor.demo_pump_energy",power_entity:"",included_in_load:true}],options:{min_soc_percent:50,capacity_kwh:66,
     grid_import_limit_kw:12,grid_phase_limit_kw:5,inverter_max_power_kw:12,reserve_margin_soc_percent:5,
     winter_weather_soc_percent:75,topology:"load_only",
     discharge_max_kw:10,grid_max_soc_percent:95,
@@ -232,19 +232,7 @@
         "Bieżące współczynniki zostały odczytane i skopiowane. To stan kalibracji, bez dalszego samouczenia. Dane podglądu są wyłącznie syntetyczne.":
         "Podgląd: możesz wpisać dowolny syntetyczny klucz o długości co najmniej 8 znaków. Nie wpisuj prawdziwego klucza."}};
   }
-  const previewHass={themes:{theme:"default",darkMode:false,themes:{
-    "synthetic-neutral":{
-      "primary-color":"#526b7d","ha-card-background":"var(--card-background-color)",
-      "ha-card-border-radius":"18px","ha-card-border-width":"1px","ha-card-box-shadow":"none",
-      "lovelace-background":"var(--primary-background-color)",
-      "ha-color-primary-90":"#dce6ed","ha-color-primary-80":"#c6d7e2","ha-color-primary-40":"#34596e",
-      "ha-color-primary-10":"#1c303d","ha-color-primary-20":"#2b4555","ha-color-primary-60":"#a9c4d5",
-      modes:{light:{"primary-background-color":"#eef1f3","secondary-background-color":"#e1e8ed",
-        "card-background-color":"#ffffff","primary-text-color":"#24323b","secondary-text-color":"#536773","divider-color":"#d1dce3"},
-        dark:{"primary-background-color":"#172127","secondary-background-color":"#24343d",
-          "card-background-color":"#25333b","primary-text-color":"#edf3f6","secondary-text-color":"#b6c8d2","divider-color":"#405660"}}
-    }
-  }},selectedTheme:{dark:false},states:{
+  const previewHass={states:{
     "sensor.deye_inverter_battery_voltage":{state:"52.55",attributes:{unit_of_measurement:"V"}},
     "sensor.deye_inverter_battery_current":{state:globalThis.location?.search?.includes("top-balance=grid-hold")?"0":"-23.4",attributes:{unit_of_measurement:"A"}},
     "sensor.demo_pump_energy":{state:"123",attributes:{friendly_name:"Pompa ciepła — energia",unit_of_measurement:"kWh"}},
@@ -304,10 +292,6 @@
       // The demo only updates synthetic state, with no access to real actuators.
       example.data.top_balance=message.enabled?{enabled:true,target:message.value,max_voltage_v:message.max_voltage_v,end_current_a:message.end_current_a,module_current_entities:[...example.top_balance_modules]}:{};
     }
-    if(message.command==="appearance"){
-      if(message.panel_style!==undefined)example.appearance.panel_style=message.panel_style;
-      else example.appearance.theme=message.theme;
-    }
     if(["load_save","load_delete","load_toggle"].includes(message.command)){
       if(example.mode==="active")throw Error("Przejdź do obserwacji przed zmianą odbiorników.");
       if(message.expected_loads_revision!==example.loads_revision)throw Error("Lista odbiorników uległa zmianie.");
@@ -357,8 +341,6 @@
   });
   document.getElementById("preview-theme-mode").addEventListener("change",event=>{
     const dark=event.target.value==="dark";
-    previewHass.themes={...previewHass.themes,darkMode:dark};
-    previewHass.selectedTheme={dark};
     const profile=dark?{"primary-background-color":"#111111","secondary-background-color":"#282828",
       "card-background-color":"#1c1c1c","primary-text-color":"#e1e1e1","secondary-text-color":"#b5b5b5","divider-color":"#404040"}:
       {"primary-background-color":"#fafafa","secondary-background-color":"#e5e5e5",

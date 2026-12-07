@@ -17,8 +17,7 @@
           "battery_source_profile": "Źródło danych baterii — Deye / opcjonalny YamBMS / własne",
           "inverter_model": "Model falownika Deye",
           "inverter_phases": "Liczba faz falownika — dla własnego modelu",
-          "connection_phases": "Liczba faz przyłącza domu",
-          "panel_style": "Styl interfejsu"
+          "connection_phases": "Liczba faz przyłącza domu"
         }
       },
       "user_inverter_confirm": {
@@ -72,8 +71,7 @@
       "legacy_tariff_clock_unchanged": "Dotychczasowy harmonogram zachowuje lokalny zegar. Wybierz profil operatora, aby zmienić podstawę czasu.",
       "tariff_outside_validity": "Dokument tego profilu nie obejmuje wybranej daty. Wymagana jest aktualizacja katalogu.",
       "confirm_tariff": "Sprawdź harmonogram i zaznacz potwierdzenie przed zapisem.",
-      "tariff_selection_restricted": "Obecnie można wybrać tylko TAURON: G11, G13, G12w albo G12. Dotychczasowa konfiguracja pozostaje zachowana.",
-      "invalid_panel_style": "Wybierz poprawny styl interfejsu."
+      "tariff_selection_restricted": "Obecnie można wybrać tylko TAURON: G11, G13, G12w albo G12. Dotychczasowa konfiguracja pozostaje zachowana."
     },
     "abort": {
       "already_configured": "Integracja Deye EMS jest już skonfigurowana.",
@@ -345,14 +343,6 @@
       "confirm_tariff": "Sprawdź harmonogram i zaznacz potwierdzenie przed zapisem.",
       "tariff_selection_restricted": "Obecnie można wybrać tylko TAURON: G11, G13, G12w albo G12. Dotychczasowa konfiguracja pozostaje zachowana.",
       "tariff_configuration_changed": "Konfiguracja zmieniła się od podglądu. Otwórz wybór taryfy ponownie."
-    }
-  },
-  "selector": {
-    "panel_style": {
-      "options": {
-        "classic": "Klasyczny",
-        "technical": "Techniczny"
-      }
     }
   }
 }

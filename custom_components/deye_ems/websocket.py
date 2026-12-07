@@ -4,7 +4,6 @@ from homeassistant.components import websocket_api
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry
-from .appearance import DATA_APPEARANCE, PANEL_STYLES
 from .const import DOMAIN, DEFAULT_OPTIONS, DEFAULT_SOURCES, VERSION
 from .updates import DATA_UPDATES
 from .tariff_calendar import calendar_operators, calendar_profiles
@@ -18,7 +17,7 @@ def _coordinator(hass):
     return next(iter(entries.values())) if entries else None
 
 
-def _payload(coordinator, appearance=None, updates=None):
+def _payload(coordinator, updates=None):
     options = coordinator.options
     hass = getattr(coordinator, "hass", None)
     completion = post_save_status(hass, coordinator.entry.entry_id) if hass is not None else {
@@ -31,8 +30,6 @@ def _payload(coordinator, appearance=None, updates=None):
         "updates": updates.status if updates is not None else {
             "status": "not_checked", "latest_version": None, "checked_at": None,
             "retry_at": None, "reason": None, "release_url": None, "marketplace_url": "/marketplace", "stale": False},
-        "appearance": {"theme": "", "panel_style": getattr(coordinator.entry, "data", {}).get("panel_style", "classic"),
-                       **(appearance.appearance if appearance is not None else {})},
         "effective_loads": coordinator.effective_loads, "loads_revision": coordinator.loads_revision,
         "options": {**{k: options.get(k, v) for k, v in DEFAULT_OPTIONS.items()},
                     **{k: options.get(k) for k in (
@@ -42,7 +39,7 @@ def _payload(coordinator, appearance=None, updates=None):
 
 
 def _panel_payload(hass, coordinator):
-    result = _payload(coordinator, hass.data.get(DATA_APPEARANCE), hass.data.get(DATA_UPDATES))
+    result = _payload(coordinator, hass.data.get(DATA_UPDATES))
     registry = entity_registry.async_get(hass)
     prefix = f"{coordinator.entry.entry_id}_"
     # The registry returns actual entity IDs, including names changed by the user.
@@ -76,9 +73,7 @@ async def tariff_catalog(hass, connection, msg):
 
 
 @websocket_api.websocket_command({vol.Required("type"): "deye_ems/command",
-    vol.Required("command"): vol.In(("recalculate", "mode", "option", "load_save", "load_delete", "load_toggle", "appearance", "check_updates", "top_balance", "top_balance_module")),
-    vol.Optional("theme"): str,
-    vol.Optional("panel_style"): vol.In(PANEL_STYLES),
+    vol.Required("command"): vol.In(("recalculate", "mode", "option", "load_save", "load_delete", "load_toggle", "check_updates", "top_balance", "top_balance_module")),
     vol.Optional("mode"): vol.In(("shadow", "active")),
     vol.Optional("original_energy_entity"): str, vol.Optional("channel"): dict,
     vol.Optional("expected_loads_revision"): str,
@@ -109,14 +104,6 @@ async def command(hass, connection, msg):
                 # Unexpected failures must not echo HTTP bodies or credentials.
                 connection.send_error(msg["id"], "update_check_failed", "Nie udało się sprawdzić aktualizacji.")
                 return
-        elif msg["command"] == "appearance":
-            appearance = hass.data.get(DATA_APPEARANCE)
-            if appearance is None:
-                raise ValueError("Wygląd panelu nie jest jeszcze dostępny. Odśwież panel.")
-            if "panel_style" in msg:
-                await appearance.async_set_panel_style(msg["panel_style"])
-            else:
-                await appearance.async_set_theme(msg.get("theme"))
         elif msg["command"] == "recalculate":
             await coordinator.async_recalculate()
         elif msg["command"] == "mode":

@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.14.12](https://github.com/gaszu/deye-ems/releases/tag/v2.14.12)
+**Aktualne wydanie / Current release:** [Deye EMS 2.15.0](https://github.com/gaszu/deye-ems/releases/tag/v2.15.0)
 
 Górny pasek pokazuje sekcje Deye EMS. W aktywnym motywie Home Assistanta zielone sekcje mają delikatne ramki i gradient, a wybrana ma wyraźniejszą obwódkę, a na wąskim ekranie kolejne sekcje odsłaniają strzałki. / The top bar shows Deye EMS sections. It uses the active Home Assistant theme, uses subtle borders and green gradients around the section labels and highlights the selected section and reveals additional sections with arrows on narrow screens.
 
@@ -46,7 +46,7 @@ Gdy odczyt falownika wskazuje wyłączone **Solar Sell**, górny komunikat infor
 
 ![Bieżący etap TOP BALANCE i ostrzeżenie o limicie przyłącza](preview/screenshots/2.12.17/technical/komunikaty.png)
 
-![Osobny panel Deye EMS w symulacji Home Assistanta](preview/screenshots/2.14.12/technical/menu.png)
+![Osobny panel Deye EMS w symulacji Home Assistanta](preview/screenshots/2.15.0/technical/menu.png)
 
 Silnik odróżnia zamknięte okno taryfy od wstrzymania doładowania przez warunki sterowania.
 
@@ -88,7 +88,7 @@ Status ładowania, w tym komunikat o osiągnięciu celu, pojawia się nad pomiar
 
 Wykres SoC kończy się na ostatnim okresie taryfowym objętym wyliczonym celem. Oś pokazuje czas końca przedziału.
 
-**Styl interfejsu** wybierzesz podczas instalacji. Styl Klasyczny zachowuje dotychczasowy wygląd, a Techniczny używa ciemnych, zwartych kart. Do zmiany po instalacji służy sekcja „Wygląd panelu”.
+Panel ma stały układ Techniczny i korzysta z aktywnego motywu Home Assistanta.
 
 Wybór fazy L1/L2/L3 pojawia się na ekranie potwierdzenia tylko dla falownika jednofazowego podłączonego do przyłącza trójfazowego.
 
@@ -218,7 +218,7 @@ When the inverter reports **Solar Sell** off, the top banner reports that surplu
 
 ![Current TOP BALANCE phase and connection power warning](preview/screenshots/2.12.17/technical/komunikaty.png)
 
-![Dedicated Deye EMS panel in a simulated Home Assistant layout](preview/screenshots/2.14.12/technical/menu.png)
+![Dedicated Deye EMS panel in a simulated Home Assistant layout](preview/screenshots/2.15.0/technical/menu.png)
 
 The controller distinguishes a closed tariff window from a charging hold caused by control conditions.
 
@@ -260,7 +260,7 @@ Charging status, including the target reached message, appears above the Zero Ex
 
 The SoC chart ends at the last tariff period covered by a calculated target. The time axis shows each interval’s ending time.
 
-**Interface style** is selectable during setup. Classic keeps the existing appearance, while Technical uses compact dark cards. Change the style later under Panel appearance.
+The panel uses a fixed Technical layout and inherits the active Home Assistant theme.
 
 The L1/L2/L3 selector appears on the confirmation screen only for a single-phase inverter on a three-phase connection.
 
@@ -363,13 +363,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.14.12**. The layout below describes release **2.14.12**.
+Poniższy przewodnik opisuje wydanie **2.15.0**. The layout below describes release **2.15.0**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.14.12** |
-| [tests](tests) | Testy offline / Offline tests · **2.14.12** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.14.12** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.14.12** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.15.0** |
+| [tests](tests) | Testy offline / Offline tests · **2.15.0** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.15.0** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.15.0** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

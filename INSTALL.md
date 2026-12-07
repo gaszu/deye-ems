@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 2.14.12](https://github.com/gaszu/deye-ems/releases/tag/v2.14.12).
+Instrukcja dla wydania [Deye EMS 2.15.0](https://github.com/gaszu/deye-ems/releases/tag/v2.15.0).
 
 Do instalacji użyj [najnowszego stabilnego wydania](https://github.com/gaszu/deye-ems/releases/latest). Przed konfiguracją sprawdź połączenie falownika przez mostek Modbus RS-485, przypisanie encji Home Assistant i zgodność profilu taryfy z umową.
 
@@ -105,11 +105,9 @@ W panelu użyj **Dodaj odbiornik**, podaj nazwę, licznik energii Wh/kWh i opcjo
 
 W trybie Zero Export To Load dodawaj odbiorniki ujęte w pomiarze wyjścia LOAD. W trybie Zero Export To CT możesz dodać również odbiorniki między portem GRID a licznikiem CT, jeśli ich moc jest już ujęta w bilansie. EMS aktualizuje prognozę wraz z historią i oddziela prognozę odbiornika od prognozy reszty domu, aby nie doliczać jego energii podwójnie. Przełącznik kanału zmienia modelowanie. Chwilowy limit importu nadal wynika z bieżących pomiarów.
 
-## Motyw panelu
+## Wygląd panelu
 
-Rozwiń **Ustawienia zaawansowane i szczegóły**, a w polu **Motyw panelu** wybierz motyw i zapisz. Lista zawiera motywy już dostępne w HA. Możesz wskazać ten sam motyw co w innym widoku Lovelace; motyw przypisany do pojedynczego widoku nie jest automatycznie motywem całego profilu.
-
-**Bieżący motyw HA** usuwa lokalne nadpisanie i przywraca dziedziczenie profilu. Wybór zapisuje integracja; nie zmienia to motywu pozostałych ekranów, parametrów sterowania ani źródła prognozy. Gdy zapisany motyw zostanie usunięty z HA, panel zgłasza jego brak i korzysta z motywu profilu.
+EMS korzysta z układu Technicznego i aktywnego motywu Home Assistanta. Motyw zmienisz w profilu HA.
 
 ## Aktualizacja i zakończenie pracy
 
@@ -312,7 +310,6 @@ Jeśli plik ma już sekcję `sensor:`, dopisz do niej sam wpis listy. Sprawdź i
 
 [Opcje sensora ESPHome](https://esphome.io/components/sensor/#base-sensor-configuration) · [Rozszerzanie pakietów ESPHome](https://esphome.io/components/packages/)
 
-Podczas dodawania integracji wybierz styl interfejsu Klasyczny albo Techniczny. Po instalacji możesz zmienić styl w sekcji „Wygląd panelu”.
 
 ### Pomiar produkcji PV
 

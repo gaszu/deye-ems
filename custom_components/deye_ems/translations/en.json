@@ -17,8 +17,7 @@
           "battery_source_profile": "Battery data source — Deye / optional YamBMS / manual",
           "inverter_model": "Deye inverter model",
           "inverter_phases": "Inverter phases — for custom model",
-          "connection_phases": "Home grid connection phases",
-          "panel_style": "Interface style"
+          "connection_phases": "Home grid connection phases"
         }
       },
       "user_inverter_confirm": {
@@ -72,8 +71,7 @@
       "legacy_tariff_clock_unchanged": "The preserved schedule retains local time. Choose an operator profile to change the time basis.",
       "tariff_outside_validity": "The profile document does not cover this date. Update the catalog.",
       "confirm_tariff": "Review the schedule and check confirmation before saving.",
-      "tariff_selection_restricted": "Only TAURON G11, G13, G12w or G12 can currently be selected. The existing configuration is preserved.",
-      "invalid_panel_style": "Select a valid interface style."
+      "tariff_selection_restricted": "Only TAURON G11, G13, G12w or G12 can currently be selected. The existing configuration is preserved."
     },
     "abort": {
       "already_configured": "Deye EMS is already configured.",
@@ -345,14 +343,6 @@
       "confirm_tariff": "Review the schedule and check confirmation before saving.",
       "tariff_selection_restricted": "Only TAURON G11, G13, G12w or G12 can currently be selected. The existing configuration is preserved.",
       "tariff_configuration_changed": "Configuration changed after the preview. Open tariff selection again."
-    }
-  },
-  "selector": {
-    "panel_style": {
-      "options": {
-        "classic": "Classic",
-        "technical": "Technical"
-      }
     }
   }
 }

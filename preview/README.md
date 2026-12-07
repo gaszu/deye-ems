@@ -8,7 +8,7 @@ Menu boczne EMS zawiera odnośniki do sekcji. Na telefonie jest dostępne pod pr
 
 Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID, a w trybie Zero Export To CT także przyłącza. Odczyty faz są na tych samych kafelkach. Zielony oznacza poprawny stan, czerwony błąd, żółty informację, a niebieski grupuje odczyty odbiorów.
 
-Podgląd dokumentuje wydanie **2.14.12** i ładuje panel z bieżącego drzewa kodu. W Home Assistant pasek sekcji pobiera ustawienia nagłówka z aktywnego motywu aplikacji. Jeśli sekcje wykraczają poza ekran, odsłaniają je strzałki. Kliknięcie sekcji na górnym pasku przewija panel, a karty znikają pod paskiem sterowania z zachowaniem odstępu również podczas ręcznego przewijania.
+Podgląd dokumentuje wydanie **2.15.0** i ładuje panel z bieżącego drzewa kodu. W Home Assistant pasek sekcji pobiera ustawienia nagłówka z aktywnego motywu aplikacji. Jeśli sekcje wykraczają poza ekran, odsłaniają je strzałki. Kliknięcie sekcji na górnym pasku przewija panel, a karty znikają pod paskiem sterowania z zachowaniem odstępu również podczas ręcznego przewijania.
 
 Podgląd dobiera identyfikator i wersję z załadowanego komponentu panelu, więc pokazuje interfejs z bieżącego drzewa kodu.
 
@@ -47,7 +47,7 @@ Kafelki limitów i bieżącego prądu ładowania są pod pomiarami instalacji. W
 
 Zrzuty planu i ustawień w [motywie iOS](screenshots/2.7.10) korzystają z danych syntetycznych.
 
-Użyj `?styl=techniczny` w adresie podglądu, by od razu wyświetlić styl Techniczny, lub zmień styl w sekcji „Wygląd panelu”.
+Podgląd używa stałego układu Technicznego. Selektor motywu witryny podglądu symuluje wygląd otaczającego Home Assistanta.
 
 W polu **Jakość planu** wybierz **Trwały niedobór PV**, aby wyświetlić plan z zerową produkcją. [Zrzut danych syntetycznych w motywie iOS](screenshots/2.10.8/technical/niedobor-pv.png).
 
@@ -59,7 +59,7 @@ W polu **Jakość planu** wybierz **Trwały niedobór PV**, aby wyświetlić pla
 
 [Komunikat o wyłączonym Solar Sell](index.html?styl=techniczny&konfiguracja=solar-sell) na danych syntetycznych.
 
-[Osobny panel z zaznaczeniem Deye EMS w menu bocznym](screenshots/2.14.12/technical/menu.png) w symulacji nawigacji Home Assistanta.
+[Osobny panel z zaznaczeniem Deye EMS w menu bocznym](screenshots/2.15.0/technical/menu.png) w symulacji nawigacji Home Assistanta.
 
 [Podgląd bieżącego etapu TOP BALANCE i ostrzeżenia](index.html?styl=techniczny&komunikaty=top-balance).
 

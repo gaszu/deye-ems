@@ -9,21 +9,21 @@ import test_installable as boundary
 
 class Sidebar(unittest.IsolatedAsyncioTestCase):
     def manager(self, store=None):
-        module, _ = load_appearance()
+        module = load_appearance()
         return module["AppearanceManager"](object(), store=store or MemoryStore())
 
-    async def test_default_visible_and_hidden_preference_survives_theme_change_restart(self):
-        store = MemoryStore()
+    async def test_sidebar_preference_survives_restart_and_retains_legacy_theme_for_rollback(self):
+        store = MemoryStore({"theme": "synthetic-night", "panel_style": "classic"})
         manager = self.manager(store)
+        await manager.async_load()
         self.assertTrue(manager.sidebar_visible)
+        self.assertFalse(hasattr(manager, "async_set_theme"))
         await manager.async_set_sidebar_visible(False)
-        await manager.async_set_theme("synthetic-night")
         restored = self.manager(store)
         await restored.async_load()
         self.assertFalse(restored.sidebar_visible)
-        self.assertEqual(restored.appearance, {"theme": "synthetic-night"})
         await restored.async_set_sidebar_visible(True)
-        self.assertEqual(store.saved, {"theme": "synthetic-night"})
+        self.assertEqual(store.saved, {"theme": "synthetic-night", "panel_style": "classic", "sidebar_visible": True})
 
     async def test_failed_or_invalid_save_keeps_published_visibility(self):
         store = MemoryStore()

@@ -119,7 +119,6 @@ def load_module():
         "entity_registry": SimpleNamespace(async_get=lambda hass: hass,
             async_entries_for_config_entry=lambda registry, entry_id: getattr(registry, "entity_rows", [])),
         "DATA_APPEARANCE": "deye_ems_appearance",
-        "PANEL_STYLES": C["PANEL_STYLES"],
         "DATA_UPDATES": "deye_ems_updates",
         "calendar_operators": CALENDAR.calendar_operators,
         "calendar_profiles": CALENDAR.calendar_profiles,
@@ -405,8 +404,8 @@ class WebSocketTests(unittest.IsolatedAsyncioTestCase):
         module, _ = load_module()
         co = coordinator()
         payload = module["_payload"](co)
-        self.assertEqual(set(payload), {"entry_id", "mode", "data", "options", "sources", "effective_loads", "loads_revision", "appearance", "backend_version", "updates", "post_save_activation", "top_balance_modules"})
-        self.assertEqual(payload["appearance"], {"theme": "", "panel_style": "classic"})
+        self.assertEqual(set(payload), {"entry_id", "mode", "data", "options", "sources", "effective_loads", "loads_revision", "backend_version", "updates", "post_save_activation", "top_balance_modules"})
+        self.assertNotIn("appearance", payload)
         self.assertEqual(set(payload["options"]), set(CONSTANTS["DEFAULT_OPTIONS"]) | {
             "effective_min_soc_percent", "min_soc_bound_valid", "min_soc_lower_bound",
             "hardware_profile", "effective_hardware_limits", "tariff_calendar", "physical_tou"})
@@ -483,46 +482,3 @@ class WebSocketTests(unittest.IsolatedAsyncioTestCase):
         await hass.drain()
         manager.cancel_all.assert_called_once()
         self.assertEqual(connection.errors[0][1], "not_loaded")
-
-    async def test_appearance_changes_in_active_mode_without_energy_engine_calls(self):
-        module, _ = load_module()
-        co = coordinator()
-        co.mode = "active"
-        hass, connection = Hass(co), Connection(SimpleNamespace(is_admin=True))
-        appearance = SimpleNamespace(appearance={"theme": ""})
-        async def save(theme):
-            appearance.appearance = {"theme": theme}
-        appearance.async_set_theme = AsyncMock(side_effect=save)
-        hass.data[module["DATA_APPEARANCE"]] = appearance
-        before = json.dumps(co.options, sort_keys=True)
-        for message_id, theme in ((20, "synthetic-night"), (21, "")):
-            module["command"](hass, connection, {"id": message_id, "type": "deye_ems/command",
-                "command": "appearance", "theme": theme})
-            await hass.drain()
-            self.assertEqual(connection.results[-1][1]["appearance"], {"theme": theme, "panel_style": "classic"})
-            self.assertEqual(connection.results[-1][1]["mode"], "active")
-        module["status"](hass, connection, {"id": 22, "type": "deye_ems/status"})
-        await hass.drain()
-        self.assertEqual(connection.results[-1][1]["appearance"], {"theme": "", "panel_style": "classic"})
-        self.assertEqual(connection.errors, [])
-        self.assertEqual(json.dumps(co.options, sort_keys=True), before)
-        for method in ("async_recalculate", "async_set_mode", "async_set_option",
-                       "async_save_load", "async_delete_load", "async_toggle_load"):
-            getattr(co, method).assert_not_awaited()
-
-    async def test_appearance_validation_and_save_errors_do_not_publish_success(self):
-        for error in (ValueError("Unknown theme"), HomeAssistantError("Save failed")):
-            with self.subTest(error=type(error).__name__):
-                module, _ = load_module()
-                co = coordinator()
-                hass, connection = Hass(co), Connection(SimpleNamespace(is_admin=True))
-                appearance = SimpleNamespace(appearance={"theme": "synthetic-night"},
-                    async_set_theme=AsyncMock(side_effect=error))
-                hass.data[module["DATA_APPEARANCE"]] = appearance
-                module["command"](hass, connection, {"id": 23, "type": "deye_ems/command",
-                    "command": "appearance", "theme": "unknown-theme"})
-                await hass.drain()
-                self.assertEqual(connection.results, [])
-                self.assertEqual(connection.errors, [(23, "invalid_request", str(error))])
-                self.assertEqual(appearance.appearance, {"theme": "synthetic-night"})
-                co.async_set_option.assert_not_awaited()

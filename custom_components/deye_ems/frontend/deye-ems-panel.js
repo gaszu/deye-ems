@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-14-12";
-const PANEL_VERSION = "2.14.12";
+const PANEL_TAG = "deye-ems-panel-2-15-0";
+const PANEL_VERSION = "2.15.0";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -170,8 +170,8 @@ class DeyeEMSPanel extends HTMLElement {
   hardwareOpen=false;hardwareBusy=false;hardwareCommitting=false;hardwareFlow=null;
   hardwareDraft={};hardwareError="";hardwareNotice="";hardwareSequence=0;
   storeSyncSequence=0;storeSyncFlight=null;storeSyncAttempts=new Map();storeSyncTimer=null;storeRequestCancel=null;storeSyncStatus="";
-  constructor(){super();this.attachShadow({mode:"open"});this.busy=false;this.error="";this.payload=null;this.drafts={};this.requestSequence=0;this.loadDraft=null;this.loadDelete=null;this.loadError="";this.solcastOpen=false;this.solcastBusy=false;this.solcastCommitting=false;this.solcastFlow=null;this.solcastDraft={};this.solcastSecret="";this.solcastError="";this.solcastNotice="";this.solcastSequence=0;this.solcastConfirmDisable=false;this.solcastRefreshTimer=null;this.solcastSavedAt=0;this.appearanceDraft=null;this.appearanceError="";this.appliedThemeValues=new Map();this.appearanceMissing=false;this.updatesBusy=false;this.updatesError="";this.updatesSequence=0;this.sourceOpen=false;this.sourceBusy=false;this.sourceCommitting=false;this.sourceFlow=null;this.sourceDraft={};this.sourceError="";this.sourceNotice="";this.sourceSequence=0;}
-  set hass(value){this._hass=value;const themeChanged=this.applyPanelTheme();if(this.isConnected&&!this.started){this.started=true;this.refresh();this.timer=setInterval(()=>this.refresh(),10000);}else if(themeChanged)this.render();}
+  constructor(){super();this.attachShadow({mode:"open"});this.busy=false;this.error="";this.payload=null;this.drafts={};this.requestSequence=0;this.loadDraft=null;this.loadDelete=null;this.loadError="";this.solcastOpen=false;this.solcastBusy=false;this.solcastCommitting=false;this.solcastFlow=null;this.solcastDraft={};this.solcastSecret="";this.solcastError="";this.solcastNotice="";this.solcastSequence=0;this.solcastConfirmDisable=false;this.solcastRefreshTimer=null;this.solcastSavedAt=0;this.updatesBusy=false;this.updatesError="";this.updatesSequence=0;this.sourceOpen=false;this.sourceBusy=false;this.sourceCommitting=false;this.sourceFlow=null;this.sourceDraft={};this.sourceError="";this.sourceNotice="";this.sourceSequence=0;}
+  set hass(value){this._hass=value;if(this.isConnected&&!this.started){this.started=true;this.refresh();this.timer=setInterval(()=>this.refresh(),10000);}}
   connectedCallback(){if(this._hass&&!this.started){this.started=true;this.refresh();this.timer=setInterval(()=>this.refresh(),10000);}else this.render();}
   disconnectedCallback(){this.dashboardTabsObserver?.disconnect();this.panelScrollListeners?.abort();this.panelScrollListeners=null;++this.updatesSequence;this.updatesBusy=false;this.cancelStoreSync();clearInterval(this.timer);this.started=false;void this.cancelSolcast(false,true);void this.cancelSources(false,true);void this.cancelHardware(false,true);void this.cancelTariff(false,true);}
   async refresh(){if(!this._hass||this.busy)return;const request=++this.requestSequence;try{const payload=await this._hass.callWS({type:"deye_ems/status"});if(request!==this.requestSequence||this.busy)return;this.payload=this.mergeUpdateStatus(payload);this.error="";}catch{if(request!==this.requestSequence||this.busy)return;this.error="Nie udało się odczytać stanu Deye EMS. Spróbuj ponownie.";}void this.syncStoreMetadata();this.render();}
@@ -768,7 +768,7 @@ class DeyeEMSPanel extends HTMLElement {
     const at=updateTimestamp(this.payload?.updates?.retry_at),remaining=at===null?0:at-Date.now();
     return remaining>0&&remaining<=86400000?Math.ceil(remaining/1000):0;
   }
-  hasUnsavedChanges(){return Boolean(this.tariffOpen||this.hardwareOpen||this.sourceOpen||this.solcastOpen||this.loadDraft||this.loadDelete||this.appearanceDraft!==null||Object.keys(this.drafts).length);}
+  hasUnsavedChanges(){return Boolean(this.tariffOpen||this.hardwareOpen||this.sourceOpen||this.solcastOpen||this.loadDraft||this.loadDelete||Object.keys(this.drafts).length);}
   async checkUpdates(){
     const version=releaseVersion(this.payload?.backend_version);
     if(!this._hass||this.busy||this.updatesBusy||!version||this.updatesRetrySeconds()>0)return false;
@@ -1380,106 +1380,6 @@ class DeyeEMSPanel extends HTMLElement {
       (calendar.valid===false||calendar.preview_only===true||calendar.runtime_allowed===false||calendar.within_validity===false?'<p class="notice warning">'+esc(warning)+' Ten podgląd nie potwierdza zgody na sterowanie.</p>':'')+
       (calendar.profile_id==="legacy_g13"?'<p class="notice">Zachowany własny harmonogram G13 z wcześniejszej wersji. Reguły operatora zaczną obowiązywać po wyborze i potwierdzeniu taryfy.</p>':'')+
       (targetTable||tables)+'<p class="legend">'+esc(this.tariffClock(calendar.clock_basis))+'. Godziny: Europe/Warsaw. Wersja reguł: '+esc(calendar.version||"niepotwierdzona")+'.'+(source?' <a href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Dokument taryfowy</a>.':'')+'</p>'+notes+'</section>';
-  }
-  panelThemeNames(){return Object.keys(this._hass?.themes?.themes||{}).sort((a,b)=>a.localeCompare(b));}
-  savedPanelTheme(){return typeof this.payload?.appearance?.theme==="string"?this.payload.appearance.theme:"";}
-  applyPanelTheme(){
-    // Local equivalent of HA applyThemesOnElement's custom-theme path:
-    // base rules, then current-mode rules, CSSOM on this host, stale-key reset.
-    // HA's existing profile supplies native defaults; no global theme is set.
-    const name=this.savedPanelTheme(),themes=this._hass?.themes,themesByName=themes?.themes||{};
-    const present=!!name&&Object.hasOwn(themesByName,name)&&themesByName[name]&&typeof themesByName[name]==="object";
-    const missing=!!name&&!present;
-    const values=new Map();
-    if(present){
-      const theme=themesByName[name],dark=typeof this._hass?.selectedTheme?.dark==="boolean"?
-        this._hass.selectedTheme.dark:themes.darkMode===true;
-      const {modes,...base}=theme;
-      const rules={...base,...(modes?.[dark?"dark":"light"]||{})};
-      for(const [key,value] of Object.entries(rules)){
-        if(!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(key)||!["string","number","boolean"].includes(typeof value))continue;
-        values.set("--"+key,String(value));
-        if(typeof value==="string"&&/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value)&&!Object.hasOwn(rules,"rgb-"+key)){
-          const hex=value.slice(1),expanded=hex.length===3?hex.split("").map(char=>char+char).join(""):hex;
-          values.set("--rgb-"+key,[0,2,4].map(index=>parseInt(expanded.slice(index,index+2),16)).join(","));
-        }
-      }
-      // Rebind the filled HA button's few palette references locally. An
-      // inherited computed semantic color would otherwise keep the profile's
-      // palette instead of this named theme's palette.
-      const normal=dark?"10":"90",hover=dark?"20":"80",ink=dark?"60":"40";
-      values.set("--ems-button-background",Object.hasOwn(rules,"ha-color-primary-"+normal)?
-        "var(--ha-color-primary-"+normal+")":"var(--secondary-background-color,var(--card-background-color))");
-      values.set("--ems-button-hover",Object.hasOwn(rules,"ha-color-primary-"+hover)?
-        "var(--ha-color-primary-"+hover+")":"var(--secondary-background-color,var(--card-background-color))");
-      values.set("--ems-button-text",Object.hasOwn(rules,"ha-color-primary-"+ink)?
-        "var(--ha-color-primary-"+ink+")":"var(--primary-color)");
-      values.set("color-scheme",dark?"dark":"light");
-    }
-    // Navigation belongs to the surrounding HA profile. Read its theme before
-    // applying the panel-specific palette, which may define different header tokens.
-    const shell=this.parentElement||this.getRootNode?.().host;
-    if(shell&&typeof getComputedStyle==="function"){
-      const style=getComputedStyle(shell);
-      const tokens={
-        "header-background":"--app-header-background-color",
-        "header-text":"--app-header-text-color",
-        "header-border":"--app-header-border-bottom",
-        "header-filter":"--app-header-backdrop-filter",
-        "header-font":"--ha-font-family-body",
-        "header-size":"--ha-font-size-m",
-        "header-weight":"--ha-font-weight-medium",
-      };
-      for(const [name,token] of Object.entries(tokens)){
-        const value=style.getPropertyValue(token).trim()||(name==="header-font"?style.fontFamily:"");
-        if(value)values.set("--ems-ha-"+name,value);
-      }
-    }
-    let changed=missing!==this.appearanceMissing;
-    for(const key of this.appliedThemeValues.keys())if(!values.has(key)){this.style.removeProperty(key);changed=true;}
-    for(const [key,value] of values)if(this.appliedThemeValues.get(key)!==value){this.style.setProperty(key,value);changed=true;}
-    this.appliedThemeValues=values;this.appearanceMissing=missing;
-    return changed;
-  }
-  async saveAppearance(){
-    if(this.busy||this.appearanceDraft===null)return;
-    const theme=this.appearanceDraft;
-    if(theme!==""&&!this.panelThemeNames().includes(theme)){
-      this.appearanceError="Ten motyw nie jest już dostępny w HA. Wybierz inny motyw.";
-      this.render();return;
-    }
-    const ok=await this.command({command:"appearance",theme},null,
-      "Nie udało się zapisać motywu panelu. Odśwież listę motywów HA i spróbuj ponownie.");
-    if(ok){this.appearanceDraft=null;this.appearanceError="";}
-    else this.appearanceError=this.error;
-    this.render();
-  }
-  savedPanelStyle(){return this.payload?.appearance?.panel_style==="technical"?"technical":"classic";}
-  appearanceHtml(){
-    const saved=this.savedPanelTheme(),selected=this.appearanceDraft??saved,names=this.panelThemeNames();
-    const missing=selected!==""&&!names.includes(selected);
-    const options='<option value="" '+(selected===""?'selected':'')+'>Bieżący motyw HA</option>'+
-      names.map(name=>'<option value="'+esc(name)+'" '+(selected===name?'selected':'')+'>'+esc(name)+'</option>').join("")+
-      (missing?'<option value="'+esc(selected)+'" selected disabled>'+esc(selected)+' — niedostępny</option>':'');
-    return '<section><h2>Wygląd panelu</h2><label>Styl interfejsu<select id="panel-style" '+(this.busy?'disabled':'')+'>'+
-      '<option value="classic" '+(this.savedPanelStyle()==="classic"?'selected':'')+'>Klasyczny</option>'+
-      '<option value="technical" '+(this.savedPanelStyle()==="technical"?'selected':'')+'>Techniczny</option></select></label><label>Motyw panelu<select id="panel-theme" data-appearance-theme="true" '+(this.busy?'disabled':'')+'>'+options+'</select></label>'+
-      '<p class="legend">Motyw zmienia wygląd panelu EMS.</p>'+
-      (this.appearanceMissing?'<p role="status" class="notice warning">Zapisany motyw jest niedostępny. Panel używa bieżącego motywu HA.</p>':'')+
-      (this.appearanceError?'<p role="alert" class="notice error">'+esc(this.appearanceError)+'</p>':'')+
-      '<button id="appearance-save" '+(this.busy||missing||this.appearanceDraft===null||selected===saved?'disabled':'')+'>Zapisz motyw panelu</button></section>';
-  }
-  bindAppearance(){
-    this.shadowRoot.getElementById("panel-style")?.addEventListener("change",async event=>{
-      const ok=await this.command({command:"appearance",panel_style:event.target.value},null,
-        "Nie udało się zapisać stylu panelu.");
-      this.appearanceError=ok?"":this.error;
-      if(!ok)event.target.value=this.savedPanelStyle();
-      this.render();
-    });
-    const select=this.shadowRoot.getElementById("panel-theme");
-    select?.addEventListener("change",()=>{this.appearanceDraft=select.value;this.appearanceError="";this.render();});
-    this.shadowRoot.getElementById("appearance-save")?.addEventListener("click",()=>this.saveAppearance());
   }
   solcastForecastHtml(){
     const solcast=this.payload?.data?.solcast||{},summary=solcast.forecast_summary||{};
@@ -2156,22 +2056,19 @@ class DeyeEMSPanel extends HTMLElement {
   render(){
     // A polling response must not replace a focused input or its caret. Drafts
     // also survive rendering after blur, failed commands and later refreshes.
-    this.applyPanelTheme();
     const solcastStage=[this.solcastOpen,this.solcastFlow?.type,this.solcastFlow?.step_id,this.solcastConfirmDisable].join(":");
     const sourceStage=[this.sourceOpen,this.sourceFlow?.type,this.sourceFlow?.step_id,this.sourceError,this.sourceNotice,this.sourceFlow?.errors?.join("|")].join(":");
     const hardwareStage=[this.hardwareOpen,this.hardwareFlow?.type,this.hardwareFlow?.step_id,this.hardwareError,this.hardwareNotice,this.hardwareFlow?.errors?.join("|")].join(":");
     const tariffStage=[this.tariffOpen,this.tariffFlow?.type,this.tariffFlow?.step_id,this.tariffError,this.tariffNotice,this.tariffFlow?.errors?.join("|")].join(":");
     const telemetryStage=this.telemetryDiagnosticStage();
-    const appearanceStage=[this.savedPanelStyle(),this.savedPanelTheme(),this.appearanceMissing,this.panelThemeNames().join("|"),this.appearanceError,this.appearanceDraft].join(":");
-    const urgent=this.renderedPostSave!==JSON.stringify(this.payload?.post_save_activation)||this.renderedSavedNotice!==this.savedWizardNotice||this.renderedTariffStage!==tariffStage||this.renderedActionError!==this.actionError?.message||this.renderedRuntimeError!==this.payload?.data?.error||this.renderedCurrentError!==this.payload?.data?.current_error||this.renderedRuntimeActivity!==this.payload?.data?.runtime_activity||this.renderedRuntimeNotice!==this.payload?.data?.runtime_notice||this.renderedTouSwitchNotice!==this.payload?.data?.tou_switch_notice||this.renderedConfigurationNotice!==this.payload?.data?.configuration_notice||this.renderedMode!==this.payload?.mode||this.renderedError!==this.error||this.renderedLoadsReady!==Array.isArray(this.payload?.effective_loads)||this.renderedSolcastStage!==solcastStage||this.renderedSourceStage!==sourceStage||this.renderedSolcastError!==this.solcastError||this.renderedSolcastNotice!==this.solcastNotice||this.renderedAppearanceStage!==appearanceStage||this.renderedHardwareStage!==hardwareStage||this.renderedTelemetryStage!==telemetryStage;
-    if(!urgent&&!this.busy&&this.shadowRoot.activeElement?.matches?.("input[data-key],input[data-top-balance-field],input[data-load-field],input[data-source-field],select[data-source-field],input[data-hardware-field],select[data-hardware-field],input[data-tariff-field],select[data-tariff-field],input[data-solcast-field],select[data-solcast-field],select[data-appearance-theme],select[data-topology]"))return;
+    const urgent=this.renderedPostSave!==JSON.stringify(this.payload?.post_save_activation)||this.renderedSavedNotice!==this.savedWizardNotice||this.renderedTariffStage!==tariffStage||this.renderedActionError!==this.actionError?.message||this.renderedRuntimeError!==this.payload?.data?.error||this.renderedCurrentError!==this.payload?.data?.current_error||this.renderedRuntimeActivity!==this.payload?.data?.runtime_activity||this.renderedRuntimeNotice!==this.payload?.data?.runtime_notice||this.renderedTouSwitchNotice!==this.payload?.data?.tou_switch_notice||this.renderedConfigurationNotice!==this.payload?.data?.configuration_notice||this.renderedMode!==this.payload?.mode||this.renderedError!==this.error||this.renderedLoadsReady!==Array.isArray(this.payload?.effective_loads)||this.renderedSolcastStage!==solcastStage||this.renderedSourceStage!==sourceStage||this.renderedSolcastError!==this.solcastError||this.renderedSolcastNotice!==this.solcastNotice||this.renderedHardwareStage!==hardwareStage||this.renderedTelemetryStage!==telemetryStage;
+    if(!urgent&&!this.busy&&this.shadowRoot.activeElement?.matches?.("input[data-key],input[data-top-balance-field],input[data-load-field],input[data-source-field],select[data-source-field],input[data-hardware-field],select[data-hardware-field],input[data-tariff-field],select[data-tariff-field],input[data-solcast-field],select[data-solcast-field],select[data-topology]"))return;
     this.renderedMode=this.payload?.mode;this.renderedError=this.error;this.renderedLoadsReady=Array.isArray(this.payload?.effective_loads);
     this.renderedSolcastStage=solcastStage;this.renderedSolcastError=this.solcastError;this.renderedSolcastNotice=this.solcastNotice;
     this.renderedPostSave=JSON.stringify(this.payload?.post_save_activation);this.renderedSavedNotice=this.savedWizardNotice;
     this.renderedTouSwitchNotice=this.payload?.data?.tou_switch_notice;
     this.renderedTariffStage=tariffStage;this.renderedActionError=this.actionError?.message;this.renderedRuntimeError=this.payload?.data?.error;this.renderedCurrentError=this.payload?.data?.current_error;this.renderedRuntimeActivity=this.payload?.data?.runtime_activity;this.renderedRuntimeNotice=this.payload?.data?.runtime_notice;this.renderedConfigurationNotice=this.payload?.data?.configuration_notice;
     this.renderedSourceStage=sourceStage;this.renderedHardwareStage=hardwareStage;this.renderedTelemetryStage=telemetryStage;
-    this.renderedAppearanceStage=appearanceStage;
     const p=this.payload||{},d=p.data||{},plan=d.plan||{},c=d.control||{},o=p.options||{},batteryLimit=this.batteryLimitInfo();
     const active=p.mode==="active",pendingStart=this.postSavePending(),rows=plan.rows||[];
     const chart=this.modelChartWindow(plan,rows);
@@ -2234,7 +2131,7 @@ class DeyeEMSPanel extends HTMLElement {
       ":host{--ems-ok:var(--switch-checked-track-color,#30d158);--ems-bad:var(--error-color,#ff453a);--ems-info:#ffd60a;--ems-load:var(--paper-slider-active-color,#0984ff);--ems-surface:var(--ha-card-background,var(--card-background-color,#fff))}.notice{--ems-tone:var(--ems-info);--ems-tint:#ffd60a20;border-inline-start:4px solid var(--ems-tone);background:linear-gradient(var(--ems-tint),var(--ems-tint)),var(--ems-surface)}.ems-message,.notice.ems-message{--ems-tone:#e6c75c;--ems-tint:#f6d95d35;background:linear-gradient(var(--ems-tint),var(--ems-tint)),var(--ems-surface)}.ems-message,.notice.ems-message{display:block;padding:14px 18px;border-inline-start:4px solid var(--ems-tone);border-radius:var(--ha-card-border-radius,12px);font-size:15px;line-height:1.6;white-space:normal;text-align:start}.ems-message p{margin:3px 0}.ems-message small{color:var(--secondary-text-color)}.runtime-history-toggle,.runtime-history-toggle:hover:not(:disabled){display:block;width:100%;padding:0;border:0;background:none;color:inherit;box-shadow:none;font:inherit;text-align:start}.runtime-history-toggle .notice{display:block}.history-value,.history-value:hover:not(:disabled){padding:0;border:0;background:none;color:inherit;box-shadow:none;font:inherit;text-align:start;text-decoration:none}.setting-history,.setting-history:hover:not(:disabled){margin-inline-start:12px;color:var(--primary-color)}.notice.runtime-idle{--ems-tone:#5aa7e6;--ems-tint:#5aa7e622}.notice.error{--ems-tone:var(--ems-bad);--ems-tint:#ff453a33}.notice.success{--ems-tone:var(--ems-ok);--ems-tint:#30d15824}.pill.status-good,.pill.status-info{border-color:var(--ems-tone);background:linear-gradient(var(--ems-tint),var(--ems-tint)),var(--ems-surface)}.pill.status-good{--ems-tone:var(--ems-ok);--ems-tint:#30d15824}.pill.status-info{--ems-tone:var(--ems-info);--ems-tint:#ffd60a24}"+
       // Only the opaque HA toolbar is sticky. Keeping the EMS header in normal
       // flow prevents its translucent background from showing cards beneath it.
-      ".ems-header{position:static;flex-direction:column;align-items:stretch;gap:12px}.ems-ha-bar{--ems-ha-bar-height:calc(var(--header-height,56px) + var(--safe-area-inset-top,0px));position:sticky;top:0;z-index:5;height:var(--ems-ha-bar-height);background-color:var(--ems-ha-header-background,var(--app-header-background-color,var(--primary-color)));color:var(--ems-ha-header-text,var(--app-header-text-color,white));backdrop-filter:var(--ems-ha-header-filter,var(--app-header-backdrop-filter,none));font-family:var(--ems-ha-header-font,var(--ha-font-family-body,Roboto,sans-serif));font-size:var(--ems-ha-header-size,var(--ha-font-size-m,14px));font-weight:var(--ems-ha-header-weight,var(--ha-font-weight-medium,500))}.ems-ha-bar.dashboard-views{display:flex;align-items:center;padding:var(--safe-area-inset-top,0px) calc(12px + var(--safe-area-inset-right,0px)) 0 12px;border-bottom:var(--ems-ha-header-border,var(--app-header-border-bottom,none))}.ems-dashboard-strip{position:relative;min-width:0;height:100%}.ems-dashboard-links{display:flex;align-items:center;gap:6px;overflow-x:auto;min-width:0;height:100%;scrollbar-width:none;scroll-padding-inline:32px}.ems-scroll-views{position:absolute;inset-block:0;inset-inline-end:0;width:28px;padding:0;border:0;border-radius:0;color:inherit;background:var(--ems-ha-header-background,var(--app-header-background-color));font-size:24px}.ems-scroll-views[hidden]{display:none}#ems-views-back{inset-inline-start:0;inset-inline-end:auto}.ems-scroll-views:dir(rtl){transform:scaleX(-1)}.ems-ha-bar a{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:inherit;opacity:.8;text-decoration:none;padding:0 16px}.ems-ha-bar a{height:36px;color:var(--ems-ok,#30d158);border:1px solid rgb(48 209 88 / .25);border-radius:6px;background:linear-gradient(180deg,rgb(48 209 88 / .16),rgb(16 85 51 / .11))}.ems-ha-bar a[aria-current=location]{opacity:1;border-color:currentColor;background:linear-gradient(180deg,rgb(48 209 88 / .30),rgb(16 85 51 / .21))}.ems-ha-bar a:hover,.ems-ha-bar a:focus-visible{opacity:1}.ems-ha-bar+main .ems-layout{grid-template-columns:minmax(0,1fr)}.ems-ha-bar a:focus-visible{outline-offset:-3px}.ems-ha-bar #ems-ha-menu{display:none;flex:none;width:40px;height:40px;margin:0;padding:0;background:transparent;color:inherit;border:0;border-radius:50%}.ems-ha-bar #ems-ha-menu:hover{background:var(--ha-ripple-hover-color,transparent)}@media(max-width:870px){.ems-ha-bar.dashboard-views{padding-inline:calc(4px + var(--safe-area-inset-left,0px)) calc(4px + var(--safe-area-inset-right,0px))}.ems-ha-bar #ems-ha-menu{display:inline-flex}}.ems-side-nav{display:flex;gap:6px}.ems-side-nav a{display:block;padding:8px 12px;border-radius:10px;color:var(--primary-text-color);text-decoration:none;font-weight:600}.ems-side-nav a:hover{background:var(--secondary-background-color);color:var(--primary-color)}.ems-layout{display:grid;grid-template-columns:154px minmax(0,1fr);gap:16px}.ems-side-nav{position:sticky;top:calc(var(--header-height,56px) + var(--safe-area-inset-top,0px) + 12px);align-self:start;flex-direction:column;padding:8px;background:var(--ems-surface);border-radius:var(--ha-card-border-radius,12px)}.ems-content{min-width:0}.ems-menu-toggle{display:none}[data-panel-section]:focus-visible{outline-offset:1px}[id^=ems-][tabindex]{scroll-margin-top:calc(var(--header-height,56px) + var(--safe-area-inset-top,0px) + 16px)}@media(max-width:900px){.ems-layout{display:block}.ems-menu-toggle{display:inline-flex}.ems-side-nav{display:none;position:static;margin-bottom:12px}.ems-side-nav.menu-open{display:flex;flex-flow:row wrap}}"+
+      ".ems-header{position:static;flex-direction:column;align-items:stretch;gap:12px}.ems-ha-bar{--ems-ha-bar-height:calc(var(--header-height,56px) + var(--safe-area-inset-top,0px));position:sticky;top:0;z-index:5;height:var(--ems-ha-bar-height);background-color:var(--app-header-background-color,var(--primary-color));color:var(--app-header-text-color,white);backdrop-filter:var(--app-header-backdrop-filter,none);font-family:var(--ha-font-family-body,Roboto,sans-serif);font-size:var(--ha-font-size-m,14px);font-weight:var(--ha-font-weight-medium,500)}.ems-ha-bar.dashboard-views{display:flex;align-items:center;padding:var(--safe-area-inset-top,0px) calc(12px + var(--safe-area-inset-right,0px)) 0 12px;border-bottom:var(--app-header-border-bottom,none)}.ems-dashboard-strip{position:relative;min-width:0;height:100%}.ems-dashboard-links{display:flex;align-items:center;gap:6px;overflow-x:auto;min-width:0;height:100%;scrollbar-width:none;scroll-padding-inline:32px}.ems-scroll-views{position:absolute;inset-block:0;inset-inline-end:0;width:28px;padding:0;border:0;border-radius:0;color:inherit;background:var(--app-header-background-color);font-size:24px}.ems-scroll-views[hidden]{display:none}#ems-views-back{inset-inline-start:0;inset-inline-end:auto}.ems-scroll-views:dir(rtl){transform:scaleX(-1)}.ems-ha-bar a{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:inherit;opacity:.8;text-decoration:none;padding:0 16px}.ems-ha-bar a{height:36px;color:var(--ems-ok,#30d158);border:1px solid rgb(48 209 88 / .25);border-radius:6px;background:linear-gradient(180deg,rgb(48 209 88 / .16),rgb(16 85 51 / .11))}.ems-ha-bar a[aria-current=location]{opacity:1;border-color:currentColor;background:linear-gradient(180deg,rgb(48 209 88 / .30),rgb(16 85 51 / .21))}.ems-ha-bar a:hover,.ems-ha-bar a:focus-visible{opacity:1}.ems-ha-bar+main .ems-layout{grid-template-columns:minmax(0,1fr)}.ems-ha-bar a:focus-visible{outline-offset:-3px}.ems-ha-bar #ems-ha-menu{display:none;flex:none;width:40px;height:40px;margin:0;padding:0;background:transparent;color:inherit;border:0;border-radius:50%}.ems-ha-bar #ems-ha-menu:hover{background:var(--ha-ripple-hover-color,transparent)}@media(max-width:870px){.ems-ha-bar.dashboard-views{padding-inline:calc(4px + var(--safe-area-inset-left,0px)) calc(4px + var(--safe-area-inset-right,0px))}.ems-ha-bar #ems-ha-menu{display:inline-flex}}.ems-side-nav{display:flex;gap:6px}.ems-side-nav a{display:block;padding:8px 12px;border-radius:10px;color:var(--primary-text-color);text-decoration:none;font-weight:600}.ems-side-nav a:hover{background:var(--secondary-background-color);color:var(--primary-color)}.ems-layout{display:grid;grid-template-columns:154px minmax(0,1fr);gap:16px}.ems-side-nav{position:sticky;top:calc(var(--header-height,56px) + var(--safe-area-inset-top,0px) + 12px);align-self:start;flex-direction:column;padding:8px;background:var(--ems-surface);border-radius:var(--ha-card-border-radius,12px)}.ems-content{min-width:0}.ems-menu-toggle{display:none}[data-panel-section]:focus-visible{outline-offset:1px}[id^=ems-][tabindex]{scroll-margin-top:calc(var(--header-height,56px) + var(--safe-area-inset-top,0px) + 16px)}@media(max-width:900px){.ems-layout{display:block}.ems-menu-toggle{display:inline-flex}.ems-side-nav{display:none;position:static;margin-bottom:12px}.ems-side-nav.menu-open{display:flex;flex-flow:row wrap}}"+
       // The controls share the theme's translucent card surface. Blur the
       // content behind the sticky row so its text never competes with controls.
       "main{--ems-controls-height:76px;--ems-ha-offset:calc(var(--header-height,56px) + var(--safe-area-inset-top,0px))}.ems-controls{position:sticky;top:var(--ems-ha-offset);z-index:4;min-height:var(--ems-controls-height);display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:8px 16px;margin-bottom:24px;background:var(--ha-card-background,var(--card-background-color,#fff));backdrop-filter:blur(14px);border:1px solid var(--divider-color);border-radius:var(--ha-card-border-radius,12px)}.ems-current-message .notice{display:block;margin:0;padding-block:7px}.ems-current-message .notice+.notice{margin-top:4px}.ems-controls .ems-header{width:100%;margin:0;padding:0;background:transparent;border:0;box-shadow:none;backdrop-filter:none}.ems-controls .mode-controls{flex-wrap:nowrap}.ems-controls .pill,.ems-controls #mode{white-space:nowrap;font-size:16px}.ems-controls .pill{padding:10px 16px}.ems-controls #mode{padding:12px 18px}[id^=ems-][tabindex],section:has(>[id^=ems-][tabindex]){scroll-margin-top:calc(var(--ems-ha-offset) + var(--ems-sticky-height,var(--ems-controls-height)) + 24px)}.ems-side-nav{top:calc(var(--ems-ha-offset) + var(--ems-sticky-height,var(--ems-controls-height)) + 12px)}@media(max-width:900px){main{--ems-controls-height:106px}.ems-controls{padding:8px 12px}.ems-controls .ems-header{gap:4px}.ems-controls .ems-menu-toggle{align-self:flex-start;padding:4px 9px}.ems-side-nav.menu-open{position:fixed;top:calc(var(--ems-ha-offset) + var(--ems-sticky-height,var(--ems-controls-height)) + 8px);inset-inline:14px;z-index:6;max-height:50vh;overflow:auto;background:var(--primary-background-color,#2c2c2e)}}@media(max-width:420px){.ems-controls .pill,.ems-controls #mode{font-size:14px;padding:9px 10px}}"+
@@ -2242,7 +2139,7 @@ class DeyeEMSPanel extends HTMLElement {
       // panel theme's own background, including a configured wallpaper.
       ":host([dashboard-embedded]){min-height:0}:host([dashboard-embedded]) main{padding-top:14px}"+
       "@media(max-width:760px){main{padding:24px 14px}.grid,.stats,.fields{grid-template-columns:repeat(2,minmax(0,1fr))}header{align-items:flex-start}h1{font-size:24px}header,article,section{padding:16px}strong{font-size:27px}}@media(max-width:600px){header{flex-direction:column;gap:10px}.mode-controls{width:100%;justify-content:space-between}}@media(max-width:420px){.fields{grid-template-columns:1fr}.pill{font-size:12px;padding:8px}header{gap:8px}.sub{font-size:11px}}"+
-      (this.savedPanelStyle()==='technical'?TECHNICAL_PANEL_CSS:'')+'</style>'+this.homeAssistantBarHtml()+'<main><div class="ems-controls"><header class="ems-header" aria-label="Sterowanie EMS"><div class="mode-controls"><div class="pill '+modeStyle+(active?'':' shadow')+'">'+this.historyValue('engine_mode',mode,'Tryb pracy EMS')+'</div><button id="mode" '+(this.busy?'disabled':'')+'>'+(active||pendingStart?'Zatrzymaj i obserwuj':'Włącz sterowanie')+'</button></div>' +(this.dashboardEmbedded?'<button class="secondary ems-menu-toggle" id="ems-menu-toggle" aria-controls="ems-section-menu" aria-expanded="'+Boolean(this.sectionMenuOpen)+'">Sekcje</button>':'')+'</header><div class="ems-current-message">'+this.runtimeMessagesHtml()+'</div></div>'+
+      TECHNICAL_PANEL_CSS+'</style>'+this.homeAssistantBarHtml()+'<main><div class="ems-controls"><header class="ems-header" aria-label="Sterowanie EMS"><div class="mode-controls"><div class="pill '+modeStyle+(active?'':' shadow')+'">'+this.historyValue('engine_mode',mode,'Tryb pracy EMS')+'</div><button id="mode" '+(this.busy?'disabled':'')+'>'+(active||pendingStart?'Zatrzymaj i obserwuj':'Włącz sterowanie')+'</button></div>' +(this.dashboardEmbedded?'<button class="secondary ems-menu-toggle" id="ems-menu-toggle" aria-controls="ems-section-menu" aria-expanded="'+Boolean(this.sectionMenuOpen)+'">Sekcje</button>':'')+'</header><div class="ems-current-message">'+this.runtimeMessagesHtml()+'</div></div>'+
       '<div class="ems-layout">'+(this.dashboardEmbedded?'<nav id="ems-section-menu" aria-label="Sekcje Deye EMS" class="ems-side-nav'+(this.sectionMenuOpen?' menu-open':'')+'">'+
       this.navigationHtml(this.panelSections())+'</nav>':'')+'<div class="ems-content">'+
       (this.actionError?'<div role="alert" class="notice error" data-action-error="true"><p><b>Ostatnia nieudana akcja</b></p><p>'+esc(this.actionError.message)+'</p><button id="action-error-dismiss" class="secondary">Zamknij komunikat</button></div>':'')+
@@ -2278,7 +2175,7 @@ class DeyeEMSPanel extends HTMLElement {
       '<p class="legend">Skalowanie prognozy ustawisz w konfiguracji Solcast.</p>'+this.solcastHtml()+'</section>'+
       '<section><h2>Przyłącze sieciowe</h2><div class="fields">'+basicField("grid_import_limit_kw","Zapisz limit łączny")+basicField("grid_phase_limit_kw","Zapisz limit fazowy")+'</div><p class="legend">Maksymalny dozwolony pobór całej instalacji z sieci, niezależny od mocy falownika. Obowiązuje w trybach Zero Export To Load i Zero Export To CT. W trybie Zero Export To CT obejmuje również odbiory między przyłączem a portem GRID. Regulator zachowuje zapas 0,5 kW na całym przyłączu. Dla falownika jednofazowego uwzględnia także limit fazowy z zapasem 0,25 kW. Moc falownika, limit ładowarki i BMS pozostają osobnymi ograniczeniami.</p></section>'+
       this.loadsHtml()+
-      this.telemetryDiagnosticsHtml()+this.commandDiagnosticsHtml()+this.appearanceHtml()+'<section><h2>Ustawienia limitów i parametrów modelu sterowania</h2><div class="fields">'+Object.entries(labels).filter(([key])=>!["min_soc_percent","capacity_kwh","pv_peak_kwp","grid_import_limit_kw","grid_phase_limit_kw"].includes(key)&&(key!=="pv_forecast_reference_kwp"||o.pv_forecast_mode==="specific_profile")).map(([key,label])=>{
+      this.telemetryDiagnosticsHtml()+this.commandDiagnosticsHtml()+'<section><h2>Ustawienia limitów i parametrów modelu sterowania</h2><div class="fields">'+Object.entries(labels).filter(([key])=>!["min_soc_percent","capacity_kwh","pv_peak_kwp","grid_import_limit_kw","grid_phase_limit_kw"].includes(key)&&(key!=="pv_forecast_reference_kwp"||o.pv_forecast_mode==="specific_profile")).map(([key,label])=>{
         // Use the saved profile so an unconfirmed wizard choice cannot lock these fields.
         const model=o.hardware_profile?.model_id;
         const locked=Boolean(model&&model!=="custom"&&
@@ -2332,7 +2229,6 @@ class DeyeEMSPanel extends HTMLElement {
     this.bindHardware();
     this.bindTariff();
     this.shadowRoot.getElementById("action-error-dismiss")?.addEventListener("click",()=>this.dismissActionError());
-    this.bindAppearance();
     this.bindUpdates();
     this.bindTelemetryDiagnostics();
     // Bubble through both shadow roots to Home Assistant's native entity dialog.
