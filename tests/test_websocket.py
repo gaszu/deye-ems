@@ -145,9 +145,11 @@ def coordinator():
                  "password": "synthetic-private-password",
                  "solcast": {"api_key": "synthetic-private-solcast-key"}},
         effective_loads=[], loads_revision="synthetic-load-revision",
+        season_calendar={"dates": {"autumn": "10-01", "winter": "11-15", "spring": "02-15", "summer": "04-01"},
+                         "period": "winter", "control_enabled": False},
         async_recalculate=AsyncMock(), async_set_mode=AsyncMock(),
         async_set_option=AsyncMock(), async_save_load=AsyncMock(), async_delete_load=AsyncMock(),
-        async_toggle_load=AsyncMock())
+        async_toggle_load=AsyncMock(), async_save_season_dates=AsyncMock())
 
 
 class WebSocketTests(unittest.IsolatedAsyncioTestCase):
@@ -321,6 +323,8 @@ class WebSocketTests(unittest.IsolatedAsyncioTestCase):
             ("mode", {"mode": "active"}, "async_set_mode", ("active",)),
             ("option", {"key": "min_soc_percent", "value": 55},
              "async_set_option", ("min_soc_percent", 55)),
+            ("season_dates", {"season_dates": {"autumn": "10-01"}},
+             "async_save_season_dates", ({"autumn": "10-01"},)),
         ):
             with self.subTest(command=command):
                 module, _ = load_module()
@@ -330,7 +334,7 @@ class WebSocketTests(unittest.IsolatedAsyncioTestCase):
                     "id": 2, "type": "deye_ems/command", "command": command, **fields})
                 await hass.drain()
                 getattr(co, method).assert_awaited_once_with(*arguments)
-                for other in ("async_recalculate", "async_set_mode", "async_set_option"):
+                for other in ("async_recalculate", "async_set_mode", "async_set_option", "async_save_season_dates"):
                     if other != method:
                         getattr(co, other).assert_not_awaited()
                 self.assertEqual(connection.errors, [])
@@ -404,8 +408,10 @@ class WebSocketTests(unittest.IsolatedAsyncioTestCase):
         module, _ = load_module()
         co = coordinator()
         payload = module["_payload"](co)
-        self.assertEqual(set(payload), {"entry_id", "mode", "data", "options", "sources", "effective_loads", "loads_revision", "backend_version", "updates", "post_save_activation", "top_balance_modules"})
+        self.assertEqual(set(payload), {"entry_id", "mode", "data", "options", "sources", "effective_loads", "loads_revision", "backend_version", "updates", "post_save_activation", "top_balance_modules", "season_calendar"})
         self.assertNotIn("appearance", payload)
+        self.assertEqual(payload["season_calendar"], co.season_calendar)
+        self.assertFalse(payload["season_calendar"]["control_enabled"])
         self.assertEqual(set(payload["options"]), set(CONSTANTS["DEFAULT_OPTIONS"]) | {
             "effective_min_soc_percent", "min_soc_bound_valid", "min_soc_lower_bound",
             "hardware_profile", "effective_hardware_limits", "tariff_calendar", "physical_tou"})
