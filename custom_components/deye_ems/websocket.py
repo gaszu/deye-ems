@@ -25,6 +25,7 @@ def _payload(coordinator, updates=None):
         "plan_source": None, "plan_reason": None}
     return {"entry_id": coordinator.entry.entry_id, "mode": coordinator.mode, "data": coordinator.data or {},
         "backend_version": VERSION,
+        "season_calendar": getattr(coordinator, "season_calendar", None),
         "top_balance_modules": getattr(coordinator, "top_balance_modules", []),
         "post_save_activation": completion,
         "updates": updates.status if updates is not None else {
@@ -73,7 +74,8 @@ async def tariff_catalog(hass, connection, msg):
 
 
 @websocket_api.websocket_command({vol.Required("type"): "deye_ems/command",
-    vol.Required("command"): vol.In(("recalculate", "mode", "option", "load_save", "load_delete", "load_toggle", "check_updates", "top_balance", "top_balance_module")),
+    vol.Required("command"): vol.In(("recalculate", "mode", "option", "load_save", "load_delete", "load_toggle", "season_dates", "check_updates", "top_balance", "top_balance_module")),
+    vol.Optional("season_dates"): dict,
     vol.Optional("mode"): vol.In(("shadow", "active")),
     vol.Optional("original_energy_entity"): str, vol.Optional("channel"): dict,
     vol.Optional("expected_loads_revision"): str,
@@ -124,6 +126,8 @@ async def command(hass, connection, msg):
         elif msg["command"] == "load_toggle":
             await coordinator.async_toggle_load(msg.get("original_energy_entity", ""), msg.get("enabled"),
                 expected_revision=msg.get("expected_loads_revision"))
+        elif msg["command"] == "season_dates":
+            await coordinator.async_save_season_dates(msg.get("season_dates"))
         else:
             await coordinator.async_set_option(msg["key"], msg["value"])
     except ConfigurationIssue as err:

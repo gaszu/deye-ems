@@ -4,7 +4,26 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów.
 
-Specyfikacja wydania [Deye EMS 2.17.2](https://github.com/gaszu/deye-ems/releases/tag/v2.17.2). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
+Specyfikacja wydania [Deye EMS 3.0.0](https://github.com/gaszu/deye-ems/releases/tag/v3.0.0). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
+
+## Planowana zmiana: cztery tryby sezonowe
+
+EMS ma rozróżniać cztery tryby zarządzania energią: letni, jesienny, zimowy i wiosenny. Każdy ma mieć własne reguły planowania i sterowania. Zasady wspólne dla wszystkich trybów, w tym limity sprzętu, rezerwa SoC i zabezpieczenia falownika, pozostają wspólne.
+
+Tryb sterowania i sezon taryfowy OSD są niezależne. Kalendarz taryfy nadal wyznacza strefy i program TOU według reguł operatora. Obecny planner zapisuje sezon letni lub zimowy w planach i pamięci podręcznej. Przy wdrażaniu czterech trybów trzeba uwzględnić odczyt dotychczasowych zapisów oraz ponowne przeliczenie planu przy zmianie trybu.
+
+EMS wybiera tryb automatycznie, łącząc ustalone dla instalacji daty z długoterminową prognozą PV. EMS zapisuje kolejne wersje prognozy z datą pobrania i okresem, którego dotyczą. Porównuje prognozowaną energię dla porównywalnych okresów, aby ocenić zarówno trend, jak i poziom produkcji:
+
+- **Wiosenny:** utrzymujący się wzrost prognozowanej produkcji PV.
+- **Letni:** utrzymująca się bardzo wysoka prognozowana produkcja PV.
+- **Jesienny:** utrzymujący się spadek prognozowanej produkcji PV.
+- **Zimowy:** prognozowana produkcja PV bliska zeru przez dłuższy okres.
+
+Domyślny kalendarz zaczyna jesień 1 października, zimę 15 listopada, wiosnę 15 lutego i lato 1 kwietnia. Daty są coroczne, edytowalne w zakładce Sezony i służą obecnie do opisu okresu w górnym pasku. Na tym etapie algorytmy sezonowe są nieaktywne. W przyszłości wybór trybu uwzględni przebieg danego roku, prognozy i historię instalacji.
+
+Home Assistant zapisuje historię zmierzonej produkcji PV oraz kolejne wersje prognozy w swojej bazie przez integrację Recorder. EMS odczytuje tę historię przez mechanizmy Home Assistanta. Przy wdrożeniu trzeba sprawdzić, czy sposób zapisu oraz retencja danych obejmują okres potrzebny do porównań sezonowych. Pomiary służą do wyznaczania charakterystycznego poziomu i trendu produkcji tej instalacji oraz oceny bieżącej prognozy. Podczas niedostępności prognozy EMS korzysta z lokalnej historii pomiarów. Brak danych nie jest odczytem zerowej produkcji.
+
+Do ustalenia pozostają sposób rozstrzygania rozbieżności między datami, prognozami i pomiarami, długość okna porównania, progi produkcji i trendu, warunki potwierdzenia zmiany, zachowanie przy niedostatecznej historii pomiarów oraz reguły sterowania w każdym trybie. Testy offline powinny objąć granice trybów, zmienne i brakujące prognozy, restart po zmianie sezonu i działanie stref taryfowych niezależnie od trybu EMS.
 
 ## Pomiary i topologie
 

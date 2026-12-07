@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.17.2](https://github.com/gaszu/deye-ems/releases/tag/v2.17.2)
+**Aktualne wydanie / Current release:** [Deye EMS 3.0.0](https://github.com/gaszu/deye-ems/releases/tag/v3.0.0)
 
 Górny pasek pokazuje sekcje Deye EMS. W aktywnym motywie Home Assistanta seledynowe sekcje mają delikatne ramki i gradient, a wybrana ma wyraźniejszą obwódkę, a na wąskim ekranie kolejne sekcje odsłaniają strzałki. / The top bar shows Deye EMS sections. It uses the active Home Assistant theme, uses subtle borders and celadon gradients around the section labels and highlights the selected section and reveals additional sections with arrows on narrow screens.
 
@@ -36,7 +36,7 @@ Podsumowanie pokazuje SoC, rezerwę, napięcie i prąd akumulatora oraz kierunek
 
 *Zrzuty panelu w stylu Technicznym, z zaokrąglonymi rogami kafelka akumulatora, w motywie `ios-dark-mode-blue-red` z danymi syntetycznymi.*
 
-Przeładowanie konfiguracji zachowuje program TOU i bieżący limit prądu. Po ponownym uruchomieniu EMS wylicza potrzebną nastawę. Przy ręcznej i automatycznej próbie włączenia sterowania górne pole wskazuje niespełniony warunek konfiguracji. Górne pole jest wspólne dla wszystkich sekcji i mieści wszystkie aktywne komunikaty. Najpierw pokazuje blokady i błędy, dalej ustawienia wymagające reakcji, a na końcu bieżącą pracę, w tym etap TOP BALANCE. Zielony oznacza informację, pomarańczowy ostrzeżenie, a czerwony błąd lub blokadę. Górne pole komunikatów pokazuje też przyczyny wstrzymanego przeładowania konfiguracji lub automatycznego startu. Dla prognozy całej instalacji wystarczy moc paneli PV. Pole mocy referencyjnej jest dostępne w trybie skalowania profilu i domyślnie przyjmuje moc paneli.
+Przeładowanie konfiguracji zachowuje program TOU i bieżący limit prądu. Po ponownym uruchomieniu EMS wylicza potrzebną nastawę. Przy ręcznej i automatycznej próbie włączenia sterowania górne pole wskazuje niespełniony warunek konfiguracji. Górne pole jest wspólne dla wszystkich sekcji i mieści wszystkie aktywne komunikaty. Kalendarz okresów jest widoczny na górze panelu i edytowalny w zakładce Sezony. Na tym etapie daty są informacyjne. Najpierw pokazuje blokady i błędy, dalej ustawienia wymagające reakcji, a na końcu bieżącą pracę, w tym etap TOP BALANCE. Zielony oznacza informację, pomarańczowy ostrzeżenie, a czerwony błąd lub blokadę. Górne pole komunikatów pokazuje też przyczyny wstrzymanego przeładowania konfiguracji lub automatycznego startu. Dla prognozy całej instalacji wystarczy moc paneli PV. Pole mocy referencyjnej jest dostępne w trybie skalowania profilu i domyślnie przyjmuje moc paneli.
 
 Gdy odczyt falownika wskazuje wyłączone **Solar Sell**, górny komunikat informuje o wyłączonym eksporcie nadwyżek PV. EMS może sterować baterią. Komunikat pozostaje widoczny do potwierdzenia włączenia Solar Sell przez odczyt EMS. Kliknięcie otwiera historię komunikatów.
 
@@ -48,7 +48,7 @@ Gdy odczyt falownika wskazuje wyłączone **Solar Sell**, górny komunikat infor
 
 ![Bieżący etap TOP BALANCE i ostrzeżenie o limicie przyłącza](preview/screenshots/2.12.17/technical/komunikaty.png)
 
-![Zakładka Konfiguracja w symulacji Home Assistanta](preview/screenshots/2.17.2/technical/menu.png)
+![Zakładka Sezony w symulacji Home Assistanta](preview/screenshots/3.0.0/technical/menu.png)
 
 Silnik odróżnia zamknięte okno taryfy od wstrzymania doładowania przez warunki sterowania.
 
@@ -202,7 +202,7 @@ Zainstaluj integrację przez Marketplace albo użyj paczki ZIP z opublikowanego 
 
 ### Home Assistant dashboard
 
-The Deye EMS sidebar entry opens a dedicated panel in the main Home Assistant area. The sidebar highlights Deye EMS. The horizontal section bar shows the selected section in the main panel. The control bar stays visible while scrolling. All tabs share a status area that shows active errors and blockers, settings that need attention, and the engine’s current activity in that order. Green marks information, orange marks warnings and red marks errors or blockers. After saving a catalog model, the inverter total and per-phase power fields in the control model settings are disabled. They remain editable for a custom model.
+The Deye EMS sidebar entry opens a dedicated panel in the main Home Assistant area. The sidebar highlights Deye EMS. The horizontal section bar shows the selected section in the main panel. The control bar stays visible while scrolling. The panel displays the current calendar season. Users can edit the transition dates in the Seasons tab. These dates are informational and do not control the inverter. All tabs share a status area that shows active errors and blockers, settings that need attention, and the engine’s current activity in that order. Green marks information, orange marks warnings and red marks errors or blockers. After saving a catalog model, the inverter total and per-phase power fields in the control model settings are disabled. They remain editable for a custom model.
 
 The overview shows battery SoC, reserve, voltage, current and direction of flow, alongside grid and household power, the next target, and grid charging status. Green tiles show a healthy state or an SoC target, red indicates a block or error, and yellow provides information. When a numeric setting is saved from the HA integration, an active EMS enters observation mode and resumes control after confirming a safe pause, fresh measurements and a current plan. [Setup guide](INSTALL.md)
 
@@ -220,7 +220,7 @@ When the inverter reports **Solar Sell** off, the top banner reports that surplu
 
 ![Current TOP BALANCE phase and connection power warning](preview/screenshots/2.12.17/technical/komunikaty.png)
 
-![Configuration tab in a simulated Home Assistant layout](preview/screenshots/2.17.2/technical/menu.png)
+![Seasons tab in a simulated Home Assistant layout](preview/screenshots/3.0.0/technical/menu.png)
 
 The controller distinguishes a closed tariff window from a charging hold caused by control conditions.
 
@@ -365,13 +365,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.17.2**. The layout below describes release **2.17.2**.
+Poniższy przewodnik opisuje wydanie **3.0.0**. The layout below describes release **3.0.0**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.17.2** |
-| [tests](tests) | Testy offline / Offline tests · **2.17.2** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.17.2** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.17.2** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **3.0.0** |
+| [tests](tests) | Testy offline / Offline tests · **3.0.0** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **3.0.0** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **3.0.0** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

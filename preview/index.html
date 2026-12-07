@@ -20,7 +20,15 @@
   const deadline=night.toISOString();
   // Forecast summaries are valid only for the same Warsaw calendar day as the panel.
   const forecastDate=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Warsaw",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
-  const example={entry_id:"preview-entry",backend_version:PANEL_VERSION,top_balance_modules:[],updates:{status:"not_checked",latest_version:null,checked_at:null,retry_at:null,reason:null,release_url:null,marketplace_url:"/marketplace"},mode:"shadow",loads_revision:"demo-1",effective_loads:[{id:"demo-pump",name:"Pompa ciepła (przykład)",energy_entity:"sensor.demo_pump_energy",power_entity:"",included_in_load:true}],options:{min_soc_percent:50,capacity_kwh:66,
+  const previewDates={autumn:"10-01",winter:"11-15",spring:"02-15",summer:"04-01"};
+  const calendarFor=dates=>{
+    const parts=new Intl.DateTimeFormat("en",{timeZone:"Europe/Warsaw",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
+    const today=["month","day"].map(type=>parts.find(part=>part.type===type).value).join("-");
+    const ordered=Object.keys(dates).sort((a,b)=>dates[a].localeCompare(dates[b]));
+    const period=ordered.findLast(season=>dates[season]<=today)||ordered.at(-1);
+    return {dates,period,control_enabled:false};
+  };
+  const example={season_calendar:calendarFor(previewDates),entry_id:"preview-entry",backend_version:PANEL_VERSION,top_balance_modules:[],updates:{status:"not_checked",latest_version:null,checked_at:null,retry_at:null,reason:null,release_url:null,marketplace_url:"/marketplace"},mode:"shadow",loads_revision:"demo-1",effective_loads:[{id:"demo-pump",name:"Pompa ciepła (przykład)",energy_entity:"sensor.demo_pump_energy",power_entity:"",included_in_load:true}],options:{min_soc_percent:50,capacity_kwh:66,
     grid_import_limit_kw:12,grid_phase_limit_kw:5,inverter_max_power_kw:12,reserve_margin_soc_percent:5,
     winter_weather_soc_percent:75,topology:"load_only",
     discharge_max_kw:10,grid_max_soc_percent:95,
@@ -282,6 +290,7 @@
     previewActivateAfterSave();return {type:"create_entry",flow_id:id};
   },async callWS(message){
     if(message.type==="deye_ems/tariff_catalog")return structuredClone(previewCatalog);
+    if(message.command==="season_dates")example.season_calendar=calendarFor(message.season_dates);
     if(message.command==="check_updates")example.updates={status:"current",latest_version:PANEL_VERSION,checked_at:new Date().toISOString(),retry_at:new Date(Date.now()+60000).toISOString(),reason:null,release_url:"https://github.com/gaszu/deye-ems/releases/tag/v"+PANEL_VERSION,marketplace_url:"/marketplace",stale:false};
     if(message.command==="top_balance_module"){
       const index=example.top_balance_modules.indexOf(message.original_module_entity);

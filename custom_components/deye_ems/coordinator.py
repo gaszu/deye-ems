@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
@@ -38,6 +39,7 @@ from .inverter_models import hardware_profile, applied_limits
 from .tariff_calendar import describe_calendar
 from .telemetry_diagnostics import describe_telemetry, activation_diagnostics, POWER_TIME_SKEW_SECONDS
 from .runtime_messages import ConfigurationIssue, SOLAR_SELL_OFF_MESSAGE, runtime_activity, runtime_message, runtime_notice
+from .season_calendar import DEFAULT_SEASON_DATES, season_calendar, validate_season_dates
 from .post_save import cancel_post_save, get_post_save_status, configuration_requires_reload
 
 _LOGGER = logging.getLogger(__name__)
@@ -98,6 +100,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         self._solcast_status = {"status": "not_configured"}
         self._clock = clock or (lambda: datetime.now(_UTC))
         self._store = store or Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.runtime")
+        # Calendar edits are UI-only and have their own storage and lock. They
+        # must neither reload the config entry nor wait on the control lock.
+        self._season_store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.season_calendar")
+        self._season_lock = asyncio.Lock()
+        self._season_dates = DEFAULT_SEASON_DATES.copy()
         self._planner = planner or plan_energy
         self._controller = controller or calculate_grid_charge
         self._statistics_provider = statistics_provider or self._recorder_statistics
@@ -292,6 +299,12 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
     async def async_initialize(self):
         """Load state only. The caller performs the first coordinator refresh."""
         self._startup_plan_deadline = asyncio.get_running_loop().time() + 60
+        try:
+            season_dates = await self._season_store.async_load()
+            if season_dates is not None:
+                self._season_dates = validate_season_dates(season_dates)
+        except (ValueError, OSError, HomeAssistantError):
+            _LOGGER.warning("Nie udało się wczytać kalendarza okresów EMS. Użyto domyślnych dat.")
         saved = await self._store.async_load()
         if isinstance(saved, dict):
             for key in self._memory:
@@ -379,6 +392,19 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 await self._save()
             except Exception:
                 _LOGGER.warning("Nie udało się zapisać historii komunikatów przy zamykaniu EMS.")
+
+    @property
+    def season_calendar(self):
+        return season_calendar(self._season_dates, self._now().date())
+
+    async def async_save_season_dates(self, value):
+        dates = validate_season_dates(value)
+        async with self._season_lock:
+            try:
+                await self._season_store.async_save(dates)
+            except (OSError, HomeAssistantError) as error:
+                raise ValueError("Nie udało się zapisać dat okresów EMS.") from error
+            self._season_dates = dates
 
     async def async_set_option(self, key, value, *, from_number_entity=False):
         if from_number_entity and key not in OPTION_RANGES:

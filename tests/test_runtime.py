@@ -43,9 +43,10 @@ package = ModuleType("runtime_offline")
 package.__path__ = [str(folder)]
 stubs = {"runtime_offline": package}
 for name in ("homeassistant", "homeassistant.helpers", "homeassistant.helpers.storage",
-             "homeassistant.helpers.update_coordinator"):
+             "homeassistant.helpers.update_coordinator", "homeassistant.exceptions"):
     stubs[name] = ModuleType(name)
-stubs["homeassistant.helpers.storage"].Store = object
+stubs["homeassistant.helpers.storage"].Store = lambda *_: Store()
+stubs["homeassistant.exceptions"].HomeAssistantError = type("HomeAssistantError", (Exception,), {})
 stubs["homeassistant.helpers.update_coordinator"].DataUpdateCoordinator = FakeDUC
 with patch.dict(sys.modules, stubs), patch("zoneinfo.ZoneInfo", return_value=TZ):
     spec = importlib.util.spec_from_file_location("runtime_offline.coordinator", folder / "coordinator.py")
@@ -1091,3 +1092,33 @@ class DirectSolcastBridge(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class SeasonCalendarTests(unittest.IsolatedAsyncioTestCase):
+    async def test_dates_are_persisted_without_commands_or_control_state_changes(self):
+        harness = Harness(when=datetime(2026, 12, 8, 12, 0, tzinfo=TZ))
+        coordinator = harness.co
+        self.assertEqual(coordinator.season_calendar["period"], "winter")
+        self.assertFalse(coordinator.season_calendar["control_enabled"])
+        runtime_before = deepcopy(coordinator._memory)
+        changed = {**runtime.DEFAULT_SEASON_DATES, "winter": "12-15"}
+        await coordinator.async_save_season_dates(changed)
+        self.assertEqual(coordinator.season_calendar["period"], "autumn")
+        self.assertEqual(coordinator._season_store.saved, changed)
+        self.assertEqual(coordinator._memory, runtime_before)
+        self.assertEqual(harness.calls, [])
+        restarted = Harness(when=harness.now).co
+        restarted._season_store = coordinator._season_store
+        await restarted.async_initialize()
+        self.assertEqual(restarted.season_calendar, coordinator.season_calendar)
+        coordinator._season_store.fail = True
+        with self.assertRaises(ValueError):
+            await coordinator.async_save_season_dates(runtime.DEFAULT_SEASON_DATES)
+        self.assertEqual(coordinator.season_calendar["dates"], changed)
+
+    async def test_dates_reject_duplicates_invalid_days_and_reordered_periods(self):
+        harness = Harness()
+        for change in ({"winter": "10-01"}, {"spring": "02-29"}, {"winter": "09-01"}):
+            with self.assertRaises(ValueError):
+                await harness.co.async_save_season_dates({**runtime.DEFAULT_SEASON_DATES, **change})
+        self.assertEqual(harness.co._season_store.history, [])
+        self.assertEqual(harness.calls, [])
