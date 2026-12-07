@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-14-11";
-const PANEL_VERSION = "2.14.11";
+const PANEL_TAG = "deye-ems-panel-2-14-12";
+const PANEL_VERSION = "2.14.12";
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
@@ -162,6 +162,7 @@ button,.button-link{border-radius:5px!important}
 
 class DeyeEMSPanel extends HTMLElement {
   telemetryExpanded=false;
+  activePanelSection="ems-overview";
   settingsExpanded=false;settingsElement=null;
   actionError=null;savedWizardNotice="";
   tariffOpen=false;tariffBusy=false;tariffCommitting=false;tariffFlow=null;
@@ -170,9 +171,9 @@ class DeyeEMSPanel extends HTMLElement {
   hardwareDraft={};hardwareError="";hardwareNotice="";hardwareSequence=0;
   storeSyncSequence=0;storeSyncFlight=null;storeSyncAttempts=new Map();storeSyncTimer=null;storeRequestCancel=null;storeSyncStatus="";
   constructor(){super();this.attachShadow({mode:"open"});this.busy=false;this.error="";this.payload=null;this.drafts={};this.requestSequence=0;this.loadDraft=null;this.loadDelete=null;this.loadError="";this.solcastOpen=false;this.solcastBusy=false;this.solcastCommitting=false;this.solcastFlow=null;this.solcastDraft={};this.solcastSecret="";this.solcastError="";this.solcastNotice="";this.solcastSequence=0;this.solcastConfirmDisable=false;this.solcastRefreshTimer=null;this.solcastSavedAt=0;this.appearanceDraft=null;this.appearanceError="";this.appliedThemeValues=new Map();this.appearanceMissing=false;this.updatesBusy=false;this.updatesError="";this.updatesSequence=0;this.sourceOpen=false;this.sourceBusy=false;this.sourceCommitting=false;this.sourceFlow=null;this.sourceDraft={};this.sourceError="";this.sourceNotice="";this.sourceSequence=0;}
-  set hass(value){this._hass=value;const themeChanged=this.applyPanelTheme();if(this.isConnected&&!this.started){this.started=true;void this.loadDashboardViews();this.refresh();this.timer=setInterval(()=>this.refresh(),10000);}else if(themeChanged)this.render();}
-  connectedCallback(){if(this._hass&&!this.started){this.started=true;void this.loadDashboardViews();this.refresh();this.timer=setInterval(()=>this.refresh(),10000);}else this.render();}
-  disconnectedCallback(){this.dashboardViewsRequest=null;this.dashboardTabsObserver?.disconnect();this.panelScrollListeners?.abort();this.panelScrollListeners=null;++this.updatesSequence;this.updatesBusy=false;this.cancelStoreSync();clearInterval(this.timer);this.started=false;void this.cancelSolcast(false,true);void this.cancelSources(false,true);void this.cancelHardware(false,true);void this.cancelTariff(false,true);}
+  set hass(value){this._hass=value;const themeChanged=this.applyPanelTheme();if(this.isConnected&&!this.started){this.started=true;this.refresh();this.timer=setInterval(()=>this.refresh(),10000);}else if(themeChanged)this.render();}
+  connectedCallback(){if(this._hass&&!this.started){this.started=true;this.refresh();this.timer=setInterval(()=>this.refresh(),10000);}else this.render();}
+  disconnectedCallback(){this.dashboardTabsObserver?.disconnect();this.panelScrollListeners?.abort();this.panelScrollListeners=null;++this.updatesSequence;this.updatesBusy=false;this.cancelStoreSync();clearInterval(this.timer);this.started=false;void this.cancelSolcast(false,true);void this.cancelSources(false,true);void this.cancelHardware(false,true);void this.cancelTariff(false,true);}
   async refresh(){if(!this._hass||this.busy)return;const request=++this.requestSequence;try{const payload=await this._hass.callWS({type:"deye_ems/status"});if(request!==this.requestSequence||this.busy)return;this.payload=this.mergeUpdateStatus(payload);this.error="";}catch{if(request!==this.requestSequence||this.busy)return;this.error="Nie udało się odczytać stanu Deye EMS. Spróbuj ponownie.";}void this.syncStoreMetadata();this.render();}
   async command(args,draftKey=null,errorMessage=null){
     if(this.busy)return false;
@@ -979,58 +980,26 @@ class DeyeEMSPanel extends HTMLElement {
       '<strong>'+this.historyValue('measurement_'+key,this.meteringPowerHtml(phases&&power!==null?Math.abs(power):power),label)+'</strong>'+
       (direction?'<span class="meter-direction">'+esc(direction)+'</span>':'')+phaseHtml+'</article>';
   }
-  async loadDashboardViews(){
-    if(this.dashboardEmbedded||globalThis.location?.pathname?.replace(/\/$/,"")!=="/deye-ems")return;
-    const hass=this._hass;
-    const panels=hass?.panels||{};
-    // Prefer the Lovelace dashboard immediately preceding EMS. An entry opened
-    // directly uses the user's Lovelace default, then the Overview dashboard.
-    const entries=globalThis.navigation?.entries?.()||[];
-    const index=globalThis.navigation?.currentEntry?.index;
-    const previous=entries[index-1]?.url;
-    const previousPanel=previous?new URL(previous).pathname.split("/")[1]:null;
-    const requested=[previousPanel,hass?.userData?.default_panel,hass?.systemData?.default_panel]
-      .find(path=>typeof path==="string"&&/^[a-z0-9][a-z0-9_-]*$/.test(path)&&panels[path]?.component_name==="lovelace");
-    const path=requested||"lovelace";
-    const request={type:"lovelace/config",...(path==="lovelace"?{}:{url_path:path})};
-    this.dashboardViewsRequest=request;
-    try{
-      const config=await hass.callWS(request);
-      if(this.dashboardViewsRequest!==request||!this.isConnected)return;
-      this.dashboardViewLinks=this.dashboardLinks(config,path,hass);
-    }catch{
-      if(this.dashboardViewsRequest!==request||!this.isConnected)return;
-      this.dashboardViewLinks=[];
-    }
-    this.render();
-  }
-  dashboardLinks(config,dashboard,hass){
-    // Use HA's order and visibility rules. Pathless views use their original
-    // position, including positions occupied by hidden or restricted views.
-    if(!Array.isArray(config?.views))return [];
-    return config.views.flatMap((view,index)=>{
-      const visible=view?.visible;
-      if(!view||view.subview||visible===false||
-        (Array.isArray(visible)&&!visible.some(row=>row?.user===hass?.user?.id)))return [];
-      const path=typeof view.path==="string"&&view.path&&view.path!=="."&&view.path!==".."&&!view.path.includes("/")?view.path:String(index);
-      const title=view.title||hass?.localize?.("ui.panel.lovelace.views.unnamed_view")||"Widok";
-      return [{href:"/"+dashboard+"/"+encodeURIComponent(path),title,icon:view.icon,iconOnly:Boolean(view.icon&&!view.show_icon_and_title)}];
-    });
+  panelSections(){
+    return [
+      ["ems-overview","Podsumowanie"],["ems-meters","Układ instalacji"],
+      ["ems-balance","TOP BALANCE"],["ems-forecast","Prognoza modelu"],
+      ["ems-tariff","Taryfa"],["ems-diagnostics","Diagnostyka"],["ems-settings","Konfiguracja"],
+    ];
   }
   homeAssistantBarHtml(){
     if(this.dashboardEmbedded)return "";
     const label="Przełącz menu boczne Home Assistant";
     const menu='<button type="button" id="ems-ha-menu" aria-label="'+label+'"><ha-icon icon="mdi:menu" aria-hidden="true"></ha-icon></button>';
-    const links=(this.dashboardViewLinks||[]).map(({href,title,icon,iconOnly})=>
-      '<a href="'+esc(href)+'" aria-label="'+esc(title)+'" title="'+esc(title)+'">'+
-      (icon?'<ha-icon icon="'+esc(icon)+'" aria-hidden="true"></ha-icon>':'')+(iconOnly?'':esc(title))+'</a>').join("");
-    return '<nav class="ems-ha-bar dashboard-views" aria-label="Widoki pulpitu">'+menu+
+    const links=this.navigationHtml(this.panelSections());
+    return '<nav class="ems-ha-bar dashboard-views" aria-label="Sekcje Deye EMS">'+menu+
       '<div class="ems-dashboard-strip"><div class="ems-dashboard-links">'+links+'</div>'+
-      '<button type="button" class="ems-scroll-views" id="ems-views-back" aria-label="Pokaż wcześniejsze widoki" hidden>‹</button>'+
-      '<button type="button" class="ems-scroll-views" id="ems-views-forward" aria-label="Pokaż następne widoki" hidden>›</button></div></nav>';
+      '<button type="button" class="ems-scroll-views" id="ems-views-back" aria-label="Pokaż wcześniejsze sekcje" hidden>‹</button>'+
+      '<button type="button" class="ems-scroll-views" id="ems-views-forward" aria-label="Pokaż następne sekcje" hidden>›</button></div></nav>';
   }
   navigationHtml(links){
-    return links.map(([id,label])=>'<a href="#'+id+'" data-panel-section="'+id+'">'+label+'</a>').join("");
+    return links.map(([id,label])=>'<a href="#'+id+'" data-panel-section="'+id+'"'+
+      (id===this.activePanelSection?' aria-current="location"':'')+'>'+label+'</a>').join("");
   }
   openDashboardSection(details){
     if(!this.pendingDashboardSection||!this.payload)return;
@@ -1130,6 +1099,13 @@ class DeyeEMSPanel extends HTMLElement {
       const target=this.shadowRoot.getElementById(link.dataset.panelSection);
       if(!target)return;
       event.preventDefault();
+      // Keep selection across telemetry refreshes. The route and sidebar
+      // selection belong to the standalone EMS panel throughout the jump.
+      this.activePanelSection=link.dataset.panelSection;
+      this.shadowRoot.querySelectorAll("[data-panel-section]").forEach(item=>{
+        if(item===link)item.setAttribute?.("aria-current","location");
+        else item.removeAttribute?.("aria-current");
+      });
       this.revealSection(target,details);
       setMenu(false);
       target.focus({preventScroll:true});
@@ -2258,7 +2234,7 @@ class DeyeEMSPanel extends HTMLElement {
       ":host{--ems-ok:var(--switch-checked-track-color,#30d158);--ems-bad:var(--error-color,#ff453a);--ems-info:#ffd60a;--ems-load:var(--paper-slider-active-color,#0984ff);--ems-surface:var(--ha-card-background,var(--card-background-color,#fff))}.notice{--ems-tone:var(--ems-info);--ems-tint:#ffd60a20;border-inline-start:4px solid var(--ems-tone);background:linear-gradient(var(--ems-tint),var(--ems-tint)),var(--ems-surface)}.ems-message,.notice.ems-message{--ems-tone:#e6c75c;--ems-tint:#f6d95d35;background:linear-gradient(var(--ems-tint),var(--ems-tint)),var(--ems-surface)}.ems-message,.notice.ems-message{display:block;padding:14px 18px;border-inline-start:4px solid var(--ems-tone);border-radius:var(--ha-card-border-radius,12px);font-size:15px;line-height:1.6;white-space:normal;text-align:start}.ems-message p{margin:3px 0}.ems-message small{color:var(--secondary-text-color)}.runtime-history-toggle,.runtime-history-toggle:hover:not(:disabled){display:block;width:100%;padding:0;border:0;background:none;color:inherit;box-shadow:none;font:inherit;text-align:start}.runtime-history-toggle .notice{display:block}.history-value,.history-value:hover:not(:disabled){padding:0;border:0;background:none;color:inherit;box-shadow:none;font:inherit;text-align:start;text-decoration:none}.setting-history,.setting-history:hover:not(:disabled){margin-inline-start:12px;color:var(--primary-color)}.notice.runtime-idle{--ems-tone:#5aa7e6;--ems-tint:#5aa7e622}.notice.error{--ems-tone:var(--ems-bad);--ems-tint:#ff453a33}.notice.success{--ems-tone:var(--ems-ok);--ems-tint:#30d15824}.pill.status-good,.pill.status-info{border-color:var(--ems-tone);background:linear-gradient(var(--ems-tint),var(--ems-tint)),var(--ems-surface)}.pill.status-good{--ems-tone:var(--ems-ok);--ems-tint:#30d15824}.pill.status-info{--ems-tone:var(--ems-info);--ems-tint:#ffd60a24}"+
       // Only the opaque HA toolbar is sticky. Keeping the EMS header in normal
       // flow prevents its translucent background from showing cards beneath it.
-      ".ems-header{position:static;flex-direction:column;align-items:stretch;gap:12px}.ems-ha-bar{--ems-ha-bar-height:calc(var(--header-height,56px) + var(--safe-area-inset-top,0px));position:sticky;top:0;z-index:5;height:var(--ems-ha-bar-height);background-color:var(--ems-ha-header-background,var(--app-header-background-color,var(--primary-color)));color:var(--ems-ha-header-text,var(--app-header-text-color,white));backdrop-filter:var(--ems-ha-header-filter,var(--app-header-backdrop-filter,none));font-family:var(--ems-ha-header-font,var(--ha-font-family-body,Roboto,sans-serif));font-size:var(--ems-ha-header-size,var(--ha-font-size-m,14px));font-weight:var(--ems-ha-header-weight,var(--ha-font-weight-medium,500))}.ems-ha-bar.dashboard-views{display:flex;align-items:center;padding:var(--safe-area-inset-top,0px) calc(12px + var(--safe-area-inset-right,0px)) 0 12px;border-bottom:var(--ems-ha-header-border,var(--app-header-border-bottom,none))}.ems-dashboard-strip{position:relative;min-width:0;height:100%}.ems-dashboard-links{display:flex;align-items:stretch;overflow-x:auto;min-width:0;height:100%;scrollbar-width:none;scroll-padding-inline:32px}.ems-scroll-views{position:absolute;inset-block:0;inset-inline-end:0;width:28px;padding:0;border:0;border-radius:0;color:inherit;background:var(--ems-ha-header-background,var(--app-header-background-color));font-size:24px}.ems-scroll-views[hidden]{display:none}#ems-views-back{inset-inline-start:0;inset-inline-end:auto}.ems-scroll-views:dir(rtl){transform:scaleX(-1)}.ems-ha-bar a{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:inherit;opacity:.8;text-decoration:none;padding:0 16px}.ems-ha-bar a:hover,.ems-ha-bar a:focus-visible{opacity:1}.ems-ha-bar a:focus-visible{outline-offset:-3px}.ems-ha-bar #ems-ha-menu{display:none;flex:none;width:40px;height:40px;margin:0;padding:0;background:transparent;color:inherit;border:0;border-radius:50%}.ems-ha-bar #ems-ha-menu:hover{background:var(--ha-ripple-hover-color,transparent)}@media(max-width:870px){.ems-ha-bar.dashboard-views{padding-inline:calc(4px + var(--safe-area-inset-left,0px)) calc(4px + var(--safe-area-inset-right,0px))}.ems-ha-bar #ems-ha-menu{display:inline-flex}}.ems-side-nav{display:flex;gap:6px}.ems-side-nav a{display:block;padding:8px 12px;border-radius:10px;color:var(--primary-text-color);text-decoration:none;font-weight:600}.ems-side-nav a:hover{background:var(--secondary-background-color);color:var(--primary-color)}.ems-layout{display:grid;grid-template-columns:154px minmax(0,1fr);gap:16px}.ems-side-nav{position:sticky;top:calc(var(--header-height,56px) + var(--safe-area-inset-top,0px) + 12px);align-self:start;flex-direction:column;padding:8px;background:var(--ems-surface);border-radius:var(--ha-card-border-radius,12px)}.ems-content{min-width:0}.ems-menu-toggle{display:none}[data-panel-section]:focus-visible{outline-offset:1px}[id^=ems-][tabindex]{scroll-margin-top:calc(var(--header-height,56px) + var(--safe-area-inset-top,0px) + 16px)}@media(max-width:900px){.ems-layout{display:block}.ems-menu-toggle{display:inline-flex}.ems-side-nav{display:none;position:static;margin-bottom:12px}.ems-side-nav.menu-open{display:flex;flex-flow:row wrap}}"+
+      ".ems-header{position:static;flex-direction:column;align-items:stretch;gap:12px}.ems-ha-bar{--ems-ha-bar-height:calc(var(--header-height,56px) + var(--safe-area-inset-top,0px));position:sticky;top:0;z-index:5;height:var(--ems-ha-bar-height);background-color:var(--ems-ha-header-background,var(--app-header-background-color,var(--primary-color)));color:var(--ems-ha-header-text,var(--app-header-text-color,white));backdrop-filter:var(--ems-ha-header-filter,var(--app-header-backdrop-filter,none));font-family:var(--ems-ha-header-font,var(--ha-font-family-body,Roboto,sans-serif));font-size:var(--ems-ha-header-size,var(--ha-font-size-m,14px));font-weight:var(--ems-ha-header-weight,var(--ha-font-weight-medium,500))}.ems-ha-bar.dashboard-views{display:flex;align-items:center;padding:var(--safe-area-inset-top,0px) calc(12px + var(--safe-area-inset-right,0px)) 0 12px;border-bottom:var(--ems-ha-header-border,var(--app-header-border-bottom,none))}.ems-dashboard-strip{position:relative;min-width:0;height:100%}.ems-dashboard-links{display:flex;align-items:center;gap:6px;overflow-x:auto;min-width:0;height:100%;scrollbar-width:none;scroll-padding-inline:32px}.ems-scroll-views{position:absolute;inset-block:0;inset-inline-end:0;width:28px;padding:0;border:0;border-radius:0;color:inherit;background:var(--ems-ha-header-background,var(--app-header-background-color));font-size:24px}.ems-scroll-views[hidden]{display:none}#ems-views-back{inset-inline-start:0;inset-inline-end:auto}.ems-scroll-views:dir(rtl){transform:scaleX(-1)}.ems-ha-bar a{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:inherit;opacity:.8;text-decoration:none;padding:0 16px}.ems-ha-bar a{height:36px;color:var(--ems-ok,#30d158);border:1px solid rgb(48 209 88 / .25);border-radius:6px;background:linear-gradient(180deg,rgb(48 209 88 / .16),rgb(16 85 51 / .11))}.ems-ha-bar a[aria-current=location]{opacity:1;border-color:currentColor;background:linear-gradient(180deg,rgb(48 209 88 / .30),rgb(16 85 51 / .21))}.ems-ha-bar a:hover,.ems-ha-bar a:focus-visible{opacity:1}.ems-ha-bar+main .ems-layout{grid-template-columns:minmax(0,1fr)}.ems-ha-bar a:focus-visible{outline-offset:-3px}.ems-ha-bar #ems-ha-menu{display:none;flex:none;width:40px;height:40px;margin:0;padding:0;background:transparent;color:inherit;border:0;border-radius:50%}.ems-ha-bar #ems-ha-menu:hover{background:var(--ha-ripple-hover-color,transparent)}@media(max-width:870px){.ems-ha-bar.dashboard-views{padding-inline:calc(4px + var(--safe-area-inset-left,0px)) calc(4px + var(--safe-area-inset-right,0px))}.ems-ha-bar #ems-ha-menu{display:inline-flex}}.ems-side-nav{display:flex;gap:6px}.ems-side-nav a{display:block;padding:8px 12px;border-radius:10px;color:var(--primary-text-color);text-decoration:none;font-weight:600}.ems-side-nav a:hover{background:var(--secondary-background-color);color:var(--primary-color)}.ems-layout{display:grid;grid-template-columns:154px minmax(0,1fr);gap:16px}.ems-side-nav{position:sticky;top:calc(var(--header-height,56px) + var(--safe-area-inset-top,0px) + 12px);align-self:start;flex-direction:column;padding:8px;background:var(--ems-surface);border-radius:var(--ha-card-border-radius,12px)}.ems-content{min-width:0}.ems-menu-toggle{display:none}[data-panel-section]:focus-visible{outline-offset:1px}[id^=ems-][tabindex]{scroll-margin-top:calc(var(--header-height,56px) + var(--safe-area-inset-top,0px) + 16px)}@media(max-width:900px){.ems-layout{display:block}.ems-menu-toggle{display:inline-flex}.ems-side-nav{display:none;position:static;margin-bottom:12px}.ems-side-nav.menu-open{display:flex;flex-flow:row wrap}}"+
       // The controls share the theme's translucent card surface. Blur the
       // content behind the sticky row so its text never competes with controls.
       "main{--ems-controls-height:76px;--ems-ha-offset:calc(var(--header-height,56px) + var(--safe-area-inset-top,0px))}.ems-controls{position:sticky;top:var(--ems-ha-offset);z-index:4;min-height:var(--ems-controls-height);display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:8px 16px;margin-bottom:24px;background:var(--ha-card-background,var(--card-background-color,#fff));backdrop-filter:blur(14px);border:1px solid var(--divider-color);border-radius:var(--ha-card-border-radius,12px)}.ems-current-message .notice{display:block;margin:0;padding-block:7px}.ems-current-message .notice+.notice{margin-top:4px}.ems-controls .ems-header{width:100%;margin:0;padding:0;background:transparent;border:0;box-shadow:none;backdrop-filter:none}.ems-controls .mode-controls{flex-wrap:nowrap}.ems-controls .pill,.ems-controls #mode{white-space:nowrap;font-size:16px}.ems-controls .pill{padding:10px 16px}.ems-controls #mode{padding:12px 18px}[id^=ems-][tabindex],section:has(>[id^=ems-][tabindex]){scroll-margin-top:calc(var(--ems-ha-offset) + var(--ems-sticky-height,var(--ems-controls-height)) + 24px)}.ems-side-nav{top:calc(var(--ems-ha-offset) + var(--ems-sticky-height,var(--ems-controls-height)) + 12px)}@media(max-width:900px){main{--ems-controls-height:106px}.ems-controls{padding:8px 12px}.ems-controls .ems-header{gap:4px}.ems-controls .ems-menu-toggle{align-self:flex-start;padding:4px 9px}.ems-side-nav.menu-open{position:fixed;top:calc(var(--ems-ha-offset) + var(--ems-sticky-height,var(--ems-controls-height)) + 8px);inset-inline:14px;z-index:6;max-height:50vh;overflow:auto;background:var(--primary-background-color,#2c2c2e)}}@media(max-width:420px){.ems-controls .pill,.ems-controls #mode{font-size:14px;padding:9px 10px}}"+
@@ -2266,10 +2242,9 @@ class DeyeEMSPanel extends HTMLElement {
       // panel theme's own background, including a configured wallpaper.
       ":host([dashboard-embedded]){min-height:0}:host([dashboard-embedded]) main{padding-top:14px}"+
       "@media(max-width:760px){main{padding:24px 14px}.grid,.stats,.fields{grid-template-columns:repeat(2,minmax(0,1fr))}header{align-items:flex-start}h1{font-size:24px}header,article,section{padding:16px}strong{font-size:27px}}@media(max-width:600px){header{flex-direction:column;gap:10px}.mode-controls{width:100%;justify-content:space-between}}@media(max-width:420px){.fields{grid-template-columns:1fr}.pill{font-size:12px;padding:8px}header{gap:8px}.sub{font-size:11px}}"+
-      (this.savedPanelStyle()==='technical'?TECHNICAL_PANEL_CSS:'')+'</style>'+this.homeAssistantBarHtml()+'<main><div class="ems-controls"><header class="ems-header" aria-label="Sterowanie EMS"><div class="mode-controls"><div class="pill '+modeStyle+(active?'':' shadow')+'">'+this.historyValue('engine_mode',mode,'Tryb pracy EMS')+'</div><button id="mode" '+(this.busy?'disabled':'')+'>'+(active||pendingStart?'Zatrzymaj i obserwuj':'Włącz sterowanie')+'</button></div><button class="secondary ems-menu-toggle" id="ems-menu-toggle" aria-controls="ems-section-menu" aria-expanded="'+Boolean(this.sectionMenuOpen)+'">Sekcje</button></header><div class="ems-current-message">'+this.runtimeMessagesHtml()+'</div></div>'+
-      '<div class="ems-layout"><nav id="ems-section-menu" aria-label="Menu boczne" class="ems-side-nav'+(this.sectionMenuOpen?' menu-open':'')+'">'+
-      this.navigationHtml([["ems-overview","Podsumowanie"],["ems-meters",ctTopology?"Zero Export To CT":loadTopology?"Zero Export To Load":"Układ instalacji"],["ems-balance","TOP BALANCE"],["ems-forecast","Prognoza modelu"],["ems-tariff","Taryfa"],["ems-diagnostics","Diagnostyka"],["ems-settings","Konfiguracja"]])+
-      '</nav><div class="ems-content">'+
+      (this.savedPanelStyle()==='technical'?TECHNICAL_PANEL_CSS:'')+'</style>'+this.homeAssistantBarHtml()+'<main><div class="ems-controls"><header class="ems-header" aria-label="Sterowanie EMS"><div class="mode-controls"><div class="pill '+modeStyle+(active?'':' shadow')+'">'+this.historyValue('engine_mode',mode,'Tryb pracy EMS')+'</div><button id="mode" '+(this.busy?'disabled':'')+'>'+(active||pendingStart?'Zatrzymaj i obserwuj':'Włącz sterowanie')+'</button></div>' +(this.dashboardEmbedded?'<button class="secondary ems-menu-toggle" id="ems-menu-toggle" aria-controls="ems-section-menu" aria-expanded="'+Boolean(this.sectionMenuOpen)+'">Sekcje</button>':'')+'</header><div class="ems-current-message">'+this.runtimeMessagesHtml()+'</div></div>'+
+      '<div class="ems-layout">'+(this.dashboardEmbedded?'<nav id="ems-section-menu" aria-label="Sekcje Deye EMS" class="ems-side-nav'+(this.sectionMenuOpen?' menu-open':'')+'">'+
+      this.navigationHtml(this.panelSections())+'</nav>':'')+'<div class="ems-content">'+
       (this.actionError?'<div role="alert" class="notice error" data-action-error="true"><p><b>Ostatnia nieudana akcja</b></p><p>'+esc(this.actionError.message)+'</p><button id="action-error-dismiss" class="secondary">Zamknij komunikat</button></div>':'')+
       (this.error&&this.error!==this.actionError?.message?'<div role="alert" class="notice error">'+esc(this.error)+'</div>':'')+this.startupControlHtml()+this.postSaveHtml()+
       '<div class="grid stats" id="ems-overview" tabindex="-1" aria-label="Podsumowanie">'+card("Akumulator",num(batterySoc),"%","",batterySoc===null?"info":batterySoc<floor?"alert":"good","measurement_soc",null,this.historyValue("min_soc_percent","Rezerwa EMS "+num(floor)+"%","Rezerwa EMS")+'<br>'+batteryDetails)+

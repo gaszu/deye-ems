@@ -2,9 +2,9 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.14.11](https://github.com/gaszu/deye-ems/releases/tag/v2.14.11)
+**Aktualne wydanie / Current release:** [Deye EMS 2.14.12](https://github.com/gaszu/deye-ems/releases/tag/v2.14.12)
 
-Pasek widoków korzysta z typografii i kolorów nagłówka aktywnego motywu Home Assistanta. Poza ekranem kolejne zakładki odsłaniają strzałki. / The view bar takes its typography and header colors from the active Home Assistant theme and uses arrows to reveal off-screen tabs.
+Górny pasek pokazuje sekcje Deye EMS. W aktywnym motywie Home Assistanta zielone sekcje mają delikatne ramki i gradient, a wybrana ma wyraźniejszą obwódkę, a na wąskim ekranie kolejne sekcje odsłaniają strzałki. / The top bar shows Deye EMS sections. It uses the active Home Assistant theme, uses subtle borders and green gradients around the section labels and highlights the selected section and reveals additional sections with arrows on narrow screens.
 
 Komunikat ładowania odróżnia pomiar mocy baterii od odczytu nastawy i podaje czas możliwego ponowienia polecenia. / The charging status distinguishes measured battery power from a setting readback and shows the earliest retry time.
 
@@ -28,7 +28,7 @@ Panel zgłasza w górnym komunikacie sloty TOU, w których odczyt Grid Charge od
 
 ### Panel w Home Assistant
 
-Deye EMS z menu bocznego otwiera osobny panel w głównej części Home Assistanta. Pozycja Deye EMS jest zaznaczona w menu bocznym, a u góry pozostają widoki skonfigurowane w Home Assistant. EMS nie dopisuje własnej zakładki. Menu sekcji EMS prowadzi do pomiarów, prognozy, taryfy i ustawień. Pasek sterowania pozostaje widoczny przy przewijaniu. Po zapisaniu modelu katalogowego oba pola mocy falownika w sekcji „Ustawienia limitów i parametrów modelu sterowania” są nieaktywne. W konfiguracji własnej można je edytować.
+Deye EMS z menu bocznego otwiera osobny panel w głównej części Home Assistanta. Pozycja Deye EMS jest zaznaczona w menu bocznym. Pozioma nawigacja u góry przewija do sekcji panelu, w tym pomiarów, prognozy, taryfy i ustawień. Pasek sterowania pozostaje widoczny przy przewijaniu. Po zapisaniu modelu katalogowego oba pola mocy falownika w sekcji „Ustawienia limitów i parametrów modelu sterowania” są nieaktywne. W konfiguracji własnej można je edytować.
 
 Podsumowanie pokazuje SoC, rezerwę, napięcie i prąd akumulatora oraz kierunek przepływu. Obok widać moc sieci i domu, najbliższy cel oraz stan doładowania. Zielone kafelki wskazują stan poprawny lub cel SoC, czerwone blokadę lub błąd, a żółte informację. Po zapisie nastawy liczbowej w integracji HA aktywny EMS przechodzi w obserwację i wznawia sterowanie po potwierdzeniu bezpiecznej pauzy, świeżych pomiarów i aktualnego planu. [Instrukcja konfiguracji](INSTALL.md)
 
@@ -46,7 +46,7 @@ Gdy odczyt falownika wskazuje wyłączone **Solar Sell**, górny komunikat infor
 
 ![Bieżący etap TOP BALANCE i ostrzeżenie o limicie przyłącza](preview/screenshots/2.12.17/technical/komunikaty.png)
 
-![Osobny panel Deye EMS w symulacji Home Assistanta](preview/screenshots/2.14.11/technical/menu.png)
+![Osobny panel Deye EMS w symulacji Home Assistanta](preview/screenshots/2.14.12/technical/menu.png)
 
 Silnik odróżnia zamknięte okno taryfy od wstrzymania doładowania przez warunki sterowania.
 
@@ -200,7 +200,7 @@ Zainstaluj integrację przez Marketplace albo użyj paczki ZIP z opublikowanego 
 
 ### Home Assistant dashboard
 
-The Deye EMS sidebar entry opens a dedicated panel in the main Home Assistant area. The sidebar highlights Deye EMS, and the top bar keeps the configured dashboard views without inserting an EMS tab. The EMS section menu jumps to measurements, forecasts, tariffs and settings. The control bar stays visible while scrolling. After saving a catalog model, the inverter total and per-phase power fields in the control model settings are disabled. They remain editable for a custom model.
+The Deye EMS sidebar entry opens a dedicated panel in the main Home Assistant area. The sidebar highlights Deye EMS. The horizontal section bar jumps to measurements, forecasts, tariffs and settings within the panel. The control bar stays visible while scrolling. After saving a catalog model, the inverter total and per-phase power fields in the control model settings are disabled. They remain editable for a custom model.
 
 The overview shows battery SoC, reserve, voltage, current and direction of flow, alongside grid and household power, the next target, and grid charging status. Green tiles show a healthy state or an SoC target, red indicates a block or error, and yellow provides information. When a numeric setting is saved from the HA integration, an active EMS enters observation mode and resumes control after confirming a safe pause, fresh measurements and a current plan. [Setup guide](INSTALL.md)
 
@@ -218,7 +218,7 @@ When the inverter reports **Solar Sell** off, the top banner reports that surplu
 
 ![Current TOP BALANCE phase and connection power warning](preview/screenshots/2.12.17/technical/komunikaty.png)
 
-![Dedicated Deye EMS panel in a simulated Home Assistant layout](preview/screenshots/2.14.11/technical/menu.png)
+![Dedicated Deye EMS panel in a simulated Home Assistant layout](preview/screenshots/2.14.12/technical/menu.png)
 
 The controller distinguishes a closed tariff window from a charging hold caused by control conditions.
 
@@ -363,13 +363,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.14.11**. The layout below describes release **2.14.11**.
+Poniższy przewodnik opisuje wydanie **2.14.12**. The layout below describes release **2.14.12**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.14.11** |
-| [tests](tests) | Testy offline / Offline tests · **2.14.11** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.14.11** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.14.11** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.14.12** |
+| [tests](tests) | Testy offline / Offline tests · **2.14.12** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.14.12** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.14.12** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

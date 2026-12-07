@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 2.14.11](https://github.com/gaszu/deye-ems/releases/tag/v2.14.11).
+Instrukcja dla wydania [Deye EMS 2.14.12](https://github.com/gaszu/deye-ems/releases/tag/v2.14.12).
 
 Do instalacji użyj [najnowszego stabilnego wydania](https://github.com/gaszu/deye-ems/releases/latest). Przed konfiguracją sprawdź połączenie falownika przez mostek Modbus RS-485, przypisanie encji Home Assistant i zgodność profilu taryfy z umową.
 
@@ -332,7 +332,7 @@ Z menu bocznego otwórz osobny panel Deye EMS pod adresem `/deye-ems`. Pozycję 
 
 Pierwszy wiersz górnego pola opisuje bieżącą pracę EMS. Kolejne wiersze pokazują aktywne ostrzeżenia i błędy. Kliknięcie pola otwiera historię encji komunikatów.
 
-Górny pasek osobnego panelu EMS pokazuje widoki pulpitu w kolejności z konfiguracji Home Assistant i respektuje widoczność dla bieżącego użytkownika.
+Górny pasek osobnego panelu EMS prowadzi do jego sekcji. Kliknięcie wyróżnia ramkę wybranej sekcji i przewija panel do jej nagłówka.
 
 Do nowej sesji TOP BALANCE przygotuj identyfikator encji rzeczywistego prądu w amperach dla każdego fizycznego modułu baterii. W sekcji **TOP BALANCE** wpisz jedną encję w polu **Nowa encja prądu** i wybierz **Dodaj i zapisz**. Powtórz dla pozostałych modułów. Obok zapisanych encji dostępne są przyciski **Edytuj** i **Usuń**. Zapis obowiązuje po ponownym otwarciu panelu i restarcie HA.
 
