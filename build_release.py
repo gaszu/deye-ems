@@ -322,7 +322,7 @@ with zipfile.ZipFile(archive) as z:
 # touching the integration, its executable JavaScript, or the HA registry.
 appearance_archive = dist / f"deye-ems-appearance-{manifest['version']}.zip"
 with zipfile.ZipFile(appearance_archive, "w", zipfile.ZIP_DEFLATED) as z:
-    z.write(ROOT / "preview" / "appearance.css", "deye-ems/appearance.css")
+    z.write(COMPONENT / "frontend" / "appearance.css", "deye-ems/appearance.css")
 print(json.dumps({"archive": str(archive), "bytes": archive.stat().st_size,
     "files": len(zipfile.ZipFile(archive).namelist()), "version": manifest["version"],
     "appearance_archive": str(appearance_archive), "appearance_bytes": appearance_archive.stat().st_size}))

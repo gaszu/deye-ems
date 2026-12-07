@@ -12,7 +12,7 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, EVENT_HOMEASSISTANT
 from homeassistant.exceptions import HomeAssistantError
 
 from .appearance import AppearanceManager, DATA_APPEARANCE
-from .const import DOMAIN, PANEL_MODULE_URL, PLATFORMS, VERSION
+from .const import DOMAIN, PANEL_MODULE_URL, PANEL_TAG, PLATFORMS
 from .coordinator import DeyeEMSCoordinator
 from .lovelace_resource import async_remove_legacy_panel_view, async_refresh_panel_resource
 from .post_save import cancel_post_save, get_post_save_manager
@@ -102,8 +102,10 @@ async def async_update_panel(hass):
     if hass.data.get(DOMAIN + "_panel"):
         frontend.async_remove_panel(hass, PANEL_PATH)
         hass.data.pop(DOMAIN + "_panel", None)
+    # A CSS-only update can refresh the browser while Core still has its
+    # previous panel registration, so the tag is independent of the release.
     await panel_custom.async_register_panel(hass,
-        frontend_url_path=PANEL_PATH, webcomponent_name="deye-ems-panel-" + VERSION.replace(".", "-"),
+        frontend_url_path=PANEL_PATH, webcomponent_name=PANEL_TAG,
         sidebar_title="Deye EMS" if getattr(manager, "sidebar_visible", True) else None,
         sidebar_icon="mdi:solar-power",
         module_url=PANEL_MODULE_URL,

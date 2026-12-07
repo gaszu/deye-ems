@@ -1,4 +1,4 @@
-/* Optional Deye EMS styling. These defaults match the bundled panel. */
+/* Deye EMS default appearance, shipped with the integration. */
 :host {
   --ems-section-text: #96dfa9;
   --ems-section-border: rgb(150 223 169 / .35);

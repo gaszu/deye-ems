@@ -1,26 +1,29 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
-const PANEL_TAG = "deye-ems-panel-2-16-0";
-const PANEL_VERSION = "2.16.0";
-let localAppearance;
-function loadLocalAppearance(){
-  // A full browser refresh rechecks one local CSS file. Both the standalone
-  // panel and embedded cards share it, without executing any optional code.
-  if(typeof CSSStyleSheet!=="function")return;
-  return localAppearance??=(async()=>{
-    try{
-      const response=await fetch("/local/deye-ems/appearance.css",{
-        cache:"no-store",mode:"same-origin",redirect:"error",signal:AbortSignal.timeout(2500),
-      });
-      if(!response.ok||!/^text\/css(?:;|$)/i.test(response.headers.get("content-type")||""))return;
-      const css=await response.text();
-      if(css.length>32768)return;
-      const sheet=new CSSStyleSheet();
-      sheet.replaceSync(css);
-      return sheet;
-    }catch{
-      // The bundled CSS remains available if the optional file cannot load.
-    }
-  })();
+const PANEL_TAG = "deye-ems-panel-standalone";
+const PANEL_VERSION = "2.16.1";
+let panelAppearance;
+async function readAppearance(path){
+  try{
+    const response=await fetch(path,{
+      cache:"no-store",mode:"same-origin",redirect:"error",signal:AbortSignal.timeout(2500),
+    });
+    if(!response.ok||!/^text\/css(?:;|$)/i.test(response.headers.get("content-type")||""))return;
+    const css=await response.text();
+    if(css.length>32768)return;
+    const sheet=new CSSStyleSheet();
+    sheet.replaceSync(css);
+    return sheet;
+  }catch{
+    // A missing stylesheet must not prevent the panel from opening.
+  }
+}
+function loadPanelAppearance(){
+  // Reload stock CSS from the upgraded integration on every page load.
+  // Adopt the optional user sheet last so private overrides survive updates.
+  return panelAppearance??=Promise.all([
+    readAppearance("/deye_ems_static/appearance.css"),
+    readAppearance("/local/deye-ems/appearance.css"),
+  ]);
 }
 const chargePauseMessages = {
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
@@ -193,13 +196,14 @@ class DeyeEMSPanel extends HTMLElement {
   storeSyncSequence=0;storeSyncFlight=null;storeSyncAttempts=new Map();storeSyncTimer=null;storeRequestCancel=null;storeSyncStatus="";
   constructor(){super();this.attachShadow({mode:"open"});this.busy=false;this.error="";this.payload=null;this.drafts={};this.requestSequence=0;this.loadDraft=null;this.loadDelete=null;this.loadError="";this.solcastOpen=false;this.solcastBusy=false;this.solcastCommitting=false;this.solcastFlow=null;this.solcastDraft={};this.solcastSecret="";this.solcastError="";this.solcastNotice="";this.solcastSequence=0;this.solcastConfirmDisable=false;this.solcastRefreshTimer=null;this.solcastSavedAt=0;this.updatesBusy=false;this.updatesError="";this.updatesSequence=0;this.sourceOpen=false;this.sourceBusy=false;this.sourceCommitting=false;this.sourceFlow=null;this.sourceDraft={};this.sourceError="";this.sourceNotice="";this.sourceSequence=0;}
   set hass(value){this._hass=value;if(this.isConnected&&!this.started){this.started=true;this.refresh();this.timer=setInterval(()=>this.refresh(),10000);}}
-  connectedCallback(){void this.applyLocalAppearance();if(this._hass&&!this.started){this.started=true;this.refresh();this.timer=setInterval(()=>this.refresh(),10000);}else this.render();}
+  connectedCallback(){void this.applyPanelAppearance();if(this._hass&&!this.started){this.started=true;this.refresh();this.timer=setInterval(()=>this.refresh(),10000);}else this.render();}
   disconnectedCallback(){this.dashboardTabsObserver?.disconnect();this.panelScrollListeners?.abort();this.panelScrollListeners=null;++this.updatesSequence;this.updatesBusy=false;this.cancelStoreSync();clearInterval(this.timer);this.started=false;void this.cancelSolcast(false,true);void this.cancelSources(false,true);void this.cancelHardware(false,true);void this.cancelTariff(false,true);}
-  async applyLocalAppearance(){
-    if(!this.shadowRoot.adoptedStyleSheets)return;
-    const sheet=await loadLocalAppearance();
-    if(sheet&&!this.shadowRoot.adoptedStyleSheets.includes(sheet))
-      this.shadowRoot.adoptedStyleSheets=[...this.shadowRoot.adoptedStyleSheets,sheet];
+  async applyPanelAppearance(){
+    if(typeof CSSStyleSheet!=="function"||!this.shadowRoot.adoptedStyleSheets)return;
+    const sheets=(await loadPanelAppearance()).filter(Boolean);
+    const existing=this.shadowRoot.adoptedStyleSheets;
+    const pending=sheets.filter(sheet=>!existing.includes(sheet));
+    if(pending.length)this.shadowRoot.adoptedStyleSheets=[...existing,...pending];
   }
   async refresh(){if(!this._hass||this.busy)return;const request=++this.requestSequence;try{const payload=await this._hass.callWS({type:"deye_ems/status"});if(request!==this.requestSequence||this.busy)return;this.payload=this.mergeUpdateStatus(payload);this.error="";}catch{if(request!==this.requestSequence||this.busy)return;this.error="Nie udało się odczytać stanu Deye EMS. Spróbuj ponownie.";}void this.syncStoreMetadata();this.render();}
   async command(args,draftKey=null,errorMessage=null){

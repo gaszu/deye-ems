@@ -235,7 +235,7 @@ class Installation(unittest.IsolatedAsyncioTestCase):
         refresh_resource.assert_awaited_with(resources)
         self.assertTrue(panel.await_args.kwargs["require_admin"])
         self.assertEqual(panel.await_args.kwargs["webcomponent_name"],
-            "deye-ems-panel-" + C["VERSION"].replace(".", "-"))
+            C["PANEL_TAG"])
         self.assertIn("?v=" + C["VERSION"], panel.await_args.kwargs["module_url"])
         self.assertIn('const PANEL_TAG = "' + panel.await_args.kwargs["webcomponent_name"] + '"',
             (ROOT/"frontend/deye-ems-panel.js").read_text(encoding="utf-8"))
@@ -257,14 +257,14 @@ class Installation(unittest.IsolatedAsyncioTestCase):
             shutil.copytree(ROOT, checkout/"custom_components/deye_ems",
                 ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
             shutil.copy2(ROOT.parents[1]/"build_release.py", checkout/"build_release.py")
-            (checkout/"preview").mkdir()
-            shutil.copy2(ROOT.parents[1]/"preview/appearance.css", checkout/"preview/appearance.css")
             output = subprocess.check_output([sys.executable, str(checkout/"build_release.py")],
                 cwd=checkout, text=True, encoding="utf-8")
             packages = json.loads(output)
             with zipfile.ZipFile(packages["appearance_archive"]) as appearance:
                 self.assertEqual(appearance.namelist(), ["deye-ems/appearance.css"])
+                stylesheet = appearance.read("deye-ems/appearance.css")
             with zipfile.ZipFile(packages["archive"]) as archive:
+                self.assertEqual(archive.read("custom_components/deye_ems/frontend/appearance.css"), stylesheet)
                 translations = {language: json.loads(archive.read(
                     f"custom_components/deye_ems/translations/{language}.json"))
                     for language in ("en", "pl")}

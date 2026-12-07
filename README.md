@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.16.0](https://github.com/gaszu/deye-ems/releases/tag/v2.16.0)
+**Aktualne wydanie / Current release:** [Deye EMS 2.16.1](https://github.com/gaszu/deye-ems/releases/tag/v2.16.1)
 
 Górny pasek pokazuje sekcje Deye EMS. W aktywnym motywie Home Assistanta seledynowe sekcje mają delikatne ramki i gradient, a wybrana ma wyraźniejszą obwódkę, a na wąskim ekranie kolejne sekcje odsłaniają strzałki. / The top bar shows Deye EMS sections. It uses the active Home Assistant theme, uses subtle borders and celadon gradients around the section labels and highlights the selected section and reveals additional sections with arrows on narrow screens.
 
@@ -13,7 +13,7 @@ Panel zgłasza w górnym komunikacie sloty TOU, w których odczyt Grid Charge od
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
-Drobne zmiany wyglądu można wprowadzać lokalnym arkuszem CSS i odświeżeniem przeglądarki. / Small visual changes can be applied through a local stylesheet and a browser refresh.
+Standardowa paczka EMS zawiera arkusz wyglądu. Przy zmianach samego CSS panel pobiera nowy arkusz po odświeżeniu przeglądarki. / The standard EMS package includes its stylesheet. For CSS-only changes, the panel reads the new stylesheet on browser refresh.
 
 ## Polski
 
@@ -365,13 +365,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.16.0**. The layout below describes release **2.16.0**.
+Poniższy przewodnik opisuje wydanie **2.16.1**. The layout below describes release **2.16.1**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.16.0** |
-| [tests](tests) | Testy offline / Offline tests · **2.16.0** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.16.0** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.16.0** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.16.1** |
+| [tests](tests) | Testy offline / Offline tests · **2.16.1** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.16.1** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.16.1** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).
