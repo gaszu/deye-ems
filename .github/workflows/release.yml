@@ -1,5 +1,5 @@
 name: Test and release integration
-# Deye EMS release: 2.15.1
+# Deye EMS release: 2.16.0
 
 on:
   push:
@@ -8,6 +8,7 @@ on:
       - 'custom_components/**'
       - 'tests/**'
       - 'build_release.py'
+      - 'preview/appearance.css'
       - 'README.md'
       - 'AGENTS.md'
       - '.github/workflows/release.yml'
@@ -101,7 +102,7 @@ jobs:
             echo "Tag $tag already exists without a release; inspect it before publishing."
             exit 1
           fi
-          gh release create "$tag" "dist/deye-ems-$RELEASE_VERSION.zip" \
+          gh release create "$tag" "dist/deye-ems-$RELEASE_VERSION.zip" "dist/deye-ems-appearance-$RELEASE_VERSION.zip" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Deye EMS $RELEASE_VERSION" \
             --notes-file "release-notes/$RELEASE_VERSION.md" --latest

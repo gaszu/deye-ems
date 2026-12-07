@@ -318,6 +318,11 @@ with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
 with zipfile.ZipFile(archive) as z:
     assert "custom_components/deye_ems/manifest.json" in z.namelist()
     assert not any("test" in p or "__pycache__" in p for p in z.namelist())
+# The optional appearance package is CSS only. It can be installed without
+# touching the integration, its executable JavaScript, or the HA registry.
+appearance_archive = dist / f"deye-ems-appearance-{manifest['version']}.zip"
+with zipfile.ZipFile(appearance_archive, "w", zipfile.ZIP_DEFLATED) as z:
+    z.write(ROOT / "preview" / "appearance.css", "deye-ems/appearance.css")
 print(json.dumps({"archive": str(archive), "bytes": archive.stat().st_size,
-    "files": len(zipfile.ZipFile(archive).namelist()), "version": manifest["version"]}))
-
+    "files": len(zipfile.ZipFile(archive).namelist()), "version": manifest["version"],
+    "appearance_archive": str(appearance_archive), "appearance_bytes": appearance_archive.stat().st_size}))

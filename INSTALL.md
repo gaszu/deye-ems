@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 2.15.1](https://github.com/gaszu/deye-ems/releases/tag/v2.15.1).
+Instrukcja dla wydania [Deye EMS 2.16.0](https://github.com/gaszu/deye-ems/releases/tag/v2.16.0).
 
 Do instalacji użyj [najnowszego stabilnego wydania](https://github.com/gaszu/deye-ems/releases/latest). Przed konfiguracją sprawdź połączenie falownika przez mostek Modbus RS-485, przypisanie encji Home Assistant i zgodność profilu taryfy z umową.
 
@@ -109,7 +109,13 @@ W trybie Zero Export To Load dodawaj odbiorniki ujęte w pomiarze wyjścia LOAD.
 
 EMS korzysta z układu Technicznego i aktywnego motywu Home Assistanta. Motyw zmienisz w profilu HA.
 
-## Aktualizacja i zakończenie pracy
+## Drobne zmiany wyglądu bez restartu
+
+1. Jednorazowo zainstaluj integrację 2.16.0 lub nowszą i zrestartuj Core. Jeżeli w katalogu konfiguracji HA brakuje katalogu `www`, utwórz go przed tym restartem.
+2. Pobierz opcjonalny ZIP `deye-ems-appearance-<wersja>.zip` i skopiuj katalog `deye-ems` z archiwum do `www`. Docelowy plik to `www/deye-ems/appearance.css`.
+3. Zmień wybrane właściwości w pliku CSS i odśwież przeglądarkę. Przykład w paczce zawiera kolory, gradienty i ramki paska sekcji. Żeby wrócić do stylu wbudowanego, zmień nazwę pliku CSS i odśwież przeglądarkę.
+
+## Aktualizacja integracji i zakończenie pracy
 
 Zaktualizuj przez Marketplace albo podmień katalog integracji z ZIP i wykonaj wymagany restart HA. Zachowaj wpis konfiguracji i magazyn runtime, aby zachować ustawienia, cache oraz rejestr prób. Sama aktualizacja nie wybiera nowego źródła Solcast.
 

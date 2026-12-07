@@ -4,7 +4,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów.
 
-Specyfikacja wydania [Deye EMS 2.15.1](https://github.com/gaszu/deye-ems/releases/tag/v2.15.1). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
+Specyfikacja wydania [Deye EMS 2.16.0](https://github.com/gaszu/deye-ems/releases/tag/v2.16.0). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
 
 ## Pomiary i topologie
 
@@ -108,3 +108,5 @@ Komunikat o oczekiwaniu na okno występuje tylko przy potwierdzonym zamknięciu 
 TOP BALANCE zachowuje blokadę potwierdzenia zakończenia po ochronnym wstrzymaniu przez limit GRID lub przyłącza. Sesja czeka na zapas i wznawia sterowanie. Przed kolejną oceną spadku prądu wymaga potwierdzonej dodatniej nastawy i ponownego odczytu ładowania na poziomie progu lub wyżej. Blokada pozostaje zapisana podczas restartu i zmiany slotu.
 
 Wyłącznie podczas uruchamiania TOP BALANCE raport prądu modułu o dowolnej wartości może mieć więcej niż 30 sekund, jeśli Deye zgłasza nastawę 0 A. Musi mieć prawidłowy czas, jednostkę A i pochodzić z aktywnego odczytu encji. Warunek uzbrojenia oceny zakończenia oraz końcowa ocena używają wyłącznie świeżych danych. EMS zapisuje czas decyzji o zakończeniu przed przywróceniem nastaw i przenosi go do wyniku po przywróceniu. Starsze wyniki mogą nie mieć czasu.
+
+Panel i osadzona karta mogą dołączyć lokalny arkusz CSS z `/local/deye-ems/appearance.css`. Przeglądarka pobiera ten sam arkusz raz na wczytanie strony, z pominięciem pamięci podręcznej i ograniczeniem czasu. Reguły obowiązują w drzewie Shadow DOM panelu. Brak lub błąd pliku pozostawia wbudowane style. Ta ścieżka dotyczy wyłącznie CSS i nie ładuje dodatkowego JavaScriptu.

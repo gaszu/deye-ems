@@ -257,9 +257,14 @@ class Installation(unittest.IsolatedAsyncioTestCase):
             shutil.copytree(ROOT, checkout/"custom_components/deye_ems",
                 ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
             shutil.copy2(ROOT.parents[1]/"build_release.py", checkout/"build_release.py")
+            (checkout/"preview").mkdir()
+            shutil.copy2(ROOT.parents[1]/"preview/appearance.css", checkout/"preview/appearance.css")
             output = subprocess.check_output([sys.executable, str(checkout/"build_release.py")],
                 cwd=checkout, text=True, encoding="utf-8")
-            with zipfile.ZipFile(json.loads(output)["archive"]) as archive:
+            packages = json.loads(output)
+            with zipfile.ZipFile(packages["appearance_archive"]) as appearance:
+                self.assertEqual(appearance.namelist(), ["deye-ems/appearance.css"])
+            with zipfile.ZipFile(packages["archive"]) as archive:
                 translations = {language: json.loads(archive.read(
                     f"custom_components/deye_ems/translations/{language}.json"))
                     for language in ("en", "pl")}

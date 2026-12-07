@@ -1,0 +1,8 @@
+/* Optional Deye EMS styling. These defaults match the bundled panel. */
+:host {
+  --ems-section-text: #96dfa9;
+  --ems-section-border: rgb(150 223 169 / .35);
+  --ems-section-radius: 6px;
+  --ems-section-fill: linear-gradient(180deg, rgb(150 223 169 / .20), rgb(53 117 74 / .14));
+  --ems-section-active-fill: linear-gradient(180deg, rgb(150 223 169 / .33), rgb(53 117 74 / .25));
+}
