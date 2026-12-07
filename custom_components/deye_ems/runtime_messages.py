@@ -1,6 +1,8 @@
 """Polskie opisy kodów diagnostycznych silnika."""
 
 import re
+from datetime import datetime
+from math import isfinite
 
 SOLAR_SELL_OFF_MESSAGE = "Solar Sell jest wyłączone w falowniku. Włącz je w ustawieniach Deye, jeśli instalacja ma oddawać nadwyżki PV do sieci."
 
@@ -113,7 +115,7 @@ TOP_BALANCE_ACTIVITY = {
 
 
 def runtime_activity(mode, control, inputs, *, planning=False):
-    """Report what is in progress without inferring physical charging."""
+    """Distinguish a measured battery response from a current setting."""
     reason = control.get("runtime_reason")
     phase = control.get("top_balance_phase")
     if mode != "active":
@@ -139,6 +141,11 @@ def runtime_activity(mode, control, inputs, *, planning=False):
     if inputs.get("telemetry_valid") is not True:
         return "Regulator czeka na prawidłowe pomiary."
     hold = control.get("current_hold_reason")
+    if hold == "waiting_retry":
+        retry_at = control.get("next_current_change_at")
+        if isinstance(retry_at, str):
+            local_time = datetime.fromisoformat(retry_at)
+            return f"Kolejna próba zmiany nastawy możliwa od {local_time:%H:%M:%S}."
     activities = {
         "batch_wait": "Regulator czeka na końcową część taniego okna.",
         "tariff_window_closed": "Regulator czeka na okno taryfy z dozwolonym ładowaniem.",
@@ -149,12 +156,22 @@ def runtime_activity(mode, control, inputs, *, planning=False):
         "waiting_readback": "Regulator czeka na odczyt nastawy z falownika.",
         "waiting_retry": "Regulator czeka na możliwość ponowienia polecenia.",
         "initial_start": "Regulator przygotowuje start doładowania z sieci.",
-        "scheduled_regular": "Regulator utrzymuje nastawę do kolejnej dozwolonej korekty.",
     }
     if hold in activities:
         return activities[hold]
     if control.get("grid_charge_enabled") is True:
-        return "Regulator nadzoruje doładowanie z sieci."
+        # Ignore near-zero readings. Battery power confirms direction, but not the source.
+        battery_w = control.get("actual_battery_w", inputs.get("battery_power"))
+        if isinstance(battery_w, (int, float)) and isfinite(battery_w) and battery_w <= -100:
+            power = f"{-battery_w / 1000:.1f}".replace(".", ",")
+            return f"Pomiar potwierdza ładowanie baterii. Moc ładowania: {power} kW."
+        setting_a = control.get("read_setting_a", inputs.get("current_a"))
+        if isinstance(setting_a, (int, float)) and isfinite(setting_a) and setting_a > 0:
+            setting = f"{setting_a:g}".replace(".", ",")
+            return f"Odczyt nastawy ładowania z sieci: {setting} A. Oczekiwanie na pomiar ładowania."
+        return "Grid Charge jest włączone. Oczekiwanie na pomiar ładowania."
+    if hold == "scheduled_regular":
+        return "Regulator utrzymuje nastawę do kolejnej dozwolonej korekty."
     return "Regulator nadzoruje plan i limity instalacji."
 
 

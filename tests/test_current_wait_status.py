@@ -85,6 +85,19 @@ class CurrentWaitStatus(unittest.TestCase):
         status = runtime.describe_current_wait(g)
         self.assertEqual(status["current_hold_reason"], "waiting_retry")
         self.assertEqual(datetime.fromisoformat(status["next_current_change_at"]).timestamp(), g["now_ts"]+90)
+        retry = datetime.fromisoformat(status["next_current_change_at"])
+        self.assertIn(f"{retry:%H:%M:%S}", runtime.runtime_activity(
+            "active", status, {"telemetry_valid": True}))
+
+    def test_activity_distinguishes_battery_power_from_grid_charge_setting(self):
+        control = {"grid_charge_enabled": True, "read_setting_a": 95}
+        activity = runtime.runtime_activity
+        self.assertIn("4,8 kW", activity(
+            "active", control, {"telemetry_valid": True, "battery_power": -4800}))
+        self.assertIn("95 A. Oczekiwanie na pomiar ładowania", activity(
+            "active", control, {"telemetry_valid": True, "battery_power": -40}))
+        self.assertNotIn("potwierdza ładowanie", activity(
+            "active", control, {"telemetry_valid": False, "battery_power": -4800}))
 
     def test_no_prediction_across_protected_tariff_deadline(self):
         g = self.sample(started=True)

@@ -2,7 +2,9 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 2.14.8](https://github.com/gaszu/deye-ems/releases/tag/v2.14.8)
+**Aktualne wydanie / Current release:** [Deye EMS 2.14.9](https://github.com/gaszu/deye-ems/releases/tag/v2.14.9)
+
+Komunikat ładowania odróżnia pomiar mocy baterii od odczytu nastawy i podaje czas możliwego ponowienia polecenia. / The charging status distinguishes measured battery power from a setting readback and shows the earliest retry time.
 
 Panel zgłasza w górnym komunikacie sloty TOU, w których odczyt Grid Charge odbiega od wybranej taryfy. / The panel banner lists TOU slots whose Grid Charge readback differs from the selected tariff.
 
@@ -359,13 +361,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **2.14.8**. The layout below describes release **2.14.8**.
+Poniższy przewodnik opisuje wydanie **2.14.9**. The layout below describes release **2.14.9**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.14.8** |
-| [tests](tests) | Testy offline / Offline tests · **2.14.8** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.14.8** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.14.8** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **2.14.9** |
+| [tests](tests) | Testy offline / Offline tests · **2.14.9** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **2.14.9** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **2.14.9** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

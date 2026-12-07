@@ -195,6 +195,10 @@
       example.data.tou_switch_notice="Grid Charge różni się od ustawień wybranej taryfy. Sloty TOU: "+row.slot+".";
     }
   }
+  if(globalThis.location?.search?.includes("ladowanie=pomiar")){
+    example.mode="active";
+    example.data.runtime_activity="Pomiar potwierdza ładowanie baterii. Moc ładowania: 4,8 kW.";
+  }
   let previewActivationTimer=null;
   function previewActivateAfterSave(){
     clearTimeout(previewActivationTimer);example.post_save_activation={status:"waiting",reason:"waiting_for_measurements",issues:[],updated_at:new Date().toISOString()};
