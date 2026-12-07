@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 2.16.1](https://github.com/gaszu/deye-ems/releases/tag/v2.16.1).
+Instrukcja dla wydania [Deye EMS 2.17.0](https://github.com/gaszu/deye-ems/releases/tag/v2.17.0).
 
 Do instalacji użyj [najnowszego stabilnego wydania](https://github.com/gaszu/deye-ems/releases/latest). Przed konfiguracją sprawdź połączenie falownika przez mostek Modbus RS-485, przypisanie encji Home Assistant i zgodność profilu taryfy z umową.
 
@@ -111,7 +111,7 @@ EMS korzysta z układu Technicznego i aktywnego motywu Home Assistanta. Motyw zm
 
 ## Drobne zmiany wyglądu bez restartu
 
-Po jednorazowej instalacji 2.16.1 i restarcie Core zwykła paczka EMS dostarcza domyślny arkusz wyglądu. Po instalacji przyszłej zmiany dotyczącej wyłącznie CSS odśwież przeglądarkę. Panel pobierze zmieniony arkusz z integracji. Nie potrzeba dodatkowej paczki ani katalogu `www`.
+Po jednorazowej instalacji 2.17.0 i restarcie Core zwykła paczka EMS dostarcza domyślny arkusz wyglądu. Po instalacji przyszłej zmiany dotyczącej wyłącznie CSS odśwież przeglądarkę. Panel pobierze zmieniony arkusz z integracji. Nie potrzeba dodatkowej paczki ani katalogu `www`.
 
 Jeśli używasz własnego pliku `www/deye-ems/appearance.css`, jego reguły mają pierwszeństwo. Aktualizacja EMS nie zapisuje niczego w `www`. Żeby wrócić do stylu dostarczanego przez integrację, zmień nazwę własnego pliku i odśwież przeglądarkę. Przykładowy plik pozostaje dostępny w opcjonalnym ZIP-ie wyglądu.
 
@@ -333,9 +333,9 @@ Po odmowie ręcznego lub automatycznego startu górne pole komunikatów wskazuje
 
 Z menu bocznego otwórz osobny panel Deye EMS pod adresem `/deye-ems`. Pozycję zaznacza Home Assistant. Własną kartę EMS możesz dodać ręcznie na pulpicie.
 
-Pierwszy wiersz górnego pola opisuje bieżącą pracę EMS. Kolejne wiersze pokazują aktywne ostrzeżenia i błędy. Kliknięcie pola otwiera historię encji komunikatów.
+Górne pole pokazuje kolejno aktywne blokady i błędy, ustawienia wymagające ręcznej reakcji oraz bieżącą pracę EMS. Liczba komunikatów zależy od stanu instalacji. Kliknięcie pola otwiera historię encji komunikatów.
 
-Górny pasek osobnego panelu EMS prowadzi do jego sekcji. Kliknięcie wyróżnia ramkę wybranej sekcji i przewija panel do jej nagłówka.
+Górny pasek osobnego panelu EMS prowadzi do jego sekcji. Kliknięcie pokazuje treść wybranej sekcji. Stan sterowania i wspólne pole komunikatów są widoczne w każdej sekcji.
 
 Do nowej sesji TOP BALANCE przygotuj identyfikator encji rzeczywistego prądu w amperach dla każdego fizycznego modułu baterii. W sekcji **TOP BALANCE** wpisz jedną encję w polu **Nowa encja prądu** i wybierz **Dodaj i zapisz**. Powtórz dla pozostałych modułów. Obok zapisanych encji dostępne są przyciski **Edytuj** i **Usuń**. Zapis obowiązuje po ponownym otwarciu panelu i restarcie HA.
 

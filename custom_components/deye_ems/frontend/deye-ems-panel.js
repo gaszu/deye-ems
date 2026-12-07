@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "2.16.1";
+const PANEL_VERSION = "2.17.0";
 let panelAppearance;
 async function readAppearance(path){
   try{
@@ -440,25 +440,39 @@ class DeyeEMSPanel extends HTMLElement {
     const reason=data.control?.runtime_reason||data.control?.reason||data.status;
     const activity=typeof data.runtime_activity==="string"&&fresh?data.runtime_activity:
       fresh?this.currentStatusText(reason):"Oczekiwanie na aktualny stan silnika.";
-    const primary='<span role="status" class="notice runtime-idle" data-runtime-activity="true">'+esc(activity)+'</span>';
-    const failed=this.actionError;
-    // Keep an unsuccessful user action in its dismissible action card. The
-    // banner shows it while its corresponding command failure is current.
-    const rejected=failed&&(failed.kind==="mode"||failed.kind.startsWith("option:"))&&this.error===failed.message
-      ?'<span role="alert" class="notice ems-message">'+esc(failed.message)+'</span>':"";
-    const notice=typeof data.configuration_notice==="string"&&data.configuration_notice
-      ?'<span role="alert" class="notice ems-message">'+esc(data.configuration_notice)+'</span>':"";
-    // Use the same message as Recorder so opening history shows when the mismatch appeared.
-    const touNotice=fresh&&data.tou_switch_notice
-      ?'<span role="status" class="notice ems-message">'+esc(data.tou_switch_notice)+'</span>':"";
-    const save=this.postSaveState();
-    const configuration=save.status==="blocked"?this.postSaveHtml(true):"";
+    const status=message=>'<span class="notice ems-message">'+esc(message)+'</span>';
+    const activityHtml='<span role="status" class="notice runtime-idle" data-runtime-activity="true">'+esc(activity)+'</span>';
     const runtime=this.runtimeErrorHtml();
     const runtimeAlert=runtime.includes("runtime-idle")||(!fresh&&runtime.includes("Oczekiwanie na aktualny stan silnika."))?"":runtime;
-    // A runtime error must not hide a different, concurrent regulator notice.
+    // Keep a concurrent safety limit visible even when the last command failed.
     const capNotice=fresh&&data.runtime_notice&&!runtimeAlert.includes(esc(data.runtime_notice))
-      ?'<span role="status" class="notice ems-message" data-runtime-status="true">'+esc(data.runtime_notice)+'</span>':"";
-    const content=primary+touNotice+notice+configuration+rejected+runtimeAlert+capNotice;
+      ?status(data.runtime_notice):"";
+    const owners=data.owner?.conflicts||data.owner?.blocking||data.conflicts||[];
+    const ownerNotice=owners.length?status("Przejęcie sterowania blokują: "+owners.join(", ")+"."):"";
+    const stale=this.payload&&!fresh?status("Brak aktualnego odczytu silnika. Pomiary wymagają aktualizacji z ostatnich 30 sekund."):"";
+    const important=ownerNotice+stale+runtimeAlert+capNotice;
+    const rejected=this.actionError?.message?status(this.actionError.message):!this.actionError&&this.error?status(this.error):"";
+    const code=Object.hasOwn(data,"current_error")?data.current_error:data.error;
+    const actions={
+      ownership_conflict:"Sprawdź, który sterownik ma zarządzać falownikiem.",
+      restored_active_preflight_failed:"Sprawdź świeże pomiary i plan przed ręcznym wznowieniem sterowania.",
+      battery_low_soc_unavailable:"Sprawdź przypisanie encji Battery low SOC w diagnostyce.",
+    };
+    const calendar=this.payload?.options?.tariff_calendar;
+    const tariffNotice=calendar?.valid===false?this.tariffCalendarWarning(calendar):"";
+    const {savedMode,actualMode,mismatch}=this.topologyModes();
+    const modeNames=["Zero Export To Load","Zero Export To CT"];
+    const topologyNotice=mismatch&&modeNames.includes(actualMode)
+      ?"Tryb pracy falownika to "+actualMode+", a EMS ustawiono na "+savedMode+". Sprawdź, który tryb odpowiada instalacji.":"";
+    const manual=(fresh&&Object.hasOwn(actions,code)?status(actions[code]):"")+
+      (fresh&&data.tou_switch_notice?status(data.tou_switch_notice):"")+
+      (tariffNotice?status(tariffNotice):"")+(topologyNotice?status(topologyNotice):"")+
+      (data.configuration_notice?status(data.configuration_notice):"")+
+      (this.postSaveState().status==="blocked"?this.postSaveHtml(true):"")+rejected;
+    const row=(name,label,body)=>'<span class="ems-message-row" data-message-row="'+name+'"><span class="ems-message-label">'+label+'</span><span class="ems-message-body">'+body+'</span></span>';
+    // Omit empty groups and keep every concurrent issue visible in priority order.
+    const content=(important?row("important","Najważniejsze",important):"")+
+      (manual?row("manual","Wymaga reakcji",manual):"")+row("activity","Bieżąca praca",activityHtml);
     return this.historyValue("runtime_message",content,"Historia komunikatu silnika","runtime-history-toggle");
   }
   startupControlHtml(){
@@ -1133,6 +1147,13 @@ class DeyeEMSPanel extends HTMLElement {
       // Keep selection across telemetry refreshes. The route and sidebar
       // selection belong to the standalone EMS panel throughout the jump.
       this.activePanelSection=link.dataset.panelSection;
+      const main=this.shadowRoot.querySelector("main[data-ems-section]");
+      if(main){
+        main.dataset.emsSection=this.activePanelSection;
+        // Supplementary cards can share a section with a heading above the
+        // details block. Open that block before measuring the selected view.
+        if(details?.querySelector?.('[data-ems-view="'+this.activePanelSection+'"]'))details.open=true;
+      }
       this.shadowRoot.querySelectorAll("[data-panel-section]").forEach(item=>{
         if(item===link)item.setAttribute?.("aria-current","location");
         else item.removeAttribute?.("aria-current");
@@ -1143,12 +1164,17 @@ class DeyeEMSPanel extends HTMLElement {
       this.scrollToPanelSection(target);
     }));
   }
-  topologyHtml(){
-    const o=this.payload?.options||{},input=this.payload?.data?.inputs,topology=o.topology;
+  topologyModes(){
+    const topology=this.payload?.options?.topology,input=this.payload?.data?.inputs;
     const ct=topology==="load_with_external_ct",load=topology==="load_only",known=ct||load;
     const fresh=this.snapshotFresh(),savedMode=ct?"Zero Export To CT":load?"Zero Export To Load":null;
     const rawMode=input?.inverter_work_mode,actualMode=fresh&&typeof rawMode==="string"&&rawMode.trim()&&!['unknown','unavailable'].includes(rawMode.trim().toLowerCase())?rawMode.trim():null;
     const mismatch=known&&actualMode!==null&&actualMode!==savedMode;
+    return {input,topology,ct,known,fresh,savedMode,actualMode,mismatch};
+  }
+  topologyHtml(){
+    const o=this.payload?.options||{};
+    const {input,topology,ct,known,fresh,savedMode,actualMode,mismatch}=this.topologyModes();
     const topologyError=fresh&&Boolean(input?.topology_error);
     const heading=savedMode??"Układ instalacji";
     let notice="";
@@ -1383,9 +1409,14 @@ class DeyeEMSPanel extends HTMLElement {
       "Wybranie profilu EMS nie zmienia umowy ani systemu opustów. Potwierdź grupę i zegar licznika z własną umową.",""
     ).split("\n").map(line=>line.trim()).filter(Boolean).join("\n"):"";
   }
+  tariffCalendarWarning(calendar){
+    const issues={tariff_contract_confirmation_required:"Brak potwierdzenia zgodności taryfy z umową. Otwórz wybór operatora i taryfy, sprawdź podgląd oraz zapisz potwierdzenie.",tariff_clock_confirmation_required:"Brak potwierdzonego zegara licznika. Wybierz czas lokalny albo stały CET i zapisz potwierdzenie.",tariff_outside_validity:"Profil taryfy jest poza okresem ważności. Wybierz aktualny profil.",unverified_region_schedule:"Brak zweryfikowanego harmonogramu dla regionu; ten profil nie może sterować ładowaniem.",dynamic_feed_required:"Ta taryfa wymaga zewnętrznego źródła aktualnych cen lub stref.",invalid_tariff_configuration:"Konfiguracja taryfy jest nieprawidłowa. Sprawdź operatora, taryfę i zegar."};
+    return Object.hasOwn(issues,calendar.issue)?issues[calendar.issue]:calendar.within_validity===false?issues.tariff_outside_validity:calendar.valid===false?"Kalendarz taryfy nie jest zatwierdzony do sterowania. Sprawdź konfigurację.":"Profil wymaga sprawdzenia warunków umowy lub zegara.";
+  }
   tariffCalendarHtml(){
     const calendar=this.payload?.options?.tariff_calendar;
-    const heading='<section aria-label="Harmonogram taryfy"><h2>Plan do 07:00 rano</h2>';
+    const heading='<section aria-label="Harmonogram taryfy"><h2'+
+      (this.dashboardEmbedded?'':' id="ems-tariff" tabindex="-1"')+'>Plan do 07:00 rano</h2>';
     if(!calendar||typeof calendar!=="object"||Array.isArray(calendar))return heading+'<p>Oczekiwanie na zapisany kalendarz silnika.</p></section>';
     const operator=calendar.operator_label||this.tariffCatalog?.operators?.find(row=>row.operator_id===(calendar.operator_id||calendar.operator))?.label||calendar.operator||"Dotychczasowy profil własny";
     const window=this.tariffPlanWindow();
@@ -1397,8 +1428,7 @@ class DeyeEMSPanel extends HTMLElement {
     const tables=[["Dziś",calendar.today,"today"],["Noc · do 07:00",calendar.tomorrow,"tomorrow"]].map(([label,values,day])=>'<h3>'+label+'</h3><div class="table"><table><thead><tr><th>Przedział</th><th>Strefa operatora</th><th>Sieć → bateria</th><th>Reguła</th></tr></thead><tbody>'+(rows(values,day)||'<tr><td colspan="4">Brak poprawnych przedziałów.</td></tr>')+'</tbody></table></div>').join("");
     const source=typeof calendar.source_url==="string"&&/^https:\/\/[A-Za-z0-9.-]+\/[^\s<>"']*$/.test(calendar.source_url)?calendar.source_url:null;
     const targetTable=this.tariffSlotTargetsHtml(window);
-    const issues={tariff_contract_confirmation_required:"Brak potwierdzenia zgodności taryfy z umową. Otwórz wybór operatora i taryfy, sprawdź podgląd oraz zapisz potwierdzenie.",tariff_clock_confirmation_required:"Brak potwierdzonego zegara licznika. Wybierz czas lokalny albo stały CET i zapisz potwierdzenie.",tariff_outside_validity:"Profil taryfy jest poza okresem ważności. Wybierz aktualny profil.",unverified_region_schedule:"Brak zweryfikowanego harmonogramu dla regionu; ten profil nie może sterować ładowaniem.",dynamic_feed_required:"Ta taryfa wymaga zewnętrznego źródła aktualnych cen lub stref.",invalid_tariff_configuration:"Konfiguracja taryfy jest nieprawidłowa. Sprawdź operatora, taryfę i zegar."};
-    const warning=Object.hasOwn(issues,calendar.issue)?issues[calendar.issue]:calendar.within_validity===false?issues.tariff_outside_validity:calendar.valid===false?"Kalendarz taryfy nie jest zatwierdzony do sterowania. Sprawdź konfigurację.":"Profil wymaga sprawdzenia warunków umowy lub zegara.";
+    const warning=this.tariffCalendarWarning(calendar);
     const requirements=(Array.isArray(calendar.requirements)?calendar.requirements:[]).filter(value=>typeof value==="string").slice(0,12);
     const notice=this.tariffNoticeText(calendar.notice);
     const notes=(notice?'<p class="notice">'+esc(notice)+'</p>':'')+(requirements.length?'<p class="legend">Warunki profilu: '+requirements.map(esc).join("; ")+'.</p>':'')+(calendar.valid_from||calendar.valid_until?'<p class="legend">Ważność profilu: '+esc(calendar.valid_from||"niepotwierdzona")+' – '+esc(calendar.valid_until||"bez podanej daty końcowej")+'.</p>':'');
@@ -2133,7 +2163,6 @@ class DeyeEMSPanel extends HTMLElement {
       ?card("Limit ustawiony na DEYE -5%",num(deyeLimit),"A",'Maksymalny prąd ładowania ustawiony w Deye: '+num(deyeSetting)+' A.','load','deye_grid_charge_limit')
       :card("Maksymalny prąd ustawiony w Deye",num(observedDeyeSetting),"A","Odczyt nastawy falownika. Automatyczny limit czeka na komplet pomiarów.","load","diagnostic_max_charge_current_number_value");
     const reason=c.runtime_reason||c.reason||d.reason||d.status||"initializing";
-    const owners=d.owner?.conflicts||d.owner?.blocking||d.conflicts||[];
     const statusText=this.currentStatusText(reason);
     // Use the same confirmed pause condition for the label and its warning tile.
     const batterySoc=this.measurement("soc");
@@ -2144,11 +2173,15 @@ class DeyeEMSPanel extends HTMLElement {
     const sourceNames={own_plan:"bieżący plan",dated_cache:"ostatni poprawny plan",dated_cache_with_retained_raise:"plan z dodatkowym zapasem",unreachable_plan_raise:"podwyższony zapas",winter_fallback:"zapas na zimę",summer_emergency_fallback:"awaryjne doładowanie",own_deterministic_planner:"bieżący plan"};
     const selectedSource=Object.hasOwn(sourceNames,c.target_source)?sourceNames[c.target_source]:"oczekiwanie na plan";
     // Green requires fresh validated measurements and an active regulator; a mode flag alone is insufficient.
+    const owners=d.owner?.conflicts||d.owner?.blocking||d.conflicts||[];
     const modeStyle=active&&fresh&&d.inputs?.telemetry_valid===true&&!owners.length?"status-good":"status-info";
     const mode=active?"Sterowanie aktywne":"Obserwacja";
     const phaseModel=c.phase_model==="aggregate_ct"?"Budżet sumaryczny w trybie Zero Export To CT":c.phase_model==="aggregate_load"?"Budżet sumaryczny w trybie Zero Export To Load":o.hardware_profile?.phases===1?"Falownik jednofazowy — faza "+(o.hardware_profile.inverter_phase||"niepotwierdzona"):fresh&&d.inputs?.grid_charge_balanced===true?"Bilansowanie poboru GRID potwierdzone":"Wariant zachowawczy — bilansowanie GRID niepotwierdzone";
     const basicField=(key,button)=>{const r=key==="min_soc_percent"?[boundValid?lowerBound:40,90,1]:ranges[key],value=Object.hasOwn(this.drafts,key)?this.drafts[key]:(key==="min_soc_percent"?Math.max(numeric(o[key])??40,r[0]):o[key]??"");return '<label>'+esc(labels[key])+'<input data-key="'+key+'" type="number" min="'+r[0]+'" max="'+r[1]+'" step="'+r[2]+'" value="'+esc(value)+'"><button data-save="'+key+'" '+(this.busy||key==="min_soc_percent"&&!boundValid?'disabled':'')+'>'+esc(button)+'</button>'+this.settingHistory(key,labels[key])+'</label>';};
     const tabScroll=this.shadowRoot.querySelector(".ems-dashboard-links")?.scrollLeft||0;
+    const view=(section,content)=>this.dashboardEmbedded?content:'<div data-ems-view="'+section+'">'+content+'</div>';
+    const sectionStyles=this.panelSections().map(([section])=>
+      'main[data-ems-section]:not([data-ems-section="'+section+'"]) [data-ems-view="'+section+'"]{display:none}').join("");
     this.shadowRoot.innerHTML='<style>'+
       ".meter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.meter-tile{padding:16px;border-inline-start:3px solid var(--divider-color,#d2d8df)}.meter-tile h3{margin:0 0 3px;font-size:16px}.meter-tile strong{font-variant-numeric:tabular-nums}.meter-info{border-inline-start-color:var(--ems-info);background:linear-gradient(#ffd60a14,#ffd60a14),var(--ems-surface)}.meter-load{border-inline-start-color:var(--ems-load);background:linear-gradient(#0984ff16,#0984ff16),var(--ems-surface)}.meter-good{border-inline-start-color:var(--ems-ok);background:linear-gradient(#30d15820,#30d15820),var(--ems-surface)}.meter-target{border-inline-start-color:#90ed9c;background:linear-gradient(#90ed9c3d,#90ed9c3d),var(--ems-surface)}.meter-alert{border-inline-start-color:var(--ems-bad);background:linear-gradient(#ff453a30,#ff453a30),var(--ems-surface)}.grid.model-target-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr))}.solcast-panel h3{margin:0 0 12px}.solcast-panel .api-usage{margin-top:16px;padding-top:16px;border-top:1px solid var(--divider-color)}.solcast-panel .solcast-forecast-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.solcast-panel strong{overflow-wrap:anywhere} .panel-info-list{list-style:none;margin:14px 0 10px;padding:0;display:grid;gap:6px}.panel-info-list li{--metadata-tone:#71bcff;--metadata-tint:#318bd029;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px 14px;padding:8px 12px;border-inline-start:3px solid var(--metadata-tone);border-radius:8px;background:linear-gradient(var(--metadata-tint),var(--metadata-tint)),var(--ems-surface)}.panel-info-list .info-read,.panel-info-list .solcast-meta-read{--metadata-tone:#c5a5ff;--metadata-tint:#845bd52b}.panel-info-list .info-source,.panel-info-list .solcast-meta-source{--metadata-tone:#62d6bd;--metadata-tint:#269e842b}.panel-info-list .info-warning,.panel-info-list .is-missing{--metadata-tone:#e4c36f;--metadata-tint:#dcad3430}.panel-info-list :is(time,b){font-weight:650;font-variant-numeric:tabular-nums} .hardware-summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,370px),1fr));gap:16px}.hardware-summary-grid h3{margin:8px 0 0}.hardware-summary-grid .panel-info-list{margin-top:8px}.command-attempts{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:10px;padding:0;margin:10px 0 16px}.command-attempt{padding:13px;border:1px solid var(--divider-color);border-radius:var(--ha-card-border-radius,12px);background:var(--ems-surface)}.command-attempt-top,.command-attempt-setting{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap}.command-attempt-top time,.command-attempt-setting span{color:var(--secondary-text-color);font-size:13px}.command-attempt-setting{margin:3px 0 8px}.command-attempt-setting strong{font-size:26px}.command-outcome{padding:3px 7px;border-radius:7px;font-size:12px;background:#d8a34131}.command-outcome.is-accepted{background:#30d15827}.command-attempt p.ems-message{margin:0;font-size:15px}.meter-direction{font-size:13px;font-weight:650}.meter-phases{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0}.meter-phases div{flex:1 1 70px;background:var(--secondary-background-color,#edf1f5);padding:6px 8px;border-radius:6px}.meter-phases dt{color:var(--secondary-text-color);font-size:12px}.meter-phases dd{margin:1px 0 0;font-weight:650;font-variant-numeric:tabular-nums}.meter-phases small{font-size:11px;font-weight:400}@media(max-width:560px){.meter-grid{grid-template-columns:1fr}}"+
       ".model-power{margin-top:16px}.model-power .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.model-power .label{font-size:14px}.model-power .model-power-value{font-size:clamp(27px,3.5vw,36px)}.model-power-value small{font-size:16px}@media(max-width:480px){.model-power .grid{grid-template-columns:1fr}}"+
@@ -2170,32 +2203,29 @@ class DeyeEMSPanel extends HTMLElement {
       // panel theme's own background, including a configured wallpaper.
       ":host([dashboard-embedded]){min-height:0}:host([dashboard-embedded]) main{padding-top:14px}"+
       "@media(max-width:760px){main{padding:24px 14px}.grid,.stats,.fields{grid-template-columns:repeat(2,minmax(0,1fr))}header{align-items:flex-start}h1{font-size:24px}header,article,section{padding:16px}strong{font-size:27px}}@media(max-width:600px){header{flex-direction:column;gap:10px}.mode-controls{width:100%;justify-content:space-between}}@media(max-width:420px){.fields{grid-template-columns:1fr}.pill{font-size:12px;padding:8px}header{gap:8px}.sub{font-size:11px}}"+
-      TECHNICAL_PANEL_CSS+'</style>'+this.homeAssistantBarHtml()+'<main><div class="ems-controls"><header class="ems-header" aria-label="Sterowanie EMS"><div class="mode-controls"><div class="pill '+modeStyle+(active?'':' shadow')+'">'+this.historyValue('engine_mode',mode,'Tryb pracy EMS')+'</div><button id="mode" '+(this.busy?'disabled':'')+'>'+(active||pendingStart?'Zatrzymaj i obserwuj':'Włącz sterowanie')+'</button></div>' +(this.dashboardEmbedded?'<button class="secondary ems-menu-toggle" id="ems-menu-toggle" aria-controls="ems-section-menu" aria-expanded="'+Boolean(this.sectionMenuOpen)+'">Sekcje</button>':'')+'</header><div class="ems-current-message">'+this.runtimeMessagesHtml()+'</div></div>'+
+      TECHNICAL_PANEL_CSS+sectionStyles+
+      "main[data-ems-section] .ems-content>details{display:contents}main[data-ems-section] #settings-toggle{display:none}.ems-message-row{display:flex;align-items:flex-start;gap:8px;margin-block:4px}.ems-message-label{flex:0 0 125px;padding:5px 2px;font-size:13px;font-weight:600}.ems-message-body{flex:1;min-width:0}.ems-message-body .notice{min-height:27px}@media(max-width:580px){.ems-message-row{display:block}.ems-message-label{display:block;padding:2px}.ems-message-body{display:block}}" +
+      '</style>'+this.homeAssistantBarHtml()+'<main'+(this.dashboardEmbedded?'':' data-ems-section="'+this.activePanelSection+'"')+'><div class="ems-controls"><header class="ems-header" aria-label="Sterowanie EMS"><div class="mode-controls"><div class="pill '+modeStyle+(active?'':' shadow')+'">'+this.historyValue('engine_mode',mode,'Tryb pracy EMS')+'</div><button id="mode" '+(this.busy?'disabled':'')+'>'+(active||pendingStart?'Zatrzymaj i obserwuj':'Włącz sterowanie')+'</button></div>' +(this.dashboardEmbedded?'<button class="secondary ems-menu-toggle" id="ems-menu-toggle" aria-controls="ems-section-menu" aria-expanded="'+Boolean(this.sectionMenuOpen)+'">Sekcje</button>':'')+'</header><div class="ems-current-message">'+this.runtimeMessagesHtml()+'</div></div>'+
       '<div class="ems-layout">'+(this.dashboardEmbedded?'<nav id="ems-section-menu" aria-label="Sekcje Deye EMS" class="ems-side-nav'+(this.sectionMenuOpen?' menu-open':'')+'">'+
       this.navigationHtml(this.panelSections())+'</nav>':'')+'<div class="ems-content">'+
       (this.actionError?'<div role="alert" class="notice error" data-action-error="true"><p><b>Ostatnia nieudana akcja</b></p><p>'+esc(this.actionError.message)+'</p><button id="action-error-dismiss" class="secondary">Zamknij komunikat</button></div>':'')+
-      (this.error&&this.error!==this.actionError?.message?'<div role="alert" class="notice error">'+esc(this.error)+'</div>':'')+this.startupControlHtml()+this.postSaveHtml()+
-      '<div class="grid stats" id="ems-overview" tabindex="-1" aria-label="Podsumowanie">'+card("Akumulator",num(batterySoc),"%","",batterySoc===null?"info":batterySoc<floor?"alert":"good","measurement_soc",null,this.historyValue("min_soc_percent","Rezerwa EMS "+num(floor)+"%","Rezerwa EMS")+'<br>'+batteryDetails)+
+      view('ems-overview','<div class="grid stats" id="ems-overview" tabindex="-1" aria-label="Podsumowanie">'+card("Akumulator",num(batterySoc),"%","",batterySoc===null?"info":batterySoc<floor?"alert":"good","measurement_soc",null,this.historyValue("min_soc_percent","Rezerwa EMS "+num(floor)+"%","Rezerwa EMS")+'<br>'+batteryDetails)+
       card("Sieć / dom",num(this.topologyKw("grid_power"))+' / '+num(this.topologyKw("load_power")),"kW",ctTopology?"Sieć mierzona na CT · dom: LOAD + odbiory między GRID a CT":loadTopology?"Sieć na porcie GRID: + pobór, − eksport · dom: pomiar LOAD":"Oczekiwanie na rozpoznanie zapisanego układu","load",null,this.historyValue("measurement_grid_power",num(this.topologyKw("grid_power")),"Moc sieci")+" / "+this.historyValue("measurement_load_power",num(this.topologyKw("load_power")),"Moc domu")+" <small>kW</small>")+
       card("Następny cel baterii",num(fresh?c.target_soc:null),"%",time(fresh?c.target_deadline:null)+' · '+selectedSource,'target','selected_soc',null,this.historyValue('selected_soc_deadline',esc(time(fresh?c.target_deadline:null)),'Termin następnego celu')+' · '+esc(selectedSource))+
-      card("Doładowanie z sieci",chargePaused?"Wstrzymane":fresh&&typeof c.grid_charge_enabled==="boolean"?(c.grid_charge_enabled?"Włączone":"Wyłączone"):fresh&&c.top_balance_phase?"Brak potwierdzenia":"—","",fresh?statusText:"Oczekiwanie na odczyt",chargePaused?"alert":fresh&&c.grid_charge_enabled===true?"good":"info","grid_charge_enabled")+'</div>'+
-      '<div class="notice">'+esc(statusText)+'</div>'+
-      // Keep live metering visible while the configuration controls stay collapsed.
-      this.topologyHtml()+
-      '<section><h2>Ładowanie akumulatora z sieci</h2><div class="grid stats">'+deyeLimitCard+card(batteryLimit.label,num(fresh&&d.inputs?.bms_valid===true?d.inputs.bms_cap_a:null),"A",batteryLimit.note,"info","battery_bms_cap")+card("Bieżący dostępny prąd",num(deyeLimitValid&&d.inputs?.telemetry_valid===true?c.cap_a:null),"A","Po uwzględnieniu ograniczeń baterii, falownika i przyłącza.",deyeLimitValid&&d.inputs?.telemetry_valid===true&&c.cap_a>0?"good":"info","charge_cap")+card("Aktualny prąd ładowania baterii",num(batteryChargeAmps,1),"A","Dane pobrane z falownika Deye.",batteryChargeAmps>0?"good":"info",null,chargeCurrentHtml)+'</div><p class="legend">Ładowanie z PV i z sieci korzysta ze wspólnego limitu baterii.</p>'+(!deyeLimitValid?'<p class="notice warning">EMS czeka na komplet pomiarów, żeby wyznaczyć automatyczny limit i dostępny prąd.</p>':'')+this.observationChargeReadingsHtml()+'</section>'+
-      this.topBalanceHtml({balancing,restoring,balanceTarget,balanceVoltage,balanceEndCurrent,balanceModules,completed:d.top_balance_completed===true,endedAt:d.top_balance_ended_at,active,fresh,inputs:d.inputs,control:c,voltageHtml,chargeCurrentHtml})+
-      (!fresh?'<div class="notice warning">Brak aktualnego odczytu silnika. Pomiary wymagają aktualizacji z ostatnich 30 sekund.</div>':'')+
-      (owners.length?'<div class="notice error">Przejęcie sterowania blokują: '+owners.map(esc).join(", ")+'</div>':'')+
-
-      '<section><h2 id="ems-forecast" tabindex="-1">Prognoza modelu</h2>'+
+      card("Doładowanie z sieci",chargePaused?"Wstrzymane":fresh&&typeof c.grid_charge_enabled==="boolean"?(c.grid_charge_enabled?"Włączone":"Wyłączone"):fresh&&c.top_balance_phase?"Brak potwierdzenia":"—","",fresh?statusText:"Oczekiwanie na odczyt",chargePaused?"alert":fresh&&c.grid_charge_enabled===true?"good":"info","grid_charge_enabled")+'</div>')+
+      view('ems-meters',this.topologyHtml()+
+      '<section><h2>Ładowanie akumulatora z sieci</h2><div class="grid stats">'+deyeLimitCard+card(batteryLimit.label,num(fresh&&d.inputs?.bms_valid===true?d.inputs.bms_cap_a:null),"A",batteryLimit.note,"info","battery_bms_cap")+card("Bieżący dostępny prąd",num(deyeLimitValid&&d.inputs?.telemetry_valid===true?c.cap_a:null),"A","Po uwzględnieniu ograniczeń baterii, falownika i przyłącza.",deyeLimitValid&&d.inputs?.telemetry_valid===true&&c.cap_a>0?"good":"info","charge_cap")+card("Aktualny prąd ładowania baterii",num(batteryChargeAmps,1),"A","Dane pobrane z falownika Deye.",batteryChargeAmps>0?"good":"info",null,chargeCurrentHtml)+'</div><p class="legend">Ładowanie z PV i z sieci korzysta ze wspólnego limitu baterii.</p>'+(!deyeLimitValid?'<p class="notice warning">EMS czeka na komplet pomiarów, żeby wyznaczyć automatyczny limit i dostępny prąd.</p>':'')+this.observationChargeReadingsHtml()+'</section>')+
+      view('ems-balance',this.topBalanceHtml({balancing,restoring,balanceTarget,balanceVoltage,balanceEndCurrent,balanceModules,completed:d.top_balance_completed===true,endedAt:d.top_balance_ended_at,active,fresh,inputs:d.inputs,control:c,voltageHtml,chargeCurrentHtml}))+
+      view('ems-forecast','<section><h2 id="ems-forecast" tabindex="-1">Prognoza modelu</h2>'+
         (plan.quality==="valid"&&plan.pv_shortfall===true?'<p role="status" class="notice ems-message">Rzeczywista produkcja PV jest znacznie niższa od prognozy. Plan zakłada zerową produkcję do potwierdzenia jej powrotu.</p>':'')+this.modelTargetsHtml()+
       this.modelChartHtml(chart.points,floor,chart.limited)+this.pvPriorityHtml()+
       '</section>'+
-      this.touOverrideHtml()+this.tariffCalendarHtml()+
-      '<section class="solcast-panel" aria-label="Solcast"><h2>Solcast</h2>'+this.solcastForecastHtml()+this.solcastUsageHtml()+'</section>'+'<details><summary id="settings-toggle">Ustawienia zaawansowane i szczegóły</summary>'+
-      '<section id="ems-settings" tabindex="-1" aria-label="O panelu"><div><h2>Konfiguracja EMS</h2></div></section>'+
-      '<section><h2 id="ems-tariff" tabindex="-1">Taryfa energii</h2>'+this.tariffSelectionHtml()+this.tariffEditorHtml()+'</section>'+
-      this.hardwareHtml()+this.updatesHtml()+
+      '<section class="solcast-panel" aria-label="Solcast"><h2>Solcast</h2>'+this.solcastForecastHtml()+this.solcastUsageHtml()+'</section>')+
+      view('ems-tariff',this.touOverrideHtml()+this.tariffCalendarHtml())+'<details><summary id="settings-toggle">Ustawienia zaawansowane i szczegóły</summary>'+
+      view('ems-settings',this.startupControlHtml()+this.postSaveHtml()+'<section id="ems-settings" tabindex="-1" aria-label="O panelu"><div><h2>Konfiguracja EMS</h2></div></section>')+
+      view('ems-tariff','<section><h2'+(this.dashboardEmbedded?' id="ems-tariff" tabindex="-1"':'')+
+        '>Taryfa energii</h2>'+this.tariffSelectionHtml()+this.tariffEditorHtml()+'</section>'+this.physicalTariffHtml())+
+      view('ems-settings',this.hardwareHtml()+this.updatesHtml()+
       this.meteringSettingsHtml()+
       this.sourcesHtml()+
       '<section class="reserve"><h2>Magazyn energii</h2><div class="fields" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">'+basicField("min_soc_percent","Zapisz rezerwę")+basicField("capacity_kwh","Zapisz pojemność")+'</div>'+this.infoListHtml("Rezerwa baterii",[
@@ -2206,7 +2236,7 @@ class DeyeEMSPanel extends HTMLElement {
       '<p class="legend">Skalowanie prognozy ustawisz w konfiguracji Solcast.</p>'+this.solcastHtml()+'</section>'+
       '<section><h2>Przyłącze sieciowe</h2><div class="fields">'+basicField("grid_import_limit_kw","Zapisz limit łączny")+basicField("grid_phase_limit_kw","Zapisz limit fazowy")+'</div><p class="legend">Maksymalny dozwolony pobór całej instalacji z sieci, niezależny od mocy falownika. Obowiązuje w trybach Zero Export To Load i Zero Export To CT. W trybie Zero Export To CT obejmuje również odbiory między przyłączem a portem GRID. Regulator zachowuje zapas 0,5 kW na całym przyłączu. Dla falownika jednofazowego uwzględnia także limit fazowy z zapasem 0,25 kW. Moc falownika, limit ładowarki i BMS pozostają osobnymi ograniczeniami.</p></section>'+
       this.loadsHtml()+
-      this.telemetryDiagnosticsHtml()+this.commandDiagnosticsHtml()+'<section><h2>Ustawienia limitów i parametrów modelu sterowania</h2><div class="fields">'+Object.entries(labels).filter(([key])=>!["min_soc_percent","capacity_kwh","pv_peak_kwp","grid_import_limit_kw","grid_phase_limit_kw"].includes(key)&&(key!=="pv_forecast_reference_kwp"||o.pv_forecast_mode==="specific_profile")).map(([key,label])=>{
+      '<section><h2>Ustawienia limitów i parametrów modelu sterowania</h2><div class="fields">'+Object.entries(labels).filter(([key])=>!["min_soc_percent","capacity_kwh","pv_peak_kwp","grid_import_limit_kw","grid_phase_limit_kw"].includes(key)&&(key!=="pv_forecast_reference_kwp"||o.pv_forecast_mode==="specific_profile")).map(([key,label])=>{
         // Use the saved profile so an unconfirmed wizard choice cannot lock these fields.
         const model=o.hardware_profile?.model_id;
         const locked=Boolean(model&&model!=="custom"&&
@@ -2219,26 +2249,27 @@ class DeyeEMSPanel extends HTMLElement {
         const reference=key==="pv_forecast_reference_kwp";
         const defaultHint=reference?' placeholder="'+esc(this.drafts.pv_peak_kwp??o.pv_peak_kwp??"")+'"':'';
         return '<label>'+esc(label)+(reference?' <small>(domyślnie moc paneli PV)</small>':'')+'<input'+defaultHint+' data-key="'+key+'" type="number" min="'+r[0]+'" max="'+r[1]+'" step="'+r[2]+'" value="'+esc(value)+'"'+(locked?' disabled':'')+'><button data-save="'+key+'" class="secondary" '+(locked||this.busy?'disabled':'')+'>Zapisz</button>'+this.settingHistory(key,label)+'</label>';
-      }).join("")+'</div><p class="legend">Przypisanie encji: Ustawienia → Urządzenia i usługi → Deye EMS → Konfiguruj.</p><button id="recalculate" class="secondary" '+(this.busy?'disabled':'')+'>Przelicz plan</button></section>'+
-      '<section aria-label="Regulacja ładowania"><h2>Regulacja ładowania</h2>'+this.infoListHtml("Nastawy ładowania",[
+      }).join("")+'</div><p class="legend">Przypisanie encji: Ustawienia → Urządzenia i usługi → Deye EMS → Konfiguruj.</p><button id="recalculate" class="secondary" '+(this.busy?'disabled':'')+'>Przelicz plan</button></section>')+
+      view('ems-diagnostics',this.telemetryDiagnosticsHtml()+this.commandDiagnosticsHtml())+
+      view('ems-meters','<section aria-label="Regulacja ładowania"><h2>Regulacja ładowania</h2>'+this.infoListHtml("Nastawy ładowania",[
         ["forecast","Żądany limit ładowania",this.historyValue("charge_request",num(request)+" A","Żądany limit ładowania")],
         ["read","Odczyt nastawy",num(readSetting)+" A"],
         ["source","Dostępny prąd",this.historyValue("charge_cap",num(fresh?c.cap_a:null)+" A","Dostępny prąd")],
         ["forecast","Moc portu GRID falownika",this.historyValue("measurement_grid_port_power",num(this.kw("grid_port_power"))+" kW","Moc portu GRID falownika")],
         ["forecast","Moc baterii",this.historyValue("measurement_battery_power",num(this.kw("battery_power"))+" kW","Moc baterii")],
         ["read","Tryb bilansowania",esc(phaseModel)]
-      ])+'<p class="legend">'+this.gridPhaseReadoutHtml()+'</p><p class="legend">Zwykła korekta: do 10 A co 10 min. Termin kolejnej próby nie gwarantuje wysłania polecenia. Redukcje ochronne i zakończenie ładowania działają od razu. <a href="https://github.com/gaszu/deye-ems/blob/main/SPECIFICATION.md" target="_blank" rel="noopener noreferrer">Reguły ładowania</a>.</p></section>'+
-      this.physicalTariffHtml()+'<section><h2>Prognozowane przepływy</h2><div class="table"><table><thead><tr><th>Termin</th><th>PV kW</th><th>Dom kW</th><th>SoC %</th><th>Sieć kW</th></tr></thead><tbody>'+
+      ])+'<p class="legend">'+this.gridPhaseReadoutHtml()+'</p><p class="legend">Zwykła korekta: do 10 A co 10 min. Termin kolejnej próby nie gwarantuje wysłania polecenia. Redukcje ochronne i zakończenie ładowania działają od razu. <a href="https://github.com/gaszu/deye-ems/blob/main/SPECIFICATION.md" target="_blank" rel="noopener noreferrer">Reguły ładowania</a>.</p></section>')+
+      view('ems-forecast','<section><h2>Prognozowane przepływy</h2><div class="table"><table><thead><tr><th>Termin</th><th>PV kW</th><th>Dom kW</th><th>SoC %</th><th>Sieć kW</th></tr></thead><tbody>'+
       rows.filter((_,i)=>i%2===0).map((r,index)=>{
         const cell=(key,value,label)=>'<td>'+this.historyValue("forecast_"+index+"_"+key,value,label)+'</td>';
         return '<tr>'+cell("timestamp",esc(time(r.timestamp)),"Termin prognozy")+cell("pv_kw",num(r.pv_kw),"Prognoza mocy PV")+cell("load_kw",num(r.load_kw),"Prognoza mocy domu")+cell("soc_percent",num(r.soc_percent),"Prognoza SoC")+cell("grid_import_kw",num(r.grid_import_kw),"Prognoza poboru z sieci")+'</tr>';
       }).join("")+
-      '</tbody></table></div></section></details><footer>Własny silnik Deye EMS · Plan '+esc(time(plan.generated_at))+
+      '</tbody></table></div></section>')+'</details><footer>Własny silnik Deye EMS · Plan '+esc(time(plan.generated_at))+
       ' · Wersja '+PANEL_VERSION+'.</footer></div></div></main>';
     const details=this.shadowRoot.querySelector("details");
     this.settingsElement=details;
     if(details){
-      details.open=this.settingsExpanded;
+      details.open=this.settingsExpanded||Boolean(!this.dashboardEmbedded&&details.querySelector?.('[data-ems-view="'+this.activePanelSection+'"]'));
       // Native toggle is queued. Preserve a summary click before its default
       // action so a synchronous theme/status render cannot lose that intent.
       this.shadowRoot.getElementById("settings-toggle")?.addEventListener("click",event=>{
