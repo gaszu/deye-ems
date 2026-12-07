@@ -37,6 +37,17 @@ SCALAR_VALUES = (
     ("inverter_work_mode", "Odczyt trybu falownika", None, ("inputs", "inverter_work_mode")),
     ("minimum_soc_bound", "Minimalna dopuszczalna rezerwa", "%", ("panel_configuration", "min_soc_lower_bound")),
     ("engine_mode", "Tryb pracy EMS", None, ("snapshot", "mode")),
+    ("engine_snapshot_at", "Ostatni odczyt silnika", None, ("snapshot", "updated_at")),
+    ("engine_telemetry_valid", "Kontrola pomiarów EMS", None, ("inputs", "telemetry_valid")),
+    ("engine_bms_valid", "Stan odczytu BMS", None, ("inputs", "bms_valid")),
+    ("engine_top_balance", "Stan TOP BALANCE", None, ("top_balance", "enabled")),
+    ("engine_plan_state", "Stan planu", None, ("snapshot", "overview_plan_state")),
+    ("engine_plan_generated_at", "Czas obliczenia planu", None, ("plan", "generated_at")),
+    ("engine_target_source", "Źródło bieżącego celu SoC", None, ("control", "target_source")),
+    ("engine_tariff_zone", "Aktualna strefa taryfy", None, ("tariff_calendar", "current_zone")),
+    ("engine_tariff_next_change", "Następna zmiana strefy", None, ("tariff_calendar", "next_change")),
+    ("engine_command_read_status", "Zgodność nastawy w HA", None, ("readback", "status")),
+    ("engine_next_current_change", "Najwcześniejsza zmiana prądu", None, ("control", "next_current_change_at")),
     ("selected_soc_deadline", "Termin następnego celu SoC", None, ("control", "target_deadline")),
     ("esp_connections", "Nawiązane połączenia ESPHome", None, ("report_stream", "connected_providers")),
     ("esp_providers", "Dostępne połączenia ESPHome", None, ("report_stream", "providers")),
@@ -204,12 +215,16 @@ def register_variable_history_entities(coordinator, entry, async_add_entities):
     entry.async_on_unload(coordinator.async_add_listener(sync))
 
 
+# Timestamp states are stored as timezone-aware values for the native HA history dialog.
+SUMMARY_TIMESTAMPS = {"updated_at", "generated_at", "next_change", "next_current_change_at"}
+
+
 class PanelHistorySensor(DeyeEMSEntity, SensorEntity):
     def __init__(self, coordinator, entry, key, name, unit, source):
         super().__init__(coordinator, entry, key, name)
         self._attr_native_unit_of_measurement = unit
         self.source = source
-        if source[-1] in {"timestamp", "at", "last_reported", "deadline", "target_deadline", "projection_from", "end"}:
+        if source[-1] in {"timestamp", "at", "last_reported", "deadline", "target_deadline", "projection_from", "end"} | SUMMARY_TIMESTAMPS:
             self._attr_device_class = "timestamp"
 
     @property
@@ -237,21 +252,44 @@ class PanelHistorySensor(DeyeEMSEntity, SensorEntity):
                 if key == "at":
                     stamp = readback.get("observed_at")
                     return _timestamp(stamp)
+                if key == "status":
+                    return {"unknown": "Brak ustalonej zgodności", "pending": "Oczekiwanie na nowszy odczyt HA",
+                            "matched": "Odczyt HA zgodny z żądaniem", "mismatch": "Odczyt HA różny od żądania"}.get(readback.get(key))
                 return readback.get(key)
             if location == "report_stream":
                 section = self.snapshot.get("inputs", {}).get("report_stream", {})
             else:
                 section = self.snapshot if location == "snapshot" else self.snapshot.get(location, {})
-            if location == "tariff_calendar":
+            if location == "tariff_calendar" and key == "tariff":
                 # Keep the operator in Recorder so equivalent tariff names remain distinguishable.
                 tariff = section.get("tariff") or section.get("label")
                 return " · ".join(filter(None, (section.get("operator_label"), tariff))) if tariff else None
             if key == "battery_charge_amps":
                 watts, voltage = section.get("battery_power"), section.get("voltage")
                 return max(0, -watts / voltage) if watts is not None and voltage and voltage > 0 else None
+            if key == "overview_plan_state":
+                plan = section.get("plan") or {}
+                if section.get("planning") is True:
+                    return "Przeliczanie"
+                if plan.get("status") == "fallback" or plan.get("source") == "own_conservative_fallback":
+                    return "Plan zachowawczy"
+                return "Gotowy" if plan.get("quality") == "valid" else "Oczekiwanie na plan"
             value = section.get(key)
-            if key == "target_deadline":
+            if key == "target_deadline" or key in SUMMARY_TIMESTAMPS:
                 return _timestamp(value)
+            if key == "current_zone":
+                return (section.get("current_interval") or {}).get("zone_label")
+            if key == "telemetry_valid":
+                return {True: "Pomiary poprawne", False: "Wymagają uwagi"}.get(value)
+            if key == "bms_valid":
+                return {True: "Odczyt poprawny", False: "Brak poprawnego odczytu"}.get(value)
+            if location == "top_balance":
+                return {True: "W toku", False: "Przywracanie nastaw", None: "Nieaktywny"}.get(value)
+            if key == "target_source":
+                return {"own_plan": "Bieżący plan", "own_deterministic_planner": "Bieżący plan",
+                        "dated_cache": "Ostatni poprawny plan", "dated_cache_with_retained_raise": "Plan z dodatkowym zapasem",
+                        "unreachable_plan_raise": "Podwyższony zapas", "winter_fallback": "Zapas na zimę",
+                        "summer_emergency_fallback": "Awaryjne doładowanie"}.get(value)
             if key == "mode":
                 return {"active": "Sterowanie aktywne", "shadow": "Obserwacja"}.get(value)
             if key == "topology":
