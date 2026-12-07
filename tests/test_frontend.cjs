@@ -46,7 +46,7 @@ class FakeShadow {
   querySelectorAll(selector) {const data=/^\[data-([a-z-]+)\]$/.exec(selector)?.[1];if(data){const key=data.replace(/-([a-z])/g,(_,c)=>c.toUpperCase());return this.nodes.filter(n=>n.dataset[key]!==undefined);}return this.nodes.filter(n=>selector==="input[data-key]"&&n.attrs.tag==="input"&&n.dataset.key!==undefined);}
 }
 
-function fixture(previousElements = [], now = NOW) {
+function fixture(previousElements = [], now = NOW, embedded = false) {
   const registry = new Map(previousElements);
   class HTMLElement {constructor(){this.style=new FakeStyle();}attachShadow(){this.shadowRoot=new FakeShadow();return this.shadowRoot;}getRootNode(){return {};}}
   class ClockDate extends Date {static now(){return now;}}
@@ -55,13 +55,13 @@ function fixture(previousElements = [], now = NOW) {
     customElements:{get:name=>registry.get(name),define:(name,type)=>registry.set(name,type)},
     setInterval:()=>1,clearInterval:()=>{},setTimeout:(fn,ms)=>{const timer={id:++timerId,fn,ms,cleared:false};timers.push(timer);return timer.id;},clearTimeout:id=>{const timer=timers.find(t=>t.id===id);if(timer)timer.cleared=true;},fetch:()=>{throw Error("External requests are forbidden");}});
   vm.runInContext(source,context,{filename:"deye-ems-panel.js"});
-  const Panel = registry.get("deye-ems-panel-standalone");
+  const Panel = registry.get(embedded?"deye-ems-dashboard-card":"deye-ems-panel-standalone");
   const panel = new Panel();
   const calls=[];
   panel._hass={themes:{themes:{},darkMode:false,theme:"default"},selectedTheme:{dark:false},
     states:{"sensor.raw_stale":{state:"99",attributes:{friendly_name:"Raw stale reading"}}},
     callWS:async message=>{calls.push(message);return panel.payload;}};
-  panel.payload={entry_id:"test-entry",backend_version:"2.17.1",appearance:{theme:""},mode:"shadow",effective_loads:[],loads_revision:"revision-1",options:{topology:"load_only",min_soc_lower_bound:15,min_soc_bound_valid:true,min_soc_percent:50,grid_import_limit_kw:12,grid_phase_limit_kw:5,extra_loads:[]},
+  panel.payload={entry_id:"test-entry",backend_version:"2.17.2",appearance:{theme:""},mode:"shadow",effective_loads:[],loads_revision:"revision-1",options:{topology:"load_only",min_soc_lower_bound:15,min_soc_bound_valid:true,min_soc_percent:50,grid_import_limit_kw:12,grid_phase_limit_kw:5,extra_loads:[]},
     sources:{soc:"sensor.raw_stale"},data:{updated_at:new Date(NOW).toISOString(),
       inputs:{topology:"load_only",soc:62,soc_valid:true,telemetry_valid:true,grid_power:0,grid_port_power:0,load_power:2800,raw_load_power:2800,current_a:27,battery_power:-1400},
       control:{next_a:29,cap_a:45,read_setting_a:27,target_soc:75,target_deadline:"2026-11-11T07:00:00+01:00",target_source:"dated_cache",reason:"ramp_up"},
@@ -119,7 +119,7 @@ test("an existing browser session registers the updated panel alongside the old 
   assert.equal(registry.get("deye-ems-panel-1-0-5"),LegacyPanel);
   assert.equal(registry.get("deye-ems-panel-1-0-10"),LegacyPanel);
   assert.notEqual(registry.get("deye-ems-panel-standalone"),LegacyPanel);
-  assert.match(panel.shadowRoot.innerHTML,/Wersja 2\.17\.1/);
+  assert.match(panel.shadowRoot.innerHTML,/Wersja 2\.17\.2/);
 });
 
 function setSettingsOpen(panel,open){
@@ -154,11 +154,11 @@ test("the model forecast explains measured PV shortfall only when applied",()=>{
 
 test("software version and manual update check stay inside existing advanced details without making requests",()=>{
   const {panel,calls,reloads}=fixture();
-  const [primary,html]=panel.shadowRoot.innerHTML.split("<details>");
+  const [primary,html]=panel.shadowRoot.innerHTML.split('<div class="ems-section-content">');
   assert.doesNotMatch(primary,/Wersja i aktualizacje|id="updates-check"/);
   assert.match(html,/<h2>Wersja i aktualizacje<\/h2>/);
-  assert.match(html,/Uruchomiona w HA<\/span><b>2\.17\.1<\/b>/);
-  assert.match(html,/Interfejs tej karty<\/span><b>2\.17\.1<\/b>/);
+  assert.match(html,/Uruchomiona w HA<\/span><b>2\.17\.2<\/b>/);
+  assert.match(html,/Interfejs tej karty<\/span><b>2\.17\.2<\/b>/);
   assert.match(html,/Nie sprawdzono jeszcze dostępności/);
   assert.equal(panel.shadowRoot.getElementById("updates-check").disabled,false);
   assert.equal(calls.length,0);assert.equal(reloads(),0);
@@ -167,18 +167,18 @@ test("software version and manual update check stay inside existing advanced det
 test("update states require validated versions and a completed check and use numeric version order",()=>{
   const {panel}=fixture();
   const checked_at=new Date(NOW).toISOString();
-  let html=updateInfo(panel,{status:"current",latest_version:"2.17.1",checked_at});
+  let html=updateInfo(panel,{status:"current",latest_version:"2.17.2",checked_at});
   assert.match(html,/Ostatnie sprawdzenie: brak nowszego wydania/);
   html=updateInfo(panel,{status:"available",latest_version:"2.17.290",checked_at});
   assert.match(html,/Dostępna aktualizacja: 2\.17\.290/);
   html=updateInfo(panel,{status:"ahead",latest_version:"1.0.9",checked_at});
   assert.match(html,/nowsza niż ostatnie wydanie publiczne/);
-  for(const changes of [{status:"current",latest_version:"2.17.2",checked_at},
+  for(const changes of [{status:"current",latest_version:"2.17.3",checked_at},
     {status:"available",latest_version:"1.0.9",checked_at},
-    {status:"current",latest_version:"2.17.1"},
-    {status:"current",latest_version:"2.17.1",checked_at:"0"},
-    {status:"current",latest_version:"2.17.1",checked_at:new Date(NOW+1).toISOString()},
-    {status:"current",latest_version:"2.17.1",checked_at,stale:true}]){
+    {status:"current",latest_version:"2.17.2"},
+    {status:"current",latest_version:"2.17.2",checked_at:"0"},
+    {status:"current",latest_version:"2.17.2",checked_at:new Date(NOW+1).toISOString()},
+    {status:"current",latest_version:"2.17.2",checked_at,stale:true}]){
     html=updateInfo(panel,changes);
     assert.doesNotMatch(html,/Ostatnie sprawdzenie: brak nowszego wydania|Dostępna aktualizacja:/);
   }
@@ -186,12 +186,12 @@ test("update states require validated versions and a completed check and use num
 
 test("software version mismatch distinguishes an old tab from a backend awaiting restart without automatic reload",()=>{
   const {panel,reloads,calls}=fixture();
-  panel.payload.backend_version="2.17.2";panel.render();
+  panel.payload.backend_version="2.17.3";panel.render();
   assert.match(panel.updatesHtml(),/Otwarta karta ma starszy interfejs/);
   panel.payload.backend_version="1.0.16";panel.render();
   assert.match(panel.updatesHtml(),/Interfejs jest nowszy niż wersja uruchomiona w HA/);
   assert.match(panel.updatesHtml(),/wymagany jest restart HA/);
-  for(const value of [undefined,null,17,"unknown","v2.17.1","2.17.1-beta","02.17.1"]){
+  for(const value of [undefined,null,17,"unknown","v2.17.2","2.17.2-beta","02.17.2"]){
     panel.payload.backend_version=value;panel.render();
     assert.match(panel.updatesHtml(),/Brak potwierdzonej wersji uruchomionej w HA/);
     assert.equal(panel.shadowRoot.getElementById("updates-check").disabled,true);
@@ -201,22 +201,22 @@ test("software version mismatch distinguishes an old tab from a backend awaiting
 
 test("update error keeps a stale last known release without claiming current or exposing provider text",()=>{
   const {panel}=fixture();
-  const html=updateInfo(panel,{status:"error",reason:"rate_limited",latest_version:"2.17.2",
+  const html=updateInfo(panel,{status:"error",reason:"rate_limited",latest_version:"2.17.3",
     checked_at:new Date(NOW).toISOString(),stale:true,error:"sensitive-provider-body",message:"unsafe-secret"});
   assert.match(html,/Osiągnięto limit sprawdzania wydań/);
-  assert.match(html,/Ostatnio znane wydanie: 2\.17\.2/);
+  assert.match(html,/Ostatnio znane wydanie: 2\.17\.3/);
   assert.match(html,/Ta informacja może być nieaktualna/);
   assert.doesNotMatch(html,/Dostępna aktualizacja:|brak nowszego wydania|sensitive-provider-body|unsafe-secret/);
 });
 
 test("update navigation never accepts remote URLs or malformed release tags from the server",()=>{
   const {panel}=fixture();
-  let html=updateInfo(panel,{status:"available",latest_version:"2.17.2",checked_at:new Date(NOW).toISOString(),
+  let html=updateInfo(panel,{status:"available",latest_version:"2.17.3",checked_at:new Date(NOW).toISOString(),
     release_url:"javascript:unexpected()",marketplace_url:"https://untrusted.example/install"});
   assert.match(html,/href="\/marketplace"/);
-  assert.match(html,/href="https:\/\/github\.com\/gaszu\/deye-ems\/releases\/tag\/v2\.17\.2"/);
+  assert.match(html,/href="https:\/\/github\.com\/gaszu\/deye-ems\/releases\/tag\/v2\.17\.3"/);
   assert.doesNotMatch(html,/javascript:|untrusted\.example|unexpected/);
-  for(const latest_version of ['2.17.2\" onclick=\"unexpected()','<img src=x>','2.17.2/../../x',"v2.17.2",true,18,"2.17.2-beta","999999999.0.1"]){
+  for(const latest_version of ['2.17.3\" onclick=\"unexpected()','<img src=x>','2.17.3/../../x',"v2.17.3",true,18,"2.17.3-beta","999999999.0.1"]){
     html=updateInfo(panel,{status:"available",latest_version,checked_at:new Date(NOW).toISOString()});
     assert.doesNotMatch(html,/github\.com|unexpected|<img|Dostępna aktualizacja:/);
   }
@@ -235,9 +235,9 @@ test("manual update check leaves stop control usable and merges only update data
   assert.equal(await panel.checkUpdates(),false);
   await panel.shadowRoot.getElementById("mode").events.click();
   const afterStop=JSON.stringify({mode:panel.payload.mode,options:panel.payload.options,sources:panel.payload.sources,data:panel.payload.data});
-  finish({...old,updates:{status:"available",latest_version:"2.17.2",checked_at:new Date(NOW).toISOString()}});
+  finish({...old,updates:{status:"available",latest_version:"2.17.3",checked_at:new Date(NOW).toISOString()}});
   assert.equal(await checking,true);
-  assert.equal(panel.updatesBusy,false);assert.equal(panel.payload.updates.latest_version,"2.17.2");
+  assert.equal(panel.updatesBusy,false);assert.equal(panel.payload.updates.latest_version,"2.17.3");
   assert.equal(JSON.stringify({mode:panel.payload.mode,options:panel.payload.options,sources:panel.payload.sources,data:panel.payload.data}),afterStop);
   assert.equal(panel.payload.mode,"shadow");assert.equal(panel.payload.options.capacity_kwh,77);
   assert.deepEqual(JSON.parse(JSON.stringify(calls)),[{type:"deye_ems/command",command:"check_updates"},{type:"deye_ems/command",command:"mode",mode:"shadow"}]);
@@ -247,9 +247,9 @@ test("late update response cannot replace a newly observed backend version",asyn
   const {panel}=fixture();let finish;
   panel._hass.callWS=()=>new Promise(resolve=>{finish=resolve;});
   const checking=panel.checkUpdates();
-  panel.payload={...panel.payload,backend_version:"2.17.2",updates:{status:"not_checked"}};
-  finish({backend_version:"2.17.1",updates:{status:"current",latest_version:"2.17.1",checked_at:new Date(NOW).toISOString()}});
-  assert.equal(await checking,false);assert.equal(panel.payload.backend_version,"2.17.2");
+  panel.payload={...panel.payload,backend_version:"2.17.3",updates:{status:"not_checked"}};
+  finish({backend_version:"2.17.2",updates:{status:"current",latest_version:"2.17.2",checked_at:new Date(NOW).toISOString()}});
+  assert.equal(await checking,false);assert.equal(panel.payload.backend_version,"2.17.3");
   assert.equal(panel.payload.updates.status,"not_checked");
   assert.match(panel.updatesHtml(),/Wersja HA mogła się zmienić/);
 });
@@ -268,7 +268,7 @@ test("update cooldown and failed requests affect only the check button and use a
 });
 
 test("reload is explicit and respects unsaved forms while update polling preserves details and drafts",async()=>{
-  const {panel,reloads,calls}=fixture();panel.render();
+  const {panel,reloads,calls}=fixture([],NOW,true);panel.render();
   const details=setSettingsOpen(panel,true);
   panel.drafts.capacity_kwh="88";panel.render();
   assert.equal(panel.shadowRoot.getElementById("updates-reload").disabled,true);
@@ -284,20 +284,20 @@ test("reload is explicit and respects unsaved forms while update polling preserv
 
 test("an older polling response preserves a newer completed update check without losing new telemetry",async()=>{
   const {panel}=fixture();
-  updateInfo(panel,{status:"available",latest_version:"2.17.2",checked_at:new Date(NOW).toISOString()});
+  updateInfo(panel,{status:"available",latest_version:"2.17.3",checked_at:new Date(NOW).toISOString()});
   const old={...panel.payload,data:{...panel.payload.data,inputs:{...panel.payload.data.inputs,soc:63}},
     updates:{status:"not_checked",checked_at:null}};
   panel._hass.callWS=async()=>old;
   await panel.refresh();
-  assert.equal(panel.payload.updates.latest_version,"2.17.2");assert.equal(panel.payload.data.inputs.soc,63);
-  const newerError={...old,updates:{status:"error",latest_version:"2.17.2",stale:true,checked_at:new Date(NOW+1000).toISOString()}};
+  assert.equal(panel.payload.updates.latest_version,"2.17.3");assert.equal(panel.payload.data.inputs.soc,63);
+  const newerError={...old,updates:{status:"error",latest_version:"2.17.3",stale:true,checked_at:new Date(NOW+1000).toISOString()}};
   panel._hass.callWS=async()=>newerError;await panel.refresh();
   assert.equal(panel.payload.updates.status,"error");
 });
 
 test("rendering or refreshing never automatically checks releases or reloads the page",async()=>{
   const {panel,calls,reloads}=fixture();
-  panel.payload.backend_version="2.17.2";
+  panel.payload.backend_version="2.17.3";
   for(let i=0;i<3;i++){panel.render();await panel.refresh();}
   assert.equal(reloads(),0);assert.equal(calls.length,3);
   assert.ok(calls.every(call=>call.type==="deye_ems/status"));
@@ -320,18 +320,18 @@ test("automatic Deye current ceiling is read-only and independent of the control
   assert.equal(calls.length,0);
 });
 
-const storeRow=(available_version="v2.17.1",changes={})=>({id:"1451991710",full_name:"gaszu/deye-ems",category:"integration",domain:"deye_ems",installed:true,available_version,...changes});
+const storeRow=(available_version="v2.17.2",changes={})=>({id:"1451991710",full_name:"gaszu/deye-ems",category:"integration",domain:"deye_ems",installed:true,available_version,...changes});
 function storeFixture(){
   const result=fixture(),{panel}=result;
   panel.isConnected=true;panel._hass.user={is_admin:true};
-  panel.payload.updates={status:"available",latest_version:"2.17.2",checked_at:new Date(NOW).toISOString(),stale:false};
+  panel.payload.updates={status:"available",latest_version:"2.17.3",checked_at:new Date(NOW).toISOString(),stale:false};
   return result;
 }
 function successfulStore(panel,calls,{legacy=false,alreadyCurrent=false}={}){
   let refreshed=false;
   panel._hass.callWS=async message=>{calls.push(message);
     if(legacy&&message.type.startsWith("marketplace/"))throw {code:"unknown_command"};
-    if(message.type.endsWith("/repositories/list"))return [storeRow(alreadyCurrent||refreshed?"v"+panel.payload.updates.latest_version:"v2.17.1")];
+    if(message.type.endsWith("/repositories/list"))return [storeRow(alreadyCurrent||refreshed?"v"+panel.payload.updates.latest_version:"v2.17.2")];
     if(message.type.endsWith("/repository/refresh")){refreshed=true;return {};}
     throw Error("Unexpected store request");};
 }
@@ -347,7 +347,7 @@ test("open admin panel synchronizes only its older installed repository metadata
   assert.equal(calls.length,3);assert.equal(reloads(),0);assert.equal(panel.busy,false);
   assert.match(panel.updatesHtml(),/Marketplace otrzymał aktualne metadane/);
   assert.ok(calls.every(message=>!JSON.stringify(message).match(/install|download|restart|version\"|mode/)));
-  panel.payload.updates.latest_version="2.17.3";successfulStore(panel,calls);
+  panel.payload.updates.latest_version="2.17.4";successfulStore(panel,calls);
   assert.equal(await panel.syncStoreMetadata(),true);assert.equal(calls.length,6);
 });
 
@@ -357,18 +357,18 @@ test("store metadata work is single-flight and never occupies the EMS stop contr
   const first=panel.syncStoreMetadata(),second=panel.syncStoreMetadata();
   assert.equal(first,second);assert.equal(calls.length,1);assert.equal(panel.busy,false);
   assert.equal(panel.shadowRoot.getElementById("mode").disabled,false);
-  finish([storeRow("v2.17.2")]);assert.equal(await first,true);assert.equal(calls.length,1);
+  finish([storeRow("v2.17.3")]);assert.equal(await first,true);assert.equal(calls.length,1);
 });
 
 test("already current marketplace metadata does not issue refresh and cannot downgrade a newer store release",async()=>{
-  for(const version of ["2.17.2","v2.17.2"]){
+  for(const version of ["2.17.3","v2.17.3"]){
     const {panel,calls}=storeFixture();panel._hass.callWS=async message=>{calls.push(message);return [storeRow(version)];};
     assert.equal(await panel.syncStoreMetadata(),true);assert.equal(calls.length,1);
   }
 });
 
 test("metadata sync requires an open admin panel and a fresh validated available release",async()=>{
-  const bad=[{status:"error"},{status:"current"},{stale:true},{latest_version:"v2.17.2"},{latest_version:"2.17.1"},
+  const bad=[{status:"error"},{status:"current"},{stale:true},{latest_version:"v2.17.3"},{latest_version:"2.17.2"},
     {latest_version:"<img src=x>"},{checked_at:new Date(NOW+1).toISOString()},
     {checked_at:new Date(NOW-7200001).toISOString()},{checked_at:null}];
   for(const changes of bad){const {panel,calls}=storeFixture();Object.assign(panel.payload.updates,changes);assert.equal(await panel.syncStoreMetadata(),false);assert.equal(calls.length,0);}
@@ -379,9 +379,9 @@ test("metadata sync requires an open admin panel and a fresh validated available
 });
 
 test("wrong ambiguous uninstalled or malformed repository metadata never permits a refresh",async()=>{
-  const rows=[[],{},[storeRow("2.17.1",{id:"different"})],[storeRow("2.17.1",{full_name:"other/repo"})],
-    [storeRow("2.17.1",{domain:"other"})],[storeRow("2.17.1",{category:"plugin"})],
-    [storeRow("2.17.1",{installed:false})],[storeRow("malformed")],[storeRow(),storeRow()]];
+  const rows=[[],{},[storeRow("2.17.2",{id:"different"})],[storeRow("2.17.2",{full_name:"other/repo"})],
+    [storeRow("2.17.2",{domain:"other"})],[storeRow("2.17.2",{category:"plugin"})],
+    [storeRow("2.17.2",{installed:false})],[storeRow("malformed")],[storeRow(),storeRow()]];
   for(const response of rows){const {panel,calls}=storeFixture();panel._hass.callWS=async message=>{calls.push(message);return response;};
     assert.equal(await panel.syncStoreMetadata(),false);assert.equal(calls.length,1);await panel.syncStoreMetadata();assert.equal(calls.length,1);}
 });
@@ -402,7 +402,7 @@ test("legacy HACS fallback is allowed only for unknown_command and uses the same
 test("an unknown refresh endpoint rediscovers the same repository through legacy HACS before refreshing",async()=>{
   const {panel,calls}=storeFixture();let done=false;
   panel._hass.callWS=async message=>{calls.push(message);if(message.type==="marketplace/repository/refresh")throw {code:"unknown_command"};
-    if(message.type.endsWith("/repositories/list"))return [storeRow(done?"v2.17.2":"v2.17.1")];done=true;return {};};
+    if(message.type.endsWith("/repositories/list"))return [storeRow(done?"v2.17.3":"v2.17.2")];done=true;return {};};
   assert.equal(await panel.syncStoreMetadata(),true);
   assert.deepEqual(calls.map(message=>message.type),["marketplace/repositories/list","marketplace/repository/refresh","hacs/repositories/list","hacs/repository/refresh","hacs/repositories/list"]);
 });
@@ -424,7 +424,7 @@ test("metadata responses after unmount cancellation or release changes never tri
     panel._hass.callWS=message=>{calls.push(message);return new Promise(resolve=>{finish=resolve;});};
     const pending=panel.syncStoreMetadata();
     if(reason==="disconnect"){panel.isConnected=false;panel.disconnectedCallback();}
-    else if(reason==="changed_release")panel.payload.updates.latest_version="2.17.3";else panel.payload.updates.stale=true;
+    else if(reason==="changed_release")panel.payload.updates.latest_version="2.17.4";else panel.payload.updates.stale=true;
     finish([storeRow()]);assert.equal(await pending,false);assert.equal(calls.length,1);
   }
 });
@@ -446,7 +446,7 @@ test("successful metadata fetch does not claim the store offers an unconfirmed n
 test("normal status polling can trigger metadata synchronization without a separate release check command",async()=>{
   const {panel,calls}=storeFixture();let done=false;
   panel._hass.callWS=async message=>{calls.push(message);if(message.type==="deye_ems/status")return panel.payload;
-    if(message.type.endsWith("/repositories/list"))return [storeRow(done?"v2.17.2":"v2.17.1")];done=true;return {};};
+    if(message.type.endsWith("/repositories/list"))return [storeRow(done?"v2.17.3":"v2.17.2")];done=true;return {};};
   await panel.refresh();await panel.storeSyncFlight;
   assert.equal(calls.filter(message=>message.type==="marketplace/repository/refresh").length,1);
   assert.ok(calls.every(message=>message.command!=="check_updates"));
@@ -498,7 +498,7 @@ test("PV priority diagnostics show validated battery-side powers without control
   assert.match(html,/po stronie baterii/);
   assert.match(html,/Szacunki po stronie baterii/);
   assert.match(html,/przed ograniczeniami sprzętowymi/);
-  const visible=panel.shadowRoot.innerHTML.split("<details>")[0];
+  const visible=panel.shadowRoot.innerHTML.split('<div class="ems-section-content">')[0];
   assert.match(visible,/aria-label="Priorytet PV"/);
   assert.doesNotMatch(html,/<input|<button/);
   assert.equal(calls.length,0);
@@ -872,7 +872,7 @@ test("automatic Deye ceiling shows a missing value when invalid or stale",()=>{
 
 test("Solcast API usage is visible before advanced details and uses the local UTC budget",()=>{
   const {panel,calls}=fixture();apiUsage(panel);panel.render();
-  const visible=panel.shadowRoot.innerHTML.split("<details>")[0];
+  const visible=panel.shadowRoot.innerHTML.split('<div class="ems-section-content">')[0];
   assert.match(visible,/<section class="solcast-panel" aria-label="Solcast">(?:(?!<\/section>)[\s\S])*aria-label="Prognoza Solcast"(?:(?!<\/section>)[\s\S])*aria-label="Zapytania API Solcast"/);
   assert.match(visible,/Wykorzystano dziś<\/span><strong>4<\/strong>/);
   assert.match(visible,/Limit na dobę UTC<\/span><strong>8<\/strong>/);
@@ -982,7 +982,7 @@ test("battery tiles and balancing use Deye sensor values and native history",()=
 });
 
 test("renders four simple primary facts and leaves technical settings collapsed",()=>{
-  const {panel}=fixture();
+  const {panel}=fixture([],NOW,true);
   const html=panel.shadowRoot.innerHTML;
   const stats=html.split('<div class="grid stats" id="ems-overview" tabindex="-1" aria-label="Podsumowanie">')[1].split('</div>')[0];
   assert.equal((stats.match(/<article class="meter-tile meter-/g)||[]).length,4);
@@ -1017,8 +1017,10 @@ test("renders four simple primary facts and leaves technical settings collapsed"
   }
 });
 
-test("the standalone EMS header presents its own sections in order",()=>{
+test("the standalone EMS header presents its sections in order and keeps the disclosure in Configuration",()=>{
   const {panel}=fixture();
+  assert.equal((panel.shadowRoot.innerHTML.match(/id="settings-toggle"/g)||[]).length,1);
+  assert.match(panel.shadowRoot.innerHTML,/<div data-ems-view="ems-settings"><details><summary id="settings-toggle">/);
   const html=panel.homeAssistantBarHtml();
   assert.match(html,/aria-label="Sekcje Deye EMS"/);
   assert.deepEqual([...html.matchAll(/data-panel-section="([^"]+)"/g)].map(match=>match[1]),
@@ -1114,7 +1116,7 @@ test("panel menus target real sections and open settings before scrolling",()=>{
 });
 
 test("an expanded details section survives polling while measurements update",async()=>{
-  const {panel}=fixture();
+  const {panel}=fixture([],NOW,true);
   const previous=panel.shadowRoot.querySelector("details");
   setSettingsOpen(panel,true);
   panel._hass.callWS=async()=>({...panel.payload,data:{...panel.payload.data,
@@ -1129,7 +1131,7 @@ test("an expanded details section survives polling while measurements update",as
 });
 
 test("polling respects a manually closed details section after it was open",async()=>{
-  const {panel}=fixture();
+  const {panel}=fixture([],NOW,true);
   setSettingsOpen(panel,true);
   await panel.refresh();
   setSettingsOpen(panel,false);
@@ -1141,7 +1143,7 @@ test("polling respects a manually closed details section after it was open",asyn
 
 test("successful and failed commands preserve the current details state",async()=>{
   for(const open of [true,false])for(const fails of [false,true]){
-    const {panel}=fixture();
+    const {panel}=fixture([],NOW,true);
     setSettingsOpen(panel,open);
     let finish;
     panel._hass.callWS=()=>new Promise((resolve,reject)=>{
@@ -1162,7 +1164,7 @@ test("successful and failed commands preserve the current details state",async()
 });
 
 test("command completion respects closing details while the command is pending",async()=>{
-  const {panel}=fixture();
+  const {panel}=fixture([],NOW,true);
   setSettingsOpen(panel,true);
   let finish;
   panel._hass.callWS=()=>new Promise(resolve=>{finish=()=>resolve(panel.payload);});
@@ -1174,7 +1176,7 @@ test("command completion respects closing details while the command is pending",
 });
 
 test("native settings toggle intent survives a theme synchronization and a following status poll",async()=>{
-  const {panel}=fixture();panel.render();
+  const {panel}=fixture([],NOW,true);panel.render();
   setSettingsOpen(panel,true);
   panel.hass={...panel._hass,selectedTheme:{dark:true}};
   assert.equal(panel.shadowRoot.querySelector("details").open,true);
@@ -1187,7 +1189,7 @@ test("native settings toggle intent survives a theme synchronization and a follo
 });
 
 test("a render between summary click and native default keeps the intent and ignores old queued toggle events",async()=>{
-  const {panel}=fixture();panel.render();
+  const {panel}=fixture([],NOW,true);panel.render();
   const oldDetails=panel.shadowRoot.querySelector("details"),oldSummary=panel.shadowRoot.getElementById("settings-toggle");
   // The click listener runs before the browser's native details default action.
   oldSummary.dispatchEvent({type:"click",target:oldSummary,defaultPrevented:false});
@@ -1285,7 +1287,7 @@ test("missing low-SOC readback disables the reserve save button",()=>{
 test("connection limits remain editable under installation settings for both topologies and permit sixteen kilowatts",()=>{
   for(const topology of ["load_only","load_with_external_ct"]){
     const {panel}=fixture();panel.payload.options.topology=topology;panel.render();
-    const basic=panel.shadowRoot.innerHTML.split("<details>")[1];
+    const basic=panel.shadowRoot.innerHTML.split('<div class="ems-section-content">')[1];
     assert.match(basic,/Przyłącze sieciowe/);
     assert.match(basic,/data-key="grid_import_limit_kw" type="number" min="1" max="30"/);
     assert.match(basic,/data-key="grid_phase_limit_kw" type="number" min="0.5" max="15"/);
@@ -1381,7 +1383,7 @@ test("CT topology separates zero utility exchange from GRID export feeding an ex
 });
 
 function topologySection(panel){
-  const primary=panel.shadowRoot.innerHTML.split("<details>")[0];
+  const primary=panel.shadowRoot.innerHTML.split('<div class="ems-section-content">')[0];
   return primary.split('<section aria-label="Układ instalacji">')[1]?.split("</section>")[0];
 }
 
@@ -1784,7 +1786,7 @@ function hardwareInput(panel,name,value){
 
 test("hardware summary is visible in the main panel with separate catalog effective and connection limits",()=>{
   const {panel,calls}=fixture();hardwareData(panel);
-  const html=panel.shadowRoot.innerHTML.split("<details>")[1];
+  const html=panel.shadowRoot.innerHTML.split('<div class="ems-section-content">')[1];
   assert.match(html,/Falownik i ograniczenia/);assert.match(html,/SUN-6K-SG04LP1-EU/);
   assert.match(html,/Podłączenie falownika<\/span><b>Jednofazowy · L2/);
   assert.match(html,/Przyłącze sieciowe<\/span><b>trójfazowe/);
@@ -1942,10 +1944,11 @@ test("retained calendar remains selected until an explicit tariff choice and ren
   assert.match(html,/Szczyt przedpołudniowy/);assert.match(html,/Zablokowane/);assert.match(html,/Dozwolone według polityki EMS/);
   assert.match(html,/Czas lokalny Europe\/Warsaw/);assert.match(html,/Sezon zimowy/);
   assert.match(html,/Zachowany własny harmonogram G13/);assert.match(html,/po wyborze i potwierdzeniu taryfy/);assert.ok(panel.shadowRoot.getElementById("tariff-open"));
-  const [main, advanced]=panel.shadowRoot.innerHTML.split('<details><summary id="settings-toggle">');
+  const [main, advanced]=panel.shadowRoot.innerHTML.split('<div class="ems-section-content">');
   assert.match(main,/Harmonogram taryfy/);
   assert.doesNotMatch(main,/id="tariff-open"/);
-  assert.match(advanced,/Ustawienia zaawansowane i szczeg[^<]*<\/summary>[\s\S]*id="tariff-open"/);
+  assert.doesNotMatch(advanced.split('<div data-ems-view="ems-settings"><details>')[0],/Ustawienia zaawansowane i szczegóły/);
+  assert.match(advanced,/data-ems-view="ems-tariff"[\s\S]*id="tariff-open"/);
   assert.equal(calls.length,0);
 });
 test("preview calendar and fixed meter clock are distinct from a runtime schedule",()=>{
@@ -1991,7 +1994,7 @@ function sourceInput(panel,name,value){
 
 test("source configuration stays in installation settings and opens the native current-prefix field without changes",async()=>{
   const {panel,calls}=fixture(),before=JSON.stringify(panel.payload),{apiCalls,effects}=nativeSources(panel);
-  assert.match(panel.shadowRoot.innerHTML.split("<details>")[1],/Źródła danych/);
+  assert.match(panel.shadowRoot.innerHTML.split('<div class="ems-section-content">')[1],/Źródła danych/);
   await panel.shadowRoot.getElementById("sources-open").events.click();
   assert.equal(sourceInput(panel,"entity_prefix","existing_site_").value,"existing_site_");
   assert.match(panel.sourcesHtml(),/Prefiks encji Deye/);
@@ -2400,7 +2403,7 @@ function nativeTariff(panel,{plan,confirm,finish,catalogError=false}={}){
   const apiCalls=[],wsCalls=[],effects={writes:0};
   panel._hass.callWS=async message=>{wsCalls.push(message);if(message.type==="deye_ems/tariff_catalog"){
     if(catalogError)throw Error("private-catalog-body");
-    return {backend_version:"2.17.1",operators:tariffOperators.map(row=>({operator_id:row.value,label:row.label,private_key:"must-not-retain"})),profiles:tariffProfiles.map(row=>({profile_id:row.value,operator_id:"tauron_dystrybucja",label:row.label,tariff:row.label,supported:true,runtime_allowed:true,private_key:"must-not-retain"})),private_body:"must-not-retain"};}
+    return {backend_version:"2.17.2",operators:tariffOperators.map(row=>({operator_id:row.value,label:row.label,private_key:"must-not-retain"})),profiles:tariffProfiles.map(row=>({profile_id:row.value,operator_id:"tauron_dystrybucja",label:row.label,tariff:row.label,supported:true,runtime_allowed:true,private_key:"must-not-retain"})),private_body:"must-not-retain"};}
     return panel.payload;};
   panel._hass.callApi=async(method,route,data)=>{apiCalls.push({method,route,data});if(method==="DELETE")return {};
     if(route==="config/config_entries/options/flow")return {type:"menu",flow_id:"tariff-flow",step_id:"init",menu_options:["tariff","inverter","sources"]};
@@ -2659,7 +2662,7 @@ test("preview implements the tariff wizard and cancellable automatic start witho
 
 test("six physical TOU plan entries stay separate from operator intervals and do not claim device acknowledgment",()=>{
   const {panel,calls}=fixture();panel.payload.options.physical_tou={valid:true,clock_template:"stable_tauron",rows:Array.from({length:6},(_,i)=>({slot:i+1,time:String(i*4).padStart(2,"0")+":00:00",zone:"low",tier:0,grid_charge_allowed:true,padding:i%2===1}))};panel.render();
-  const html=panel.physicalTariffHtml();assert.equal((html.match(/<tr>/g)||[]).length,7);assert.match(html,/Strefy operatora są pokazane osobno/);assert.match(html,/Stałe godziny TOU/);assert.doesNotMatch(html,/Rodzaj granicy|Granica strefy|Podział techniczny tej samej strefy/);assert.match(html,/odczyt z falownika jest w diagnostyce zapisów/);assert.match(panel.shadowRoot.innerHTML.split('<details>')[1],/Plan wpisów TOU/);assert.equal(calls.length,0);
+  const html=panel.physicalTariffHtml();assert.equal((html.match(/<tr>/g)||[]).length,7);assert.match(html,/Strefy operatora są pokazane osobno/);assert.match(html,/Stałe godziny TOU/);assert.doesNotMatch(html,/Rodzaj granicy|Granica strefy|Podział techniczny tej samej strefy/);assert.match(html,/odczyt z falownika jest w diagnostyce zapisów/);assert.match(panel.shadowRoot.innerHTML.split('<div data-ems-view="ems-tariff">')[2],/Plan wpisów TOU/);assert.equal(calls.length,0);
 });
 test("invalid incomplete or duplicate physical TOU entries cannot look like a complete program",()=>{
   const {panel}=fixture();for(const program of [{valid:false,issue:"private-error-body",rows:[]},{valid:true,rows:[]},{valid:true,rows:Array.from({length:6},()=>({slot:1,time:"00:00:00",grid_charge_allowed:true}))},{valid:true,rows:Array.from({length:6},(_,i)=>({slot:i+1,time:'<img src=x>',grid_charge_allowed:true}))}]){panel.payload.options.physical_tou=program;const html=panel.physicalTariffHtml();assert.match(html,/Brak kompletnego, poprawnego planu/);assert.doesNotMatch(html,/<table>|<img|private-error-body/);}
@@ -2911,7 +2914,7 @@ function commandTraceHtml(panel,trace){
 
 test("command attempts are readonly in the existing advanced section and distinguish HA service return from observations",()=>{
   const {panel,calls}=fixture();const html=commandTraceHtml(panel);
-  const [primary,advanced]=panel.shadowRoot.innerHTML.split("<details>");
+  const [primary,advanced]=panel.shadowRoot.innerHTML.split('<div class="ems-section-content">');
   assert.doesNotMatch(primary,/Zapisy do falownika/);assert.match(advanced,/Zapisy do falownika/);
   assert.equal((panel.shadowRoot.innerHTML.match(/<details>/g)||[]).length,1);
   assert.match(html,/aria-label="Podsumowanie zapisów"/);
@@ -2991,7 +2994,7 @@ test("a command result never upgrades malformed readback into physical or regist
 });
 
 test("command trace refresh preserves the existing advanced expansion and never sends commands",async()=>{
-  const {panel,calls}=fixture();commandTraceHtml(panel);setSettingsOpen(panel,true);
+  const {panel,calls}=fixture([],NOW,true);commandTraceHtml(panel);setSettingsOpen(panel,true);
   panel._hass.callWS=async()=>({...panel.payload,data:{...panel.payload.data,command_diagnostics:commandTrace({counts:{accepted:2,uncertain:0,not_sent:0,suppressed:3}})}});
   await panel.refresh();assert.equal(panel.shadowRoot.querySelector("details").open,true);
   assert.match(panel.commandDiagnosticsHtml(),/HA przyjął<\/span><b>2<\/b>/);

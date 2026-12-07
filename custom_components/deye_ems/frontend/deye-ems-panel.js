@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "2.17.1";
+const PANEL_VERSION = "2.17.2";
 let panelAppearance;
 async function readAppearance(path){
   try{
@@ -1156,12 +1156,7 @@ class DeyeEMSPanel extends HTMLElement {
       // selection belong to the standalone EMS panel throughout the jump.
       this.activePanelSection=link.dataset.panelSection;
       const main=this.shadowRoot.querySelector("main[data-ems-section]");
-      if(main){
-        main.dataset.emsSection=this.activePanelSection;
-        // Supplementary cards can share a section with a heading above the
-        // details block. Open that block before measuring the selected view.
-        if(details?.querySelector?.('[data-ems-view="'+this.activePanelSection+'"]'))details.open=true;
-      }
+      if(main)main.dataset.emsSection=this.activePanelSection;
       this.shadowRoot.querySelectorAll("[data-panel-section]").forEach(item=>{
         if(item===link)item.setAttribute?.("aria-current","location");
         else item.removeAttribute?.("aria-current");
@@ -2187,6 +2182,7 @@ class DeyeEMSPanel extends HTMLElement {
     const phaseModel=c.phase_model==="aggregate_ct"?"Budżet sumaryczny w trybie Zero Export To CT":c.phase_model==="aggregate_load"?"Budżet sumaryczny w trybie Zero Export To Load":o.hardware_profile?.phases===1?"Falownik jednofazowy — faza "+(o.hardware_profile.inverter_phase||"niepotwierdzona"):fresh&&d.inputs?.grid_charge_balanced===true?"Bilansowanie poboru GRID potwierdzone":"Wariant zachowawczy — bilansowanie GRID niepotwierdzone";
     const basicField=(key,button)=>{const r=key==="min_soc_percent"?[boundValid?lowerBound:40,90,1]:ranges[key],value=Object.hasOwn(this.drafts,key)?this.drafts[key]:(key==="min_soc_percent"?Math.max(numeric(o[key])??40,r[0]):o[key]??"");return '<label>'+esc(labels[key])+'<input data-key="'+key+'" type="number" min="'+r[0]+'" max="'+r[1]+'" step="'+r[2]+'" value="'+esc(value)+'"><button data-save="'+key+'" '+(this.busy||key==="min_soc_percent"&&!boundValid?'disabled':'')+'>'+esc(button)+'</button>'+this.settingHistory(key,labels[key])+'</label>';};
     const tabScroll=this.shadowRoot.querySelector(".ems-dashboard-links")?.scrollLeft||0;
+    const settingsDisclosure='<details><summary id="settings-toggle">Ustawienia zaawansowane i szczegóły</summary>';
     const view=(section,content)=>this.dashboardEmbedded?content:'<div data-ems-view="'+section+'">'+content+'</div>';
     const sectionStyles=this.panelSections().map(([section])=>
       'main[data-ems-section]:not([data-ems-section="'+section+'"]) [data-ems-view="'+section+'"]{display:none}').join("");
@@ -2212,7 +2208,7 @@ class DeyeEMSPanel extends HTMLElement {
       ":host([dashboard-embedded]){min-height:0}:host([dashboard-embedded]) main{padding-top:14px}"+
       "@media(max-width:760px){main{padding:24px 14px}.grid,.stats,.fields{grid-template-columns:repeat(2,minmax(0,1fr))}header{align-items:flex-start}h1{font-size:24px}header,article,section{padding:16px}strong{font-size:27px}}@media(max-width:600px){header{flex-direction:column;gap:10px}.mode-controls{width:100%;justify-content:space-between}}@media(max-width:420px){.fields{grid-template-columns:1fr}.pill{font-size:12px;padding:8px}header{gap:8px}.sub{font-size:11px}}"+
       TECHNICAL_PANEL_CSS+sectionStyles+
-      "main[data-ems-section] .ems-content>details{display:contents}main[data-ems-section] #settings-toggle{display:none}.ems-message-row{display:flex;align-items:flex-start;gap:8px;margin-block:4px}.ems-message-label{flex:0 0 125px;padding:5px 2px;font-size:13px;font-weight:600}.ems-message-body{flex:1;min-width:0}.ems-message-body .notice{min-height:27px}.ems-message-body [data-severity=info]{--ems-tone:#43b963;--ems-tint:#43b96326}.ems-message-body [data-severity=warning]{--ems-tone:#f49735;--ems-tint:#f4973530}.ems-message-body :is([data-severity=error],[data-severity=blocking]){--ems-tone:#ef5350;--ems-tint:#ef535032}.ems-severity-label{font-size:.875em;margin-inline-end:.4em}@media(max-width:580px){.ems-message-row{display:block}.ems-message-label{display:block;padding:2px}.ems-message-body{display:block}}" +
+      ".ems-section-content{display:contents}.ems-message-row{display:flex;align-items:flex-start;gap:8px;margin-block:4px}.ems-message-label{flex:0 0 125px;padding:5px 2px;font-size:13px;font-weight:600}.ems-message-body{flex:1;min-width:0}.ems-message-body .notice{min-height:27px}.ems-message-body [data-severity=info]{--ems-tone:#43b963;--ems-tint:#43b96326}.ems-message-body [data-severity=warning]{--ems-tone:#f49735;--ems-tint:#f4973530}.ems-message-body :is([data-severity=error],[data-severity=blocking]){--ems-tone:#ef5350;--ems-tint:#ef535032}.ems-severity-label{font-size:.875em;margin-inline-end:.4em}@media(max-width:580px){.ems-message-row{display:block}.ems-message-label{display:block;padding:2px}.ems-message-body{display:block}}" +
       '</style>'+this.homeAssistantBarHtml()+'<main'+(this.dashboardEmbedded?'':' data-ems-section="'+this.activePanelSection+'"')+'><div class="ems-controls"><header class="ems-header" aria-label="Sterowanie EMS"><div class="mode-controls"><div class="pill '+modeStyle+(active?'':' shadow')+'">'+this.historyValue('engine_mode',mode,'Tryb pracy EMS')+'</div><button id="mode" '+(this.busy?'disabled':'')+'>'+(active||pendingStart?'Zatrzymaj i obserwuj':'Włącz sterowanie')+'</button></div>' +(this.dashboardEmbedded?'<button class="secondary ems-menu-toggle" id="ems-menu-toggle" aria-controls="ems-section-menu" aria-expanded="'+Boolean(this.sectionMenuOpen)+'">Sekcje</button>':'')+'</header><div class="ems-current-message">'+this.runtimeMessagesHtml()+'</div></div>'+
       '<div class="ems-layout">'+(this.dashboardEmbedded?'<nav id="ems-section-menu" aria-label="Sekcje Deye EMS" class="ems-side-nav'+(this.sectionMenuOpen?' menu-open':'')+'">'+
       this.navigationHtml(this.panelSections())+'</nav>':'')+'<div class="ems-content">'+
@@ -2229,11 +2225,13 @@ class DeyeEMSPanel extends HTMLElement {
       this.modelChartHtml(chart.points,floor,chart.limited)+this.pvPriorityHtml()+
       '</section>'+
       '<section class="solcast-panel" aria-label="Solcast"><h2>Solcast</h2>'+this.solcastForecastHtml()+this.solcastUsageHtml()+'</section>')+
-      view('ems-tariff',this.touOverrideHtml()+this.tariffCalendarHtml())+'<details><summary id="settings-toggle">Ustawienia zaawansowane i szczegóły</summary>'+
+      view('ems-tariff',this.touOverrideHtml()+this.tariffCalendarHtml())+
+      // Only the embedded card uses a shared disclosure. Standalone tabs own their content.
+      (this.dashboardEmbedded?settingsDisclosure:'<div class="ems-section-content">')+
       view('ems-settings',this.startupControlHtml()+this.postSaveHtml()+'<section id="ems-settings" tabindex="-1" aria-label="O panelu"><div><h2>Konfiguracja EMS</h2></div></section>')+
       view('ems-tariff','<section><h2'+(this.dashboardEmbedded?' id="ems-tariff" tabindex="-1"':'')+
         '>Taryfa energii</h2>'+this.tariffSelectionHtml()+this.tariffEditorHtml()+'</section>'+this.physicalTariffHtml())+
-      view('ems-settings',this.hardwareHtml()+this.updatesHtml()+
+      view('ems-settings',(this.dashboardEmbedded?'':settingsDisclosure)+this.hardwareHtml()+this.updatesHtml()+
       this.meteringSettingsHtml()+
       this.sourcesHtml()+
       '<section class="reserve"><h2>Magazyn energii</h2><div class="fields" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">'+basicField("min_soc_percent","Zapisz rezerwę")+basicField("capacity_kwh","Zapisz pojemność")+'</div>'+this.infoListHtml("Rezerwa baterii",[
@@ -2257,7 +2255,7 @@ class DeyeEMSPanel extends HTMLElement {
         const reference=key==="pv_forecast_reference_kwp";
         const defaultHint=reference?' placeholder="'+esc(this.drafts.pv_peak_kwp??o.pv_peak_kwp??"")+'"':'';
         return '<label>'+esc(label)+(reference?' <small>(domyślnie moc paneli PV)</small>':'')+'<input'+defaultHint+' data-key="'+key+'" type="number" min="'+r[0]+'" max="'+r[1]+'" step="'+r[2]+'" value="'+esc(value)+'"'+(locked?' disabled':'')+'><button data-save="'+key+'" class="secondary" '+(locked||this.busy?'disabled':'')+'>Zapisz</button>'+this.settingHistory(key,label)+'</label>';
-      }).join("")+'</div><p class="legend">Przypisanie encji: Ustawienia → Urządzenia i usługi → Deye EMS → Konfiguruj.</p><button id="recalculate" class="secondary" '+(this.busy?'disabled':'')+'>Przelicz plan</button></section>')+
+      }).join("")+'</div><p class="legend">Przypisanie encji: Ustawienia → Urządzenia i usługi → Deye EMS → Konfiguruj.</p><button id="recalculate" class="secondary" '+(this.busy?'disabled':'')+'>Przelicz plan</button></section>'+(this.dashboardEmbedded?'':'</details>'))+
       view('ems-diagnostics',this.telemetryDiagnosticsHtml()+this.commandDiagnosticsHtml())+
       view('ems-meters','<section aria-label="Regulacja ładowania"><h2>Regulacja ładowania</h2>'+this.infoListHtml("Nastawy ładowania",[
         ["forecast","Żądany limit ładowania",this.historyValue("charge_request",num(request)+" A","Żądany limit ładowania")],
@@ -2272,12 +2270,12 @@ class DeyeEMSPanel extends HTMLElement {
         const cell=(key,value,label)=>'<td>'+this.historyValue("forecast_"+index+"_"+key,value,label)+'</td>';
         return '<tr>'+cell("timestamp",esc(time(r.timestamp)),"Termin prognozy")+cell("pv_kw",num(r.pv_kw),"Prognoza mocy PV")+cell("load_kw",num(r.load_kw),"Prognoza mocy domu")+cell("soc_percent",num(r.soc_percent),"Prognoza SoC")+cell("grid_import_kw",num(r.grid_import_kw),"Prognoza poboru z sieci")+'</tr>';
       }).join("")+
-      '</tbody></table></div></section>')+'</details><footer>Własny silnik Deye EMS · Plan '+esc(time(plan.generated_at))+
+      '</tbody></table></div></section>')+(this.dashboardEmbedded?'</details>':'</div>')+'<footer>Własny silnik Deye EMS · Plan '+esc(time(plan.generated_at))+
       ' · Wersja '+PANEL_VERSION+'.</footer></div></div></main>';
-    const details=this.shadowRoot.querySelector("details");
+    const details=this.shadowRoot.getElementById("settings-toggle")?.parentElement??this.shadowRoot.querySelector("details");
     this.settingsElement=details;
     if(details){
-      details.open=this.settingsExpanded||Boolean(!this.dashboardEmbedded&&details.querySelector?.('[data-ems-view="'+this.activePanelSection+'"]'));
+      details.open=this.settingsExpanded;
       // Native toggle is queued. Preserve a summary click before its default
       // action so a synchronous theme/status render cannot lose that intent.
       this.shadowRoot.getElementById("settings-toggle")?.addEventListener("click",event=>{
