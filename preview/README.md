@@ -8,7 +8,7 @@ Menu boczne EMS zawiera odnośniki do sekcji. Na telefonie jest dostępne pod pr
 
 Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID, a w trybie Zero Export To CT także przyłącza. Odczyty faz są na tych samych kafelkach. Zielony oznacza poprawny stan, czerwony błąd, żółty informację, a niebieski grupuje odczyty odbiorów.
 
-Podgląd dokumentuje wydanie **3.0.1** i ładuje panel z bieżącego drzewa kodu. W Home Assistant pasek sekcji pobiera ustawienia nagłówka z aktywnego motywu aplikacji. Jeśli sekcje wykraczają poza ekran, odsłaniają je strzałki. Kliknięcie sekcji przełącza zawartość środka panelu, a karty znikają pod paskiem sterowania z zachowaniem odstępu również podczas ręcznego przewijania.
+Podgląd dokumentuje wydanie **3.0.2** i ładuje panel z bieżącego drzewa kodu. W Home Assistant pasek sekcji pobiera ustawienia nagłówka z aktywnego motywu aplikacji. Jeśli sekcje wykraczają poza ekran, odsłaniają je strzałki. Kliknięcie sekcji przełącza zawartość środka panelu, a karty znikają pod paskiem sterowania z zachowaniem odstępu również podczas ręcznego przewijania.
 
 Podgląd dobiera identyfikator i wersję z załadowanego komponentu panelu, więc pokazuje interfejs z bieżącego drzewa kodu.
 
@@ -59,7 +59,7 @@ W polu **Jakość planu** wybierz **Trwały niedobór PV**, aby wyświetlić pla
 
 [Komunikat o wyłączonym Solar Sell](index.html?styl=techniczny&konfiguracja=solar-sell) na danych syntetycznych.
 
-[Osobny panel z zaznaczeniem Deye EMS w menu bocznym](screenshots/3.0.1/technical/menu.png) w symulacji nawigacji Home Assistanta. [Podsumowanie z bieżącym stanem sterowania](screenshots/3.0.1/technical/summary.png).
+[Osobny panel z zaznaczeniem Deye EMS w menu bocznym](screenshots/3.0.1/technical/menu.png) w symulacji nawigacji Home Assistanta. [Podsumowanie z bieżącym stanem sterowania](screenshots/3.0.2/technical/summary.png).
 
 [Podgląd bieżącego etapu TOP BALANCE i ostrzeżenia](index.html?styl=techniczny&komunikaty=top-balance).
 
@@ -79,3 +79,5 @@ W podglądzie TOP BALANCE można dodawać, edytować i usuwać syntetyczne encje
 [Podgląd oczekiwania na zapas mocy w TOP BALANCE](index.html?styl=techniczny&top-balance=grid-hold) · [zrzut](screenshots/2.14.3/technical/top-balance.png).
 
 [Podgląd komunikatu o zmierzonej mocy ładowania](index.html?styl=techniczny&ladowanie=pomiar).
+
+[Podsumowanie w osadzonej karcie Lovelace](screenshots/3.0.2/technical/summary-lovelace.png) korzysta z tych samych kart stanu silnika.

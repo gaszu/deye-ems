@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 3.0.1](https://github.com/gaszu/deye-ems/releases/tag/v3.0.1)
+**Aktualne wydanie / Current release:** [Deye EMS 3.0.2](https://github.com/gaszu/deye-ems/releases/tag/v3.0.2)
 
 Górny pasek pokazuje sekcje Deye EMS. W aktywnym motywie Home Assistanta seledynowe sekcje mają delikatne ramki i gradient, a wybrana ma wyraźniejszą obwódkę, a na wąskim ekranie kolejne sekcje odsłaniają strzałki. / The top bar shows Deye EMS sections. It uses the active Home Assistant theme, uses subtle borders and celadon gradients around the section labels and highlights the selected section and reveals additional sections with arrows on narrow screens.
 
@@ -48,9 +48,11 @@ Gdy odczyt falownika wskazuje wyłączone **Solar Sell**, górny komunikat infor
 
 ![Bieżący etap TOP BALANCE i ostrzeżenie o limicie przyłącza](preview/screenshots/2.12.17/technical/komunikaty.png)
 
-Podsumowanie pokazuje stan silnika i zabezpieczeń, plan i taryfę, limity prądu oraz zgodność ostatniego odczytu nastawy w HA.
+Podsumowanie w osobnym panelu i karcie Lovelace pokazuje stan silnika i zabezpieczeń, plan i taryfę, limity prądu oraz zgodność ostatniego odczytu nastawy w HA.
 
-![Podsumowanie EMS w symulacji Home Assistanta](preview/screenshots/3.0.1/technical/summary.png)
+![Podsumowanie EMS w symulacji Home Assistanta](preview/screenshots/3.0.2/technical/summary.png)
+
+[Podsumowanie w osadzonej karcie Lovelace](preview/screenshots/3.0.2/technical/summary-lovelace.png)
 
 ![Zakładka Taryfa w symulacji Home Assistanta](preview/screenshots/3.0.1/technical/menu.png)
 
@@ -224,9 +226,11 @@ When the inverter reports **Solar Sell** off, the top banner reports that surplu
 
 ![Current TOP BALANCE phase and connection power warning](preview/screenshots/2.12.17/technical/komunikaty.png)
 
-The Overview tab shows the engine and safety state, plan and tariff, current limits, and the latest Home Assistant setpoint readback.
+The Overview in both the standalone panel and the Lovelace card shows the engine and safety state, plan and tariff, current limits, and the latest Home Assistant setpoint readback.
 
-![EMS Overview in a simulated Home Assistant layout](preview/screenshots/3.0.1/technical/summary.png)
+![EMS Overview in a simulated Home Assistant layout](preview/screenshots/3.0.2/technical/summary.png)
+
+[Overview in the embedded Lovelace card](preview/screenshots/3.0.2/technical/summary-lovelace.png)
 
 ![Tariff tab in a simulated Home Assistant layout](preview/screenshots/3.0.1/technical/menu.png)
 
@@ -373,13 +377,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **3.0.1**. The layout below describes release **3.0.1**.
+Poniższy przewodnik opisuje wydanie **3.0.2**. The layout below describes release **3.0.2**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **3.0.1** |
-| [tests](tests) | Testy offline / Offline tests · **3.0.1** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **3.0.1** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **3.0.1** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **3.0.2** |
+| [tests](tests) | Testy offline / Offline tests · **3.0.2** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **3.0.2** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **3.0.2** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

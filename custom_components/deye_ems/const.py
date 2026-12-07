@@ -1,6 +1,6 @@
 """User-editable defaults for the independent Deye EMS engine."""
 DOMAIN = "deye_ems"
-VERSION = "3.0.1"
+VERSION = "3.0.2"
 PANEL_TAG = "deye-ems-panel-standalone"
 PANEL_MODULE_PATH = "/deye_ems_static/deye-ems-panel.js"
 PANEL_MODULE_URL = f"{PANEL_MODULE_PATH}?v={VERSION}"
