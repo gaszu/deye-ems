@@ -46,7 +46,7 @@ Gdy odczyt falownika wskazuje wyłączone **Solar Sell**, górny komunikat infor
 
 ![Bieżący etap TOP BALANCE i ostrzeżenie o limicie przyłącza](preview/screenshots/2.12.17/technical/komunikaty.png)
 
-![Osobny panel Deye EMS w symulacji Home Assistanta](preview/screenshots/2.12.18/technical/menu.png)
+![Osobny panel Deye EMS w symulacji Home Assistanta](preview/screenshots/2.14.10/technical/menu.png)
 
 Silnik odróżnia zamknięte okno taryfy od wstrzymania doładowania przez warunki sterowania.
 
@@ -218,7 +218,7 @@ When the inverter reports **Solar Sell** off, the top banner reports that surplu
 
 ![Current TOP BALANCE phase and connection power warning](preview/screenshots/2.12.17/technical/komunikaty.png)
 
-![Dedicated Deye EMS panel in a simulated Home Assistant layout](preview/screenshots/2.12.18/technical/menu.png)
+![Dedicated Deye EMS panel in a simulated Home Assistant layout](preview/screenshots/2.14.10/technical/menu.png)
 
 The controller distinguishes a closed tariff window from a charging hold caused by control conditions.
 

@@ -59,7 +59,7 @@ W polu **Jakość planu** wybierz **Trwały niedobór PV**, aby wyświetlić pla
 
 [Komunikat o wyłączonym Solar Sell](index.html?styl=techniczny&konfiguracja=solar-sell) na danych syntetycznych.
 
-[Osobny panel z zaznaczeniem Deye EMS w menu bocznym](screenshots/2.12.18/technical/menu.png) w symulacji nawigacji Home Assistanta.
+[Osobny panel z zaznaczeniem Deye EMS w menu bocznym](screenshots/2.14.10/technical/menu.png) w symulacji nawigacji Home Assistanta.
 
 [Podgląd bieżącego etapu TOP BALANCE i ostrzeżenia](index.html?styl=techniczny&komunikaty=top-balance).
 
