@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "3.0.6";
+const PANEL_VERSION = "3.0.7";
 let panelAppearance;
 async function readAppearance(path){
   try{
@@ -1353,7 +1353,7 @@ class DeyeEMSPanel extends HTMLElement {
       '<label>Tryb pomiaru EMS<select id="topology" data-topology="true" '+(ready?'':'disabled')+'><option value="load_only" '+(selected==="load_only"?'selected':'')+'>Zero Export To Load</option><option value="load_with_external_ct" '+(selected==="load_with_external_ct"?'selected':'')+'>Zero Export To CT</option></select></label>'+
       (this.drafts.topology!==undefined&&selected!==saved?'<p role="status" class="legend">Niezapisana zmiana.</p>':'')+
       '<p class="legend">W trybie Zero Export To Load zużycie domu pochodzi z wyjścia LOAD. W trybie Zero Export To CT zewnętrzny licznik CT mierzy przyłącze, a bilans uwzględnia odbiory między licznikiem CT a portem GRID.</p>'+
-      '<p class="legend">Zapis zmienia układ pomiaru w EMS. Przed ponownym włączeniem sterowania sprawdź zgodność trybu falownika i przypisanie encji pomiarowych.</p>'+
+      '<p class="legend">W obserwacji zapis przełącza tryb falownika Deye. EMS zapisze układ pomiarowy po zgodnym odczycie encji trybu. Przed włączeniem sterowania sprawdź przypisanie encji pomiarowych.</p>'+
       '<button type="button" id="topology-save" '+(ready?'':'disabled')+'>Zapisz tryb pomiaru</button></section>';
   }
   hardwareHtml(){

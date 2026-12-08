@@ -2,7 +2,7 @@
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Jeżeli zmieniły się efektywne źródła, EMS przechodzi do obserwacji. Przed ponowną aktywacją sprawdź przypisania i bilans mocy.
 
-Instrukcja dla wydania [Deye EMS 3.0.6](https://github.com/gaszu/deye-ems/releases/tag/v3.0.6). Wybierz niżej procedurę odpowiednią do tego, czy aktualizujesz istniejący Deye EMS, przechodzisz z innego sterownika, czy wracasz do poprzedniej wersji.
+Instrukcja dla wydania [Deye EMS 3.0.7](https://github.com/gaszu/deye-ems/releases/tag/v3.0.7). Wybierz niżej procedurę odpowiednią do tego, czy aktualizujesz istniejący Deye EMS, przechodzisz z innego sterownika, czy wracasz do poprzedniej wersji.
 
 Od wydania 2.8.0 świeżość pomiarów ESPHome wynika z raportów encji Home Assistant. Po aktualizacji zweryfikuj w **Diagnostyce pomiarów**, czy wymagane encje raportują wystarczająco często. Zapisane ustawienia źródeł i konfiguracja Solcast pozostają dostępne.
 
@@ -32,7 +32,7 @@ Sesja TOP BALANCE rozpoczęta w starszej wersji musi po aktualizacji zarejestrow
 ## Powrót do poprzedniego wydania Deye EMS
 
 1. Przejdź do obserwacji. Potwierdź zatrzymanie ładowania sieciowego i sprawdź odczyty nastawy prądu oraz Grid Charge. Sam restart lub wyładowanie integracji nie zeruje falownika.
-2. Zabezpiecz bieżący stan. Wybierz dokładną wersję z wcześniej zachowanej paczki lub z [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Dla powrotu z 3.0.6 do bezpośredniego poprzednika użyj [Deye EMS 3.0.5](https://github.com/gaszu/deye-ems/releases/tag/v3.0.5). Jeżeli aktualizujesz bezpośrednio z 2.3.07, zachowaj paczkę 2.3.07 jako własny punkt powrotu.
+2. Zabezpiecz bieżący stan. Wybierz dokładną wersję z wcześniej zachowanej paczki lub z [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Dla powrotu z 3.0.7 do bezpośredniego poprzednika użyj [Deye EMS 3.0.6](https://github.com/gaszu/deye-ems/releases/tag/v3.0.6). Jeżeli aktualizujesz bezpośrednio z 2.3.07, zachowaj paczkę 2.3.07 jako własny punkt powrotu.
 3. Zainstaluj poprzednią wersję, sprawdź konfigurację HA i uruchom ponownie. Zachowaj wpis integracji. Jeżeli dana ścieżka wymaga starszego formatu konfiguracji lub runtime, odtwórz pasującą kopię zgodnie z notatkami konkretnego wydania. Pełne przywrócenie kopii HA może cofnąć też niezwiązane zmiany.
 4. Potwierdź wersję załadowaną przez HA i wersję panelu, ustawienia i przypisania, bieżące pomiary oraz plan. Po sprawdzeniu jawnie przywróć sterowanie, jeżeli było wcześniej włączone.
 
@@ -52,4 +52,4 @@ Po aktualizacji EMS usuwa dawną automatyczną zakładkę Przeglądu, jeśli ma 
 
 Jeżeli aktualizujesz EMS w trakcie TOP BALANCE, lista przypisana do istniejącej sesji zostanie przeniesiona, jeśli wcześniej nie zapisano konfiguracji modułów. Sesja używa własnego zapisanego zestawu pomiarów.
 
-Po instalacji 3.0.6 i restarcie Core stabilny identyfikator panelu umożliwia odświeżanie wyglądu niezależnie od wersji Core. Własny arkusz w `www` zachowuje pierwszeństwo. [Aktualizacje wyglądu](INSTALL.md#drobne-zmiany-wyglądu-bez-restartu).
+Po instalacji 3.0.7 i restarcie Core stabilny identyfikator panelu umożliwia odświeżanie wyglądu niezależnie od wersji Core. Własny arkusz w `www` zachowuje pierwszeństwo. [Aktualizacje wyglądu](INSTALL.md#drobne-zmiany-wyglądu-bez-restartu).

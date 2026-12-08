@@ -47,6 +47,7 @@ _LOGGER = logging.getLogger(__name__)
 _UTC = timezone.utc
 _TZ = ZoneInfo("Europe/Warsaw")
 _BAD = {"unknown", "unavailable", "none", ""}
+_TOPOLOGY_WORK_MODES = {"load_only": "Zero Export To Load", "load_with_external_ct": "Zero Export To CT"}
 
 
 def _number(value):
@@ -446,6 +447,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         async with self._lock:
             if (key in ("sources", "extra_loads", "topology", "combined_output_limit_kw")
                     and self.mode == "active" and not from_number_entity):
+                if key == "topology":
+                    raise ValueError("Przejdź do obserwacji przed zmianą trybu falownika.")
                 raise ValueError("Switch to shadow before changing hardware mappings")
             if key == "sources":
                 value = {**self._options["sources"], **value}
@@ -466,6 +469,10 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     # pending number while the old coordinator owns control.
                     self.hass.config_entries.async_update_entry(self.entry, options={**saved, key: value})
                 return
+            if key == "topology":
+                # Keep the saved metering layout until the inverter reports
+                # the requested mode. Observation stays in force on any error.
+                await self._set_topology_work_mode(value)
             await self._cancel_planning()
             self._planning_revision += 1
             self._options[key] = value
@@ -482,6 +489,32 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             self.hass.config_entries.async_update_entry(self.entry, options=dict(self._options))
             await self._save()
         await self.async_request_refresh()
+
+    async def _set_topology_work_mode(self, topology):
+        desired = _TOPOLOGY_WORK_MODES[topology]
+        entity_id = self._sources.get("work_mode")
+        state = self._state("work_mode")
+        if self._stopped or self.mode != "shadow" or self._memory["top_balance"] or self._owner_conflicts():
+            raise ValueError("Zmiana trybu falownika wymaga obserwacji bez aktywnego TOP BALANCE i konfliktów sterowania.")
+        if state is None or state.state in _BAD or state.attributes.get("restored", False):
+            raise ValueError("Brak aktualnego odczytu trybu falownika. Sprawdź encję System Work Mode w sekcji Źródła danych.")
+        if state.state == desired:
+            return
+        if not entity_id or not entity_id.startswith("select.") or desired not in state.attributes.get("options", []):
+            raise ValueError(f"Przypisana encja trybu falownika nie pozwala wybrać {desired}.")
+        sent_at = self._now().timestamp()
+        if not await self._attempt(entity_id, "select_option", desired, sent_at, cooldown=10):
+            raise ValueError("Home Assistant nie potwierdził przyjęcia polecenia zmiany trybu falownika.")
+        for attempt in range(21):
+            state = self._state("work_mode")
+            if (state is not None and state.state == desired and not state.attributes.get("restored", False)
+                    and (_stamp(getattr(state, "last_reported", None) or state.last_updated) or 0) >= sent_at):
+                if self._stopped or self._owner_conflicts():
+                    raise ValueError("Przerwano zapis układu pomiarowego. Sprawdź bieżący tryb falownika.")
+                return
+            if attempt < 20:
+                await asyncio.sleep(0.5)
+        raise ValueError(f"Home Assistant przyjął polecenie, ale encja Deye nie zgłosiła trybu {desired}.")
 
     def _check_load_revision(self, expected):
         if not isinstance(expected, str) or expected != self.loads_revision:
@@ -1629,8 +1662,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             return None
         if flag.state == "off":
             return False
-        expected_mode = ("Zero Export To CT" if self._options["topology"] == "load_with_external_ct"
-                         else "Zero Export To Load")
+        expected_mode = _TOPOLOGY_WORK_MODES[self._options["topology"]]
         if mode.state != expected_mode:
             return False
         # This latched setting describes the distribution of charging import.
@@ -2070,6 +2102,15 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         return limit if 0 < limit <= maximum and limit >= minimum else None
 
     async def _service(self, entity_id, action, value=None):
+        if action == "select_option" and entity_id.startswith("select.") and entity_id == self._sources.get("work_mode"):
+            # Recheck ownership after journaling. This explicit configuration
+            # write is the only select action permitted while observing.
+            state = self._state("work_mode")
+            if (self._stopped or self.mode != "shadow" or self._memory["top_balance"] or self._owner_conflicts()
+                    or value not in _TOPOLOGY_WORK_MODES.values() or state is None or state.state in _BAD
+                    or state.attributes.get("restored", False) or value not in state.attributes.get("options", [])):
+                return False
+            return await self._send_service(entity_id, action, value)
         if self._startup_control_issue is not None:
             return False
         if (self._soc_lower_bound() is None and entity_id != self._sources["grid_current_number"]
@@ -2227,7 +2268,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         domain = entity_id.split(".", 1)[0]
         data = {"entity_id": entity_id}
         if value is not None:
-            data["time" if domain == "time" else "value"] = value
+            data[{"time": "time", "select": "option"}.get(domain, "value")] = value
         try:
             current_attempt = self._current_grid_attempt if entity_id == self._sources["grid_current_number"] else None
             if current_attempt is not None:

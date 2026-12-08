@@ -2,6 +2,7 @@
 from copy import deepcopy
 from datetime import timedelta
 import unittest
+from unittest.mock import AsyncMock, patch
 
 from test_runtime import Harness, SOURCES, runtime
 import test_runtime as fixtures
@@ -98,12 +99,40 @@ class CTTopology(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(low["grid_within_limits"])
         self.assertLess(low["cap_a"], cap["cap_a"])
 
+    async def test_work_mode_switches_in_both_directions_even_if_ems_already_has_target(self):
+        h = ct_harness()
+        entity = h.co._sources["work_mode"]
+        options = {"options": ["Selling First", "Zero Export To CT", "Zero Export To Load"]}
+        h.set("work_mode", "Zero Export To Load", attributes=options)
+        for topology, mode in (("load_with_external_ct", "Zero Export To CT"),
+                               ("load_only", "Zero Export To Load")):
+            with self.subTest(topology=topology):
+                await h.co.async_set_option("topology", topology)
+                self.assertEqual(h.calls[-1], ("select", "select_option", {"entity_id": entity, "option": mode}))
+                self.assertEqual(h.states[entity].state, mode)
+                self.assertEqual(h.entry.options["topology"], topology)
+                self.assertEqual(h.co.mode, "shadow")
+                h.advance(11)
+        self.assertEqual(len(h.calls), 2)
+
+    async def test_missing_work_mode_confirmation_keeps_saved_layout(self):
+        h = ct_harness()
+        h.set("work_mode", "Zero Export To CT", attributes={"options": ["Zero Export To Load", "Zero Export To CT"]})
+        h.hass.services.async_call = AsyncMock()
+        with patch.object(runtime.asyncio, "sleep", new_callable=AsyncMock):
+            with self.assertRaisesRegex(ValueError, "nie zgłosiła"):
+                await h.co.async_set_option("topology", "load_only")
+        h.hass.services.async_call.assert_awaited_once()
+        self.assertEqual(h.co.options["topology"], "load_with_external_ct")
+        self.assertEqual(h.co.mode, "shadow")
+
     async def test_saved_ct_selection_survives_coordinator_reload_and_activation(self):
         h = ct_harness()
         h.entry.options = {**h.entry.options, "topology": "load_only"}
         h.co._options["topology"] = "load_only"
         await h.co.async_set_option("topology", "load_with_external_ct")
         self.assertEqual(h.entry.options["topology"], "load_with_external_ct")
+        self.assertEqual(h.calls, [])
         await h.co.async_shutdown()
         h.co = fixtures.Coordinator(h.hass, h.entry, store=h.store, clock=lambda: h.now,
                                     statistics_provider=h.statistics)

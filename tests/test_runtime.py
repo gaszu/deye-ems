@@ -175,7 +175,7 @@ class Harness:
         if self.fail_service:
             raise OSError("synthetic transport failure")
         old = self.states[data["entity_id"]]
-        value = data.get("value", data.get("time", "on" if action == "turn_on" else "off"))
+        value = data.get("value", data.get("time", data.get("option", "on" if action == "turn_on" else "off")))
         self.set_entity(data["entity_id"], value, attributes=old.attributes)
 
     async def statistics(self, now, load, pc):

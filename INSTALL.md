@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 3.0.6](https://github.com/gaszu/deye-ems/releases/tag/v3.0.6).
+Instrukcja dla wydania [Deye EMS 3.0.7](https://github.com/gaszu/deye-ems/releases/tag/v3.0.7).
 
 Do instalacji użyj [najnowszego stabilnego wydania](https://github.com/gaszu/deye-ems/releases/latest). Przed konfiguracją sprawdź połączenie falownika przez mostek Modbus RS-485, przypisanie encji Home Assistant i zgodność profilu taryfy z umową.
 
@@ -111,7 +111,7 @@ EMS korzysta z układu Technicznego i aktywnego motywu Home Assistanta. Motyw zm
 
 ## Drobne zmiany wyglądu bez restartu
 
-Po jednorazowej instalacji 3.0.6 i restarcie Core zwykła paczka EMS dostarcza domyślny arkusz wyglądu. Po instalacji przyszłej zmiany dotyczącej wyłącznie CSS odśwież przeglądarkę. Panel pobierze zmieniony arkusz z integracji. Nie potrzeba dodatkowej paczki ani katalogu `www`.
+Po jednorazowej instalacji 3.0.7 i restarcie Core zwykła paczka EMS dostarcza domyślny arkusz wyglądu. Po instalacji przyszłej zmiany dotyczącej wyłącznie CSS odśwież przeglądarkę. Panel pobierze zmieniony arkusz z integracji. Nie potrzeba dodatkowej paczki ani katalogu `www`.
 
 Jeśli używasz własnego pliku `www/deye-ems/appearance.css`, jego reguły mają pierwszeństwo. Aktualizacja EMS nie zapisuje niczego w `www`. Żeby wrócić do stylu dostarczanego przez integrację, zmień nazwę własnego pliku i odśwież przeglądarkę. Przykładowy plik pozostaje dostępny w opcjonalnym ZIP-ie wyglądu.
 
@@ -139,7 +139,9 @@ Przed aktywacją EMS sprawdza odczyty encji wybranych w **Konfiguruj → Źród�
 | Energy Management Priority | `Load First` |
 | System Work Mode | `Zero Export To Load` lub `Zero Export To CT`, zgodnie z wybraną topologią |
 
-Nazwy encji na innej instancji mogą być inne — przypisz jej właściwe encje. Brak encji, stan `unavailable` albo `restored` również blokują aktywację. EMS nie przełącza sam tych trybów. Dopasowanie trybów musi odpowiadać topologii i planowanemu sposobowi pracy instalacji.
+W **Konfiguracja → Pomiar i sterowanie** przejdź do obserwacji, wybierz tryb i zapisz. Do zmiany w obu kierunkach przypisz zapisywalną encję `select` Deye **System Work Mode**. EMS zachowuje dotychczasowy układ pomiarowy, jeśli encja nie zgłosi żądanego trybu. Przed włączeniem sterowania sprawdź przypisanie pomiarów dla wybranego układu.
+
+Nazwy encji na innej instancji mogą być inne — przypisz jej właściwe encje. Brak encji, stan `unavailable` albo `restored` również blokują aktywację. Przed aktywacją sprawdź stan TOU oraz priorytet zarządzania energią w Deye.
 
 Panel wskazuje brakujące lub niezgodne odczyty potrzebne do aktywacji.
 
@@ -157,7 +159,7 @@ W **Źródłach** przypisz niezależne pomiary CT przy przyłączu i portu GRID 
 
 Moc odbiorów między CT a GRID = CT − GRID. Przykład: CT0W i GRID−2000W oznaczają2kW zasilania odbiorów przed falownikiem przy zerowej wymianie z siecią. Do LOAD dodajemy tę moc dokładnie raz. Osobny licznik CWU nie jest wymagany do bieżącego bilansu; historia prognozy wymaga wspólnych godzinowych średnich LOAD, CT i portu GRID. Niekompletna historia nie jest zastępowana profilem samego LOAD.
 
-Do bilansu EMS potrzebuje świeżych, spójnych pomiarów CT i portu GRID, z poprawnymi jednostkami, znakami i wartościami poszczególnych faz. Wspólny budżet mocy falownika obejmuje sumę faz oraz odbiorniki uwzględnione w bilansie. Regulator sprawdza zapas przyłącza i odczyty GRID przed zwiększeniem prądu. Wymagany tryb falownika to **Zero Export To CT**. EMS go nie przełącza.
+Do bilansu EMS potrzebuje świeżych, spójnych pomiarów CT i portu GRID, z poprawnymi jednostkami, znakami i wartościami poszczególnych faz. Wspólny budżet mocy falownika obejmuje sumę faz oraz odbiorniki uwzględnione w bilansie. Regulator sprawdza zapas przyłącza i odczyty GRID przed zwiększeniem prądu. Tryb falownika **Zero Export To CT** możesz ustawić z panelu EMS w obserwacji.
 
 Zmiana topologii lub przypisań unieważnia stary plan i cache celu. Zapis kreatora lub zmienionych opcji, także selektora trybu Zero Export To Load lub Zero Export To CT w panelu, może wznowić sterowanie dopiero po ponownym sprawdzeniu warunków. Panel pokazuje osobno sieć mierzoną na CT, LOAD, odbiory przed falownikiem i port GRID. Sekcja pomiarów pod podsumowaniem nosi nazwę zapisanego trybu, **Zero Export To Load** lub **Zero Export To CT**, i wyjaśnia znaczenie odczytów. W trybie Zero Export To Load odbiory między GRID a CT są nieobliczane. Nieaktualny lub niezgodny odczyt jest oznaczony jako brak danych. Testy offline nie potwierdzają kierunków rzeczywistych czujników ani reakcji sprzętu.
 

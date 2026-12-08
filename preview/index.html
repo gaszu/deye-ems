@@ -315,7 +315,14 @@
       example.mode=message.mode;
       if(message.mode==="shadow"&&["waiting","checking"].includes(example.post_save_activation.status)){clearTimeout(previewActivationTimer);example.post_save_activation={status:"cancelled",reason:"activation_cancelled",issues:[],updated_at:new Date().toISOString()};}
     }
-    if(message.command==="option")example.options[message.key]=message.value;
+    if(message.command==="option"){
+      if(message.key==="topology"){
+        // Use the same synthetic readings as the scenario selector.
+        const selector=document.getElementById("preview-topology");
+        selector.value=message.value;
+        selector.dispatchEvent(new Event("change"));
+      }else example.options[message.key]=message.value;
+    }
     example.data.updated_at=new Date().toISOString();
     example.data.control.target_soc=Math.max(75,example.options.min_soc_percent);
     return structuredClone(example);
