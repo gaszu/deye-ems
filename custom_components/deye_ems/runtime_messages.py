@@ -167,7 +167,7 @@ def runtime_activity(mode, control, inputs, *, planning=False):
             return f"Pomiar potwierdza ładowanie baterii. Moc ładowania: {power} kW."
         setting_a = control.get("read_setting_a", inputs.get("current_a"))
         if isinstance(setting_a, (int, float)) and isfinite(setting_a) and setting_a > 0:
-            setting = f"{setting_a:g}".replace(".", ",")
+            setting = f"{setting_a:.2f}".rstrip("0").rstrip(".").replace(".", ",")
             return f"Odczyt nastawy ładowania z sieci: {setting} A. Oczekiwanie na pomiar ładowania."
         return "Grid Charge jest włączone. Oczekiwanie na pomiar ładowania."
     if hold == "scheduled_regular":

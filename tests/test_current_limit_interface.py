@@ -112,7 +112,7 @@ class CurrentLimitInterface(unittest.IsolatedAsyncioTestCase):
         current = diagnostic(coordinator, object(), "charge_cap", "Prąd", "A")
         counter = history(coordinator, object(), "providers", "Połączenia", None,
                           ("scalar", "report_stream", "providers"))
-        self.assertEqual(current.suggested_display_precision, 1)
-        self.assertEqual(current.native_value, 23.4)
+        self.assertEqual(current.suggested_display_precision, 2)
+        self.assertEqual(current.native_value, 23.45)
         self.assertEqual(counter.suggested_display_precision, 1)
         self.assertEqual(counter.native_value, 2)

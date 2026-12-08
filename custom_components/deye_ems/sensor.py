@@ -44,12 +44,12 @@ class DeyeEMSSensor(DeyeEMSEntity, SensorEntity):
     def suggested_display_precision(self):
         # Home Assistant treats precision as a numeric state declaration.
         # Text and timestamp history must keep their native representation.
-        return 1 if type(self.native_value) in (int, float) else None
+        return (2 if self._attr_native_unit_of_measurement in ('A', 'V') else 1) if type(self.native_value) in (int, float) else None
 
     @property
     def native_value(self):
         value = self._diagnostic_value()
-        return round(value, 1) if isinstance(value, float) else value
+        return round(value, 2 if self._attr_native_unit_of_measurement in ('A', 'V') else 1) if isinstance(value, float) else value
 
     def _diagnostic_value(self):
         plan, control = self.snapshot.get("plan", {}), self.snapshot.get("control", {})

@@ -34,7 +34,7 @@ class TelemetryDiagnostics(unittest.IsolatedAsyncioTestCase):
             h.set("voltage", 52.55, "V", age=315)
             inputs = h.co._read_inputs(h.now)
             self.assertTrue(inputs["telemetry_valid"])
-            self.assertEqual((inputs["load_l3_power"], inputs["voltage"]), (0, 52.5))
+            self.assertEqual((inputs["load_l3_power"], inputs["voltage"]), (0, 52.55))
             rows = by_source(inputs)
             self.assertTrue(rows["load_l3_power"]["older_reading_accepted"])
             self.assertTrue(rows["voltage"]["older_reading_accepted"])
@@ -49,7 +49,7 @@ class TelemetryDiagnostics(unittest.IsolatedAsyncioTestCase):
             h.set("voltage", 52.55, "V", age=601)
             retained = h.co._read_inputs(h.now)
             self.assertEqual(retained["load_l3_power"], 0)
-            self.assertEqual(retained["voltage"], 52.5)
+            self.assertEqual(retained["voltage"], 52.55)
             h.set("load_l3_power", 0, "W", age=86400)
             self.assertEqual(h.co._read_inputs(h.now)["load_l3_power"], 0)
             h.set("load_l1_power", 600, "W", age=21)
@@ -105,6 +105,15 @@ class TelemetryDiagnostics(unittest.IsolatedAsyncioTestCase):
             detail = by_source(inputs)["load_l3_power"]
             self.assertEqual(detail["age_seconds"], 973)
             self.assertTrue(detail["older_reading_accepted"])
+
+    async def test_voltage_and_current_keep_hundredths_without_raising_bms_limit(self):
+        h = Harness()
+        h.set("voltage", 54.956, "V")
+        h.set("bms_charge_current", 108.129, "A")
+        inputs = h.co._read_inputs(h.now)
+        self.assertEqual(inputs["voltage"], 54.96)
+        self.assertEqual(inputs["bms_cap_a"], 108.12)
+        self.assertEqual(h.co._top_balance_voltage(inputs, h.now), 54.956)
 
     async def test_stale_voltage_explains_actual_age_and_existing_limit(self):
         h = Harness()

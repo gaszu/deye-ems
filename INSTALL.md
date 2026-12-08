@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 3.0.5](https://github.com/gaszu/deye-ems/releases/tag/v3.0.5).
+Instrukcja dla wydania [Deye EMS 3.0.6](https://github.com/gaszu/deye-ems/releases/tag/v3.0.6).
 
 Do instalacji użyj [najnowszego stabilnego wydania](https://github.com/gaszu/deye-ems/releases/latest). Przed konfiguracją sprawdź połączenie falownika przez mostek Modbus RS-485, przypisanie encji Home Assistant i zgodność profilu taryfy z umową.
 
@@ -111,7 +111,7 @@ EMS korzysta z układu Technicznego i aktywnego motywu Home Assistanta. Motyw zm
 
 ## Drobne zmiany wyglądu bez restartu
 
-Po jednorazowej instalacji 3.0.5 i restarcie Core zwykła paczka EMS dostarcza domyślny arkusz wyglądu. Po instalacji przyszłej zmiany dotyczącej wyłącznie CSS odśwież przeglądarkę. Panel pobierze zmieniony arkusz z integracji. Nie potrzeba dodatkowej paczki ani katalogu `www`.
+Po jednorazowej instalacji 3.0.6 i restarcie Core zwykła paczka EMS dostarcza domyślny arkusz wyglądu. Po instalacji przyszłej zmiany dotyczącej wyłącznie CSS odśwież przeglądarkę. Panel pobierze zmieniony arkusz z integracji. Nie potrzeba dodatkowej paczki ani katalogu `www`.
 
 Jeśli używasz własnego pliku `www/deye-ems/appearance.css`, jego reguły mają pierwszeństwo. Aktualizacja EMS nie zapisuje niczego w `www`. Żeby wrócić do stylu dostarczanego przez integrację, zmień nazwę własnego pliku i odśwież przeglądarkę. Przykładowy plik pozostaje dostępny w opcjonalnym ZIP-ie wyglądu.
 
@@ -349,4 +349,4 @@ W obu trybach trójfazowych porównuj odczyt portu GRID z limitem sumarycznym. K
 
 Komunikat o oczekiwaniu na zapas mocy oznacza, że sesja TOP BALANCE pozostaje aktywna i czeka na możliwość wznowienia ładowania.
 
-Przy starcie TOP BALANCE starszy poprawny odczyt prądu modułu o dowolnej wartości jest dopuszczalny niezależnie od nastawy Deye. Standardowa ważność napięcia baterii w całym EMS wynosi 240 s. Do potwierdzenia ładowania i zakończenia sesji potrzebne są świeże odczyty prądów modułów. W sekcji TOP BALANCE znajdziesz czas zakończenia, zapisany przed przywracaniem nastaw.
+Przy starcie TOP BALANCE starszy poprawny odczyt prądu modułu o dowolnej wartości jest dopuszczalny niezależnie od nastawy Deye. Standardowa ważność napięcia baterii w całym EMS wynosi 240 s. Panel pokazuje napięcie i prąd do dwóch miejsc po przecinku. Pola limitu napięcia i prądu końcowego TOP BALANCE przyjmują nastawy z krokiem 0,01. Do potwierdzenia ładowania i zakończenia sesji potrzebne są świeże odczyty prądów modułów. W sekcji TOP BALANCE znajdziesz czas zakończenia, zapisany przed przywracaniem nastaw.

@@ -13,6 +13,7 @@ from hashlib import sha256
 import json
 import logging
 import math
+from decimal import Decimal
 import re
 from urllib.parse import urlsplit
 from uuid import uuid4
@@ -1226,8 +1227,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             return value
         if key in ("bms_charge_current", "max_charge_current_number"):
             # Never grant more current by rounding a hardware ceiling up.
-            return math.floor(value * 10) / 10
-        return round(value, 1)
+            return math.floor(Decimal(str(value)) * 100) / 100
+        return round(value, 2 if unit in ('V', 'A') else 1)
 
     def _grid_charge_setting_limits(self, now, *, deye_live):
         """Read the independent Deye limit; never use the controlled setpoint.

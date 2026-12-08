@@ -49,6 +49,7 @@ class TelemetrySensor(DeyeEMSEntity, SensorEntity):
         super().__init__(coordinator, entry, "measurement_" + key, name)
         self.key = key
         self._attr_native_unit_of_measurement = unit
+        self._attr_suggested_display_precision = 2 if unit in ('A', 'V') else 1
         self._attr_device_class = device_class
         self._attr_state_class = "measurement"
 
@@ -68,7 +69,7 @@ class TelemetrySensor(DeyeEMSEntity, SensorEntity):
                 inputs.get("topology") == "load_with_external_ct" and inputs.get("outside_power_valid")):
             return None
         value = inputs.get(self.key)
-        return round(value, 1) if value is not None else None
+        return round(value, self._attr_suggested_display_precision) if value is not None else None
 
 
 class SlotEnergySensor(DeyeEMSEntity, SensorEntity):

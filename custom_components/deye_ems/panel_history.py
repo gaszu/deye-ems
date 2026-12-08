@@ -227,16 +227,25 @@ class PanelHistorySensor(DeyeEMSEntity, SensorEntity):
         if source[-1] in {"timestamp", "at", "last_reported", "deadline", "target_deadline", "projection_from", "end"} | SUMMARY_TIMESTAMPS:
             self._attr_device_class = "timestamp"
 
+    def _value_precision(self):
+        unit = self._attr_native_unit_of_measurement
+        if self.source[0] == "telemetry" and self.source[-1] == "value":
+            # The diagnostic row can show the raw reading even if the unit is
+            # wrong. Use the displayed unit for history without relabeling it.
+            unit = next((row.get("unit") for row in self.snapshot.get("inputs", {}).get("telemetry_details", [])
+                         if row["source"] == self.source[1]), None)
+        return 2 if unit in ("A", "V") else 1
+
     @property
     def suggested_display_precision(self):
         # Home Assistant treats precision as a numeric state declaration.
         # Text and timestamp history must keep their native representation.
-        return 1 if type(self.native_value) in (int, float) else None
+        return self._value_precision() if type(self.native_value) in (int, float) else None
 
     @property
     def native_value(self):
         value = self._history_value()
-        return round(value, 1) if isinstance(value, float) else value
+        return round(value, self._value_precision()) if isinstance(value, float) else value
 
     def _history_value(self):
         kind, location, *fields = self.source

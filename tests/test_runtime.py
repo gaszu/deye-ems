@@ -420,9 +420,9 @@ class RuntimeSafety(unittest.IsolatedAsyncioTestCase):
     def test_measurement_precision_preserves_exact_safety_and_actuator_values(self):
         h = Harness()
         for key, raw, unit, expected in (
-                ("voltage", 51.666, "V", 51.7),
+                ("voltage", 51.666, "V", 51.67),
                 ("load_power", 1800.27, "W", 1800.3),
-                ("bms_charge_current", 59.99, "A", 59.9),
+                ("bms_charge_current", 59.99, "A", 59.99),
                 ("bms_blocking_charge", 0.04, None, 0.04),
                 ("grid_current_number", 0.04, "A", 0.04)):
             with self.subTest(key=key):
@@ -445,7 +445,7 @@ class RuntimeSafety(unittest.IsolatedAsyncioTestCase):
                 elif failure == "time_skew":
                     h.set("battery_power", 0, "W", age=27)
                 inputs = h.co._read_inputs(h.now)
-                self.assertEqual(inputs["voltage"], 51.7 if failure in (None, "soc_origin") else None)
+                self.assertEqual(inputs["voltage"], 51.66 if failure in (None, "soc_origin") else None)
                 self.assertEqual(inputs["soc_valid"], failure is None)
                 if failure is None:
                     details = {row["source"]: row for row in inputs["telemetry_details"]}
