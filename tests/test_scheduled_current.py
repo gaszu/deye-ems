@@ -105,6 +105,13 @@ class ScheduledCurrent(unittest.TestCase):
         g.update(target_soc=40, minimum_soc_percent=40, soc=39)
         self.assertFalse(update_policy(g, state)["stopped"])
 
+    def test_increased_dynamic_g13_reserve_can_resume_on_small_forecast_change(self):
+        g = snapshot(soc=75, target_soc=75, dynamic_peak_reserve=True)
+        state = update_policy(g, {})
+        self.assertTrue(state["stopped"])
+        g["target_soc"] = 77
+        self.assertFalse(update_policy(g, state)["stopped"])
+
     def test_target_changes_do_not_reset_latch_near_target(self):
         g = snapshot(soc=85)
         state = update_policy(g, {})

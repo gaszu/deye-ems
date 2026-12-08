@@ -114,6 +114,12 @@ def update_policy(g, previous):
         elif soc <= target - SOC_HYSTERESIS or (_finite(g.get("minimum_soc_percent"))
                                                and soc < g["minimum_soc_percent"]):
             stopped = False
+        # A higher recalculated G13 reserve is new demand, even if the
+        # previous target was reached less than five percentage points ago.
+        previous_target = previous.get("target_soc")
+        if (g.get("dynamic_peak_reserve") is True and known and previous.get("deadline") == key
+                and _finite(previous_target) and previous_target < target and soc < target):
+            stopped = False
         hours = g.get("remaining_h")
         if g.get("fast_target_charge") is not True and _finite(hours) and 0 < hours <= 1 and not final_seen:
             if soc < target:
@@ -128,6 +134,7 @@ def update_policy(g, previous):
     if not isinstance(initial, bool):
         initial = (previous.get("initial_started", False) if previous.get("deadline") == key else False)
     return dict(version=1, deadline=key if isinstance(key, str) else "",
+                target_soc=target if g.get("dynamic_peak_reserve") is True and valid else None,
                 stopped=bool(stopped), observed_at=now if healthy else None, final_window_seen=final_seen,
                 initial_started=initial if isinstance(initial, bool) else True)
 

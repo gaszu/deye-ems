@@ -195,6 +195,14 @@ class OperatorRuntime(unittest.IsolatedAsyncioTestCase):
                 gc = f"tou_gc_{slot}"
                 await h.tick()
                 initial = h.current_calls()[-1]
+                expected_soc = h.co._target(h.now)[0]
+                self.assertEqual(float(h.co._state(f"tou_soc_{slot}").state), expected_soc)
+                self.assertLess(expected_soc, h.co.options["grid_max_soc_percent"])
+                reserve_write = next(i for i, (_, _, d) in enumerate(h.calls)
+                                     if d["entity_id"] == h.co._sources[f"tou_soc_{slot}"])
+                current_write = next(i for i, (_, _, d) in enumerate(h.calls)
+                                     if d["entity_id"] == h.co._sources["grid_current_number"])
+                self.assertLess(reserve_write, current_write)
                 self.assertGreater(initial, 10)
                 h.advance(10)
                 await h.tick()
@@ -227,6 +235,28 @@ class OperatorRuntime(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual([h.co._state(f"tou_gc_{i}").state for i in range(1, 7)],
                                  ["on" if h.co._slot_charge_eligible(h.now, i) else "off" for i in range(1, 7)])
 
+
+    async def test_g13_cheap_slots_get_their_own_peak_goal(self):
+        h = Harness(when=datetime(2026, 11, 10, 4, 30, tzinfo=TZ), options=options("tauron_g13_2026"))
+        program = h.co._tou_program(h.now)
+        targets = {key: (62 if datetime.fromtimestamp(at, TZ).hour == 7 else 73)
+                   for key, at in h.co._deadlines(h.now).items()}
+        active_key = h.co._target_key(h.now)
+        h.set("soc", 87, "%")
+        for row in program["rows"]:
+            h.set(f"tou_time_{row['slot']}", row["time"])
+            h.set(f"tou_gc_{row['slot']}", "on" if row["grid_charge_allowed"] else "off")
+        h.active()
+        with patch.object(h.co, "_tariff_target", side_effect=lambda now, key=None:
+                          (targets[key or active_key], False, "own_plan")):
+            await h.tick()
+        by_clock = {row["time"]: float(h.co._state(f"tou_soc_{row['slot']}").state)
+                    for row in program["rows"]}
+        self.assertEqual(by_clock["04:00:00"], 62)
+        self.assertEqual(by_clock["13:00:00"], 73)
+        self.assertEqual(by_clock["21:00:00"], 62)
+        self.assertEqual(by_clock["07:00:00"], h.co._effective_min_soc())
+        self.assertFalse(any(h.current_calls()))
 
     async def test_winter_and_summer_program_every_grid_charge_flag_during_peak(self):
         for month in (7, 11):

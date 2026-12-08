@@ -76,6 +76,7 @@
       all_day:{bounds:[0,24],cheap:[true],fixed:legacyClocks,tariff:"G11 — przykład całodobowy",operator:"TAURON Dystrybucja — dane syntetyczne"},
       seven:{bounds:[0,5,8,10,13,16,19,24],cheap:[true,false,true,false,true,false,true],tariff:"Archiwalny przykład siedmiu przedziałów",operator:"Przykład syntetyczny"}};
     const schedule=schedules[kind]||schedules.g13,intervals=[],days=[],slots=[];
+    example.options.tariff_profile=({g13:"tauron_g13_2026",g12:"tauron_g12_2026",g12w:"tauron_g12w_2026",all_day:"tauron_g11_2026"})[kind];
     function wallTime(day,hour){
       const desired=Date.UTC(localDate[0],localDate[1]-1,localDate[2]+day,hour),format=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Warsaw",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
       let candidate=desired;
@@ -87,7 +88,7 @@
     }
     function operatorDay(day){
       const weekday=new Intl.DateTimeFormat("en-US",{timeZone:"Europe/Warsaw",weekday:"short"}).format(wallTime(day,0));
-      const freeDay=["g13","g12w"].includes(kind)&&["Sat","Sun"].includes(weekday);
+      const freeDay=kind==="g12w"&&["Sat","Sun"].includes(weekday);
       const bounds=freeDay?[0,24]:schedule.bounds,cheapFlags=freeDay?[true]:schedule.cheap,rows=[];
       for(let index=0;index<cheapFlags.length;index++){
         const from=wallTime(day,bounds[index]),to=wallTime(day,bounds[index+1]),cheap=cheapFlags[index];
@@ -106,13 +107,13 @@
     }else{
       for(let index=0;index<horizon.length-1;index++){
         const row=horizon[index],next=horizon[index+1];
-        if(row.grid_charge_allowed&&!next.grid_charge_allowed&&Date.parse(row.end)>Date.now())targetRecords.push({soc_percent:75,deadline:row.end});
+        if(row.grid_charge_allowed&&!next.grid_charge_allowed&&Date.parse(row.end)>Date.now())targetRecords.push({soc_percent:kind==="g13"&&next.tier===2?68:75,deadline:row.end});
       }
     }
     example.data.plan.targets=Object.fromEntries(targetRecords.map((row,index)=>["demo_target_"+(index+1),row]));
     example.data.plan.generated_at=new Date().toISOString();
     example.data.control.target_deadline=targetRecords[0]?.deadline||null;
-    example.data.control.target_soc=targetRecords.length?75:null;
+    example.data.control.target_soc=targetRecords[0]?.soc_percent??null;
     for(let day=0;day<2;day++){
       const dayRows=operatorDay(day);days.push(dayRows);intervals.push(...dayRows);
       if(schedule.fixed){
@@ -128,7 +129,8 @@
     example.options.physical_tou=schedule.fixed?{valid:true,clock_template:"stable_tauron",template_season:summer?"summer":"winter",rows:slots.slice(0,6).map(row=>({slot:row.slot,time:row.slot_time,minute:schedule.fixed[row.slot-1]*60,zone:row.zone,tier:row.tier,grid_charge_allowed:row.grid_charge_allowed,padding:false}))}:undefined;
     example.data.plan.tariff_slot_targets=(schedule.fixed?slots:intervals).map(row=>{
       const past=Date.parse(row.end)<=Date.now(),known=quality!=="unavailable";
-      return {...row,charge_target_soc_percent:row.tier===0&&known&&row.planDeadline?75:null,reserve_soc_percent:50,
+      const planned=targetRecords.find(record=>record.deadline===row.planDeadline)?.soc_percent??null;
+      return {...row,charge_target_soc_percent:row.tier===0&&known?planned:null,reserve_soc_percent:50,
         projected_soc_start_percent:quality==="forecast"?64:null,projected_soc_end_percent:quality==="forecast"?(row.tier===0?75:58):null,
         projection_from:quality==="forecast"?new Date(Math.max(Date.now(),Date.parse(row.start))).toISOString():null,
         deadline:row.planDeadline||null,quality:past?"past":quality};

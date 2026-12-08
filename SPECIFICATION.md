@@ -4,7 +4,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów.
 
-Specyfikacja wydania [Deye EMS 3.0.8](https://github.com/gaszu/deye-ems/releases/tag/v3.0.8). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
+Specyfikacja wydania [Deye EMS 3.1.0](https://github.com/gaszu/deye-ems/releases/tag/v3.1.0). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
 
 Ręczny zapis trybu w obserwacji używa `select.select_option` na przypisanej encji **System Work Mode**. EMS zapisuje układ po odczycie zgodnego stanu encji. Gdy stan już odpowiada żądanemu trybowi, polecenie jest zbędne. Potwierdzeniem jest stan encji w HA. Fizyczny tryb można dodatkowo sprawdzić w odczycie rejestru falownika.
 
@@ -61,6 +61,8 @@ Encje mocy i energii dodatkowych odbiorników pokazują ostatnią prawidłową w
 Nowa konfiguracja może wybrać profile TAURON Dystrybucja G11, G12, G12w i G13. Kalendarz wymaga zgodności z zapisanym profilem, potwierdzenia i właściwego zegara. Sterowanie G13 używa tego samego harmonogramu w każdym dniu danego sezonu. Profil G12w może mieć niską strefę przez całą dobę taryfową w sobotę, niedzielę lub święto ustawowe.
 
 Panel oznacza rodzaj dnia dla dziś i jutra według czasu lokalnego. Informacja o całodobowej niskiej strefie zależy od rzeczywistego pokrycia doby przedziałami potwierdzonego kalendarza, również przy stałym CET. Taryfa płaska G11 ma jedną strefę. Sześć slotów fizycznego TOU opisuje techniczny podział używany przez falownik. [Profile, dni wolne i zegar licznika](TARIFFS.md)
+
+W TAURON G13 nastawa SoC taniego slotu TOU wynika z zaakceptowanego celu dla najbliższego następującego szczytu. Nastawa ogranicza rozładowanie przed szczytem i ładowanie z sieci w tym slocie. Chronione sloty używają minimalnej rezerwy EMS. Zwiększenie prądu wymaga zgodnego odczytu nastawy aktywnego slotu. Ponowne wyliczenie wyższego celu może wznowić ładowanie po spełnieniu zwykłych limitów i czasów regulatora.
 
 ## Regulacja ładowania
 

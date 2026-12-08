@@ -2169,7 +2169,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         live_need = calculate_grid_charge_demand(live_grid)["need_a"]
         rounded_need = math.ceil(live_need / QUANTUM_A) * QUANTUM_A
         taper = tapering(live_grid)
-        hardware_target = self._options["grid_max_soc_percent"]
+        hardware_target = self._charge_slot_soc(target)
         if entity_id == self._sources["grid_current_number"] and value > 0:
             if self._real_tariff():
                 slot_switch = self._state(f"tou_gc_{active_slot}")
@@ -2210,6 +2210,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     self._last_error = "last_moment_dispatch_guard"
                     return False
             if inputs["current_a"] is not None and value > inputs["current_a"]:
+                if self._dynamic_peak_reserve() and not self._tariff_gc_slot_ready(now, active_slot):
+                    return False
                 g = self._grid_input(inputs, now, target, emergency)
                 if value > calculate_grid_charge_increase_cap(g)["increase_cap_a"]:
                     self._last_error = "last_moment_grid_step_guard"
@@ -2258,7 +2260,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     live_need > 0 and requested <= rounded_need and
                     self._settled_grid(inputs, now, requested) and requested <= cap["cap_a"] and requested <= start_cap
                     and (pending is None or pending <= start_cap) and
-                    setting is not None and abs(setting - hardware_target) < 2 and
+                    self._tou_soc_matches(setting, hardware_target) and
                     clock is not None and clock.state == expected_time):
                 self._last_error = "last_moment_gc_guard"
                 return False
@@ -2567,12 +2569,39 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                                 and self._options.get("tariff_profile") == "tauron_g13_2026")
         return cheap and (local.hour >= 21 or local.hour < 7 or winter_g13_afternoon)
 
+    def _dynamic_peak_reserve(self):
+        return self._options.get("tariff_profile") == "tauron_g13_2026"
+
+    def _charge_slot_soc(self, target):
+        return target if self._dynamic_peak_reserve() else self._options["grid_max_soc_percent"]
+
+    def _tou_soc_matches(self, observed, expected):
+        return observed is not None and abs(observed - expected) < (0.01 if self._dynamic_peak_reserve() else 2)
+
+    def _dynamic_slot_reserve(self, now, row, active_slot, active_target, deadlines):
+        if row["slot"] == active_slot:
+            return active_target
+        # Program the next occurrence of an inactive low-rate slot using
+        # the accepted goal for the peak it actually leads into.
+        local = now.astimezone(_TZ)
+        hour, minute = divmod(row["minute"], 60)
+        start = local.replace(hour=hour, minute=minute, second=0, microsecond=0)
+        if start.timestamp() <= now.timestamp():
+            start += timedelta(days=1)
+        key = next((key for key, at in deadlines.items() if at > start.timestamp()), None)
+        return self._tariff_target(now, key)[0] if key else self._options["grid_max_soc_percent"]
+
     def _tariff_gc_slot_ready(self, now, slot):
         if not self._real_tariff() or not self._slot_charge_eligible(now, slot):
             return False
         setting = self._measurement(f"tou_soc_{slot}", now, unit="%", low=0, high=100)
+        expected = self._options["grid_max_soc_percent"]
+        if self._dynamic_peak_reserve():
+            program = self._tou_program(now)
+            expected = self._dynamic_slot_reserve(now, program["rows"][slot - 1],
+                                                  program["active_slot"], self._target(now)[0], self._deadlines(now))
         return (self._tariff_control_ok(now) and self._hardware_modes_ok() and self._clocks_ok(now)
-                and setting is not None and abs(setting - self._options["grid_max_soc_percent"]) < 2)
+                and self._tou_soc_matches(setting, expected))
 
     def _zero_current_gc_ready(self, inputs, grid, now, slot):
         return (inputs["current_a"] == 0 and grid["pending_current_a"] in (None, 0)
@@ -2663,7 +2692,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 "soc_valid": inputs["soc_valid"], "soc": inputs["soc"], "target_soc": target,
                 "remaining_h": remaining,
                 "minimum_soc_percent": self._effective_min_soc(),
-                "grid_max_soc_percent": self._options["grid_max_soc_percent"],
+                "grid_max_soc_percent": self._charge_slot_soc(target),
+                "dynamic_peak_reserve": self._dynamic_peak_reserve(),
                 "minimum_soc_lower_bound": self._soc_lower_bound(),
                 "capacity_kwh": self._options["capacity_kwh"],
                 "bms_cap_a": inputs["bms_cap_a"], "telemetry_valid": inputs["telemetry_valid"],
@@ -2780,7 +2810,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
 
     async def _run_driver(self, inputs, control, target, emergency, now):
         winter, night, afternoon, _, active_slot = self._window(now)
-        hardware_target = self._options["grid_max_soc_percent"]
+        hardware_target = self._charge_slot_soc(target)
         program = self._tou_program(now)
         if program.get("valid") is not True:
             if not self._real_tariff():
@@ -2864,8 +2894,12 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             control["runtime_reason"] = "tariff_program_updated"
             return
         floor = self._effective_min_soc()
+        dynamic_reserve = self._dynamic_peak_reserve()
+        deadlines = self._deadlines(now) if dynamic_reserve else {}
         arm_before_start = (self._real_tariff() and control.get("write") and not control.get("safety")
-                            and inputs["current_a"] == 0 and control.get("next_a", 0) > 0)
+                            and inputs["current_a"] is not None
+                            and (inputs["current_a"] == 0 or dynamic_reserve)
+                            and control.get("next_a", 0) > inputs["current_a"])
         if control.get("write") and not arm_before_start:
             await self._grid_attempt(control["next_a"], now.timestamp(), force=control.get("safety", False),
                                      reason=control.get("reason"))
@@ -2875,13 +2909,19 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             state = self._state(key)
             if state is not None and state.state not in _BAD and state.state != clock:
                 await self._attempt(self._sources[key], "set_value", clock, now.timestamp(), cooldown=600)
-            value = ((hardware_target if self._slot_charge_eligible(now, slot) else floor)
-                     if self._real_tariff() else (hardware_target if (night and slot in (1, 2, 6) or afternoon and slot == 4) else floor))
+            if dynamic_reserve:
+                row = program["rows"][slot - 1]
+                value = (self._dynamic_slot_reserve(now, row, active_slot, target, deadlines)
+                         if row["grid_charge_allowed"] else floor)
+            elif self._real_tariff():
+                value = hardware_target if self._slot_charge_eligible(now, slot) else floor
+            else:
+                value = hardware_target if (night and slot in (1, 2, 6) or afternoon and slot == 4) else floor
             old = self._measurement(f"tou_soc_{slot}", now, unit="%", low=0, high=100)
-            if old is not None and abs(old - value) >= 2:
+            if old is not None and not self._tou_soc_matches(old, value):
                 await self._attempt(self._sources[f"tou_soc_{slot}"], "set_value", value,
-                                    now.timestamp(), cooldown=600, force=old < floor)
-        if arm_before_start:
+                                    now.timestamp(), cooldown=60 if dynamic_reserve else 600, force=old < floor)
+        if arm_before_start and (not dynamic_reserve or self._tariff_gc_slot_ready(self._now(), active_slot)):
             await self._grid_attempt(control["next_a"], now.timestamp(), reason=control.get("reason"))
         # Re-read settings after commands; they remain readbacks of registers,
         # not a claim that the inverter has physically delivered the energy.
@@ -2889,7 +2929,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         ready = self._settled_grid(observed, self._now(), control.get("next_a", 0))
         soc_read = self._measurement(f"tou_soc_{active_slot}", self._now(), unit="%", low=0, high=100)
         clock_read = self._state(f"tou_time_{active_slot}")
-        ready = (ready and inputs["soc_valid"] and soc_read is not None and abs(soc_read - hardware_target) < 2
+        ready = (ready and inputs["soc_valid"] and self._tou_soc_matches(soc_read, hardware_target)
                  and clock_read is not None and clock_read.state == times[active_slot - 1]
                  and control.get("telemetry_ok", False) and self._hardware_modes_ok() and self._clocks_ok(self._now()))
         current_winter, current_night, current_afternoon, _, live_slot = self._window(self._now())
@@ -2928,7 +2968,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                       ((observed["current_a"] is not None and 0 < observed["current_a"] <= cap["cap_a"]
                         and 0 < control.get("next_a", 0) <= cap["cap_a"] and potential_plan_safe)
                        or pending_reduction) and cap["grid_within_limits"] and
-                      soc_read is not None and abs(soc_read - hardware_target) < 2 and
+                      self._tou_soc_matches(soc_read, hardware_target) and
                       clock_read is not None and clock_read.state == times[active_slot - 1] and
                       self._hardware_modes_ok() and self._clocks_ok(self._now()))
         if self._real_tariff():
@@ -2939,7 +2979,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 and observed_grid["ordinary_history_known"] and potential_hard_safe
                 and cap["telemetry_ok"] and cap["grid_within_limits"] and observed["soc_valid"]
                 and observed["current_a"] is not None and observed["current_a"] <= cap["hard_current_cap_a"]
-                and soc_read is not None and abs(soc_read - hardware_target) < 2
+                and self._tou_soc_matches(soc_read, hardware_target)
                 and self._hardware_modes_ok() and self._clocks_ok(self._now()))
         idle = self._zero_current_gc_ready(observed, observed_grid, self._now(), active_slot)
         enabled = idle or permitted and ready or continuing and (permitted or self._real_tariff() and slot_open)
@@ -3538,11 +3578,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         deadlines = self._deadlines(now)
         return min(deadlines, key=deadlines.get) if deadlines else None
 
-    def _tariff_target(self, now):
+    def _tariff_target(self, now, key=None):
         floor = self._effective_min_soc()
         if not self._tariff_control_ok(now):
             return floor, False, "invalid_tariff_configuration"
-        key = self._target_key(now)
+        key = self._target_key(now) if key is None else key
         winter = self._window(now)[0]
         cache = self._memory["target_cache"].get(key, {})
         value, created, deadline = _number(cache.get("soc_percent")), _stamp(cache.get("generated_at")), _stamp(cache.get("deadline"))
