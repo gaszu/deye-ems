@@ -29,12 +29,12 @@ data_pl["topology"] = "Układ instalacji"
 data_pl.update({"ct_grid_power": "Wymiana z siecią na CT — suma (+ import, − eksport)",
     "battery_low_soc": "Battery low SOC — próg falownika (odczyt, rezerwa EMS co najmniej +5 p.p.)",
     "grid_power": "Port GRID falownika — suma (+ do falownika, − z falownika)",
-    "load_power": "Wyjście LOAD/UPS — bez odbiorów między GRID a CT"})
+    "load_power": "Deye Load Power: wyjście LOAD/UPS w Zero Export To Load, łączne zużycie w Zero Export To CT"})
 for phase in (1, 2, 3):
     data_pl[f"ct_grid_l{phase}_power"] = f"Wymiana z siecią na CT — L{phase}"
 data_pl.update({"name": "Nazwa odbiornika", "energy_entity": "Encja licznika energii",
     "asymmetric_phase_feeding": "Bilansowanie faz GRID w Deye — przełącznik stanu",
-    "load_power": "Wyjście LOAD/UPS — bez odbiorów między GRID a CT",
+    "load_power": "Deye Load Power: wyjście LOAD/UPS w Zero Export To Load, łączne zużycie w Zero Export To CT",
     "grid_power": "Port GRID falownika (+ do falownika, − z falownika)",
     "power_entity": "Encja chwilowej mocy (opcjonalnie)",
     "included_in_load": "Zużycie jest już ujęte w głównym pomiarze LOAD",
@@ -53,7 +53,7 @@ descriptions = {
     "entity_prefix": ("Prefiks encji Deye", "Wpisz część nazwy bez domeny, np. deye_inverter_ lub deye_dom_. Przykład: deye_dom_ tworzy sensor.deye_dom_load_power i number.deye_dom_maximum_battery_grid_charge_current. Następny ekran pokaże przypisania oraz znalezione i brakujące encje. Zapis następuje dopiero po zatwierdzeniu tego ekranu. Profil Deye korzysta z odczytów baterii falownika. YamBMS jest opcją; profil własny zachowuje ręczne przypisania. Prefiks nie zmienia Solcast ani dodatkowych odbiorników."),
     "user": ("Panel w lewym menu Home Assistant", "**Po instalacji panel Deye EMS znajdziesz w lewym menu Home Assistant.**\n\nPanel jest dostępny dla administratorów. Jeśli nie widzisz wpisu, odśwież stronę lub sprawdź ustawienie „Panel boczny” w opcjach integracji oraz edycję paska bocznego HA. Bezpośredni adres panelu: `/deye-ems`.\n\nLokalny EMS bez EMHASS, helperów i automatyzacji. Minimalny bezpieczny SoC jest stałą rezerwą; cele pogodowe są osobne. Po dodaniu integracja tylko obserwuje. Encje i pozostałe parametry można uzupełnić później."),
     "parameters": ("Parametry silnika", "Rezerwa SoC obowiązuje we wszystkich slotach. Maksymalny cel musi być nie mniejszy niż rezerwa plus bufor."),
-    "sources": ("Pomiary i sterowanie", "Wskaż istniejące encje Deye albo opcjonalnego YamBMS oraz prognoz PV. W trybie Zero Export To Load pomiar na wyjściu LOAD obejmuje modelowane zużycie domu. W trybie Zero Export To CT pomiar LOAD obejmuje wyjście falownika, a EMS dolicza odbiory między GRID a zewnętrznym licznikiem CT na podstawie bilansu. Kanałów odbiorników nie doliczamy ponownie. Nie są wymagane helpery ani automatyzacje EMS. Zmiany przypisań wykonuj w trybie obserwacji."),
+    "sources": ("Pomiary i sterowanie", "Wskaż istniejące encje Deye albo opcjonalnego YamBMS oraz prognoz PV. W trybie Zero Export To Load pomiar na wyjściu LOAD obejmuje modelowane zużycie domu. W trybie Zero Export To CT Deye Load Power obejmuje odbiory na wyjściu falownika i między GRID a zewnętrznym licznikiem CT. Kanałów odbiorników nie doliczamy ponownie. Nie są wymagane helpery ani automatyzacje EMS. Zmiany przypisań wykonuj w trybie obserwacji."),
     "add_load": ("Dodatkowe zużycia", "Dodaj pompę ciepła, CWU, klimatyzację lub inny odbiornik do modelowania prognozy SoC. Główny LOAD obejmuje całe zużycie domu; kanałów nie doliczamy ponownie. Licznik energii powinien podawać Wh lub kWh; pomiar mocy jest opcjonalny. Przełączniki ON/OFF i edycja są dostępne w panelu Deye EMS."),
     "remove_load": ("Usuń dodatkowe zużycie", "Usunięcie kanału nie usuwa encji źródłowej ani jej historii."),
     "solcast_manual": ("Solcast wewnątrz EMS", "Wbudowany klient nie wymaga osobnej integracji Solcast. Klucz i identyfikatory znajdziesz w toolkit.solcast.com.au. Moc AC/DC, kierunek i nachylenie paneli ustaw w portalu Solcast; EMS pobiera prognozę dla zapisanej tam instalacji. Zwykły limit Hobbyist: 10 zapytań na dobę UTC, każde pobranie dla każdej instalacji zużywa osobne zapytanie. Nie odpytuj równocześnie tego konta innym klientem. Przy nieznanym zużyciu pozostaw 10; klient zaczeka na nową dobę UTC. Wpisane zużycie nie zmniejsza rejestru; po zmianie konfiguracji może go podnieść. {import_note}"),
@@ -127,7 +127,7 @@ labels_en.update({
     "ct_grid_power": "CT grid exchange total (+ import, - export)",
     "battery_low_soc": "Inverter Battery low SOC (EMS reserve at least 5 percentage points higher)",
     "grid_power": "Inverter GRID port (+ into inverter, - out of inverter)",
-    "load_power": "LOAD/UPS output excluding consumers between GRID and CT",
+    "load_power": "Deye Load Power: backup output in Zero Export To Load, total demand in Zero Export To CT",
     "name": "Consumer name", "energy_entity": "Energy meter entity",
     "asymmetric_phase_feeding": "Deye grid phase balancing status switch",
     "power_entity": "Instantaneous power entity (optional)",
@@ -146,7 +146,7 @@ descriptions_en = {
     "entity_prefix": ("Deye entity prefix", "Enter the entity name prefix without a domain, for example deye_inverter_ or deye_home_. The next screen previews mapped, found and missing entities. Nothing is saved until you confirm that screen. Deye uses battery readings from the inverter. YamBMS is optional; manual mode keeps custom mappings. The prefix does not affect Solcast or additional consumers."),
     "user": ("Panel in the Home Assistant left menu", "**After installation, find the Deye EMS panel in the Home Assistant left menu.**\n\nThe panel is available to administrators. If it is missing, refresh the page and check Sidebar in the integration options and your Home Assistant sidebar settings. Direct panel path: `/deye-ems`.\n\nA local EMS without EMHASS, helpers or automations. Minimum safe SoC is a fixed reserve; weather targets are separate. The integration starts in observation. You can configure entities and other parameters later."),
     "parameters": ("Engine parameters", "The SoC reserve applies to every slot. The maximum target must be at least the reserve plus its margin."),
-    "sources": ("Measurements and control", "Select existing Deye or optional YamBMS entities and PV forecast entities. In Zero Export To Load, the LOAD reading covers modeled household demand. In Zero Export To CT, LOAD measures the inverter output and EMS uses the meter balance to add demand between GRID and the external CT. Do not add consumer channels to the total again. No EMS helpers or automations are required. Change mappings in observation mode.\n\n{prefix_preview}"),
+    "sources": ("Measurements and control", "Select existing Deye or optional YamBMS entities and PV forecast entities. In Zero Export To Load, the LOAD reading covers modeled household demand. In Zero Export To CT, Deye Load Power includes demand on the inverter backup output and between GRID and the external CT. Do not add consumer channels to the total again. No EMS helpers or automations are required. Change mappings in observation mode.\n\n{prefix_preview}"),
     "add_load": ("Additional consumption", "Add a heat pump, hot water, air conditioning or other consumer to the SoC forecast model. Main LOAD already includes home consumption; channels are not added to it again. Energy meters must report Wh or kWh; power measurement is optional. Enable, disable and edit channels in the Deye EMS panel."),
     "remove_load": ("Remove additional consumption", "Removing a channel does not delete its source entity or history."),
     "solcast_manual": ("Solcast inside EMS", "The built-in client does not need a separate Solcast integration. Find your key and site IDs in the Solcast toolkit. Configure AC/DC power, orientation and tilt in the Solcast portal. A typical Hobbyist limit is 10 requests per UTC day; every fetch for every site consumes a request. Do not use another client on the same account at the same time. If usage is unknown, leave 10; the client waits for the next UTC day. Entered usage never reduces recorded usage. {import_note}"),

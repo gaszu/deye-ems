@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "3.0.7";
+const PANEL_VERSION = "3.0.8";
 let panelAppearance;
 async function readAppearance(path){
   try{
@@ -598,6 +598,7 @@ class DeyeEMSPanel extends HTMLElement {
       case "invalid_ct_measurements": return "Zero Export To CT — bilans odrzucony. Brak poprawnego pomiaru "+meter+" ("+phase+")";
       case "invalid_load_measurements": return "Zero Export To CT — bilans odrzucony. Ujemny odczyt LOAD ("+phase+") wyniósł "+watts(d.value_w);
       case "inconsistent_phase_totals": return "Zero Export To CT — bilans odrzucony. "+meter+" zgłosił "+watts(d.total_w)+", a suma faz wyniosła "+watts(d.sum_w)+". Dopuszczalna różnica to "+watts(d.limit_w);
+      case "ct_branch_exceeds_total_load": return "Zero Export To CT — odbiory między GRID a CT ("+watts(d.branch_w)+") przekraczają moc całego domu ("+watts(d.total_w)+"). Sprawdź przypisanie Deye Load Power i pomiarów CT.";
       case "negative_outside_load_check_ct_direction": return "Zero Export To CT — bilans odrzucony ("+phase+"). CT "+watts(d.ct_w)+", GRID "+watts(d.grid_w)+". Różnica "+watts(d.difference_w)+" poniżej progu −200 W";
       default: return "Zero Export To CT — bilans odrzucony. Brak szczegółów tej kontroli";
     }
@@ -1322,7 +1323,7 @@ class DeyeEMSPanel extends HTMLElement {
         (ct?this.meteringTile("Przyłącze","grid_power","Zewnętrzny CT",this.meteringPhases()):"")+
         this.meteringTile("Port GRID falownika","grid_port_power","Wewnętrzny CT · limit sumaryczny w układzie trójfazowym",this.meteringPhases(true))+
         this.meteringTile(ct?"Dom · łącznie":"Dom · LOAD",ct?"load_power":"raw_load_power",
-          ct?"Wyjście LOAD: "+num(this.topologyKw("raw_load_power"))+" kW":"Odbiory za wyjściem LOAD")+
+          ct?"Wyjście LOAD (z bilansu): "+num(this.topologyKw("raw_load_power"))+" kW":"Odbiory za wyjściem LOAD")+
         (ct?this.meteringTile("Odbiory między GRID a CT","outside_load_w","Pobór poza falownikiem"):"")+'</div>':"")+
       (known?'<p class="legend">Fazy: + pobór, − oddawanie.</p>':'')+
       '<p class="legend">Wspólny limit LOAD i oddawania przez GRID: '+this.historyValue("inverter_max_power_kw",num(numeric(o.inverter_max_power_kw))+' kW',"Moc falownika")+'.</p>'+
@@ -1352,7 +1353,7 @@ class DeyeEMSPanel extends HTMLElement {
     return '<section aria-label="Pomiar i sterowanie"><h2>Pomiar i sterowanie</h2>'+summary+pause+
       '<label>Tryb pomiaru EMS<select id="topology" data-topology="true" '+(ready?'':'disabled')+'><option value="load_only" '+(selected==="load_only"?'selected':'')+'>Zero Export To Load</option><option value="load_with_external_ct" '+(selected==="load_with_external_ct"?'selected':'')+'>Zero Export To CT</option></select></label>'+
       (this.drafts.topology!==undefined&&selected!==saved?'<p role="status" class="legend">Niezapisana zmiana.</p>':'')+
-      '<p class="legend">W trybie Zero Export To Load zużycie domu pochodzi z wyjścia LOAD. W trybie Zero Export To CT zewnętrzny licznik CT mierzy przyłącze, a bilans uwzględnia odbiory między licznikiem CT a portem GRID.</p>'+
+      '<p class="legend">W trybie Zero Export To Load zużycie domu pochodzi z wyjścia LOAD. W trybie Zero Export To CT odczyt Load Power z Deye już obejmuje odbiory między CT a portem GRID. Zewnętrzny CT mierzy przyłącze.</p>'+
       '<p class="legend">W obserwacji zapis przełącza tryb falownika Deye. EMS zapisze układ pomiarowy po zgodnym odczycie encji trybu. Przed włączeniem sterowania sprawdź przypisanie encji pomiarowych.</p>'+
       '<button type="button" id="topology-save" '+(ready?'':'disabled')+'>Zapisz tryb pomiaru</button></section>';
   }
@@ -2339,7 +2340,7 @@ class DeyeEMSPanel extends HTMLElement {
       this.navigationHtml(this.panelSections())+'</nav>':'')+'<div class="ems-content">'+
       (this.actionError?'<div role="alert" class="notice error" data-action-error="true" data-severity="error">'+this.noticeSeverityLabel("error")+'<p><b>Ostatnia nieudana akcja</b></p><p>'+esc(this.actionError.message)+'</p><button id="action-error-dismiss" class="secondary">Zamknij komunikat</button></div>':'')+
       view('ems-overview','<div class="grid stats" id="ems-overview" tabindex="-1" aria-label="Podsumowanie">'+card("Akumulator",num(batterySoc),"%","",batterySoc===null?"info":batterySoc<floor?"alert":"good","measurement_soc",null,this.historyValue("min_soc_percent","Rezerwa EMS "+num(floor)+"%","Rezerwa EMS")+'<br>'+batteryDetails)+
-      card("Sieć / dom",num(this.topologyKw("grid_power"))+' / '+num(this.topologyKw("load_power")),"kW",ctTopology?"Sieć mierzona na CT · dom: LOAD + odbiory między GRID a CT":loadTopology?"Sieć na porcie GRID: + pobór, − eksport · dom: pomiar LOAD":"Oczekiwanie na rozpoznanie zapisanego układu","load",null,this.historyValue("measurement_grid_power",num(this.topologyKw("grid_power")),"Moc sieci")+" / "+this.historyValue("measurement_load_power",num(this.topologyKw("load_power")),"Moc domu")+" <small>kW</small>")+
+      card("Sieć / dom",num(this.topologyKw("grid_power"))+' / '+num(this.topologyKw("load_power")),"kW",ctTopology?"Sieć mierzona na CT · dom: łączny odczyt Deye Load Power":loadTopology?"Sieć na porcie GRID: + pobór, − eksport · dom: pomiar LOAD":"Oczekiwanie na rozpoznanie zapisanego układu","load",null,this.historyValue("measurement_grid_power",num(this.topologyKw("grid_power")),"Moc sieci")+" / "+this.historyValue("measurement_load_power",num(this.topologyKw("load_power")),"Moc domu")+" <small>kW</small>")+
       card("Następny cel baterii",num(fresh?c.target_soc:null),"%",time(fresh?c.target_deadline:null)+' · '+selectedSource,'target','selected_soc',null,this.historyValue('selected_soc_deadline',esc(time(fresh?c.target_deadline:null)),'Termin następnego celu')+' · '+esc(selectedSource))+
       card("Doładowanie z sieci",chargePaused?"Wstrzymane":fresh&&typeof c.grid_charge_enabled==="boolean"?(c.grid_charge_enabled?"Włączone":"Wyłączone"):fresh&&c.top_balance_phase?"Brak potwierdzenia":"—","",fresh?statusText:"Oczekiwanie na odczyt",chargePaused?"alert":fresh&&c.grid_charge_enabled===true?"good":"info","grid_charge_enabled")+'</div>'+this.engineOverviewHtml({request,readSetting,batteryChargeAmps,chargeCurrentHtml,deyeLimit,batteryLimit,selectedSource,balancing,restoring}))+
       view('ems-meters',this.topologyHtml()+

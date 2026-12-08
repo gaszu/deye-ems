@@ -21,12 +21,14 @@ def single_harness(*, connection=1, phase="L1", topology="load_only", **options)
         h.set("work_mode", "Zero Export To CT")
         if connection == 1:
             h.set("ct_grid_power", 2800, "W")
+            h.set("load_power", 2800, "W")
             for i in (1, 2, 3):
                 h.states.pop(SOURCES[f"ct_grid_l{i}_power"], None)
         else:
             ct = [700, 500, 500]
             ct[int(phase[-1])-1] += 1800
             h.set("ct_grid_power", sum(ct), "W")
+            h.set("load_power", ct[int(phase[-1])-1], "W")
             for i, watts in enumerate(ct, 1):
                 h.set(f"ct_grid_l{i}_power", watts, "W")
     return h

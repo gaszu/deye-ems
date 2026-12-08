@@ -164,9 +164,11 @@ class DynamicCurrentRuntime(unittest.IsolatedAsyncioTestCase):
         h.set("work_mode", "Zero Export To CT")
         h.set("grid_power", 1000, "W")
         h.set("ct_grid_power", 3000, "W")
+        h.set("load_power", 3800, "W")
         for i in (1, 2, 3):
             h.set(f"grid_l{i}_power", 1000/3, "W")
             h.set(f"ct_grid_l{i}_power", 1000, "W")
+            h.set(f"load_l{i}_power", 3800 / 3, "W")
         inputs = h.co._read_inputs(h.now)
         g = h.co._grid_input(inputs, h.now, 85, False)
         self.assertTrue(inputs["telemetry_valid"])
@@ -183,11 +185,11 @@ class DynamicCurrentRuntime(unittest.IsolatedAsyncioTestCase):
                              inverter_phase_max_power_kw=5, combined_output_limit_kw=12)
         h.set("work_mode", "Zero Export To CT")
         h.set("soc", 60, "%")
-        h.set("load_power", 0, "W")
+        h.set("load_power", 25000, "W")
         h.set("grid_power", -12000, "W")
         h.set("ct_grid_power", 13000, "W")
         for i in (1, 2, 3):
-            h.set(f"load_l{i}_power", 0, "W")
+            h.set(f"load_l{i}_power", 25000 / 3, "W")
             h.set(f"grid_l{i}_power", -4000, "W")
             h.set(f"ct_grid_l{i}_power", 13000/3, "W")
         # Establish the configured metering context in observation first.

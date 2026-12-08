@@ -131,7 +131,7 @@
       },
       "sources": {
         "title": "Pomiary i sterowanie",
-        "description": "Wskaż istniejące encje Deye albo opcjonalnego YamBMS oraz prognoz PV. W trybie Zero Export To Load pomiar na wyjściu LOAD obejmuje modelowane zużycie domu. W trybie Zero Export To CT pomiar LOAD obejmuje wyjście falownika, a EMS dolicza odbiory między GRID a zewnętrznym licznikiem CT na podstawie bilansu. Kanałów odbiorników nie doliczamy ponownie. Nie są wymagane helpery ani automatyzacje EMS. Zmiany przypisań wykonuj w trybie obserwacji.\n\n{prefix_preview}\n\nPo zapisie kreator zamknie się automatycznie. EMS sprawdzi świeże pomiary, plan i zabezpieczenia przed automatycznym włączeniem sterowania. Jeśli warunki nie są spełnione, pozostanie w obserwacji i pokaże przyczynę.",
+        "description": "Wskaż istniejące encje Deye albo opcjonalnego YamBMS oraz prognoz PV. W trybie Zero Export To Load pomiar na wyjściu LOAD obejmuje modelowane zużycie domu. W trybie Zero Export To CT Deye Load Power obejmuje odbiory na wyjściu falownika i między GRID a zewnętrznym licznikiem CT. Kanałów odbiorników nie doliczamy ponownie. Nie są wymagane helpery ani automatyzacje EMS. Zmiany przypisań wykonuj w trybie obserwacji.\n\n{prefix_preview}\n\nPo zapisie kreator zamknie się automatycznie. EMS sprawdzi świeże pomiary, plan i zabezpieczenia przed automatycznym włączeniem sterowania. Jeśli warunki nie są spełnione, pozostanie w obserwacji i pokaże przyczynę.",
         "data": {
           "battery_low_soc": "Battery low SOC — próg falownika (odczyt, rezerwa EMS co najmniej +5 p.p.)",
           "ct_grid_power": "Wymiana z siecią na CT — suma (+ import, − eksport)",
@@ -146,7 +146,7 @@
           "battery_fault": "Deye — błąd baterii (OFF = brak błędu)",
           "battery_power": "battery power",
           "grid_power": "Port GRID falownika (+ do falownika, − z falownika)",
-          "load_power": "Wyjście LOAD/UPS — bez odbiorów między GRID a CT",
+          "load_power": "Deye Load Power: wyjście LOAD/UPS w Zero Export To Load, łączne zużycie w Zero Export To CT",
           "grid_current_number": "grid current number",
           "max_charge_current_number": "max charge current number",
           "pv_power": "Rzeczywista łączna moc PV (W lub kW)",

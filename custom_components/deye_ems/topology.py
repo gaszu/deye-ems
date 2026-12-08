@@ -2,6 +2,7 @@
 
 Both meters use positive import towards the house/inverter. Thus branch demand
 is CT minus GRID-port power, even while the inverter supplies that branch.
+Deye reports total household demand on its LOAD registers in this mode.
 No physical limiter or service calls are implemented by this calculation.
 """
 import math
@@ -42,10 +43,17 @@ def ct_load_balance(load, load_phases, port, port_phases, ct, ct_phases, *, aggr
     # Phase reports still validate metering direction and consistency. The
     # three-phase controller budgets from the dedicated totals afterwards.
     outside = max(ct-port, 0) if aggregate else max(ct-port, sum(max(v, 0) for v in branch), 0)
-    native_load = max(load, 0) if aggregate else max(load, sum(max(v, 0) for v in load_phases), 0)
+    # The LOAD registers already include the branch. Remove it only when
+    # estimating demand on the physical backup output for the inverter budget.
+    total_load = max(load, 0) if aggregate else max(load, sum(max(v, 0) for v in load_phases), 0)
+    if outside - total_load > max(300, .1 * max(outside, total_load)):
+        raise CTBalanceError("ct_branch_exceeds_total_load", branch_w=outside, total_w=total_load)
+    backup_load = max(total_load - outside, 0)
+    backup_phases = [max(value - max(branch_w, 0), 0) for value, branch_w in zip(load_phases, branch)]
     port_export = max(-port, 0) if aggregate else max(-port, sum(max(-v, 0) for v in port_phases), 0)
     return {"outside_load_w": outside,
-            "total_load_w": native_load + outside,
-            "total_load_phases_w": [max(a, 0)+max(b, 0) for a, b in zip(load_phases, branch)],
-            "load_and_grid_output_w": native_load + port_export,
+            "total_load_w": total_load,
+            "total_load_phases_w": [max(v, 0) for v in load_phases],
+            "backup_load_w": backup_load, "backup_load_phases_w": backup_phases,
+            "load_and_grid_output_w": backup_load + port_export,
             "grid_w": ct, "grid_phases_w": list(ct_phases)}

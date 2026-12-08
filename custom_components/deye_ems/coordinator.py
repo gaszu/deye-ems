@@ -1506,8 +1506,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         inputs["inverter_work_mode"] = (mode_state.state if mode_state is not None
             and not mode_state.attributes.get("restored", False) and mode_state.state not in _BAD else None)
         inputs["grid_port_power"] = powers["grid_power"]
-        # Keep the physical port and its native LOAD intact when CT replaces
-        # the public utility balance and full-house LOAD below.
+        # Preserve port measurements. In Zero Export To CT the backup output
+        # is derived separately from Deye total demand and branch demand.
         for i in (1, 2, 3):
             inputs[f"grid_port_l{i}_power"] = powers[f"grid_l{i}_power"]
             inputs[f"raw_load_l{i}_power"] = powers[f"load_l{i}_power"]
@@ -1539,14 +1539,27 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                                          limit_seconds=POWER_TIME_SKEW_SECONDS,
                                          sources=[meter_keys[reports.index(min(reports))],
                                                   meter_keys[reports.index(max(reports))]])
-                balance = ct_load_balance(raw_load, [powers[f"load_l{i}_power"] for i in (1, 2, 3)],
+                load_phases = [powers[f"load_l{i}_power"] for i in (1, 2, 3)]
+                if inputs["inverter_phases"] == 1 and inputs["connection_phases"] == 3:
+                    # A single-phase inverter reports consumption on its own
+                    # phase. Only the utility CT sees the other two phases.
+                    own_phase = int(inputs["inverter_phase"][1])
+                    additional = 0
+                    for i in (1, 2, 3):
+                        if i != own_phase:
+                            load_phases[i-1] = max(ct[f"ct_grid_l{i}_power"], 0)
+                            additional += load_phases[i-1]
+                    raw_load += additional
+                balance = ct_load_balance(raw_load, load_phases,
                     powers["grid_power"], [powers[f"grid_l{i}_power"] for i in (1, 2, 3)],
                     ct["ct_grid_power"], [ct[f"ct_grid_l{i}_power"] for i in (1, 2, 3)],
                     aggregate=inputs["inverter_phases"] == inputs["connection_phases"] == 3)
                 inputs.update(outside_load_w=balance["outside_load_w"],
                     load_power=balance["total_load_w"], total_load_with_outside_w=balance["total_load_w"],
-                    grid_power=balance["grid_w"], load_and_grid_output_w=balance["load_and_grid_output_w"])
+                    grid_power=balance["grid_w"], raw_load_power=balance["backup_load_w"],
+                    load_and_grid_output_w=balance["load_and_grid_output_w"])
                 for i in (1, 2, 3):
+                    inputs[f"raw_load_l{i}_power"] = balance["backup_load_phases_w"][i-1]
                     inputs[f"load_l{i}_power"] = balance["total_load_phases_w"][i-1]
                     inputs[f"grid_l{i}_power"] = balance["grid_phases_w"][i-1]
             except (ValueError, TypeError) as error:
@@ -1554,7 +1567,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 if isinstance(error, CTBalanceError):
                     ct_fault = {"code": error.reason, **error.details}
                 inputs.update(telemetry_valid=False, outside_power_valid=False,
-                              outside_load_w=None, load_power=None, grid_power=None,
+                              outside_load_w=None, load_power=None, grid_power=None, raw_load_power=None,
                               total_load_with_outside_w=None, topology_error="invalid_ct_grid_balance")
         inputs["grid_charge_balanced"] = self._grid_charge_balanced(inputs, now)
         bound = self._soc_lower_bound()
@@ -2966,6 +2979,13 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             # Missing/excluded Recorder history must never affect charging.
             pass
 
+    def _off_inverter_phase_ct_sources(self):
+        if (self._options["topology"] == "load_with_external_ct" and
+                self._options["inverter_phases"] == 1 and self._options["connection_phases"] == 3):
+            return tuple(self._sources[f"ct_grid_l{i}_power"]
+                         for i in (1, 2, 3) if self._options["inverter_phase"] != f"L{i}")
+        return ()
+
     async def _recorder_statistics(self, now, load_entity, pc_entity):
         """Read recorder in its executor; never run database work on HA's loop."""
         from homeassistant.components.recorder import get_instance
@@ -2973,8 +2993,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         job = partial(statistics_during_period, self.hass,
                       start_time=(now - timedelta(days=42)).replace(minute=0, second=0, microsecond=0).astimezone(_UTC),
                       end_time=now.astimezone(_UTC), statistic_ids={load_entity, *(c["energy_entity"] for c in self._channels()),
-                          *([self._sources["ct_grid_power"], self._sources["grid_power"]]
-                            if self._options["topology"] == "load_with_external_ct" else [])},
+                                     *self._off_inverter_phase_ct_sources()},
                       period="hour", units={"power": "W", "energy": "kWh"}, types={"mean", "change"})
         return await get_instance(self.hass).async_add_executor_job(job)
 
@@ -3077,33 +3096,33 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
     async def _load_profile(self, now):
         signature = {"load": self._sources["load_power"], "channels": self._channels()}
         if self._options["topology"] == "load_with_external_ct":
-            signature["ct"] = self._sources["ct_grid_power"]
-            signature["grid_port"] = self._sources["grid_power"]
+            signature["load_scope"] = "deye_total_in_zero_export_to_ct"
+        off_phase_sources = self._off_inverter_phase_ct_sources()
+        if off_phase_sources:
+            signature["off_phase_ct"] = list(off_phase_sources)
         try:
             stats = await asyncio.wait_for(self._statistics_provider(
                 now, self._sources["load_power"], self._sources.get("pc_energy_total")), timeout=15)
             if isinstance(stats, dict) and isinstance(stats.get("statistics"), dict):
                 stats = stats["statistics"]
 
-            def hourly(items, field, scale=1, signed=False):
+            def hourly(items, field, scale=1):
                 output = {}
                 for item in items:
                     start, end, value = _stamp(item.get("start")), _stamp(item.get("end")), _number(item.get(field))
                     if None not in (start, end, value) and 3599 <= end-start <= 3601 and (
-                            now.timestamp()-43*86400 <= start < end <= now.timestamp()) and (signed or value >= 0):
+                            now.timestamp()-43*86400 <= start < end <= now.timestamp()) and value >= 0:
                         if start in output:
                             raise ValueError("duplicate_hourly_statistics")
                         output[start] = (start, end, value*scale)
                 return output
 
+            # Deye LOAD history already reports household demand in Zero Export To CT.
             load = hourly(stats.get(self._sources["load_power"], []), "mean")
-            if self._options["topology"] == "load_with_external_ct":
-                ct = hourly(stats.get(self._sources["ct_grid_power"], []), "mean", signed=True)
-                port = hourly(stats.get(self._sources["grid_power"], []), "mean", signed=True)
-                for at, row in list(load.items()):
-                    if at not in ct or at not in port or ct[at][2]-port[at][2] < -200:
-                        raise ValueError("ct_branch_history_missing_or_inconsistent")
-                    load[at] = (*row[:2], row[2]+max(ct[at][2]-port[at][2], 0))
+            for source in off_phase_sources:
+                phase = hourly(stats.get(source, []), "mean")
+                load = {at: (*row[:2], row[2] + phase[at][2])
+                        for at, row in load.items() if at in phase}
             rows = list(load.values())
             if not rows or now.timestamp()-max(x[1] for x in rows) > 10800:
                 raise ValueError("load_statistics_missing")
@@ -3605,6 +3624,17 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 # source changes or altering a deliberately saved observation mode.
                 previous_context = {**previous_context, "sources": {
                     key: value for key, value in previous_sources.items() if key != "pv_power"}}
+            if context["topology"] == "load_with_external_ct":
+                context["load_scope"] = "deye_total"
+                if previous_context == {k: v for k, v in context.items() if k != "load_scope"}:
+                    # Drop estimates made with the old LOAD contract while
+                    # keeping the acknowledged installation and control mode.
+                    self._memory["plan"] = {}
+                    self._memory["target_cache"] = {}
+                    self._memory["load_profiles"] = {}
+                    self._memory["safety_raise"] = {}
+                    self._plan_due = 0
+                    previous_context = context
             if context != previous_context:
                 if previous_context or self._options["topology"] == "load_with_external_ct":
                     self._memory["mode"] = "shadow"

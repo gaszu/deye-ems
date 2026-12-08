@@ -110,8 +110,10 @@ class PVPriorityRuntime(unittest.IsolatedAsyncioTestCase):
         native_grid(h, -2000)
         h.set("battery_power", -4000, "W")
         h.set("ct_grid_power", 10000, "W")
+        h.set("load_power", 13800, "W")
         for phase in (1, 2, 3):
             h.set(f"ct_grid_l{phase}_power", 10000 / 3, "W")
+            h.set(f"load_l{phase}_power", 13800 / 3, "W")
         snapshot = grid(h)
         self.assertTrue(snapshot["telemetry_valid"])
         self.assertEqual(snapshot["grid_w"], 10000)

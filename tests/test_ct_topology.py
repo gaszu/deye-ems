@@ -13,10 +13,10 @@ def ct_harness(**options):
     h = Harness(options={"topology": "load_with_external_ct", "inverter_max_power_kw": 10,
                          "extra_loads_managed": True, "extra_loads": [], **options})
     h.set("work_mode", "Zero Export To CT")
-    h.set("load_power", 3000, "W")
+    h.set("load_power", 5000, "W")
     h.set("grid_power", -2000, "W")
     h.set("ct_grid_power", 0, "W")
-    for i, load, port in ((1, 1000, -2000), (2, 1000, 0), (3, 1000, 0)):
+    for i, load, port in ((1, 3000, -2000), (2, 1000, 0), (3, 1000, 0)):
         h.set(f"load_l{i}_power", load, "W")
         h.set(f"grid_l{i}_power", port, "W")
         h.set(f"ct_grid_l{i}_power", 0, "W")
@@ -60,9 +60,11 @@ class CTTopology(unittest.IsolatedAsyncioTestCase):
         h.set("load_power", 3000, "W")
         for export in (6000, 7000, 10000):
             with self.subTest(export=export):
+                h.set("load_power", 3000 + export, "W")
                 h.set("grid_power", -export, "W")
                 for i in (1, 2, 3):
                     h.set(f"grid_l{i}_power", -export / 3, "W")
+                    h.set(f"load_l{i}_power", 1000 + export / 3, "W")
                 grid = h.co._grid_input(h.co._read_inputs(h.now), h.now, 75, False)
                 cap = runtime.calculate_grid_charge_cap(grid)
                 self.assertTrue(cap["telemetry_ok"])
@@ -167,6 +169,15 @@ class CTTopology(unittest.IsolatedAsyncioTestCase):
         self.assertGreater(limit["cap_a"], 0)
         self.assertLessEqual(limit["cap_a"] * limit["power_per_a_w"], 10000 - 3000 - 2000)
 
+    def test_backup_only_source_cannot_pass_as_total_demand(self):
+        h = ct_harness()
+        h.set("load_power", 100, "W")
+        for phase in (1, 2, 3):
+            h.set(f"load_l{phase}_power", 100 / 3, "W")
+        inputs = h.co._read_inputs(h.now)
+        self.assertFalse(inputs["telemetry_valid"])
+        self.assertIsNone(inputs["raw_load_power"])
+
     def test_ct_import_is_not_confused_with_inverter_port_import(self):
         h = ct_harness()
         h.set("grid_power", 1000, "W")
@@ -222,9 +233,11 @@ class CTTopology(unittest.IsolatedAsyncioTestCase):
         h = ct_harness(sources=legacy)
         h.set("grid_power", 6000, "W")
         h.set("ct_grid_power", 13000, "W")
+        h.set("load_power", 10000, "W")
         for phase, port, utility in ((1, 2000, 4400), (2, 2000, 4300), (3, 2000, 4300)):
             h.set(f"grid_l{phase}_power", port, "W")
             h.set(f"ct_grid_l{phase}_power", utility, "W")
+            h.set(f"load_l{phase}_power", 1000 + utility - port, "W")
             h.set_entity(legacy[f"grid_l{phase}_power"], utility, "W")
         h.set_entity(legacy["grid_power"], 13000, "W")
         inputs = h.co._read_inputs(h.now)
@@ -255,11 +268,11 @@ class CTTopology(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(caught.exception.details,
                          dict(phase="L1", ct_w=0, grid_w=500, difference_w=-500))
 
-    async def test_profile_adds_external_branch_once_using_signed_history(self):
+    async def test_profile_does_not_add_external_branch_to_deye_total(self):
         h = ct_harness()
         async def provider(*args):
             rows = fixtures.ProfilesAndCache().rows
-            return {SOURCES["load_power"]: rows(h.now, 3000),
+            return {SOURCES["load_power"]: rows(h.now, 5000),
                     SOURCES["ct_grid_power"]: rows(h.now, 0),
                     h.co._sources["grid_power"]: rows(h.now, -2000)}
         h.co._statistics_provider = provider
@@ -268,12 +281,12 @@ class CTTopology(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(abs(v-5) < 1e-9 for profile in result["profiles"].values() for v in profile))
         h.co._statistics_provider = lambda *args: None
 
-    async def test_missing_branch_history_does_not_use_load_only_profile(self):
+    async def test_deye_total_profile_does_not_require_branch_history(self):
         h = ct_harness()
         async def provider(*args):
             return {SOURCES["load_power"]: fixtures.ProfilesAndCache().rows(h.now, 3000)}
         h.co._statistics_provider = provider
-        self.assertEqual(await h.co._load_profile(h.now), {})
+        self.assertTrue((await h.co._load_profile(h.now))["profiles"])
 
     async def test_new_topology_invalidates_old_plan_and_never_auto_resumes(self):
         h = ct_harness()
