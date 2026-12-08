@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 3.0.2](https://github.com/gaszu/deye-ems/releases/tag/v3.0.2).
+Instrukcja dla wydania [Deye EMS 3.0.3](https://github.com/gaszu/deye-ems/releases/tag/v3.0.3).
 
 Do instalacji użyj [najnowszego stabilnego wydania](https://github.com/gaszu/deye-ems/releases/latest). Przed konfiguracją sprawdź połączenie falownika przez mostek Modbus RS-485, przypisanie encji Home Assistant i zgodność profilu taryfy z umową.
 
@@ -111,7 +111,7 @@ EMS korzysta z układu Technicznego i aktywnego motywu Home Assistanta. Motyw zm
 
 ## Drobne zmiany wyglądu bez restartu
 
-Po jednorazowej instalacji 3.0.2 i restarcie Core zwykła paczka EMS dostarcza domyślny arkusz wyglądu. Po instalacji przyszłej zmiany dotyczącej wyłącznie CSS odśwież przeglądarkę. Panel pobierze zmieniony arkusz z integracji. Nie potrzeba dodatkowej paczki ani katalogu `www`.
+Po jednorazowej instalacji 3.0.3 i restarcie Core zwykła paczka EMS dostarcza domyślny arkusz wyglądu. Po instalacji przyszłej zmiany dotyczącej wyłącznie CSS odśwież przeglądarkę. Panel pobierze zmieniony arkusz z integracji. Nie potrzeba dodatkowej paczki ani katalogu `www`.
 
 Jeśli używasz własnego pliku `www/deye-ems/appearance.css`, jego reguły mają pierwszeństwo. Aktualizacja EMS nie zapisuje niczego w `www`. Żeby wrócić do stylu dostarczanego przez integrację, zmień nazwę własnego pliku i odśwież przeglądarkę. Przykładowy plik pozostaje dostępny w opcjonalnym ZIP-ie wyglądu.
 
@@ -202,7 +202,7 @@ Panel pokazuje zachowawczy szacunek nadwyżki i potrzebę doładowania po stroni
 
 Redukcja ochronna nie zwiększa wcześniejszego niższego żądania w reakcji na opóźnione echo HA. Dodatnie redukcje są zaokrąglane w dół do 5 A, z zachowaniem dopuszczalnej całkowitej nastawy 1–4 A, zaokrąglonej w dół przy limicie poniżej 5 A. Przyjęte powtórzenie tej samej redukcji nie rozpoczyna od nowa maksymalnego 30 s oczekiwania na odczyt. Jeżeli potrzebne jest surowsze zero, nie czeka ono na ten termin. Nie wymaga to zmiany firmware ani przypisań.
 
-Rozwiń **Ustawienia zaawansowane i szczegóły → Zapisy do falownika**. Sekcja tylko do odczytu pokazuje czas od uruchomienia, liczniki oraz pięć najnowszych prób; nie dodaje przycisków sterujących ani osobnych żądań przy renderowaniu.
+W osobnym panelu otwórz **Diagnostyka → Zapisy do falownika**. Sekcja tylko do odczytu pokazuje czas od uruchomienia, liczniki oraz pięć najnowszych prób; nie dodaje przycisków sterujących ani osobnych żądań przy renderowaniu.
 
 Pobrana diagnostyka udostępnia `data.command_diagnostics`: ostatnie 20 prób zmiany limitu prądu ładowania z sieci, liczniki wyników oraz oddzielne pominięcia i ostatni odczyt. Ten prywatny ślad jest przechowywany w RAM od bieżącego uruchomienia; po restarcie zaczyna się od nowa. Nie jest pełną ani odtworzoną wstecz historią instalacji. `accepted` oznacza przyjęcie wywołania usługi HA, a nie potwierdzenie nastawy przez urządzenie lub fizyczne ładowanie. Odczyt nastawy i pomiary mocy należy sprawdzać oddzielnie. Sam wykres encji HA może przedstawiać echo integracji źródłowej i nie dowodzi wykonania tylu zapisów Modbus. Nie publikuj eksportu diagnostyki zawierającego dane swojej instalacji.
 
@@ -335,7 +335,7 @@ Z menu bocznego otwórz osobny panel Deye EMS pod adresem `/deye-ems`. Pozycję 
 
 Górne pole pokazuje kolejno aktywne blokady i błędy, ustawienia wymagające ręcznej reakcji oraz bieżącą pracę EMS. Liczba komunikatów zależy od stanu instalacji. Zielony oznacza informację, pomarańczowy ostrzeżenie, a czerwony błąd lub blokadę. Kliknięcie pola otwiera historię encji komunikatów.
 
-Górny pasek osobnego panelu EMS prowadzi do jego sekcji. Kliknięcie pokazuje treść wybranej sekcji. W samodzielnym panelu „Ustawienia zaawansowane i szczegóły” są dostępne w zakładce Konfiguracja. Zakładka Sezony pozwala zapisać osobną datę rozpoczęcia każdej pory roku. Wyświetlany w górnym pasku okres jest informacyjny. Zapis dat nie zmienia sterowania. Stan sterowania i wspólne pole komunikatów są widoczne w każdej sekcji.
+Górny pasek osobnego panelu EMS prowadzi do jego sekcji. Kliknięcie pokazuje treść wybranej sekcji. Zakładka Konfiguracja od razu pokazuje ustawienia i szczegóły w środkowej części panelu. Zakładka Sezony pozwala zapisać osobną datę rozpoczęcia każdej pory roku. Wyświetlany w górnym pasku okres jest informacyjny. Zapis dat nie zmienia sterowania. Stan sterowania i wspólne pole komunikatów są widoczne w każdej sekcji.
 
 Do nowej sesji TOP BALANCE przygotuj identyfikator encji rzeczywistego prądu w amperach dla każdego fizycznego modułu baterii. W sekcji **TOP BALANCE** wpisz jedną encję w polu **Nowa encja prądu** i wybierz **Dodaj i zapisz**. Powtórz dla pozostałych modułów. Obok zapisanych encji dostępne są przyciski **Edytuj** i **Usuń**. Zapis obowiązuje po ponownym otwarciu panelu i restarcie HA.
 

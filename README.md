@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 3.0.2](https://github.com/gaszu/deye-ems/releases/tag/v3.0.2)
+**Aktualne wydanie / Current release:** [Deye EMS 3.0.3](https://github.com/gaszu/deye-ems/releases/tag/v3.0.3)
 
 Górny pasek pokazuje sekcje Deye EMS. W aktywnym motywie Home Assistanta seledynowe sekcje mają delikatne ramki i gradient, a wybrana ma wyraźniejszą obwódkę, a na wąskim ekranie kolejne sekcje odsłaniają strzałki. / The top bar shows Deye EMS sections. It uses the active Home Assistant theme, uses subtle borders and celadon gradients around the section labels and highlights the selected section and reveals additional sections with arrows on narrow screens.
 
@@ -33,6 +33,10 @@ Standardowa paczka EMS zawiera arkusz wyglądu. Przy zmianach samego CSS panel p
 Deye EMS z menu bocznego otwiera osobny panel w głównej części Home Assistanta. Pozycja Deye EMS jest zaznaczona w menu bocznym. Pozioma nawigacja u góry przełącza treść środkowego panelu na wybraną sekcję. Pasek sterowania pozostaje widoczny przy przewijaniu. Po zapisaniu modelu katalogowego oba pola mocy falownika w sekcji „Ustawienia limitów i parametrów modelu sterowania” są nieaktywne. W konfiguracji własnej można je edytować.
 
 Podsumowanie pokazuje SoC, rezerwę, napięcie i prąd akumulatora oraz kierunek przepływu. Obok widać moc sieci i domu, najbliższy cel oraz stan doładowania. Zielone kafelki wskazują stan poprawny lub cel SoC, czerwone blokadę lub błąd, a żółte informację. Po zapisie nastawy liczbowej w integracji HA aktywny EMS przechodzi w obserwację i wznawia sterowanie po potwierdzeniu bezpiecznej pauzy, świeżych pomiarów i aktualnego planu. [Instrukcja konfiguracji](INSTALL.md)
+
+Zakładka **Konfiguracja** od razu pokazuje ustawienia i szczegóły w środkowej części panelu.
+
+![Otwarta zakładka Konfiguracja](preview/screenshots/3.0.3/technical/konfiguracja.png)
 
 *Zrzuty panelu w stylu Technicznym, z zaokrąglonymi rogami kafelka akumulatora, w motywie `ios-dark-mode-blue-red` z danymi syntetycznymi.*
 
@@ -212,6 +216,10 @@ The Deye EMS sidebar entry opens a dedicated panel in the main Home Assistant ar
 
 The overview shows battery SoC, reserve, voltage, current and direction of flow, alongside grid and household power, the next target, and grid charging status. Green tiles show a healthy state or an SoC target, red indicates a block or error, and yellow provides information. When a numeric setting is saved from the HA integration, an active EMS enters observation mode and resumes control after confirming a safe pause, fresh measurements and a current plan. [Setup guide](INSTALL.md)
 
+The **Configuration** tab immediately shows the settings and details in the main panel.
+
+![Open Configuration tab](preview/screenshots/3.0.3/technical/konfiguracja.png)
+
 *Panel screenshots use synthetic data, the Technical panel style with rounded corners on the battery tile, and the `ios-dark-mode-blue-red` theme.*
 
 Reloading settings preserves the TOU schedule and current limit. After restart, EMS calculates the required setting. For a manual or automatic start, the top banner names the failed configuration check. The first line reports the current controller activity, including the TOP BALANCE phase. Subsequent lines show current warnings and errors. The top message area also shows why a configuration reload or automatic start was blocked. Whole-system forecasts only need the installed PV capacity. Profile scaling exposes a reference capacity that defaults to the installed capacity.
@@ -377,13 +385,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **3.0.2**. The layout below describes release **3.0.2**.
+Poniższy przewodnik opisuje wydanie **3.0.3**. The layout below describes release **3.0.3**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **3.0.2** |
-| [tests](tests) | Testy offline / Offline tests · **3.0.2** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **3.0.2** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **3.0.2** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **3.0.3** |
+| [tests](tests) | Testy offline / Offline tests · **3.0.3** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **3.0.3** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **3.0.3** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "3.0.2";
+const PANEL_VERSION = "3.0.3";
 let panelAppearance;
 async function readAppearance(path){
   try{
@@ -2358,7 +2358,7 @@ class DeyeEMSPanel extends HTMLElement {
       view('ems-settings',this.startupControlHtml()+this.postSaveHtml()+'<section id="ems-settings" tabindex="-1" aria-label="O panelu"><div><h2>Konfiguracja EMS</h2></div></section>'+(this.dashboardEmbedded?this.seasonSettingsHtml():""))+
       view('ems-tariff','<section><h2'+(this.dashboardEmbedded?' id="ems-tariff" tabindex="-1"':'')+
         '>Taryfa energii</h2>'+this.tariffSelectionHtml()+this.tariffEditorHtml()+'</section>'+this.physicalTariffHtml())+
-      view('ems-settings',(this.dashboardEmbedded?'':settingsDisclosure)+this.hardwareHtml()+this.updatesHtml()+
+      view('ems-settings',this.hardwareHtml()+this.updatesHtml()+
       this.meteringSettingsHtml()+
       this.sourcesHtml()+
       '<section class="reserve"><h2>Magazyn energii</h2><div class="fields" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">'+basicField("min_soc_percent","Zapisz rezerwę")+basicField("capacity_kwh","Zapisz pojemność")+'</div>'+this.infoListHtml("Rezerwa baterii",[
@@ -2382,7 +2382,7 @@ class DeyeEMSPanel extends HTMLElement {
         const reference=key==="pv_forecast_reference_kwp";
         const defaultHint=reference?' placeholder="'+esc(this.drafts.pv_peak_kwp??o.pv_peak_kwp??"")+'"':'';
         return '<label>'+esc(label)+(reference?' <small>(domyślnie moc paneli PV)</small>':'')+'<input'+defaultHint+' data-key="'+key+'" type="number" min="'+r[0]+'" max="'+r[1]+'" step="'+r[2]+'" value="'+esc(value)+'"'+(locked?' disabled':'')+'><button data-save="'+key+'" class="secondary" '+(locked||this.busy?'disabled':'')+'>Zapisz</button>'+this.settingHistory(key,label)+'</label>';
-      }).join("")+'</div><p class="legend">Przypisanie encji: Ustawienia → Urządzenia i usługi → Deye EMS → Konfiguruj.</p><button id="recalculate" class="secondary" '+(this.busy?'disabled':'')+'>Przelicz plan</button></section>'+(this.dashboardEmbedded?'':'</details>'))+
+      }).join("")+'</div><p class="legend">Przypisanie encji: Ustawienia → Urządzenia i usługi → Deye EMS → Konfiguruj.</p><button id="recalculate" class="secondary" '+(this.busy?'disabled':'')+'>Przelicz plan</button></section>')+
       view('ems-diagnostics',this.telemetryDiagnosticsHtml()+this.commandDiagnosticsHtml())+
       view('ems-meters','<section aria-label="Regulacja ładowania"><h2>Regulacja ładowania</h2>'+this.infoListHtml("Nastawy ładowania",[
         ["forecast","Żądany limit ładowania",this.historyValue("charge_request",num(request)+" A","Żądany limit ładowania")],
@@ -2399,7 +2399,9 @@ class DeyeEMSPanel extends HTMLElement {
       }).join("")+
       '</tbody></table></div></section>')+(this.dashboardEmbedded?'</details>':'</div>')+'<footer>Własny silnik Deye EMS · Plan '+esc(time(plan.generated_at))+
       ' · Wersja '+PANEL_VERSION+'.</footer></div></div></main>';
-    const details=this.shadowRoot.getElementById("settings-toggle")?.parentElement??this.shadowRoot.querySelector("details");
+    const details=this.dashboardEmbedded
+      ? this.shadowRoot.getElementById("settings-toggle")?.parentElement??this.shadowRoot.querySelector("details")
+      : null;
     this.settingsElement=details;
     if(details){
       details.open=this.settingsExpanded;
