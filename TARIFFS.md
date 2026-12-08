@@ -4,7 +4,7 @@ Sekcja **Taryfa energii** pokazuje ostatnią zapisaną taryfę odczytaną z Home
 
 Panel pokazuje dzisiejszy plan i noc do 07:00 czasu Europe/Warsaw. Zakres dotyczy prezentacji planu.
 
-Opis dotyczy wydania [Deye EMS 3.1.0](https://github.com/gaszu/deye-ems/releases/tag/v3.1.0). Nową konfigurację można zapisać dla **TAURON Dystrybucja G11, G12, G12w lub G13**. Wybierz profil zgodny z umową i potwierdź zegar licznika. EMS używa profilu do planowania i sterowania ładowaniem. Rozliczenie energii odbywa się zgodnie z umową z dostawcą. [Dostępne profile](custom_components/deye_ems/tariff_settings.py)
+Opis dotyczy wydania [Deye EMS 3.1.1](https://github.com/gaszu/deye-ems/releases/tag/v3.1.1). Nową konfigurację można zapisać dla **TAURON Dystrybucja G11, G12, G12w lub G13**. Wybierz profil zgodny z umową i potwierdź zegar licznika. EMS używa profilu do planowania i sterowania ładowaniem. Rozliczenie energii odbywa się zgodnie z umową z dostawcą. [Dostępne profile](custom_components/deye_ems/tariff_settings.py)
 
 ## Godziny zapisane w profilach EMS
 
@@ -26,7 +26,7 @@ W sekcji **Plan na dziś i jutro** panel oznacza dzień roboczy, weekend albo ś
 
 ## Wpływ taryfy na plan i falownik
 
-W **TAURON G13** próg SoC Deye w tanim slocie odpowiada celowi na najbliższy szczyt. Dom może wykorzystywać energię powyżej tego progu. W szczycie obowiązuje minimalna rezerwa EMS, co pozwala wykorzystać przygotowaną energię. EMS używa kolejnych celów dla slotów porannych i popołudniowych. Gdy prognoza jest niedostępna, stosuje cel zachowawczy.
+W **TAURON G12, G12w i G13** próg SoC Deye w tanim slocie odpowiada celowi na najbliższy szczyt. Dom może wykorzystywać energię powyżej tego progu. W szczycie obowiązuje minimalna rezerwa EMS, co pozwala wykorzystać przygotowaną energię. EMS używa kolejnych celów dla slotów porannych i popołudniowych. Gdy prognoza jest niedostępna, stosuje cel zachowawczy. W G12w przy całodobowej niskiej strefie używa punktu kontrolnego pogody, jeśli rzeczywisty początek droższej strefy jest poza horyzontem planu. Ten mechanizm obejmuje również wcześniej zapisane profile G12as i G13s z potwierdzonym harmonogramem. G11 nadal używa zasad taryfy jednostrefowej.
 
 Kalendarz wskazuje, w których przedziałach planer może rozważyć ładowanie z sieci. Planer wylicza cele SoC na podstawie prognozy PV, historii zużycia i rezerwy baterii. Jeżeli ma odpowiednią historię, może wyliczyć inny cel dla weekendu nawet przy jednakowych godzinach sterowania G13. Prognoza zużycia nie zmienia reguł taryfy.
 

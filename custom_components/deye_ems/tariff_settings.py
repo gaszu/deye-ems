@@ -7,6 +7,11 @@ import json
 SELECTABLE_TARIFF_PROFILES = ("tauron_g11_2026", "tauron_g13_2026",
                               "tauron_g12w_2026", "tauron_g12_2026")
 
+# Already configured G12as and G13s retain their tariff-specific eligibility.
+# The shared TOU reserve is independent of which plans the wizard offers.
+DYNAMIC_RESERVE_PROFILES = frozenset({"tauron_g12_2026", "tauron_g12w_2026", "tauron_g13_2026",
+                                     "tauron_g12as_2026", "tauron_g13s_2026"})
+
 
 def selectable_tariffs(profiles):
     """Current selection policy; the full historical calendar stays available."""

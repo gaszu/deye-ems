@@ -258,6 +258,56 @@ class OperatorRuntime(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(by_clock["07:00:00"], h.co._effective_min_soc())
         self.assertFalse(any(h.current_calls()))
 
+    async def test_tauron_g12_and_g12w_stage_distinct_reserves_for_06_and_15(self):
+        for profile in ("tauron_g12_2026", "tauron_g12w_2026"):
+            with self.subTest(profile=profile):
+                h = Harness(when=datetime(2026, 11, 10, 4, 30, tzinfo=TZ), options=options(profile))
+                program = h.co._tou_program(h.now)
+                targets = {key: (62 if datetime.fromtimestamp(at, TZ).hour == 6 else 73)
+                           for key, at in h.co._deadlines(h.now).items()}
+                active_key = h.co._target_key(h.now)
+                h.set("soc", 87, "%")
+                for row in program["rows"]:
+                    h.set(f"tou_time_{row['slot']}", row["time"])
+                    h.set(f"tou_gc_{row['slot']}", "on" if row["grid_charge_allowed"] else "off")
+                h.active()
+                with patch.object(h.co, "_tariff_target", side_effect=lambda now, key=None:
+                                  (targets[key or active_key], False, "own_plan")):
+                    await h.tick()
+                by_clock = {row["time"]: float(h.co._state(f"tou_soc_{row['slot']}").state)
+                            for row in program["rows"]}
+                self.assertEqual(by_clock["04:00:00"], 62)
+                self.assertEqual(by_clock["13:00:00"], 73)
+                self.assertEqual(by_clock["22:00:00"], 62)
+                self.assertEqual(by_clock["15:00:00"], h.co._effective_min_soc())
+                self.assertFalse(any(h.current_calls()))
+
+    async def test_g12w_sunday_night_uses_monday_peak_and_confirmed_slot_readback(self):
+        h = Harness(when=datetime(2026, 11, 15, 23, tzinfo=TZ), options=options("tauron_g12w_2026"))
+        program = h.co._tou_program(h.now)
+        slot = program["active_slot"]
+        self.assertTrue(all(row["grid_charge_allowed"] for row in program["rows"]))
+        self.assertEqual(datetime.fromtimestamp(h.co._deadlines(h.now)[h.co._target_key(h.now)], TZ),
+                         datetime(2026, 11, 16, 6, tzinfo=TZ))
+        for row in program["rows"]:
+            h.set(f"tou_time_{row['slot']}", row["time"])
+            h.set(f"tou_gc_{row['slot']}", "on")
+        h.active()
+        with patch.object(h.co, "_tariff_target", return_value=(67, False, "own_plan")):
+            h.set(f"tou_soc_{slot}", 66, "%")
+            self.assertFalse(h.co._tariff_gc_slot_ready(h.now, slot))
+            await h.tick()
+            self.assertTrue(h.co._tariff_gc_slot_ready(h.now, slot))
+            self.assertEqual(float(h.co._state(f"tou_soc_{slot}").state), 67)
+
+    def test_dynamic_reserve_includes_previously_saved_tauron_zone_profiles(self):
+        for profile in ("tauron_g12as_2026", "tauron_g13s_2026", "tauron_g11_2026", "pge_g12_2026"):
+            with self.subTest(profile=profile):
+                h = Harness(options=options(profile))
+                multi_zone_tauron = profile in ("tauron_g12as_2026", "tauron_g13s_2026")
+                expected = 65 if multi_zone_tauron else h.co.options["grid_max_soc_percent"]
+                self.assertEqual(h.co._charge_slot_soc(65), expected)
+
     async def test_winter_and_summer_program_every_grid_charge_flag_during_peak(self):
         for month in (7, 11):
             with self.subTest(month=month):

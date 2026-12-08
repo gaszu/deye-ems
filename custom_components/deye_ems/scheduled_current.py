@@ -114,7 +114,7 @@ def update_policy(g, previous):
         elif soc <= target - SOC_HYSTERESIS or (_finite(g.get("minimum_soc_percent"))
                                                and soc < g["minimum_soc_percent"]):
             stopped = False
-        # A higher recalculated G13 reserve is new demand, even if the
+        # A higher recalculated reserve is new demand, even if the
         # previous target was reached less than five percentage points ago.
         previous_target = previous.get("target_soc")
         if (g.get("dynamic_peak_reserve") is True and known and previous.get("deadline") == key

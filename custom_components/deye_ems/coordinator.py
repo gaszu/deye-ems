@@ -38,6 +38,7 @@ from .topology import CTBalanceError, ct_load_balance
 from .soc_policy import reserve_lower_bound
 from .inverter_models import hardware_profile, applied_limits
 from .tariff_calendar import describe_calendar
+from .tariff_settings import DYNAMIC_RESERVE_PROFILES
 from .telemetry_diagnostics import describe_telemetry, activation_diagnostics, POWER_TIME_SKEW_SECONDS
 from .runtime_messages import ConfigurationIssue, SOLAR_SELL_OFF_MESSAGE, runtime_activity, runtime_message, runtime_notice
 from .season_calendar import DEFAULT_SEASON_DATES, season_calendar, validate_season_dates
@@ -2570,7 +2571,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         return cheap and (local.hour >= 21 or local.hour < 7 or winter_g13_afternoon)
 
     def _dynamic_peak_reserve(self):
-        return self._options.get("tariff_profile") == "tauron_g13_2026"
+        return self._options.get("tariff_profile") in DYNAMIC_RESERVE_PROFILES
 
     def _charge_slot_soc(self, target):
         return target if self._dynamic_peak_reserve() else self._options["grid_max_soc_percent"]

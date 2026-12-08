@@ -69,6 +69,7 @@
   function applyPreviewScenario(kind="g13",quality="forecast",refresh=true){
     const localDate=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Warsaw",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()).split("-").map(Number);
     const summer=localDate[1]>=4&&localDate[1]<=9;
+    const warsawHour=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Warsaw",hour:"2-digit",hourCycle:"h23"});
     const legacyClocks=summer?[0,4,7,13,19,22]:[0,4,7,13,16,21];
     const schedules={g13:{bounds:summer?[0,7,13,19,22,24]:[0,7,13,16,21,24],cheap:[true,false,true,false,true],tiers:[0,1,0,2,0],fixed:legacyClocks,tariff:"G13 — przykład sezonowy",operator:"TAURON Dystrybucja — dane syntetyczne"},
       g12:{bounds:[0,6,13,15,22,24],cheap:[true,false,true,false,true],fixed:[0,4,6,13,15,22],tariff:"G12 — przykład",operator:"TAURON Dystrybucja — dane syntetyczne"},
@@ -107,7 +108,7 @@
     }else{
       for(let index=0;index<horizon.length-1;index++){
         const row=horizon[index],next=horizon[index+1];
-        if(row.grid_charge_allowed&&!next.grid_charge_allowed&&Date.parse(row.end)>Date.now())targetRecords.push({soc_percent:kind==="g13"&&next.tier===2?68:75,deadline:row.end});
+        if(row.grid_charge_allowed&&!next.grid_charge_allowed&&Date.parse(row.end)>Date.now())targetRecords.push({soc_percent:Number(warsawHour.format(new Date(row.end)))>=12?68:75,deadline:row.end});
       }
     }
     example.data.plan.targets=Object.fromEntries(targetRecords.map((row,index)=>["demo_target_"+(index+1),row]));
