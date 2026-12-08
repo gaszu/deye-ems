@@ -842,7 +842,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                                    for entity in module_current_entities)):
                         raise ValueError("Podaj po jednej unikalnej encji prądu dla każdego modułu baterii.")
                     if self._top_balance_module_currents(module_current_entities, now, starting=True) is None:
-                        raise ValueError("Brak świeżego odczytu prądu w amperach dla co najmniej jednego modułu baterii.")
+                        raise ValueError("Brak prawidłowego odczytu prądu w amperach dla co najmniej jednego modułu baterii.")
                     limits["module_current_entities"] = list(module_current_entities)
                 inputs = self._read_inputs(now)
                 slot = self._window(now)[4]
@@ -877,16 +877,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
     def _top_balance_module_currents(self, entities, now, *, starting=False):
         # BMS vendors use different current signs. For completion compare
         # magnitudes, and separately require measured charging of the bank to arm.
-        allow_older_start_readings = starting and self._measurement("grid_current_number", now, unit="A", exact=True) == 0
-        values = []
-        for entity in entities:
-            value = self._measurement("module_current", now, unit="A", age=30, exact=True, entity_id=entity)
-            if allow_older_start_readings and value is None:
-                # A latched report can reflect earlier charging or discharge. Its
-                # magnitude is irrelevant to startup at a confirmed 0 A setting.
-                # Charge confirmation and completion still use fresh measurements.
-                value = self._measurement("module_current", now, unit="A", exact=True, entity_id=entity)
-            values.append(value)
+        # Startup only validates the reported entity and unit. The zero-current
+        # handshake still gates writes; arming and taper need fresh readings.
+        max_age = None if starting else 30
+        values = [self._measurement("module_current", now, unit="A", age=max_age,
+                                    exact=True, entity_id=entity) for entity in entities]
         if not values or None in values:
             return None
         return [abs(value) for value in values]
