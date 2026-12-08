@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 3.0.4](https://github.com/gaszu/deye-ems/releases/tag/v3.0.4)
+**Aktualne wydanie / Current release:** [Deye EMS 3.0.5](https://github.com/gaszu/deye-ems/releases/tag/v3.0.5)
 
 Górny pasek pokazuje sekcje Deye EMS. W aktywnym motywie Home Assistanta seledynowe sekcje mają delikatne ramki i gradient, a wybrana ma wyraźniejszą obwódkę, a na wąskim ekranie kolejne sekcje odsłaniają strzałki. / The top bar shows Deye EMS sections. It uses the active Home Assistant theme, uses subtle borders and celadon gradients around the section labels and highlights the selected section and reveals additional sections with arrows on narrow screens.
 
@@ -94,7 +94,7 @@ W trójfazowym Zero Export To Load regulator liczy budżet z sumarycznej mocy LO
 
 Stabilne napięcie i SoC baterii w profilu Deye mogą pozostać ważne, gdy aktualne i spójne raporty mocy GRID i baterii nadal napływają z tego samego urządzenia ESPHome. Diagnostyka pokazuje rzeczywisty wiek zachowanych odczytów.
 
-![Diagnostyka starszych odczytów baterii przy świeżych raportach mocy](preview/screenshots/2.11.0/technical/diagnostyka-baterii.png)
+![Diagnostyka starszych odczytów baterii przy świeżych raportach mocy](preview/screenshots/3.0.5/technical/diagnostyka-baterii.png)
 
 Status ładowania, w tym komunikat o osiągnięciu celu, pojawia się nad pomiarami układu Zero Export To Load.
 
@@ -114,7 +114,7 @@ Panel pokazuje katalogową moc falownika na fazę. Regulator stosuje ją równie
 
 Po kliknięciu TOP BALANCE EMS od razu zaczyna przygotowanie. Sesja zachowuje cel i zapamiętany odczyt ładowania po restarcie. Warunek zakończenia obowiązuje w Zero Export To Load i Zero Export To CT. Odczyty liczbowe są wyświetlane z dokładnością do jednego miejsca po przecinku. Listę encji prądu modułów można zapisywać, edytować i usuwać z niej pozycje. Zmiany obowiązują od następnej sesji.
 
-Przy braku zapasu na GRID lub przyłączu TOP BALANCE czeka na możliwość wznowienia. Spadek prądu w przerwie nie kończy sesji. Na starcie poprawny odczyt prądu modułu o dowolnej wartości może pochodzić sprzed ponad 30 sekund niezależnie od nastawy Deye. Zakończenie wymaga świeżych pomiarów. Panel pokazuje datę i godzinę decyzji o zakończeniu ostatniej sesji.
+Przy braku zapasu na GRID lub przyłączu TOP BALANCE czeka na możliwość wznowienia. Spadek prądu w przerwie nie kończy sesji. Na starcie poprawny odczyt prądu modułu o dowolnej wartości może pochodzić sprzed ponad 30 sekund niezależnie od nastawy Deye. Zakończenie wymaga świeżych pomiarów. Panel pokazuje datę i godzinę decyzji o zakończeniu ostatniej sesji. Standardowa ważność odczytu napięcia baterii w całym EMS wynosi 240 s.
 
 ![TOP BALANCE z czasem zakończenia sesji](preview/screenshots/2.14.7/technical/top-balance.png)
 
@@ -276,7 +276,7 @@ With a three-phase inverter and connection in Zero Export To Load, the controlle
 
 In the Deye profile, unchanged battery voltage and SoC can remain valid while fresh, time-consistent GRID and battery power reports arrive from the same ESPHome device. Diagnostics show the original age of the retained values.
 
-![Diagnostics for retained battery readings with fresh power reports](preview/screenshots/2.11.0/technical/diagnostyka-baterii.png)
+![Diagnostics for retained battery readings with fresh power reports](preview/screenshots/3.0.5/technical/diagnostyka-baterii.png)
 
 Charging status, including the target reached message, appears above the Zero Export To Load readings.
 
@@ -296,7 +296,7 @@ The inverter phase power field shows the catalog rating. The controller also use
 
 TOP BALANCE starts preparing immediately after a click. The session retains its target and observed charging state after a restart. The taper condition applies in Zero Export To Load and Zero Export To CT. Numeric readings are displayed to one decimal place. Add, edit or remove module current sensors in the persistent list. Changes apply to the next session.
 
-During a GRID or service connection power hold, TOP BALANCE waits to resume. A drop in current during the hold does not finish the session. At startup, a valid module current reading of any magnitude may be older than 30 seconds regardless of the Deye setpoint. Completion still requires fresh readings. The panel shows the date and time of the decision to end the last session.
+During a GRID or service connection power hold, TOP BALANCE waits to resume. A drop in current during the hold does not finish the session. At startup, a valid module current reading of any magnitude may be older than 30 seconds regardless of the Deye setpoint. Completion still requires fresh readings. The panel shows the date and time of the decision to end the last session. The standard battery voltage freshness limit across EMS is 240 s.
 
 ![TOP BALANCE showing the session end time](preview/screenshots/2.14.7/technical/top-balance.png)
 
@@ -385,13 +385,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **3.0.4**. The layout below describes release **3.0.4**.
+Poniższy przewodnik opisuje wydanie **3.0.5**. The layout below describes release **3.0.5**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **3.0.4** |
-| [tests](tests) | Testy offline / Offline tests · **3.0.4** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **3.0.4** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **3.0.4** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **3.0.5** |
+| [tests](tests) | Testy offline / Offline tests · **3.0.5** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **3.0.5** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **3.0.5** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

@@ -46,6 +46,9 @@ if __package__:
         STABLE_TAURON_PROFILES, stable_tou_template, stable_tou_intervals)
 
 
+# Keep the voltage report window aligned with the runtime safety checks.
+BATTERY_VOLTAGE_MAX_AGE_SECONDS = 240
+
 DEFAULTS = {
     "timezone": "Europe/Warsaw", "capacity_kwh": 66.0,
     "minimum_soc_percent": 40.0, "margin_soc_percent": 5.0,
@@ -455,7 +458,7 @@ def plan_energy(inputs: dict) -> dict:
             age = now.timestamp() - _time(inputs["soc_updated_at"], cfg["zone"]).timestamp()
             voltage_age = (now.timestamp() - _time(inputs["voltage_updated_at"], cfg["zone"]).timestamp()
                            if "voltage_updated_at" in inputs else float("inf"))
-            if age < 0 or not (age <= 1200 or 0 <= voltage_age <= 120):
+            if age < 0 or not (age <= 1200 or 0 <= voltage_age <= BATTERY_VOLTAGE_MAX_AGE_SECONDS):
                 raise ValueError("stale_soc_without_bms_communication")
         if inputs.get("load_includes_heatpump", True) is not True:
             raise ValueError("load_must_include_heatpump_once")
@@ -823,7 +826,7 @@ def _plan_tariff(inputs):
             age = now.timestamp() - _time(inputs["soc_updated_at"], cfg["zone"]).timestamp()
             voltage_age = (now.timestamp() - _time(inputs["voltage_updated_at"], cfg["zone"]).timestamp()
                            if "voltage_updated_at" in inputs else float("inf"))
-            if age < 0 or not (age <= 1200 or 0 <= voltage_age <= 120):
+            if age < 0 or not (age <= 1200 or 0 <= voltage_age <= BATTERY_VOLTAGE_MAX_AGE_SECONDS):
                 raise ValueError("stale_soc_without_bms_communication")
         if inputs.get("load_includes_heatpump", True) is not True:
             raise ValueError("load_must_include_heatpump_once")

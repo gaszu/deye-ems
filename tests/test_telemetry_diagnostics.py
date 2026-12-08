@@ -108,16 +108,20 @@ class TelemetryDiagnostics(unittest.IsolatedAsyncioTestCase):
 
     async def test_stale_voltage_explains_actual_age_and_existing_limit(self):
         h = Harness()
-        h.set("voltage", 54, "V", age=175)
+        h.set("voltage", 54, "V", age=240)
+        boundary = h.co._read_inputs(h.now)
+        self.assertTrue(boundary["telemetry_valid"])
+        self.assertEqual(h.co._top_balance_voltage(boundary, h.now), 54)
+        h.set("voltage", 54, "V", age=241)
         inputs = h.co._read_inputs(h.now)
         row = by_source(inputs)["voltage"]
-        self.assertEqual((row["age_seconds"], row["max_age_seconds"]), (175, 120))
+        self.assertEqual((row["age_seconds"], row["max_age_seconds"]), (241, 240))
         self.assertEqual((row["value"], row["unit"], row["reason"], row["valid"]),
                          (54, "V", "stale", False))
         self.assertEqual(row["last_reported"],
-                         (h.now-timedelta(seconds=175)).astimezone(diag._UTC).isoformat())
+                         (h.now-timedelta(seconds=241)).astimezone(diag._UTC).isoformat())
         self.assertFalse(inputs["telemetry_valid"])
-        with self.assertRaisesRegex(ValueError, r"voltage.*175 s.*120 s"):
+        with self.assertRaisesRegex(ValueError, r"voltage.*241 s.*240 s"):
             h.co._preflight()
         self.assertEqual(h.calls, [])
 
@@ -241,7 +245,7 @@ class TelemetryDiagnostics(unittest.IsolatedAsyncioTestCase):
             SimpleNamespace(platform="esphome"))
         with patch.dict(sys.modules, registry_stubs(module)):
             self.assertEqual(h.co._read_inputs(h.now)["telemetry_hints"], [])
-            h.set("voltage", 54, "V", age=175)
+            h.set("voltage", 54, "V", age=241)
             inputs = h.co._read_inputs(h.now)
             row = by_source(inputs)["voltage"]
             self.assertEqual(row["platform"], "esphome")
@@ -257,7 +261,7 @@ class TelemetryDiagnostics(unittest.IsolatedAsyncioTestCase):
 
     async def test_registry_failure_is_optional_and_cannot_interrupt_control(self):
         h = Harness()
-        h.set("voltage", 54, "V", age=175)
+        h.set("voltage", 54, "V", age=241)
         module = ModuleType("homeassistant.helpers.entity_registry")
         module.async_get = lambda hass: (_ for _ in ()).throw(AssertionError("synthetic_registry_failure"))
         with patch.dict(sys.modules, registry_stubs(module)):

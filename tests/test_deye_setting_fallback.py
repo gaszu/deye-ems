@@ -91,7 +91,7 @@ class DeyeSettingFallback(unittest.IsolatedAsyncioTestCase):
                 elif issue == "stale_power":
                     h.set("grid_power", 1800, "W", age=31)
                 elif issue == "stale_voltage":
-                    h.set("voltage", 54, "V", age=121)
+                    h.set("voltage", 54, "V", age=241)
                 else:
                     h.states.pop(h.co._sources["battery_alarm"])
                 inputs = h.co._read_inputs(h.now)

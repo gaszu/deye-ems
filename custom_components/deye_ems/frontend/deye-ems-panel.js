@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "3.0.4";
+const PANEL_VERSION = "3.0.5";
 let panelAppearance;
 async function readAppearance(path){
   try{
@@ -697,7 +697,7 @@ class DeyeEMSPanel extends HTMLElement {
       ["read","Przypisane źródła",this.historyValue("esp_bindings",num(bindings,0),"Przypisane źródła ESPHome")],
       ["source","Potwierdzone źródła",this.historyValue("esp_verified",num(verified,0),"Potwierdzone źródła ESPHome")]
     ];
-    return heading+this.infoListHtml("Raporty ESPHome",values)+'<p class="legend">Dodatkowe połączenie tylko do odczytu. Dwa zgodne raporty potwierdzają odbiór, nie czas odczytu Modbus. Limity świeżości: moc 30 s, napięcie 120 s.</p></div>';
+    return heading+this.infoListHtml("Raporty ESPHome",values)+'<p class="legend">Dodatkowe połączenie tylko do odczytu. Dwa zgodne raporty potwierdzają odbiór, nie czas odczytu Modbus. Limity świeżości: moc 30 s, napięcie 240 s.</p></div>';
   }
   telemetryDiagnosticStage(){
     return [this.snapshotFresh(),this.payload?.data?.inputs?.telemetry_valid,this.telemetryExpanded,

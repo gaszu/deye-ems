@@ -28,7 +28,7 @@ from .grid_control import (calculate_grid_charge_cap, calculate_grid_charge_incr
                            calculate_grid_charge as calculate_grid_charge_demand)
 from .scheduled_current import (calculate_grid_charge, update_policy, dispatch_ready, initial_dispatch_ready,
                                 describe_current_wait, policy_ready, tapering, DEADBAND_A, QUANTUM_A, MAX_STEP_A)
-from .planner import (plan_energy, tariff_context, tariff_identity, tariff_target_items,
+from .planner import (BATTERY_VOLTAGE_MAX_AGE_SECONDS, plan_energy, tariff_context, tariff_identity, tariff_target_items,
                       physical_tariff_tou, tariff_slot_targets, remember_tariff_slot_targets)
 from .solcast import forecast_summary
 from .slot_meter import update_slot_measurements
@@ -872,7 +872,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         # Use the exact fresh reading for protection, independently of display precision.
         if inputs["voltage"] is None:
             return None
-        return self._measurement("voltage", now, unit="V", age=120, low=0, exact=True)
+        return self._measurement("voltage", now, unit="V", age=BATTERY_VOLTAGE_MAX_AGE_SECONDS, low=0, exact=True)
 
     def _top_balance_module_currents(self, entities, now, *, starting=False):
         # BMS vendors use different current signs. For completion compare
@@ -1335,7 +1335,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             hardware, hardware_valid = {}, False
         voltage_low = hardware.get("battery_min_v", 40)
         voltage_high = hardware.get("battery_max_v", 65)
-        voltage = self._measurement("voltage", now, unit="V", age=120, low=voltage_low, high=voltage_high)
+        voltage = self._measurement("voltage", now, unit="V", age=BATTERY_VOLTAGE_MAX_AGE_SECONDS, low=voltage_low, high=voltage_high)
         soc = self._measurement("soc", now, unit="%", low=0, high=100)
         soc_state = self._state("soc")
         soc_at = _stamp(getattr(soc_state, "last_reported", None) or
@@ -1547,7 +1547,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         checks = {key: dict(unit="W", age=30, low=-60000 if key.startswith("grid") else -200, high=60000)
                   for key in self._native_power_keys()}
         checks.update(battery_power=dict(unit="W", age=30, low=-60000, high=60000),
-                      voltage=dict(unit="V", age=120, low=voltage_low, high=voltage_high))
+                      voltage=dict(unit="V", age=BATTERY_VOLTAGE_MAX_AGE_SECONDS, low=voltage_low, high=voltage_high))
         if not native_ccl_missing:
             checks["bms_charge_current"] = dict(unit="A", low=0, high=1000)
         checks.update(grid_current_number=dict(unit="A", low=0, high=1000),

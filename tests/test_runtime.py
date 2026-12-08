@@ -285,7 +285,7 @@ class RuntimeSafety(unittest.IsolatedAsyncioTestCase):
                 if failure == "voltage_missing":
                     del h.states[SOURCES["voltage"]]
                 elif failure == "voltage_stale":
-                    h.set("voltage", 54, "V", age=121)
+                    h.set("voltage", 54, "V", age=241)
                 elif failure == "block_missing":
                     del h.states[SOURCES["bms_blocking_charge"]]
                 elif failure == "block_restored":
