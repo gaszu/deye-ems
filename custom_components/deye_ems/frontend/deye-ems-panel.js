@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "3.2.1";
+const PANEL_VERSION = "3.2.2";
 let panelAppearance;
 async function readAppearance(path){
   try{
@@ -1461,6 +1461,11 @@ class DeyeEMSPanel extends HTMLElement {
     const preset=year==="2026"?Object.fromEntries(Object.entries(published).map(([key,[sale,network]])=>
       [key,((sale+.005)*1.23+network+.0407+.0090+.0037).toFixed(5)])):{};
     const draft=this.tariffCostDraft??preset, result=this.tariffCostResult;
+    const entityLocked=Boolean(this.tariffCostEntity)&&this.tariffCostEntity===draft.entity&&!this.tariffCostEditing;
+    const entityValue=esc(draft.entity??"");
+    const entityField=entityLocked
+      ? '<p class="legend">Licznik importu: '+this.entityHistoryValue(draft.entity,entityValue,"Historia licznika importu")+'</p><input type="hidden" name="entity" value="'+entityValue+'"><button type="button" data-edit-tariff-entity '+(this.tariffCostBusy?'disabled':'')+'>Zmień encję</button>'
+      : '<label>Encja licznika energii pobranej z sieci<input name="entity" required value="'+entityValue+'" placeholder="sensor.…"></label>';
     const money=new Intl.NumberFormat("pl-PL",{style:"currency",currency:"PLN"});
     const percent=new Intl.NumberFormat("pl-PL",{style:"percent",maximumFractionDigits:1});
     const report=(title,row)=>{
@@ -1481,8 +1486,7 @@ class DeyeEMSPanel extends HTMLElement {
     };
     return '<section aria-label="Oszczędność na G13"><h2>Oszczędność na G13</h2>'+
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px;align-items:start">'+
-      '<form id="tariff-cost-form"><label>Encja licznika energii pobranej z sieci<input name="entity" required value="'+
-      esc(draft.entity??"")+'" placeholder="sensor.…" /></label><p class="legend">Stawki łączne brutto w zł/kWh, sprzedaż i dystrybucja zmienna.</p>'+
+      '<form id="tariff-cost-form">'+entityField+'<p class="legend">Stawki łączne brutto w zł/kWh, sprzedaż i dystrybucja zmienna.</p>'+
       (year==="2026"?'<p class="legend">Stawki domyślne TAURON 2026 poza obszarem gliwickim. Możesz wpisać wartości ze swojej umowy. <a href="https://bip.ure.gov.pl/download/3/20340/TauronSprzedaz.pdf#page=9" target="_blank" rel="noopener noreferrer">Sprzedaż</a> · <a href="https://www.tauron.pl/-/media/offer-documents/produkty/tarcza/2022_02_01_TS-GZE_InfCenyBruttoWycTarTD_G_BAZA.ashx#page=1" target="_blank" rel="noopener noreferrer">Dystrybucja</a></p>':'')+
       '<div class="fields">'+fields.map(([id,label])=>'<label>'+label+'<input name="'+id+
       '" type="number" step="any" min="0" max="100" required value="'+esc(draft[id]??"")+'"></label>').join('')+
@@ -1496,6 +1500,12 @@ class DeyeEMSPanel extends HTMLElement {
     const form=this.shadowRoot.getElementById("tariff-cost-form");
     if(!form)return;
     const read=()=>Object.fromEntries(new FormData(form));
+    this.shadowRoot.querySelector("#tariff-cost-form [data-edit-tariff-entity]")?.addEventListener("click",()=>{
+      this.tariffCostDraft=read();
+      this.tariffCostEditing=true;
+      this.render();
+      this.shadowRoot.querySelector('#tariff-cost-form input[name="entity"]')?.focus();
+    });
     form.addEventListener("input",()=>{this.tariffCostDraft=read();this.tariffCostResult=null;});
     form.addEventListener("submit",async event=>{
       event.preventDefault();
@@ -1508,6 +1518,9 @@ class DeyeEMSPanel extends HTMLElement {
       this.tariffCostBusy=true;this.tariffCostError="";this.tariffCostResult=null;this.render();
       try{
         this.tariffCostResult=await this._hass.callWS({type:"deye_ems/tariff_costs",entity,rates});
+        // Collapse the editor only after Home Assistant accepts the chosen entity.
+        this.tariffCostEntity=entity;
+        this.tariffCostEditing=false;
       }catch(error){
         this.tariffCostError=error?.message||"Nie udało się przeliczyć kosztów.";
       }finally{
