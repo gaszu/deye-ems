@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "3.2.3";
+const PANEL_VERSION = "3.2.4";
 let panelAppearance;
 async function readAppearance(path){
   try{
@@ -1445,10 +1445,11 @@ class DeyeEMSPanel extends HTMLElement {
     });
   }
   tariffCostsHtml(){
-    const fields=[
-      ["G11:flat","G11 · cała doba"],["G12:low","G12 · tania"],["G12:high","G12 · droga"],
-      ["G12w:low","G12w · tania"],["G12w:high","G12w · droga"],
-      ["G13:low","G13 · poza szczytem"],["G13:morning","G13 · szczyt rano"],["G13:evening","G13 · szczyt wieczorem"]
+    const rateGroups=[
+      ["G11",[["flat","Cała doba"]]],
+      ["G12",[["low","Tania"],["high","Droga"]]],
+      ["G12w",[["low","Tania"],["high","Droga"]]],
+      ["G13",[["low","Poza szczytem"],["morning","Szczyt rano"],["evening","Szczyt wieczorem"]]]
     ];
     // 2026 TAURON Sprzedaż (outside Gliwice) plus TAURON Dystrybucja.
     // Energy adds 0.005 zł/kWh excise before VAT. Network amounts are gross.
@@ -1487,11 +1488,22 @@ class DeyeEMSPanel extends HTMLElement {
     };
     return '<section aria-label="Oszczędność na G13"><h2>Oszczędność na G13</h2>'+
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px;align-items:start">'+
-      '<form id="tariff-cost-form">'+entityField+'<p class="legend">Stawki łączne brutto w zł/kWh, sprzedaż i dystrybucja zmienna.</p>'+
-      (year==="2026"?'<p class="legend">Stawki domyślne TAURON 2026 poza obszarem gliwickim. Możesz wpisać wartości ze swojej umowy. <a href="https://bip.ure.gov.pl/download/3/20340/TauronSprzedaz.pdf#page=9" target="_blank" rel="noopener noreferrer">Sprzedaż</a> · <a href="https://www.tauron.pl/-/media/offer-documents/produkty/tarcza/2022_02_01_TS-GZE_InfCenyBruttoWycTarTD_G_BAZA.ashx#page=1" target="_blank" rel="noopener noreferrer">Dystrybucja</a></p>':'')+
-      '<div class="fields">'+fields.map(([id,label])=>'<label>'+label+'<input name="'+id+
-      '" type="number" step="any" min="0" max="100" required value="'+esc(draft[id]??"")+'"></label>').join('')+
-      '</div><button type="submit" '+(this.tariffCostBusy?'disabled':'')+'>'+(this.tariffCostBusy?'Odczytuję historię…':'Przelicz koszt')+'</button></form>'+
+      '<form id="tariff-cost-form">'+entityField+
+      (this.tariffCostRatesCollapsed
+        ? '<button type="button" data-edit-tariff-rates '+(this.tariffCostBusy?'disabled':'')+'>Zmień stawki</button>'+
+          rateGroups.flatMap(([tariff,zones])=>zones.map(([zone])=>{
+            const id=tariff+":"+zone;
+            return '<input type="hidden" name="'+id+'" value="'+esc(draft[id]??"")+'">';
+          })).join('')
+        : '<p class="legend">Stawki łączne brutto w zł/kWh, sprzedaż i dystrybucja zmienna.</p>'+
+          (year==="2026"?'<p class="legend">Stawki domyślne TAURON 2026 poza obszarem gliwickim. Możesz wpisać wartości ze swojej umowy. <a href="https://bip.ure.gov.pl/download/3/20340/TauronSprzedaz.pdf#page=9" target="_blank" rel="noopener noreferrer">Sprzedaż</a> · <a href="https://www.tauron.pl/-/media/offer-documents/produkty/tarcza/2022_02_01_TS-GZE_InfCenyBruttoWycTarTD_G_BAZA.ashx#page=1" target="_blank" rel="noopener noreferrer">Dystrybucja</a></p>':'')+
+          rateGroups.map(([tariff,zones])=>'<fieldset style="min-width:0;margin-block:0 10px"><legend>'+tariff+
+            '</legend><div style="display:grid;grid-template-columns:repeat('+zones.length+',minmax(0,1fr));gap:8px">'+zones.map(([zone,label])=>{
+              const id=tariff+":"+zone;
+              return '<label style="min-width:0">'+label+'<input name="'+id+
+                '" type="number" step="any" min="0" max="100" required value="'+esc(draft[id]??"")+'"></label>';
+            }).join('')+'</div></fieldset>').join(''))+
+      '<button type="submit" '+(this.tariffCostBusy?'disabled':'')+'>'+(this.tariffCostBusy?'Odczytuję historię…':'Przelicz koszt')+'</button></form>'+
       '<div aria-label="Wyniki porównania"><p class="legend">Warianty korzystają z tych samych zakończonych godzin importu i wprowadzonych stawek. Kwoty nie obejmują opłat stałych ani rozliczeń eksportu.</p>'+
       (this.tariffCostError?'<p role="alert">'+esc(this.tariffCostError)+'</p>':'')+
       (result?report("Od początku miesiąca",result.month)+report("Od początku roku",result.year):
@@ -1521,6 +1533,12 @@ class DeyeEMSPanel extends HTMLElement {
       this.render();
       this.shadowRoot.querySelector('#tariff-cost-form input[name="entity"]')?.focus();
     });
+    this.shadowRoot.querySelector("#tariff-cost-form [data-edit-tariff-rates]")?.addEventListener("click",()=>{
+      this.tariffCostDraft=read();
+      this.tariffCostRatesCollapsed=false;
+      this.render();
+      this.shadowRoot.querySelector('#tariff-cost-form input[name="G11:flat"]')?.focus();
+    });
     form.addEventListener("input",()=>{this.tariffCostDraft=read();this.tariffCostResult=null;});
     form.addEventListener("submit",async event=>{
       event.preventDefault();
@@ -1534,10 +1552,11 @@ class DeyeEMSPanel extends HTMLElement {
       this.tariffCostBusy=true;this.tariffCostError="";this.tariffCostResult=null;this.render();
       try{
         this.tariffCostResult=await this._hass.callWS({type:"deye_ems/tariff_costs",entity,rates});
-        // Collapse the editor only after Home Assistant accepts the chosen entity.
+        // Keep editing available if Home Assistant rejects the entity or the rates.
         this.tariffCostEntity=entity;
         this.savedTariffCostEntity(entity);
         this.tariffCostEditing=false;
+        this.tariffCostRatesCollapsed=true;
       }catch(error){
         this.tariffCostError=error?.message||"Nie udało się przeliczyć kosztów.";
       }finally{
