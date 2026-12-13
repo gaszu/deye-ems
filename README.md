@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 3.2.2](https://github.com/gaszu/deye-ems/releases/tag/v3.2.2)
+**Aktualne wydanie / Current release:** [Deye EMS 3.2.3](https://github.com/gaszu/deye-ems/releases/tag/v3.2.3)
 
 Górny pasek pokazuje sekcje Deye EMS. W aktywnym motywie Home Assistanta seledynowe sekcje mają delikatne ramki i gradient, a wybrana ma wyraźniejszą obwódkę, a na wąskim ekranie kolejne sekcje odsłaniają strzałki. / The top bar shows Deye EMS sections. It uses the active Home Assistant theme, uses subtle borders and celadon gradients around the section labels and highlights the selected section and reveals additional sections with arrows on narrow screens.
 
@@ -175,9 +175,9 @@ Kafelki dodatkowych odbiorników pokazują energię, bieżącą moc i status udz
 
 ### Taryfy
 
-Zakładka **Taryfa** porównuje koszt tego samego importu w G13, G11, G12 i G12w. Wskaż licznik importu i wpisz łączne stawki zmienne brutto, aby w prawej kolumnie zobaczyć oszczędność lub dopłatę w złotych i procentach od początku miesiąca i roku. Po udanym przeliczeniu pole licznika jest zwijane. Użyj przycisku **Zmień encję**, aby wskazać inny licznik.
+Zakładka **Taryfa** porównuje koszt tego samego importu w G13, G11, G12 i G12w. Wskaż licznik importu i wpisz łączne stawki zmienne brutto, aby w prawej kolumnie zobaczyć oszczędność lub dopłatę w złotych i procentach od początku miesiąca i roku. Po udanym przeliczeniu przeglądarka zapamiętuje licznik dla tej instancji HA i zwija pole wyboru. Użyj przycisku **Zmień encję**, aby wskazać inny licznik.
 
-![Porównanie kosztów taryf TAURON](preview/screenshots/3.2.2/technical/koszty-taryf.png)
+![Porównanie kosztów taryf TAURON](preview/screenshots/3.2.3/technical/koszty-taryf.png)
 
 W **TAURON G12, G12w i G13** EMS zapisuje w tanich slotach TOU dynamiczną rezerwę na najbliższy szczyt. Dom może korzystać z energii powyżej tej rezerwy. EMS doładowuje magazyn według prognozowanego deficytu i sprawdza odczyt nowej nastawy przed zwiększeniem prądu.
 
@@ -371,9 +371,9 @@ Extra load cards show energy, current power, and whether each load contributes t
 
 ### Tariffs
 
-The **Tariff** tab compares the same metered imports under G13, G11, G12 and G12w. Enter the grid-import meter and variable rates including VAT to see month-to-date and year-to-date savings or additional cost in PLN and percentages in the results column. After a successful calculation, use **Zmień encję** to edit the import sensor.
+The **Tariff** tab compares the same metered imports under G13, G11, G12 and G12w. Enter the grid-import meter and variable rates including VAT to see month-to-date and year-to-date savings or additional cost in PLN and percentages in the results column. After a successful calculation, the browser remembers the import sensor for this HA instance. Use **Zmień encję** to edit it.
 
-![TAURON tariff cost comparison](preview/screenshots/3.2.2/technical/koszty-taryf.png)
+![TAURON tariff cost comparison](preview/screenshots/3.2.3/technical/koszty-taryf.png)
 
 In **TAURON G12, G12w and G13**, EMS writes the forecast reserve for the next peak to off-peak TOU slots. The home can use stored energy above that reserve. EMS charges to cover a forecast shortfall and checks the new setting before increasing charging current.
 
@@ -413,13 +413,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **3.2.2**. The layout below describes release **3.2.2**.
+Poniższy przewodnik opisuje wydanie **3.2.3**. The layout below describes release **3.2.3**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **3.2.2** |
-| [tests](tests) | Testy offline / Offline tests · **3.2.2** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **3.2.2** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **3.2.2** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **3.2.3** |
+| [tests](tests) | Testy offline / Offline tests · **3.2.3** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **3.2.3** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **3.2.3** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "3.2.2";
+const PANEL_VERSION = "3.2.3";
 let panelAppearance;
 async function readAppearance(path){
   try{
@@ -1460,8 +1460,9 @@ class DeyeEMSPanel extends HTMLElement {
     const year=new Intl.DateTimeFormat("en",{year:"numeric",timeZone:"Europe/Warsaw"}).format(Date.now());
     const preset=year==="2026"?Object.fromEntries(Object.entries(published).map(([key,[sale,network]])=>
       [key,((sale+.005)*1.23+network+.0407+.0090+.0037).toFixed(5)])):{};
-    const draft=this.tariffCostDraft??preset, result=this.tariffCostResult;
-    const entityLocked=Boolean(this.tariffCostEntity)&&this.tariffCostEntity===draft.entity&&!this.tariffCostEditing;
+    const savedEntity=this.tariffCostEntity??this.savedTariffCostEntity();
+    const draft=this.tariffCostDraft??{...preset,entity:savedEntity}, result=this.tariffCostResult;
+    const entityLocked=Boolean(savedEntity)&&savedEntity===draft.entity&&!this.tariffCostEditing;
     const entityValue=esc(draft.entity??"");
     const entityField=entityLocked
       ? '<p class="legend">Licznik importu: '+this.entityHistoryValue(draft.entity,entityValue,"Historia licznika importu")+'</p><input type="hidden" name="entity" value="'+entityValue+'"><button type="button" data-edit-tariff-entity '+(this.tariffCostBusy?'disabled':'')+'>Zmień encję</button>'
@@ -1496,6 +1497,20 @@ class DeyeEMSPanel extends HTMLElement {
       (result?report("Od początku miesiąca",result.month)+report("Od początku roku",result.year):
         '<p>Wyniki pojawią się po przeliczeniu kosztu.</p>')+'</div></div></section>';
   }
+  savedTariffCostEntity(entity){
+    const entryId=this.payload?.entry_id;
+    if(!entryId)return "";
+    // Keep this calculator preference per HA integration in the current browser.
+    // Blocked browser storage still allows calculations and edits in this session.
+    const key="deye-ems:tariff-import-entity:"+entryId;
+    try{
+      if(entity!==undefined)window.localStorage.setItem(key,entity);
+      const stored=window.localStorage.getItem(key);
+      return /^sensor\.[a-z0-9_]+$/.test(stored??"")?stored:"";
+    }catch{
+      return "";
+    }
+  }
   bindTariffCosts(){
     const form=this.shadowRoot.getElementById("tariff-cost-form");
     if(!form)return;
@@ -1510,7 +1525,8 @@ class DeyeEMSPanel extends HTMLElement {
     form.addEventListener("submit",async event=>{
       event.preventDefault();
       if(this.tariffCostBusy||!this._hass)return;
-      const {entity,...fields}=this.tariffCostDraft=read(), rates={};
+      const {entity:rawEntity,...fields}=read(), entity=rawEntity.trim(), rates={};
+      this.tariffCostDraft={...fields,entity};
       for(const [key,value] of Object.entries(fields)){
         const [tariff,zone]=key.split(":");
         (rates[tariff]??={})[zone]=Number(value);
@@ -1520,6 +1536,7 @@ class DeyeEMSPanel extends HTMLElement {
         this.tariffCostResult=await this._hass.callWS({type:"deye_ems/tariff_costs",entity,rates});
         // Collapse the editor only after Home Assistant accepts the chosen entity.
         this.tariffCostEntity=entity;
+        this.savedTariffCostEntity(entity);
         this.tariffCostEditing=false;
       }catch(error){
         this.tariffCostError=error?.message||"Nie udało się przeliczyć kosztów.";
