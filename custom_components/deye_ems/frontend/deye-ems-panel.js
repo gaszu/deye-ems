@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "3.1.1";
+const PANEL_VERSION = "3.2.0";
 let panelAppearance;
 async function readAppearance(path){
   try{
@@ -206,7 +206,7 @@ class DeyeEMSPanel extends HTMLElement {
     const pending=sheets.filter(sheet=>!existing.includes(sheet));
     if(pending.length)this.shadowRoot.adoptedStyleSheets=[...existing,...pending];
   }
-  async refresh(){if(!this._hass||this.busy)return;const request=++this.requestSequence;try{const payload=await this._hass.callWS({type:"deye_ems/status"});if(request!==this.requestSequence||this.busy)return;this.payload=this.mergeUpdateStatus(payload);this.error="";}catch{if(request!==this.requestSequence||this.busy)return;this.error="Nie udało się odczytać stanu Deye EMS. Spróbuj ponownie.";}void this.syncStoreMetadata();this.render();}
+  async refresh(){if(!this._hass||this.busy||this.shadowRoot.activeElement?.closest?.("#tariff-cost-form"))return;const request=++this.requestSequence;try{const payload=await this._hass.callWS({type:"deye_ems/status"});if(request!==this.requestSequence||this.busy)return;this.payload=this.mergeUpdateStatus(payload);this.error="";}catch{if(request!==this.requestSequence||this.busy)return;this.error="Nie udało się odczytać stanu Deye EMS. Spróbuj ponownie.";}void this.syncStoreMetadata();this.render();}
   async command(args,draftKey=null,errorMessage=null){
     if(this.busy)return false;
     const kind=args.command==="option"?"option:"+String(args.key):String(args.command);
@@ -1444,6 +1444,70 @@ class DeyeEMSPanel extends HTMLElement {
       return start!==null&&end!==null&&end>start&&start<window.end&&this.slotDateKey(end-1)>=window.today;
     });
   }
+  tariffCostsHtml(){
+    const fields=[
+      ["G11:flat","G11 · cała doba"],["G12:low","G12 · tania"],["G12:high","G12 · droga"],
+      ["G12w:low","G12w · tania"],["G12w:high","G12w · droga"],
+      ["G13:low","G13 · poza szczytem"],["G13:morning","G13 · szczyt rano"],["G13:evening","G13 · szczyt wieczorem"]
+    ];
+    // 2026 TAURON Sprzedaż (outside Gliwice) plus TAURON Dystrybucja.
+    // Energy adds 0.005 zł/kWh excise before VAT. Network amounts are gross.
+    const published={
+      "G11:flat":[.497,.3031],"G12:low":[.413,.0686],"G12:high":[.543,.3494],
+      "G12w:low":[.413,.0630],"G12w:high":[.622,.4057],
+      "G13:low":[.421,.0482],"G13:morning":[.4668,.2710],"G13:evening":[.778,.4795]
+    };
+    const year=new Intl.DateTimeFormat("en",{year:"numeric",timeZone:"Europe/Warsaw"}).format(Date.now());
+    const preset=year==="2026"?Object.fromEntries(Object.entries(published).map(([key,[sale,network]])=>
+      [key,((sale+.005)*1.23+network+.0407+.0090+.0037).toFixed(5)])):{};
+    const draft=this.tariffCostDraft??preset, result=this.tariffCostResult;
+    const money=new Intl.NumberFormat("pl-PL",{style:"currency",currency:"PLN"});
+    const report=(title,row)=>{
+      if(!row?.hours)return '<h4>'+title+'</h4><p>Brak godzinowych danych importu w tym okresie.</p>';
+      return '<h4>'+title+'</h4><p>'+num(row.kwh,1)+' kWh · dane z '+row.hours+' z '+row.expected_hours+' godz.</p>'+
+        (row.hours<row.expected_hours?'<p class="legend">Historia niepełna. Kwoty obejmują dostępne godziny.</p>':'')+
+        '<ul class="panel-info-list"><li class="info-source"><span>Koszt G13</span><b>'+money.format(row.costs.G13)+'</b></li>'+
+        ["G11","G12","G12w"].map(t=>{
+          const difference=row.savings[t];
+          const label=difference>=0?"Oszczędność na G13 względem ":"Dopłata na G13 względem ";
+          return '<li class="info-'+(difference>=0?'source':'warning')+'"><span>'+label+t+
+            ' · koszt '+t+' '+money.format(row.costs[t])+'</span><b>'+money.format(Math.abs(difference))+'</b></li>';
+        }).join('')+'</ul>';
+    };
+    return '<section aria-label="Oszczędność na G13"><h2>Oszczędność na G13</h2>'+
+      '<form id="tariff-cost-form"><label>Encja licznika energii pobranej z sieci<input name="entity" required value="'+
+      esc(draft.entity??"")+'" placeholder="sensor.…" /></label><p class="legend">Stawki łączne brutto w zł/kWh, sprzedaż i dystrybucja zmienna.</p>'+
+      (year==="2026"?'<p class="legend">Stawki domyślne TAURON 2026 poza obszarem gliwickim. Możesz wpisać wartości ze swojej umowy. <a href="https://bip.ure.gov.pl/download/3/20340/TauronSprzedaz.pdf#page=9" target="_blank" rel="noopener noreferrer">Sprzedaż</a> · <a href="https://www.tauron.pl/-/media/offer-documents/produkty/tarcza/2022_02_01_TS-GZE_InfCenyBruttoWycTarTD_G_BAZA.ashx#page=1" target="_blank" rel="noopener noreferrer">Dystrybucja</a></p>':'')+
+      '<div class="fields">'+fields.map(([id,label])=>'<label>'+label+'<input name="'+id+
+      '" type="number" step="any" min="0" max="100" required value="'+esc(draft[id]??"")+'"></label>').join('')+
+      '</div><button type="submit" '+(this.tariffCostBusy?'disabled':'')+'>'+(this.tariffCostBusy?'Odczytuję historię…':'Przelicz koszt')+'</button></form>'+
+      '<p class="legend">Warianty korzystają z tych samych zakończonych godzin importu i wprowadzonych stawek. Kwoty nie obejmują opłat stałych ani rozliczeń eksportu.</p>'+
+      (this.tariffCostError?'<p role="alert">'+esc(this.tariffCostError)+'</p>':'')+
+      (result?report("Od początku miesiąca",result.month)+report("Od początku roku",result.year):'')+'</section>';
+  }
+  bindTariffCosts(){
+    const form=this.shadowRoot.getElementById("tariff-cost-form");
+    if(!form)return;
+    const read=()=>Object.fromEntries(new FormData(form));
+    form.addEventListener("input",()=>{this.tariffCostDraft=read();this.tariffCostResult=null;});
+    form.addEventListener("submit",async event=>{
+      event.preventDefault();
+      if(this.tariffCostBusy||!this._hass)return;
+      const {entity,...fields}=this.tariffCostDraft=read(), rates={};
+      for(const [key,value] of Object.entries(fields)){
+        const [tariff,zone]=key.split(":");
+        (rates[tariff]??={})[zone]=Number(value);
+      }
+      this.tariffCostBusy=true;this.tariffCostError="";this.tariffCostResult=null;this.render();
+      try{
+        this.tariffCostResult=await this._hass.callWS({type:"deye_ems/tariff_costs",entity,rates});
+      }catch(error){
+        this.tariffCostError=error?.message||"Nie udało się przeliczyć kosztów.";
+      }finally{
+        this.tariffCostBusy=false;this.render();
+      }
+    });
+  }
   tariffSlotTargetsHtml(window=this.tariffPlanWindow()){
     const now=Date.now();
     const raw=this.payload?.data?.plan?.tariff_slot_targets;
@@ -1548,7 +1612,7 @@ class DeyeEMSPanel extends HTMLElement {
     const calendar=this.payload?.options?.tariff_calendar;
     const heading='<section aria-label="Harmonogram taryfy"><h2'+
       (this.dashboardEmbedded?'':' id="ems-tariff" tabindex="-1"')+'>Plan do 07:00 rano</h2>';
-    if(!calendar||typeof calendar!=="object"||Array.isArray(calendar))return heading+'<p>Oczekiwanie na zapisany kalendarz silnika.</p></section>';
+    if(!calendar||typeof calendar!=="object"||Array.isArray(calendar))return heading+'<p>Oczekiwanie na zapisany kalendarz silnika.</p></section>'+this.tariffCostsHtml();
     const operator=calendar.operator_label||this.tariffCatalog?.operators?.find(row=>row.operator_id===(calendar.operator_id||calendar.operator))?.label||calendar.operator||"Dotychczasowy profil własny";
     const window=this.tariffPlanWindow();
     const rows=(values,day)=>(Array.isArray(values)?values:[]).slice(0,48).map((row,index)=>{
@@ -1571,7 +1635,7 @@ class DeyeEMSPanel extends HTMLElement {
     return heading+tariffSummary+
       (calendar.valid===false||calendar.preview_only===true||calendar.runtime_allowed===false||calendar.within_validity===false?'<p class="notice warning" data-severity="warning">'+this.noticeSeverityLabel("warning")+esc(warning)+' Ten podgląd nie potwierdza zgody na sterowanie.</p>':'')+
       (calendar.profile_id==="legacy_g13"?'<p class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+'Zachowany własny harmonogram G13 z wcześniejszej wersji. Reguły operatora zaczną obowiązywać po wyborze i potwierdzeniu taryfy.</p>':'')+
-      (targetTable||tables)+'<p class="legend">'+esc(this.tariffClock(calendar.clock_basis))+'. Godziny: Europe/Warsaw. Wersja reguł: '+esc(calendar.version||"niepotwierdzona")+'.'+(source?' <a href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Dokument taryfowy</a>.':'')+'</p>'+notes+'</section>';
+      (targetTable||tables)+'<p class="legend">'+esc(this.tariffClock(calendar.clock_basis))+'. Godziny: Europe/Warsaw. Wersja reguł: '+esc(calendar.version||"niepotwierdzona")+'.'+(source?' <a href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Dokument taryfowy</a>.':'')+'</p>'+notes+'</section>'+this.tariffCostsHtml();
   }
   solcastForecastHtml(){
     const solcast=this.payload?.data?.solcast||{},summary=solcast.forecast_summary||{};
@@ -2433,6 +2497,7 @@ class DeyeEMSPanel extends HTMLElement {
     this.bindUpdates();
     this.bindTelemetryDiagnostics();
     // Bubble through both shadow roots to Home Assistant's native entity dialog.
+    this.bindTariffCosts();
     this.shadowRoot.querySelectorAll("[data-history-entity]").forEach(button=>button.addEventListener("click",()=>{
       this.openEntityHistory(button.dataset.historyEntity);
     }));

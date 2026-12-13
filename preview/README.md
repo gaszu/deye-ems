@@ -8,7 +8,7 @@ Menu boczne EMS zawiera odnośniki do sekcji. Na telefonie jest dostępne pod pr
 
 Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID, a w trybie Zero Export To CT także przyłącza. Odczyty faz są na tych samych kafelkach. Zielony oznacza poprawny stan, czerwony błąd, żółty informację, a niebieski grupuje odczyty odbiorów.
 
-Podgląd dokumentuje wydanie **3.1.1** i ładuje panel z bieżącego drzewa kodu. W Home Assistant pasek sekcji pobiera ustawienia nagłówka z aktywnego motywu aplikacji. Jeśli sekcje wykraczają poza ekran, odsłaniają je strzałki. Kliknięcie sekcji przełącza zawartość środka panelu, a karty znikają pod paskiem sterowania z zachowaniem odstępu również podczas ręcznego przewijania.
+Podgląd dokumentuje wydanie **3.2.0** i ładuje panel z bieżącego drzewa kodu. W Home Assistant pasek sekcji pobiera ustawienia nagłówka z aktywnego motywu aplikacji. Jeśli sekcje wykraczają poza ekran, odsłaniają je strzałki. Kliknięcie sekcji przełącza zawartość środka panelu, a karty znikają pod paskiem sterowania z zachowaniem odstępu również podczas ręcznego przewijania.
 
 Podgląd dobiera identyfikator i wersję z załadowanego komponentu panelu, więc pokazuje interfejs z bieżącego drzewa kodu.
 
@@ -89,3 +89,5 @@ W obserwacji przycisk zapisu zmienia syntetyczne wartości trybu falownika i uk�
 [Bilans w trybie Zero Export To CT](screenshots/3.0.8/technical/bilans-zero-export-to-ct.png) pokazuje łączny pobór z Deye oraz wyjście LOAD oszacowane z bilansu.
 
 Syntetyczne cele w tanich slotach pokazują zrzuty [G12](screenshots/3.1.1/technical/rezerwa-g12.png), [G12w](screenshots/3.1.1/technical/rezerwa-g12w.png) i [G13](screenshots/3.1.0/technical/rezerwa-g13.png).
+
+[Porównanie kosztów taryf](screenshots/3.2.0/technical/koszty-taryf.png) używa danych syntetycznych.

@@ -293,6 +293,18 @@
     previewActivateAfterSave();return {type:"create_entry",flow_id:id};
   },async callWS(message){
     if(message.type==="deye_ems/tariff_catalog")return structuredClone(previewCatalog);
+    if(message.type==="deye_ems/tariff_costs"){
+      // Synthetic import by zone, with all variants using the same quantity.
+      const kwh={G11:{flat:200},G12:{low:125,high:75},G12w:{low:150,high:50},
+        G13:{low:170,morning:20,evening:10}};
+      const summarize=(scale,hours)=>{
+        const costs=Object.fromEntries(Object.entries(kwh).map(([tariff,zones])=>[tariff,
+          scale*Object.entries(zones).reduce((sum,[zone,energy])=>sum+energy*message.rates[tariff][zone],0)]));
+        return {hours,expected_hours:hours,kwh:200*scale,costs,
+          savings:Object.fromEntries(["G11","G12","G12w"].map(t=>[t,costs[t]-costs.G13]))};
+      };
+      return {month:summarize(1,240),year:summarize(8,7400)};
+    }
     if(message.command==="season_dates")example.season_calendar=calendarFor(message.season_dates);
     if(message.command==="check_updates")example.updates={status:"current",latest_version:PANEL_VERSION,checked_at:new Date().toISOString(),retry_at:new Date(Date.now()+60000).toISOString(),reason:null,release_url:"https://github.com/gaszu/deye-ems/releases/tag/v"+PANEL_VERSION,marketplace_url:"/marketplace",stale:false};
     if(message.command==="top_balance_module"){

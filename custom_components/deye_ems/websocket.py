@@ -1,4 +1,9 @@
 """Authenticated admin API for the bundled panel; no generic service proxy."""
+import asyncio
+from datetime import datetime, timedelta, timezone
+from functools import partial
+import re
+
 import probatio as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import callback
@@ -8,6 +13,7 @@ from .const import DOMAIN, DEFAULT_OPTIONS, DEFAULT_SOURCES, VERSION
 from .updates import DATA_UPDATES
 from .tariff_calendar import calendar_operators, calendar_profiles
 from .tariff_settings import selectable_tariffs
+from .tariff_costs import compare_import, periods
 from .post_save import post_save_status, cancel_all_post_save
 from .runtime_messages import CONFIGURATION_MESSAGES, ConfigurationIssue
 
@@ -71,6 +77,40 @@ async def tariff_catalog(hass, connection, msg):
     connection.send_result(msg["id"], {"backend_version": VERSION,
         "operators": [row for row in calendar_operators() if row["operator_id"] == "tauron_dystrybucja"],
         "profiles": selectable_tariffs(calendar_profiles())})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "deye_ems/tariff_costs",
+    vol.Required("entity"): str, vol.Required("rates"): dict})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def tariff_costs(hass, connection, msg):
+    coordinator = _coordinator(hass)
+    if coordinator is None:
+        connection.send_error(msg["id"], "not_loaded", "Deye EMS nie jest załadowany.")
+        return
+    try:
+        entity = msg["entity"].strip()
+        state = hass.states.get(entity) if re.fullmatch(r"sensor\.[a-z0-9_]+", entity) else None
+        if (state is None or state.attributes.get("unit_of_measurement") not in ("kWh", "Wh", "MWh")
+                or state.attributes.get("state_class") != "total_increasing"):
+            raise ValueError("Wybierz rosnący licznik energii pobranej z sieci w Wh, kWh lub MWh.")
+        basis = coordinator.options.get("tariff_clock_basis", "local")
+        now = datetime.now(timezone.utc)
+        compare_import([], msg["rates"], now, basis)
+        _, start, end = periods(now, basis)
+        from homeassistant.components.recorder import get_instance
+        from homeassistant.components.recorder.statistics import statistics_during_period
+        job = partial(statistics_during_period, hass, start.astimezone(timezone.utc) - timedelta(hours=1), end,
+                      {entity}, "hour", {"energy": "kWh"}, {"sum"})
+        stats = await asyncio.wait_for(get_instance(hass).async_add_executor_job(job), 20)
+        result = compare_import(stats.get(entity, []), msg["rates"], now, basis)
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid_request", str(err))
+        return
+    except Exception:
+        connection.send_error(msg["id"], "history_unavailable", "Nie udało się odczytać godzinowej historii importu.")
+        return
+    connection.send_result(msg["id"], result)
 
 
 @websocket_api.websocket_command({vol.Required("type"): "deye_ems/command",
@@ -144,4 +184,5 @@ def async_register(hass):
     websocket_api.async_register_command(hass, status)
     websocket_api.async_register_command(hass, command)
     websocket_api.async_register_command(hass, tariff_catalog)
+    websocket_api.async_register_command(hass, tariff_costs)
 
