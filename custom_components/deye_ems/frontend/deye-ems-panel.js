@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "3.2.4";
+const PANEL_VERSION = "3.2.5";
 let panelAppearance;
 async function readAppearance(path){
   try{
@@ -1504,7 +1504,7 @@ class DeyeEMSPanel extends HTMLElement {
                 '" type="number" step="any" min="0" max="100" required value="'+esc(draft[id]??"")+'"></label>';
             }).join('')+'</div></fieldset>').join(''))+
       '<button type="submit" '+(this.tariffCostBusy?'disabled':'')+'>'+(this.tariffCostBusy?'Odczytuję historię…':'Przelicz koszt')+'</button></form>'+
-      '<div aria-label="Wyniki porównania"><p class="legend">Warianty korzystają z tych samych zakończonych godzin importu i wprowadzonych stawek. Kwoty nie obejmują opłat stałych ani rozliczeń eksportu.</p>'+
+      '<div aria-label="Wyniki porównania"><p class="legend">Porównanie stosuje stawki za energię pobraną po wyczerpaniu wirtualnego magazynu w systemie opustów. Wszystkie taryfy są liczone dla tych samych zakończonych godzin poboru. Kwoty nie obejmują opłat stałych ani rozliczenia energii oddanej do sieci.</p>'+
       (this.tariffCostError?'<p role="alert">'+esc(this.tariffCostError)+'</p>':'')+
       (result?report("Od początku miesiąca",result.month)+report("Od początku roku",result.year):
         '<p>Wyniki pojawią się po przeliczeniu kosztu.</p>')+'</div></div></section>';
