@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "3.2.0";
+const PANEL_VERSION = "3.2.1";
 let panelAppearance;
 async function readAppearance(path){
   try{
@@ -1462,6 +1462,7 @@ class DeyeEMSPanel extends HTMLElement {
       [key,((sale+.005)*1.23+network+.0407+.0090+.0037).toFixed(5)])):{};
     const draft=this.tariffCostDraft??preset, result=this.tariffCostResult;
     const money=new Intl.NumberFormat("pl-PL",{style:"currency",currency:"PLN"});
+    const percent=new Intl.NumberFormat("pl-PL",{style:"percent",maximumFractionDigits:1});
     const report=(title,row)=>{
       if(!row?.hours)return '<h4>'+title+'</h4><p>Brak godzinowych danych importu w tym okresie.</p>';
       return '<h4>'+title+'</h4><p>'+num(row.kwh,1)+' kWh · dane z '+row.hours+' z '+row.expected_hours+' godz.</p>'+
@@ -1469,21 +1470,27 @@ class DeyeEMSPanel extends HTMLElement {
         '<ul class="panel-info-list"><li class="info-source"><span>Koszt G13</span><b>'+money.format(row.costs.G13)+'</b></li>'+
         ["G11","G12","G12w"].map(t=>{
           const difference=row.savings[t];
+          // Each alternative is the baseline. A zero baseline has no relative difference.
+          const percentLabel=row.costs[t]>0
+            ?percent.format(Math.abs(difference)/row.costs[t])
+            :'<span title="Koszt taryfy porównawczej wynosi 0 zł">—</span>';
           const label=difference>=0?"Oszczędność na G13 względem ":"Dopłata na G13 względem ";
           return '<li class="info-'+(difference>=0?'source':'warning')+'"><span>'+label+t+
-            ' · koszt '+t+' '+money.format(row.costs[t])+'</span><b>'+money.format(Math.abs(difference))+'</b></li>';
+            ' · koszt '+t+' '+money.format(row.costs[t])+'</span><b>'+money.format(Math.abs(difference))+' · '+percentLabel+'</b></li>';
         }).join('')+'</ul>';
     };
     return '<section aria-label="Oszczędność na G13"><h2>Oszczędność na G13</h2>'+
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px;align-items:start">'+
       '<form id="tariff-cost-form"><label>Encja licznika energii pobranej z sieci<input name="entity" required value="'+
       esc(draft.entity??"")+'" placeholder="sensor.…" /></label><p class="legend">Stawki łączne brutto w zł/kWh, sprzedaż i dystrybucja zmienna.</p>'+
       (year==="2026"?'<p class="legend">Stawki domyślne TAURON 2026 poza obszarem gliwickim. Możesz wpisać wartości ze swojej umowy. <a href="https://bip.ure.gov.pl/download/3/20340/TauronSprzedaz.pdf#page=9" target="_blank" rel="noopener noreferrer">Sprzedaż</a> · <a href="https://www.tauron.pl/-/media/offer-documents/produkty/tarcza/2022_02_01_TS-GZE_InfCenyBruttoWycTarTD_G_BAZA.ashx#page=1" target="_blank" rel="noopener noreferrer">Dystrybucja</a></p>':'')+
       '<div class="fields">'+fields.map(([id,label])=>'<label>'+label+'<input name="'+id+
       '" type="number" step="any" min="0" max="100" required value="'+esc(draft[id]??"")+'"></label>').join('')+
       '</div><button type="submit" '+(this.tariffCostBusy?'disabled':'')+'>'+(this.tariffCostBusy?'Odczytuję historię…':'Przelicz koszt')+'</button></form>'+
-      '<p class="legend">Warianty korzystają z tych samych zakończonych godzin importu i wprowadzonych stawek. Kwoty nie obejmują opłat stałych ani rozliczeń eksportu.</p>'+
+      '<div aria-label="Wyniki porównania"><p class="legend">Warianty korzystają z tych samych zakończonych godzin importu i wprowadzonych stawek. Kwoty nie obejmują opłat stałych ani rozliczeń eksportu.</p>'+
       (this.tariffCostError?'<p role="alert">'+esc(this.tariffCostError)+'</p>':'')+
-      (result?report("Od początku miesiąca",result.month)+report("Od początku roku",result.year):'')+'</section>';
+      (result?report("Od początku miesiąca",result.month)+report("Od początku roku",result.year):
+        '<p>Wyniki pojawią się po przeliczeniu kosztu.</p>')+'</div></div></section>';
   }
   bindTariffCosts(){
     const form=this.shadowRoot.getElementById("tariff-cost-form");
