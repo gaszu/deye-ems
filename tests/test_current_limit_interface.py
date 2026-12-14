@@ -85,6 +85,54 @@ class CurrentLimitInterface(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(sensor.available)
         self.assertIsNone(sensor.native_value)
 
+    async def test_table_history_visibility_migrates_existing_entries_once(self):
+        def row(key, **overrides):
+            fields = {
+                "entity_id": f"sensor.{key}", "unique_id": f"entry_{key}",
+                "platform": C["DOMAIN"], "domain": "sensor", "hidden_by": None,
+                "disabled_by": None, "name": None, "area_id": None, "labels": (), "categories": {},
+            }
+            return SimpleNamespace(**(fields | overrides))
+
+        entries = [
+            row("forecast_0_pv_kw"),
+            row("diagnostic_battery_last_reported", entity_id="sensor.history_alias"),
+            row("chart_1_soc_percent", hidden_by="user"),
+            row("calendar_today_0_interval", disabled_by="user"),
+            row("command_0_kind", labels={"favorite"}),
+            row("target_0_deadline", name="My target"),
+            row("tou_1_zone", platform="other"),
+            row("tariff_slot_0_zone", unique_id="another_tariff_slot_0_zone"),
+            row("load_profile_heat_pump_used_hours", area_id="office"),
+            row("command_count_accepted"), row("measurement_soc"),
+        ]
+        registry = SimpleNamespace(async_update_entity=Mock())
+        er = SimpleNamespace(async_get=lambda _: registry, RegistryEntryHider=SimpleNamespace(INTEGRATION="integration"),
+                             async_entries_for_config_entry=Mock(return_value=entries))
+        history = load("panel_history.py", {"DeyeEMSEntity": Base, "SensorEntity": type("SensorEntity", (), {}),
+                                           "DOMAIN": C["DOMAIN"], "er": er})
+        module = load("__init__.py", {**C, "__name__": "offline_integration",
+                                     "async_hide_legacy_history_sensors": history["async_hide_legacy_history_sensors"]})
+        entry = SimpleNamespace(entry_id="entry", version=1, minor_version=1)
+        hass = SimpleNamespace(config_entries=SimpleNamespace(
+            async_update_entry=Mock(side_effect=lambda item, **fields: item.__dict__.update(fields))))
+
+        self.assertTrue(await module["async_migrate_entry"](hass, entry))
+        er.async_entries_for_config_entry.assert_called_once_with(registry, "entry")
+        self.assertEqual(registry.async_update_entity.call_count, 2)
+        registry.async_update_entity.assert_any_call("sensor.forecast_0_pv_kw", hidden_by="integration")
+        registry.async_update_entity.assert_any_call("sensor.history_alias", hidden_by="integration")
+        self.assertTrue(await module["async_migrate_entry"](hass, entry))
+        hass.config_entries.async_update_entry.assert_called_once_with(entry, minor_version=C["CONFIG_ENTRY_MINOR_VERSION"])
+        self.assertEqual(registry.async_update_entity.call_count, 2)
+
+        sensor = history["PanelHistorySensor"]
+        cell = sensor(None, entry, "forecast_0_pv_kw", "Forecast", "kW", ("forecast", 0, "pv_kw"))
+        summary = sensor(None, entry, "command_count_accepted", "Command count", None, ("command_count", "accepted"))
+        self.assertFalse(cell._attr_entity_registry_visible_default)
+        self.assertIsNone(cell._attr_device_info)
+        self.assertFalse(hasattr(summary, "_attr_entity_registry_visible_default"))
+
     def test_numeric_precision_is_never_declared_for_text_or_timestamp(self):
         bindings = {"datetime": datetime, "DeyeEMSEntity": Base, "SensorEntity": type("SensorEntity", (), {}),
                     "EntityCategory": SimpleNamespace(DIAGNOSTIC="diagnostic")}

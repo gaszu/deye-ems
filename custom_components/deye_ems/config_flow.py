@@ -10,7 +10,8 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import selector
 from homeassistant.helpers import entity_registry as er
 
-from .const import (BATTERY_SOURCE_KEYS, BATTERY_SOURCE_PROFILES, DEFAULT_OPTIONS,
+from .const import (BATTERY_SOURCE_KEYS, BATTERY_SOURCE_PROFILES,
+                    CONFIG_ENTRY_MINOR_VERSION, DEFAULT_OPTIONS,
                     DEFAULT_SOURCES, DOMAIN, OPTION_RANGES, YAMBMS_SOURCES,
                     battery_source_profile)
 from .solcast import validate_config
@@ -303,6 +304,7 @@ class TariffFlowMixin:
 
 class DeyeEMSConfigFlow(TariffFlowMixin, config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
+    MINOR_VERSION = CONFIG_ENTRY_MINOR_VERSION
 
     async def async_step_user(self, user_input=None):
         errors = {}

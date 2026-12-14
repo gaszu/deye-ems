@@ -4,6 +4,9 @@ from datetime import datetime, timezone
 
 from homeassistant.components.sensor import SensorEntity
 
+from homeassistant.helpers import entity_registry as er
+
+from .const import DOMAIN
 from .entity import DeyeEMSEntity
 
 FORECAST_COLUMNS = (
@@ -219,11 +222,41 @@ def register_variable_history_entities(coordinator, entry, async_add_entities):
 SUMMARY_TIMESTAMPS = {"updated_at", "generated_at", "next_change", "next_current_change_at"}
 
 
+def _is_table_history_sensor(key):
+    """Identify generated table cells without including summary sensors."""
+    if key.startswith(("forecast_", "chart_", "tou_", "calendar_", "diagnostic_",
+                       "target_", "tariff_slot_", "load_profile_")):
+        return True
+    # The command rows have a numeric index. Keep command counters and
+    # readback summaries visible.
+    return key.startswith("command_") and key.removeprefix("command_").partition("_")[0].isdigit()
+
+
+def async_hide_legacy_history_sensors(hass, entry):
+    """Keep Recorder data and entity IDs while applying the new visibility default."""
+    registry = er.async_get(hass)
+    prefix = f"{entry.entry_id}_"
+    for row in er.async_entries_for_config_entry(registry, entry.entry_id):
+        # Respect existing visibility, disabling and explicit UI organization.
+        if (row.platform == DOMAIN and row.domain == "sensor" and row.unique_id.startswith(prefix)
+                and _is_table_history_sensor(row.unique_id.removeprefix(prefix))
+                and row.hidden_by is None and row.disabled_by is None
+                and not (row.name or row.area_id or row.labels or row.categories)):
+            registry.async_update_entity(row.entity_id, hidden_by=er.RegistryEntryHider.INTEGRATION)
+
+
 class PanelHistorySensor(DeyeEMSEntity, SensorEntity):
     def __init__(self, coordinator, entry, key, name, unit, source):
         super().__init__(coordinator, entry, key, name)
         self._attr_native_unit_of_measurement = unit
         self.source = source
+        # Hidden entities continue updating and the panel can open their
+        # native history by entity ID, including any previously renamed ID.
+        if _is_table_history_sensor(key):
+            self._attr_entity_registry_visible_default = False
+            # HA's device page also lists hidden entities. Keep these records
+            # on the integration without adding them to the main EMS device.
+            self._attr_device_info = None
         if source[-1] in {"timestamp", "at", "last_reported", "deadline", "target_deadline", "projection_from", "end"} | SUMMARY_TIMESTAMPS:
             self._attr_device_class = "timestamp"
 

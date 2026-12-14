@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 3.2.5](https://github.com/gaszu/deye-ems/releases/tag/v3.2.5)
+**Aktualne wydanie / Current release:** [Deye EMS 3.2.6](https://github.com/gaszu/deye-ems/releases/tag/v3.2.6)
 
 Górny pasek pokazuje sekcje Deye EMS. W aktywnym motywie Home Assistanta seledynowe sekcje mają delikatne ramki i gradient, a wybrana ma wyraźniejszą obwódkę, a na wąskim ekranie kolejne sekcje odsłaniają strzałki. / The top bar shows Deye EMS sections. It uses the active Home Assistant theme, uses subtle borders and celadon gradients around the section labels and highlights the selected section and reveals additional sections with arrows on narrow screens.
 
@@ -84,7 +84,7 @@ Górny pasek pokazuje błędy i ważne powody wstrzymania ładowania. Kliknięci
 
 ![Górny pasek z komunikatem o braku zapasu mocy na przyłączu](preview/screenshots/2.12.5/technical/komunikat.png)
 
-Zasób modułu karty zapisany w Lovelace jest odświeżany po zmianie wersji EMS. Pole komunikatów silnika jest zawsze widoczne. Kliknij je, aby otworzyć natywne okno encji Home Assistanta i zobaczyć historię zapisaną przez Recorder. Decyzje i błędy są opisane po polsku w jasnożółtych polach, również w historii i diagnostyce. Pomiary, liczniki, prognozy i wartości w tabelach otwierają natywną historię encji bez podkreśleń. Pasek pokazuje bieżący komunikat, a gdy silnik nie zgłasza zdarzenia, wyświetla „Brak komunikatów” na jasnoniebieskim tle.
+Zasób modułu karty zapisany w Lovelace jest odświeżany po zmianie wersji EMS. Pole komunikatów silnika jest zawsze widoczne. Kliknij je, aby otworzyć natywne okno encji Home Assistanta i zobaczyć historię zapisaną przez Recorder. Decyzje i błędy są opisane po polsku w jasnożółtych polach, również w historii i diagnostyce. Pomiary, liczniki, prognozy i wartości w tabelach otwierają natywną historię encji bez podkreśleń. Encje pomocnicze tabel i wykresów są domyślnie ukryte i nie zajmują listy encji głównego urządzenia Deye EMS. Historia z panelu nadal jest dostępna. Pasek pokazuje bieżący komunikat, a gdy silnik nie zgłasza zdarzenia, wyświetla „Brak komunikatów” na jasnoniebieskim tle.
 
 Pole komunikatów pozostaje widoczne podczas przechodzenia między sekcjami. Solcast i diagnostyka pomiarów używają krótkich, kolorowych podsumowań. Każda z pięciu ostatnich prób zapisu do falownika ma kartę z prądem, powodem i wynikiem.
 
@@ -177,7 +177,7 @@ Kafelki dodatkowych odbiorników pokazują energię, bieżącą moc i status udz
 
 Zakładka **Taryfa** porównuje koszt tego samego importu w G13, G11, G12 i G12w. Wskaż licznik importu i wpisz łączne stawki zmienne brutto, aby w prawej kolumnie zobaczyć oszczędność lub dopłatę w złotych i procentach od początku miesiąca i roku. Po udanym przeliczeniu przeglądarka zapamiętuje licznik dla tej instancji HA i zwija pole wyboru. Użyj przycisku **Zmień encję**, aby wskazać inny licznik. Po przeliczeniu panel zwija też stawki. Przycisk **Zmień stawki** otwiera edycję z osobnym wierszem dla każdej taryfy. Porównanie stosuje stawki za energię pobraną po wyczerpaniu wirtualnego magazynu w systemie opustów.
 
-![Porównanie kosztów taryf TAURON](preview/screenshots/3.2.5/technical/koszty-taryf.png)
+![Porównanie kosztów taryf TAURON](preview/screenshots/3.2.6/technical/koszty-taryf.png)
 
 W **TAURON G12, G12w i G13** EMS zapisuje w tanich slotach TOU dynamiczną rezerwę na najbliższy szczyt. Dom może korzystać z energii powyżej tej rezerwy. EMS doładowuje magazyn według prognozowanego deficytu i sprawdza odczyt nowej nastawy przed zwiększeniem prądu.
 
@@ -280,7 +280,7 @@ The top banner shows errors and significant charging holds. Click it to open the
 
 ![Top banner showing insufficient utility connection headroom](preview/screenshots/2.12.5/technical/komunikat.png)
 
-The stored Lovelace card module follows the installed EMS version. The engine message area stays visible. Click it to open the native Home Assistant entity dialog and view the history stored by Recorder. Engine messages, history and command diagnostics use plain Polish descriptions in separate light yellow fields. Measurements, counters, forecasts, and table values link to native entity history without underlining. The message area shows “Brak komunikatów” on a light blue background when there is no active message.
+The stored Lovelace card module follows the installed EMS version. The engine message area stays visible. Click it to open the native Home Assistant entity dialog and view the history stored by Recorder. Engine messages, history and command diagnostics use plain Polish descriptions in separate light yellow fields. Measurements, counters, forecasts, and table values link to native entity history without underlining. Supporting entities for tables and charts are hidden by default and kept off the main Deye EMS device page. Their history remains available from the panel. The message area shows “Brak komunikatów” on a light blue background when there is no active message.
 
 The message area remains visible when navigating between sections. Solcast and measurement diagnostics use short, color-coded summaries. The five most recent inverter write attempts have cards with the requested current, reason, and result.
 
@@ -373,7 +373,7 @@ Extra load cards show energy, current power, and whether each load contributes t
 
 The **Tariff** tab compares the same metered imports under G13, G11, G12 and G12w. Enter the grid-import meter and variable rates including VAT to see month-to-date and year-to-date savings or additional cost in PLN and percentages in the results column. After a successful calculation, the browser remembers the import sensor for this HA instance. Use **Zmień encję** to edit it. Rates also collapse after calculation. Use **Zmień stawki** to edit them in separate rows for each tariff. The comparison uses the rates charged for imported energy after the virtual energy bank is depleted under the Polish net-metering scheme.
 
-![TAURON tariff cost comparison](preview/screenshots/3.2.5/technical/koszty-taryf.png)
+![TAURON tariff cost comparison](preview/screenshots/3.2.6/technical/koszty-taryf.png)
 
 In **TAURON G12, G12w and G13**, EMS writes the forecast reserve for the next peak to off-peak TOU slots. The home can use stored energy above that reserve. EMS charges to cover a forecast shortfall and checks the new setting before increasing charging current.
 
@@ -413,13 +413,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **3.2.5**. The layout below describes release **3.2.5**.
+Poniższy przewodnik opisuje wydanie **3.2.6**. The layout below describes release **3.2.6**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **3.2.5** |
-| [tests](tests) | Testy offline / Offline tests · **3.2.5** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **3.2.5** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **3.2.5** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **3.2.6** |
+| [tests](tests) | Testy offline / Offline tests · **3.2.6** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **3.2.6** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **3.2.6** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

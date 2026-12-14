@@ -6,7 +6,9 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 3.2.5](https://github.com/gaszu/deye-ems/releases/tag/v3.2.5).
+Instrukcja dla wydania [Deye EMS 3.2.6](https://github.com/gaszu/deye-ems/releases/tag/v3.2.6).
+
+Pomocnicze encje tabel i wykresów nie zajmują listy głównego urządzenia Deye EMS i są domyślnie ukryte. Główne pomiary, liczniki i nastawy pozostają widoczne. Historia wartości jest dostępna po kliknięciu ich w panelu. Widoczność pojedynczej encji możesz przywrócić w jej ustawieniach w HA.
 
 Do instalacji użyj [najnowszego stabilnego wydania](https://github.com/gaszu/deye-ems/releases/latest). Przed konfiguracją sprawdź połączenie falownika przez mostek Modbus RS-485, przypisanie encji Home Assistant i zgodność profilu taryfy z umową.
 
@@ -111,7 +113,7 @@ EMS korzysta z układu Technicznego i aktywnego motywu Home Assistanta. Motyw zm
 
 ## Drobne zmiany wyglądu bez restartu
 
-Po jednorazowej instalacji 3.2.5 i restarcie Core zwykła paczka EMS dostarcza domyślny arkusz wyglądu. Po instalacji przyszłej zmiany dotyczącej wyłącznie CSS odśwież przeglądarkę. Panel pobierze zmieniony arkusz z integracji. Nie potrzeba dodatkowej paczki ani katalogu `www`.
+Po jednorazowej instalacji 3.2.6 i restarcie Core zwykła paczka EMS dostarcza domyślny arkusz wyglądu. Po instalacji przyszłej zmiany dotyczącej wyłącznie CSS odśwież przeglądarkę. Panel pobierze zmieniony arkusz z integracji. Nie potrzeba dodatkowej paczki ani katalogu `www`.
 
 Jeśli używasz własnego pliku `www/deye-ems/appearance.css`, jego reguły mają pierwszeństwo. Aktualizacja EMS nie zapisuje niczego w `www`. Żeby wrócić do stylu dostarczanego przez integrację, zmień nazwę własnego pliku i odśwież przeglądarkę. Przykładowy plik pozostaje dostępny w opcjonalnym ZIP-ie wyglądu.
 

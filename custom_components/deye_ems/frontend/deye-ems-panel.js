@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "3.2.5";
+const PANEL_VERSION = "3.2.6";
 let panelAppearance;
 async function readAppearance(path){
   try{

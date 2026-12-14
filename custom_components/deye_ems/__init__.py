@@ -12,15 +12,26 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, EVENT_HOMEASSISTANT
 from homeassistant.exceptions import HomeAssistantError
 
 from .appearance import AppearanceManager, DATA_APPEARANCE
-from .const import DOMAIN, PANEL_MODULE_URL, PANEL_TAG, PLATFORMS
+from .const import CONFIG_ENTRY_MINOR_VERSION, DOMAIN, PANEL_MODULE_URL, PANEL_TAG, PLATFORMS
 from .coordinator import DeyeEMSCoordinator
 from .lovelace_resource import async_remove_legacy_panel_view, async_refresh_panel_resource
+from .panel_history import async_hide_legacy_history_sensors
 from .post_save import cancel_post_save, get_post_save_manager
 from .updates import UpdateManager, DATA_UPDATES
 from .websocket import async_register
 
 PANEL_PATH = "deye-ems"
 _LOGGER = logging.getLogger(__name__)
+
+
+async def async_migrate_entry(hass, entry):
+    """Apply the visibility defaults once, before the platforms are loaded."""
+    if entry.version != 1:
+        return False
+    if entry.minor_version < CONFIG_ENTRY_MINOR_VERSION:
+        async_hide_legacy_history_sensors(hass, entry)
+        hass.config_entries.async_update_entry(entry, minor_version=CONFIG_ENTRY_MINOR_VERSION)
+    return True
 
 
 async def async_setup_entry(hass, entry):
