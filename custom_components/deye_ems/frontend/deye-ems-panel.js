@@ -1,6 +1,14 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "3.2.6";
+const PANEL_VERSION = "3.2.7";
+const TARIFF_COST_GROUPS=[
+  ["G11",[["flat","Cała doba"]]],
+  ["G12",[["low","Tania"],["high","Droga"]]],
+  ["G12w",[["low","Tania"],["high","Droga"]]],
+  ["G13",[["low","Poza szczytem"],["morning","Szczyt rano"],["evening","Szczyt wieczorem"]]]
+];
+const TARIFF_RATE_KEYS=TARIFF_COST_GROUPS.flatMap(([tariff,zones])=>zones.map(([zone])=>tariff+":"+zone));
+const tariffCostYear=()=>new Intl.DateTimeFormat("en",{year:"numeric",timeZone:"Europe/Warsaw"}).format(Date.now());
 let panelAppearance;
 async function readAppearance(path){
   try{
@@ -1445,12 +1453,6 @@ class DeyeEMSPanel extends HTMLElement {
     });
   }
   tariffCostsHtml(){
-    const rateGroups=[
-      ["G11",[["flat","Cała doba"]]],
-      ["G12",[["low","Tania"],["high","Droga"]]],
-      ["G12w",[["low","Tania"],["high","Droga"]]],
-      ["G13",[["low","Poza szczytem"],["morning","Szczyt rano"],["evening","Szczyt wieczorem"]]]
-    ];
     // 2026 TAURON Sprzedaż (outside Gliwice) plus TAURON Dystrybucja.
     // Energy adds 0.005 zł/kWh excise before VAT. Network amounts are gross.
     const published={
@@ -1458,11 +1460,13 @@ class DeyeEMSPanel extends HTMLElement {
       "G12w:low":[.413,.0630],"G12w:high":[.622,.4057],
       "G13:low":[.421,.0482],"G13:morning":[.4668,.2710],"G13:evening":[.778,.4795]
     };
-    const year=new Intl.DateTimeFormat("en",{year:"numeric",timeZone:"Europe/Warsaw"}).format(Date.now());
+    const year=tariffCostYear();
     const preset=year==="2026"?Object.fromEntries(Object.entries(published).map(([key,[sale,network]])=>
       [key,((sale+.005)*1.23+network+.0407+.0090+.0037).toFixed(5)])):{};
     const savedEntity=this.tariffCostEntity??this.savedTariffCostEntity();
-    const draft=this.tariffCostDraft??{...preset,entity:savedEntity}, result=this.tariffCostResult;
+    const savedRates=this.savedTariffCostRates();
+    const draft=this.tariffCostDraft??{...(savedRates??preset),entity:savedEntity}, result=this.tariffCostResult;
+    const ratesCollapsed=this.tariffCostRatesCollapsed??Boolean(savedRates);
     const entityLocked=Boolean(savedEntity)&&savedEntity===draft.entity&&!this.tariffCostEditing;
     const entityValue=esc(draft.entity??"");
     const entityField=entityLocked
@@ -1489,15 +1493,12 @@ class DeyeEMSPanel extends HTMLElement {
     return '<section aria-label="Oszczędność na G13"><h2>Oszczędność na G13</h2>'+
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px;align-items:start">'+
       '<form id="tariff-cost-form">'+entityField+
-      (this.tariffCostRatesCollapsed
+      (ratesCollapsed
         ? '<button type="button" data-edit-tariff-rates '+(this.tariffCostBusy?'disabled':'')+'>Zmień stawki</button>'+
-          rateGroups.flatMap(([tariff,zones])=>zones.map(([zone])=>{
-            const id=tariff+":"+zone;
-            return '<input type="hidden" name="'+id+'" value="'+esc(draft[id]??"")+'">';
-          })).join('')
+          TARIFF_RATE_KEYS.map(id=>'<input type="hidden" name="'+id+'" value="'+esc(draft[id]??"")+'">').join('')
         : '<p class="legend">Stawki łączne brutto w zł/kWh, sprzedaż i dystrybucja zmienna.</p>'+
           (year==="2026"?'<p class="legend">Stawki domyślne TAURON 2026 poza obszarem gliwickim. Możesz wpisać wartości ze swojej umowy. <a href="https://bip.ure.gov.pl/download/3/20340/TauronSprzedaz.pdf#page=9" target="_blank" rel="noopener noreferrer">Sprzedaż</a> · <a href="https://www.tauron.pl/-/media/offer-documents/produkty/tarcza/2022_02_01_TS-GZE_InfCenyBruttoWycTarTD_G_BAZA.ashx#page=1" target="_blank" rel="noopener noreferrer">Dystrybucja</a></p>':'')+
-          rateGroups.map(([tariff,zones])=>'<fieldset style="min-width:0;margin-block:0 10px"><legend>'+tariff+
+          TARIFF_COST_GROUPS.map(([tariff,zones])=>'<fieldset style="min-width:0;margin-block:0 10px"><legend>'+tariff+
             '</legend><div style="display:grid;grid-template-columns:repeat('+zones.length+',minmax(0,1fr));gap:8px">'+zones.map(([zone,label])=>{
               const id=tariff+":"+zone;
               return '<label style="min-width:0">'+label+'<input name="'+id+
@@ -1521,6 +1522,23 @@ class DeyeEMSPanel extends HTMLElement {
       return /^sensor\.[a-z0-9_]+$/.test(stored??"")?stored:"";
     }catch{
       return "";
+    }
+  }
+  savedTariffCostRates(fields){
+    const entryId=this.payload?.entry_id;
+    if(!entryId)return null;
+    const key="deye-ems:tariff-rates:"+entryId, year=tariffCostYear();
+    try{
+      // Collapse only when all eight successfully used rates are recoverable.
+      // A new year opens the fields for review instead of reusing old prices.
+      if(fields!==undefined)window.localStorage.setItem(key,JSON.stringify({year,fields}));
+      const stored=JSON.parse(window.localStorage.getItem(key));
+      if(stored?.year!==year)return null;
+      const rates=TARIFF_RATE_KEYS.map(id=>[id,stored.fields?.[id]]);
+      return rates.every(([,value])=>typeof value==="string"&&value.trim()!==""&&Number(value)>=0&&Number(value)<=100)
+        ?Object.fromEntries(rates):null;
+    }catch{
+      return null;
     }
   }
   bindTariffCosts(){
@@ -1555,6 +1573,7 @@ class DeyeEMSPanel extends HTMLElement {
         // Keep editing available if Home Assistant rejects the entity or the rates.
         this.tariffCostEntity=entity;
         this.savedTariffCostEntity(entity);
+        this.savedTariffCostRates(fields);
         this.tariffCostEditing=false;
         this.tariffCostRatesCollapsed=true;
       }catch(error){
