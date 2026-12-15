@@ -3406,9 +3406,36 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         return [self._sources.get("pv_power"), self._options.get("pv_peak_kwp"),
                 self._options.get("pv_forecast_mode"), self._options.get("pv_forecast_reference_kwp")]
 
+    def _pv_observation(self, now):
+        state = self._state("pv_power")
+        unit = state.attributes.get("unit_of_measurement") if state is not None else None
+        # Preserve small readings and compare thresholds before display rounding.
+        power = (self._measurement("pv_power", now, unit=unit, age=90, low=0, exact=True)
+                 if unit in ("W", "kW") else None)
+        actual = power / 1000 if power is not None and unit == "W" else power
+        report = _stamp(getattr(state, "last_reported", None) or state.last_updated) if power is not None else None
+        installed = _number(self._options.get("pv_peak_kwp"))
+        specific = self._options.get("pv_forecast_mode") == "specific_profile"
+        capacity = _number(self._pv_reference_capacity()) if specific else installed
+        # Compare with this half-hour's source P50. The chart and plan can
+        # already contain zeroed PV values after a persistent shortfall.
+        slot = int(now.timestamp() // 1800) * 1800
+        point = self._memory["forecast_cache"].get(str(slot), {})
+        p50 = _number(point.get("p50")) if isinstance(point, dict) else None
+        expected = (p50 * installed / capacity if installed and installed > 0 and capacity and capacity > 0
+                    and p50 is not None and 0 <= p50 <= 1.5 * capacity else None)
+        significant = expected is not None and expected >= max(.3, .10 * installed)
+        comparable = significant and actual is not None
+        sun = self.hass.states.get("sun.sun")
+        return {
+            "actual_kw": actual, "expected_kw": expected, "significant": significant,
+            "night": sun is not None and sun.state == "below_horizon" and not sun.attributes.get("restored", False),
+            "below_threshold": comparable and actual <= .10 * expected,
+            "recovery_threshold_met": comparable and actual >= .35 * expected,
+        }, report
+
     def _update_pv_shortfall(self, now):
         context = self._pv_measurement_context()
-        entity, installed, mode, reference = context
         previous = self._memory["pv_shortfall"]
         if previous.get("context") != context:
             self._pv_evidence = None
@@ -3417,31 +3444,14 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 self._plan_due = 0
                 self._planning_revision += 1
         active = self._memory["pv_shortfall"].get("active") is True
-        installed, reference = _number(installed), _number(reference)
-        capacity = reference if mode == "specific_profile" else installed
-        state = self._state("pv_power") if entity else None
-        unit = state.attributes.get("unit_of_measurement") if state is not None else None
-        power = self._measurement("pv_power", now, unit=unit, age=90, low=0) if unit in ("W", "kW") else None
-        start = int(now.timestamp() // 1800) * 1800
-        point = self._memory["forecast_cache"].get(str(start), {})
-        expected = _number(point.get("p50")) if isinstance(point, dict) else None
-        if (power is None or not installed or not capacity or expected is None
-                or not 0 < expected <= 1.5 * capacity):
-            self._pv_evidence = None
-            return
-        expected = expected * installed / capacity
-        if expected < max(.3, .10 * installed):
-            # Night and weak daylight provide no evidence that panels recovered.
-            self._pv_evidence = None
-            return
-        actual = power / 1000 if unit == "W" else power
+        observation, report = self._pv_observation(now)
         # Use separate entry and recovery thresholds to avoid toggling the
-        # forecast on marginal production. A high reading can be real recovery.
-        qualifies = actual >= .35 * expected if active else actual <= .10 * expected
+        # forecast on marginal production. Weak daylight or a confirmed night
+        # supplies no evidence, even if the provider places PV after sunset.
+        qualifies = not observation["night"] and observation["recovery_threshold_met" if active else "below_threshold"]
         if not qualifies:
             self._pv_evidence = None
-            return
-        report = _stamp(getattr(state, "last_reported", None) or state.last_updated)
+            return observation
         if self._pv_evidence is None:
             self._pv_evidence = (report, report)
         first, last = self._pv_evidence
@@ -3455,6 +3465,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             self._pv_evidence = None
             self._plan_due = 0
             self._planning_revision += 1
+        return observation
 
     async def _make_plan(self, now, inputs):
         revision = self._planning_revision
@@ -3773,7 +3784,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 self._memory["metering_context"] = deepcopy(context)
             self._ensure_forecast_context()
             inputs = self._read_inputs(now)
-            self._update_pv_shortfall(now)
+            pv_observation = self._update_pv_shortfall(now)
             self._record_slot_measurements(now, inputs)
             if self.mode == "active" and self._startup_control_issue is not None:
                 self._check_startup_control()
@@ -3896,7 +3907,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     "top_balance": {key: self._memory["top_balance"].get(key) for key in ("enabled", "target", "max_voltage_v", "end_current_a", "module_current_entities")},
                     "top_balance_completed": self._memory["top_balance_result"].get("completed") is True,
                     "top_balance_ended_at": self._memory["top_balance_result"].get("ended_at"),
-                    "inputs": inputs, "plan": public_plan, "tariff_calendar": panel_options["tariff_calendar"],
+                    "inputs": inputs, "plan": public_plan, "pv_observation": pv_observation,
+                    "tariff_calendar": panel_options["tariff_calendar"],
                     "physical_tou": panel_options.get("physical_tou", {}),
                     "tou_switch_mismatches": tou_mismatches,
                     "tou_switch_notice": tou_notice,

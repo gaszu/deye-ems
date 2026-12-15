@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 3.3.0](https://github.com/gaszu/deye-ems/releases/tag/v3.3.0).
+Instrukcja dla wydania [Deye EMS 3.3.1](https://github.com/gaszu/deye-ems/releases/tag/v3.3.1).
 
 Pomocnicze encje tabel i wykresów nie zajmują listy głównego urządzenia Deye EMS i są domyślnie ukryte. Główne pomiary, liczniki i nastawy pozostają widoczne. Historia wartości jest dostępna po kliknięciu ich w panelu. Widoczność pojedynczej encji możesz przywrócić w jej ustawieniach w HA.
 
@@ -225,6 +225,8 @@ Bieżący próg Deye powiększony o 5 p.p. nadal wyznacza dolną granicę używa
 Wybór trybu Zero Export To Load lub Zero Export To CT jest dostępny bezpośrednio w panelu w sekcji **Pomiar i sterowanie**. Selektor konfiguruje model EMS, a odczyt fizycznego trybu falownika jest pokazany oddzielnie. Zapis wymaga obserwacji i nie zmienia sam nastawy fizycznego trybu falownika. Zmienione opcje uruchamiają sprawdzanie warunków wznowienia; niezgodny tryb sprzętowy blokuje aktywację.
 
 ## Ryzyko i diagnostyka planu
+
+W zakładce **Prognoza modelu** porównaj pomiar mocy PV z prognozą P50 na bieżące pół godziny. Po zachodzie słońca wyświetla się informacja o nocy. Jeżeli plan po wcześniejszym niedoborze nadal przyjmuje zerową produkcję, zobaczysz to pod bieżącym porównaniem. W razie braku odczytu sprawdź przypisanie łącznej mocy PV i źródło prognozy.
 
 Panel pokazuje SoC w P10/P50 przed terminem oraz ewentualny niedobór energii w chronionym oknie. Silnik ocenia osiągalność każdego celu osobno, a panel rozróżnia cel planu i cel używany przez regulator. Podniesienie celu ochronnego na podstawie nieosiągalnego planu wymaga ryzyka wyczerpania rezerwy. Diagnostyka odbiornika podaje dostępne i wykorzystane godziny Recorder oraz zakres osobnego profilu. Problemy telemetrii podczas startu i w czasie pracy są rozróżniane.
 

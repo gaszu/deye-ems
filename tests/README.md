@@ -1,4 +1,4 @@
-# Testy Deye EMS 3.3.0
+# Testy Deye EMS 3.3.1
 
 Testy korzystają z danych syntetycznych. W katalogu głównym repozytorium uruchom:
 

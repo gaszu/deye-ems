@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "3.3.0";
+const PANEL_VERSION = "3.3.1";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
   ["G12",[["low","Tania"],["high","Droga"]]],
@@ -1670,6 +1670,33 @@ class DeyeEMSPanel extends HTMLElement {
     return '<div class="legend">Recorder: '+this.historyValue('load_profile_'+load.id+'_used_hours',esc(entry.used_hours),'Wykorzystane godziny')+' z '+this.historyValue('load_profile_'+load.id+'_available_hours',esc(entry.available_hours),'Dostępne godziny')+
       ' godzin wykorzystanych · osobny profil: '+this.historyValue('load_profile_'+load.id+'_profile_hours',esc(entry.profile_hours),'Godziny modelu')+'/48 godzin modelu</div>';
   }
+  pvObservationHtml(){
+    const data=this.payload?.data,view=data?.pv_observation;
+    if(!view||!this.snapshotFresh())return "";
+    const actual=numeric(view.actual_kw),expected=numeric(view.expected_kw);
+    const adjusted=data.plan?.quality==="valid"&&data.plan.pv_shortfall===true;
+    const warning=adjusted&&!view.night&&view.significant===true&&actual!==null&&!view.recovery_threshold_met;
+    const severity=warning?"warning":"info";
+    let message;
+    if(view.night&&actual===0)message="Słońce jest pod horyzontem. Brak produkcji PV o tej porze jest spodziewany.";
+    else if(view.night)message="Słońce jest pod horyzontem.";
+    else if(expected===null)message="Brak prognozy PV dla bieżącego przedziału.";
+    else if(actual===null)message="Brak świeżego pomiaru produkcji PV.";
+    else if(expected===0)message=actual===0?"Prognoza na ten przedział zakłada brak produkcji PV.":"Instalacja produkuje mimo prognozowanych 0 kW.";
+    else if(!view.significant)message="Prognoza na ten przedział przewiduje niewielką produkcję PV.";
+    else if(view.below_threshold)message="Bieżąca produkcja PV jest znacznie niższa od prognozy.";
+    else if(adjusted&&view.recovery_threshold_met)message="Produkcja PV wraca.";
+    else if(adjusted)message="Produkcja PV nadal jest znacznie niższa od prognozy.";
+    const measured=actual===null?"brak świeżego odczytu":
+      this.entityHistoryValue(this.payload?.sources?.pv_power,this.meteringPowerHtml(actual),"Aktualna moc PV");
+    const forecast=expected===null?"brak prognozy":
+      this.historyValue("forecast_pv_current",this.meteringPowerHtml(expected),"Bieżąca prognoza PV P50");
+    const correction=adjusted?" Po wcześniejszym niedoborze plan zakłada 0 kW do potwierdzenia powrotu produkcji w dzień.":"";
+    return '<div role="status" class="notice pv-observation ems-message" data-severity="'+severity+'">'+
+      (message?'<p>'+this.noticeSeverityLabel(severity)+esc(message)+'</p>':'')+
+      '<p>Pomiar PV '+measured+' · prognoza P50 na bieżące pół godziny '+forecast+'.</p>'+
+      (correction?'<p>'+esc(correction.trim())+'</p>':'')+'</div>';
+  }
   modelTargetsHtml(){
     const plan=this.payload?.data?.plan||{};
     if(plan.quality!=="valid"||!this.snapshotFresh())return "";
@@ -2482,6 +2509,7 @@ class DeyeEMSPanel extends HTMLElement {
       "@media(max-width:760px){main{padding:24px 14px}.grid,.stats,.fields{grid-template-columns:repeat(2,minmax(0,1fr))}header{align-items:flex-start}h1{font-size:24px}header,article,section{padding:16px}strong{font-size:27px}}@media(max-width:600px){header{flex-direction:column;gap:10px}.mode-controls{width:100%;justify-content:space-between}}@media(max-width:420px){.fields{grid-template-columns:1fr}.pill{font-size:12px;padding:8px}header{gap:8px}.sub{font-size:11px}}"+
       TECHNICAL_PANEL_CSS+sectionStyles+
       ".ems-engine-overview{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:12px}.ems-engine-overview section{margin-bottom:0!important}.ems-engine-overview .panel-info-list{margin-bottom:0}.season-dates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px;margin:12px 0}.season-dates fieldset{margin:0;padding:8px 10px 12px;border:1px solid var(--divider-color);border-radius:6px;min-width:0}.season-dates legend{font-size:13px;font-weight:650;padding-inline:4px}.season-date{display:grid;grid-template-columns:minmax(60px,.7fr) minmax(0,1.3fr);gap:8px}.season-date select{padding:7px}.season-date label{min-width:0}.ems-section-content{display:contents}.ems-message-row{display:flex;align-items:flex-start;gap:8px;margin-block:4px}.ems-message-label{flex:0 0 125px;padding:5px 2px;font-size:13px;font-weight:600}.ems-message-body{flex:1;min-width:0}.ems-message-body .notice{min-height:27px}:is(.notice,.ems-message)[data-severity=info]{--ems-tone:#43b963;--ems-tint:#43b96326}:is(.notice,.ems-message)[data-severity=warning]{--ems-tone:#f49735;--ems-tint:#f4973530}:is(.notice,.ems-message):is([data-severity=error],[data-severity=blocking]){--ems-tone:#ef5350;--ems-tint:#ef535032}.ems-severity-label{font-size:.875em;margin-inline-end:.4em}@media(max-width:580px){.ems-message-row{display:block}.ems-message-label{display:block;padding:2px}.ems-message-body{display:block}}" +
+      '.notice.pv-observation[data-severity=info]{--ems-tone:#5aa7e6;--ems-tint:#5aa7e622}.notice.pv-observation[data-severity=warning]{--ems-tone:#e6c75c;--ems-tint:#f6d95d35}.pv-observation .history-value{display:inline}'+
       '</style>'+this.homeAssistantBarHtml()+'<main'+(this.dashboardEmbedded?'':' data-ems-section="'+this.activePanelSection+'"')+'><div class="ems-controls"><header class="ems-header" aria-label="Sterowanie EMS"><div class="mode-controls"><div class="pill '+modeStyle+(active?'':' shadow')+'">'+this.historyValue('engine_mode',mode,'Tryb pracy EMS')+'</div><button id="mode" '+(this.busy?'disabled':'')+'>'+(active||pendingStart?'Zatrzymaj i obserwuj':'Włącz sterowanie')+'</button></div>' +(this.dashboardEmbedded?'<button class="secondary ems-menu-toggle" id="ems-menu-toggle" aria-controls="ems-section-menu" aria-expanded="'+Boolean(this.sectionMenuOpen)+'">Sekcje</button>':'')+'</header><div class="ems-current-message">'+this.runtimeMessagesHtml()+this.seasonStatusHtml()+'</div></div>'+
       '<div class="ems-layout">'+(this.dashboardEmbedded?'<nav id="ems-section-menu" aria-label="Sekcje Deye EMS" class="ems-side-nav'+(this.sectionMenuOpen?' menu-open':'')+'">'+
       this.navigationHtml(this.panelSections())+'</nav>':'')+'<div class="ems-content">'+
@@ -2494,7 +2522,7 @@ class DeyeEMSPanel extends HTMLElement {
       '<section><h2>Ładowanie akumulatora z sieci</h2><div class="grid stats">'+deyeLimitCard+card(batteryLimit.label,num(fresh&&d.inputs?.bms_valid===true?d.inputs.bms_cap_a:null,2),"A",batteryLimit.note,"info","battery_bms_cap")+card("Bieżący dostępny prąd",num(deyeLimitValid&&d.inputs?.telemetry_valid===true?c.cap_a:null,2),"A","Po uwzględnieniu ograniczeń baterii, falownika i przyłącza.",deyeLimitValid&&d.inputs?.telemetry_valid===true&&c.cap_a>0?"good":"info","charge_cap")+card("Aktualny prąd ładowania baterii",num(batteryChargeAmps,2),"A","Dane pobrane z falownika Deye.",batteryChargeAmps>0?"good":"info",null,chargeCurrentHtml)+'</div><p class="legend">Ładowanie z PV i z sieci korzysta ze wspólnego limitu baterii.</p>'+(!deyeLimitValid?'<p class="notice warning" data-severity="warning">'+this.noticeSeverityLabel("warning")+'EMS czeka na komplet pomiarów, żeby wyznaczyć automatyczny limit i dostępny prąd.</p>':'')+this.observationChargeReadingsHtml()+'</section>')+
       view('ems-balance',this.topBalanceHtml({balancing,restoring,balanceTarget,balanceVoltage,balanceEndCurrent,balanceModules,completed:d.top_balance_completed===true,endedAt:d.top_balance_ended_at,active,fresh,inputs:d.inputs,control:c,voltageHtml,chargeCurrentHtml}))+
       view('ems-forecast','<section><h2 id="ems-forecast" tabindex="-1">Prognoza modelu</h2>'+
-        (plan.quality==="valid"&&plan.pv_shortfall===true?'<p role="status" class="notice ems-message" data-severity="warning">'+this.noticeSeverityLabel("warning")+'Rzeczywista produkcja PV jest znacznie niższa od prognozy. Plan zakłada zerową produkcję do potwierdzenia jej powrotu.</p>':'')+this.modelTargetsHtml()+
+        this.pvObservationHtml()+this.modelTargetsHtml()+
       this.modelChartHtml(chart.points,floor,chart.limited)+this.pvPriorityHtml()+
       '</section>'+
       '<section class="solcast-panel" aria-label="Solcast"><h2>Solcast</h2>'+this.solcastForecastHtml()+this.solcastUsageHtml()+'</section>')+
