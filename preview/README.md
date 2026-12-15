@@ -8,7 +8,7 @@ Menu boczne EMS zawiera odnośniki do sekcji. Na telefonie jest dostępne pod pr
 
 Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID, a w trybie Zero Export To CT także przyłącza. Odczyty faz są na tych samych kafelkach. Zielony oznacza poprawny stan, czerwony błąd, żółty informację, a niebieski grupuje odczyty odbiorów.
 
-Podgląd dokumentuje wydanie **3.2.7** i ładuje panel z bieżącego drzewa kodu. W Home Assistant pasek sekcji pobiera ustawienia nagłówka z aktywnego motywu aplikacji. Jeśli sekcje wykraczają poza ekran, odsłaniają je strzałki. Kliknięcie sekcji przełącza zawartość środka panelu, a karty znikają pod paskiem sterowania z zachowaniem odstępu również podczas ręcznego przewijania.
+Podgląd dokumentuje wydanie **3.3.0** i ładuje panel z bieżącego drzewa kodu. W Home Assistant pasek sekcji pobiera ustawienia nagłówka z aktywnego motywu aplikacji. Jeśli sekcje wykraczają poza ekran, odsłaniają je strzałki. Kliknięcie sekcji przełącza zawartość środka panelu, a karty znikają pod paskiem sterowania z zachowaniem odstępu również podczas ręcznego przewijania.
 
 Podgląd dobiera identyfikator i wersję z załadowanego komponentu panelu, więc pokazuje interfejs z bieżącego drzewa kodu.
 
@@ -82,7 +82,7 @@ W podglądzie TOP BALANCE można dodawać, edytować i usuwać syntetyczne encje
 
 [Podsumowanie w osadzonej karcie Lovelace](screenshots/3.0.6/technical/summary-lovelace.png) korzysta z tych samych kart stanu silnika.
 
-[Otwarta zakładka Konfiguracja](screenshots/3.0.8/technical/konfiguracja.png) pokazuje ustawienia od razu po wyborze zakładki.
+[Ustawienia magazynu w zakładce Konfiguracja](screenshots/3.3.0/technical/konfiguracja.png) pokazują zapis rezerwy EMS i progu Battery Low SOC. Podgląd symuluje zgodny odczyt encji.
 
 W obserwacji przycisk zapisu zmienia syntetyczne wartości trybu falownika i układu pomiarowego.
 

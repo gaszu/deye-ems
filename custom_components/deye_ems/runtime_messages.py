@@ -12,7 +12,7 @@ CONFIGURATION_MESSAGES = {
     "configuration_reload": "Zapisana konfiguracja EMS czeka na przeładowanie. Ponów zapis lub przeładuj integrację przed włączeniem sterowania.",
     "configuration_tariff": "Sprawdź profil taryfy, potwierdzenie umowy i zegar licznika.",
     "configuration_hardware": "Sprawdź model falownika, liczbę faz i limity sprzętu.",
-    "configuration_reserve_source": "Brak prawidłowego odczytu Battery low SOC. Sprawdź przypisaną encję i jednostkę procentową.",
+    "configuration_reserve_source": "Brak prawidłowego odczytu Battery Low SOC. Sprawdź przypisaną encję i jednostkę procentową.",
     "configuration_reserve_limit": "Rezerwa SoC wraz z buforem przekracza maksymalny cel ładowania z sieci.",
     "configuration_topology": "Zapisany układ pomiarowy jest nieprawidłowy. Sprawdź wybór w konfiguracji.",
     "configuration_owner": "Wykryto inny aktywny lub niedostępny sterownik. Sprawdź poprzednie automatyzacje EMS.",
@@ -25,7 +25,10 @@ CONFIGURATION_MESSAGES = {
     "configuration_work_mode": "Tryb pracy odczytany z falownika nie odpowiada ustawieniom EMS. Sprawdź Zero Export To Load lub Zero Export To CT.",
     "configuration_writable_sources": "Sprawdź przypisania zapisu: limit prądu oraz godziny, cele SoC i flagi Grid Charge programów TOU. Każda encja musi być dostępna i przypisana tylko raz.",
     "configuration_option_range": "Wartość ustawienia znajduje się poza dopuszczalnym zakresem.",
-    "configuration_reserve_option": "Rezerwa musi wynosić co najmniej Battery low SOC + 5 p.p. Sprawdź odczyt tej nastawy.",
+    "configuration_reserve_option": "Wybrana rezerwa EMS nie odpowiada zakresowi lub krokowi nastawy Battery Low SOC powiększonej o 5 p.p.",
+    "configuration_reserve_busy": "Zmiana rezerwy jest chwilowo niedostępna. Sprawdź TOP BALANCE i inne sterowniki falownika.",
+    "configuration_reserve_write": "Nie udało się potwierdzić przyjęcia nastawy Battery Low SOC. EMS zachowuje dotychczasową rezerwę.",
+    "configuration_reserve_readback": "Brak zgodnego odczytu Battery Low SOC po zapisie. EMS zachowuje dotychczasową rezerwę.",
 }
 
 

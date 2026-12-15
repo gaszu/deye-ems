@@ -1,4 +1,4 @@
-"""Persistent, UI-editable engine parameters, including a fixed safety SoC."""
+"""Persistent engine parameters, including the reserve synchronized with Deye."""
 from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.const import EntityCategory
 from homeassistant.helpers import entity_registry as er
@@ -38,13 +38,25 @@ class DeyeEMSNumber(DeyeEMSEntity, NumberEntity):
     @property
     def native_min_value(self):
         if self.key == "min_soc_percent":
-            return self.coordinator.options.get("min_soc_lower_bound") or 40
+            return self.coordinator.options["min_soc_write_min"] or self._attr_native_min_value
         return self._attr_native_min_value
+
+    @property
+    def native_max_value(self):
+        if self.key == "min_soc_percent":
+            return self.coordinator.options["min_soc_write_max"] or self._attr_native_max_value
+        return self._attr_native_max_value
+
+    @property
+    def native_step(self):
+        if self.key == "min_soc_percent":
+            return self.coordinator.options["min_soc_write_step"]
+        return self._attr_native_step
 
     @property
     def available(self):
         return super().available and (self.key != "min_soc_percent" or
-                                     self.coordinator.options.get("min_soc_bound_valid", False))
+                                     self.coordinator.options["min_soc_write_min"] is not None)
 
     async def async_set_native_value(self, value):
         await self.coordinator.async_set_option(self.key, value, from_number_entity=True)

@@ -111,7 +111,7 @@
       },
       "parameters": {
         "title": "Engine parameters",
-        "description": "The SoC reserve applies to every slot. The maximum target must be at least the reserve plus its margin.\n\nAfter saving the wizard closes automatically. EMS checks fresh measurements, its plan and safety conditions before enabling control. If conditions are not met, it stays in observation and shows the reason.",
+        "description": "The SoC reserve applies to every slot. The maximum target must be at least the reserve plus its margin.\n\nChanging the reserve sets Battery Low SOC in Deye 5 percentage points lower. EMS saves the new reserve once the Home Assistant entity reports the requested value.\n\nAfter saving the wizard closes automatically. EMS checks fresh measurements, its plan and safety conditions before enabling control. If conditions are not met, it stays in observation and shows the reason.",
         "data": {
           "combined_output_limit_kw": "Combined model limit for LOAD and consumers before GRID",
           "min_soc_percent": "Minimum safe SoC",
@@ -133,7 +133,7 @@
         "title": "Measurements and control",
         "description": "Select existing Deye or optional YamBMS entities and PV forecast entities. In Zero Export To Load, the LOAD reading covers modeled household demand. In Zero Export To CT, Deye Load Power includes demand on the inverter backup output and between GRID and the external CT. Do not add consumer channels to the total again. No EMS helpers or automations are required. Change mappings in observation mode.\n\n{prefix_preview}\n\nAfter saving the wizard closes automatically. EMS checks fresh measurements, its plan and safety conditions before enabling control. If conditions are not met, it stays in observation and shows the reason.",
         "data": {
-          "battery_low_soc": "Inverter Battery low SOC (EMS reserve at least 5 percentage points higher)",
+          "battery_low_soc": "Battery Low SOC — read and write the inverter threshold",
           "ct_grid_power": "CT grid exchange total (+ import, - export)",
           "ct_grid_l1_power": "ct grid l1 power",
           "ct_grid_l2_power": "ct grid l2 power",
@@ -322,7 +322,14 @@
       "legacy_tariff_clock_unchanged": "The preserved schedule retains local time. Choose an operator profile to change the time basis.",
       "tariff_outside_validity": "The profile document does not cover this date. Update the catalog.",
       "confirm_tariff": "Review the schedule and check confirmation before saving.",
-      "tariff_selection_restricted": "Only TAURON G11, G13, G12w or G12 can currently be selected. The existing configuration is preserved."
+      "tariff_selection_restricted": "Only TAURON G11, G13, G12w or G12 can currently be selected. The existing configuration is preserved.",
+      "configuration_reserve_option": "The EMS reserve must match the range and step of Battery Low SOC plus 5 percentage points.",
+      "configuration_reserve_busy": "The reserve cannot be changed right now. Check TOP BALANCE and other inverter controllers.",
+      "configuration_reserve_write": "The Battery Low SOC setting could not be confirmed. EMS keeps the previous reserve.",
+      "configuration_reserve_readback": "The Battery Low SOC entity did not report the requested value. EMS keeps the previous reserve.",
+      "configuration_reserve_source": "No valid Battery Low SOC reading. Check the mapped entity and its percentage unit.",
+      "configuration_reserve_limit": "The SoC reserve plus its margin exceeds the grid charging target ceiling.",
+      "reserve_outside_inverter_range": "The EMS reserve must match the range and step of Battery Low SOC plus 5 percentage points."
     },
     "abort": {
       "no_extra_loads": "No additional consumption channels to remove.",

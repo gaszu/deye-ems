@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "3.2.7";
+const PANEL_VERSION = "3.3.0";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
   ["G12",[["low","Tania"],["high","Droga"]]],
@@ -41,7 +41,7 @@ const configurationMessages={
   "configuration_reload": "Zapisana konfiguracja EMS czeka na przeładowanie. Ponów zapis lub przeładuj integrację przed włączeniem sterowania.",
   "configuration_tariff": "Sprawdź profil taryfy, potwierdzenie umowy i zegar licznika.",
   "configuration_hardware": "Sprawdź model falownika, liczbę faz i limity sprzętu.",
-  "configuration_reserve_source": "Brak prawidłowego odczytu Battery low SOC. Sprawdź przypisaną encję i jednostkę procentową.",
+  "configuration_reserve_source": "Brak prawidłowego odczytu Battery Low SOC. Sprawdź przypisaną encję i jednostkę procentową.",
   "configuration_reserve_limit": "Rezerwa SoC wraz z buforem przekracza maksymalny cel ładowania z sieci.",
   "configuration_topology": "Zapisany układ pomiarowy jest nieprawidłowy. Sprawdź wybór w konfiguracji.",
   "configuration_owner": "Wykryto inny aktywny lub niedostępny sterownik. Sprawdź poprzednie automatyzacje EMS.",
@@ -54,7 +54,10 @@ const configurationMessages={
   "configuration_work_mode": "Tryb pracy odczytany z falownika nie odpowiada ustawieniom EMS. Sprawdź Zero Export To Load lub Zero Export To CT.",
   "configuration_writable_sources": "Sprawdź przypisania zapisu: limit prądu oraz godziny, cele SoC i flagi Grid Charge programów TOU. Każda encja musi być dostępna i przypisana tylko raz.",
   "configuration_option_range": "Wartość ustawienia znajduje się poza dopuszczalnym zakresem.",
-  "configuration_reserve_option": "Rezerwa musi wynosić co najmniej Battery low SOC + 5 p.p. Sprawdź odczyt tej nastawy."
+  "configuration_reserve_option": "Wybrana rezerwa EMS nie odpowiada zakresowi lub krokowi nastawy Battery Low SOC powiększonej o 5 p.p.",
+  "configuration_reserve_busy": "Zmiana rezerwy jest chwilowo niedostępna. Sprawdź TOP BALANCE i inne sterowniki falownika.",
+  "configuration_reserve_write": "Nie udało się potwierdzić przyjęcia nastawy Battery Low SOC. EMS zachowuje dotychczasową rezerwę.",
+  "configuration_reserve_readback": "Brak zgodnego odczytu Battery Low SOC po zapisie. EMS zachowuje dotychczasową rezerwę."
 };
 const labels = {
   min_soc_percent: "Minimalny bezpieczny SoC (%)",
@@ -2410,6 +2413,9 @@ class DeyeEMSPanel extends HTMLElement {
     const balanceModules=Array.isArray(p.top_balance_modules)?p.top_balance_modules:[];
     const balanceEndCurrent=balance.end_current_a??this.drafts.topBalanceEndCurrent??2;
     const lowerBound=numeric(o.min_soc_lower_bound),boundValid=o.min_soc_bound_valid===true&&lowerBound!==null&&lowerBound>=5&&lowerBound<=90;
+    const inverterThreshold=numeric(o.min_soc_inverter_threshold);
+    const reserveMin=numeric(o.min_soc_write_min),reserveMax=numeric(o.min_soc_write_max),reserveStep=numeric(o.min_soc_write_step);
+    const reserveWritable=boundValid&&reserveMin!==null&&reserveMax!==null&&reserveStep>0;
     const rawFloor=numeric(o.effective_min_soc_percent)??numeric(o.min_soc_percent),floor=rawFloor!==null&&rawFloor>=5&&rawFloor<=90?rawFloor:null;
     const fresh=this.snapshotFresh(),request=fresh?c.next_a:null,readSetting=fresh&&d.inputs?.telemetry_valid===true?c.read_setting_a??d.inputs.current_a:this.measurement("current_a");
     const {voltage,current}=this.deyeBatteryReadings();
@@ -2447,7 +2453,7 @@ class DeyeEMSPanel extends HTMLElement {
     const modeStyle=active&&fresh&&d.inputs?.telemetry_valid===true&&!owners.length?"status-good":"status-info";
     const mode=active?"Sterowanie aktywne":"Obserwacja";
     const phaseModel=c.phase_model==="aggregate_ct"?"Budżet sumaryczny w trybie Zero Export To CT":c.phase_model==="aggregate_load"?"Budżet sumaryczny w trybie Zero Export To Load":o.hardware_profile?.phases===1?"Falownik jednofazowy — faza "+(o.hardware_profile.inverter_phase||"niepotwierdzona"):fresh&&d.inputs?.grid_charge_balanced===true?"Bilansowanie poboru GRID potwierdzone":"Wariant zachowawczy — bilansowanie GRID niepotwierdzone";
-    const basicField=(key,button)=>{const r=key==="min_soc_percent"?[boundValid?lowerBound:40,90,1]:ranges[key],value=Object.hasOwn(this.drafts,key)?this.drafts[key]:(key==="min_soc_percent"?Math.max(numeric(o[key])??40,r[0]):o[key]??"");return '<label>'+esc(labels[key])+'<input data-key="'+key+'" type="number" min="'+r[0]+'" max="'+r[1]+'" step="'+r[2]+'" value="'+esc(value)+'"><button data-save="'+key+'" '+(this.busy||key==="min_soc_percent"&&!boundValid?'disabled':'')+'>'+esc(button)+'</button>'+this.settingHistory(key,labels[key])+'</label>';};
+    const basicField=(key,button)=>{const r=key==="min_soc_percent"&&reserveWritable?[reserveMin,reserveMax,reserveStep]:ranges[key],value=Object.hasOwn(this.drafts,key)?this.drafts[key]:(key==="min_soc_percent"?(floor??40):o[key]??"");return '<label>'+esc(labels[key])+'<input data-key="'+key+'" type="number" min="'+r[0]+'" max="'+r[1]+'" step="'+r[2]+'" value="'+esc(value)+'"><button data-save="'+key+'" '+(this.busy||key==="min_soc_percent"&&!reserveWritable?'disabled':'')+'>'+esc(button)+'</button>'+this.settingHistory(key,labels[key])+'</label>';};
     const tabScroll=this.shadowRoot.querySelector(".ems-dashboard-links")?.scrollLeft||0;
     const settingsDisclosure='<details><summary id="settings-toggle">Ustawienia zaawansowane i szczegóły</summary>';
     const view=(section,content)=>this.dashboardEmbedded?content:'<div data-ems-view="'+section+'">'+content+'</div>';
@@ -2503,8 +2509,9 @@ class DeyeEMSPanel extends HTMLElement {
       view('ems-settings',this.hardwareHtml()+this.updatesHtml()+
       this.meteringSettingsHtml()+
       this.sourcesHtml()+
-      '<section class="reserve"><h2>Magazyn energii</h2><div class="fields" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">'+basicField("min_soc_percent","Zapisz rezerwę")+basicField("capacity_kwh","Zapisz pojemność")+'</div>'+this.infoListHtml("Rezerwa baterii",[
-        [boundValid?"forecast":"warning","Minimalna dopuszczalna rezerwa (Battery low SOC + 5 p.p.)",boundValid?this.historyValue("minimum_soc_bound",num(lowerBound)+"%","Minimalna dopuszczalna rezerwa"):"Brak poprawnego odczytu Battery low SOC · zapis zablokowany"],
+      '<section class="reserve"><h2>Magazyn energii</h2><div class="fields" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">'+basicField("min_soc_percent","Zapisz rezerwę w EMS i Deye")+basicField("capacity_kwh","Zapisz pojemność")+'</div><p class="legend">Zapis ustawia Battery Low SOC w Deye o 5 p.p. niżej od wybranej rezerwy. EMS zapisuje nową rezerwę po zgodnym odczycie nastawy.</p>'+this.infoListHtml("Rezerwa baterii",[
+        ["read","Battery Low SOC z Deye",boundValid&&inverterThreshold!==null?this.entityHistoryValue(p.sources?.battery_low_soc,num(inverterThreshold,2)+"%","Battery Low SOC z Deye"):"—"],
+        [reserveWritable?"forecast":"warning","Minimum obliczone z bieżącego progu Deye",boundValid?this.historyValue("minimum_soc_bound",num(lowerBound)+"%","Minimum obliczone z bieżącego progu Deye"):"Brak poprawnego odczytu Battery Low SOC"],
         ["source","Skuteczna rezerwa",this.historyValue("min_soc_percent",num(floor)+"%","Skuteczna rezerwa")]
       ])+'</section>'+
       '<section><h2>Fotowoltaika i Solcast</h2><div class="fields">'+basicField("pv_peak_kwp","Zapisz moc PV")+'</div>'+(d.solcast?.status==="cached"?"":'<p>'+esc(solcastStatus)+'</p>')+

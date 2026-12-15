@@ -27,7 +27,7 @@ data_pl.update({"soc": "Poziom naładowania baterii (%)", "voltage": "Napięcie 
     "battery_fault": "Deye — błąd baterii (OFF = brak błędu)"})
 data_pl["topology"] = "Układ instalacji"
 data_pl.update({"ct_grid_power": "Wymiana z siecią na CT — suma (+ import, − eksport)",
-    "battery_low_soc": "Battery low SOC — próg falownika (odczyt, rezerwa EMS co najmniej +5 p.p.)",
+    "battery_low_soc": "Battery Low SOC — próg falownika do odczytu i zapisu",
     "grid_power": "Port GRID falownika — suma (+ do falownika, − z falownika)",
     "load_power": "Deye Load Power: wyjście LOAD/UPS w Zero Export To Load, łączne zużycie w Zero Export To CT"})
 for phase in (1, 2, 3):
@@ -125,7 +125,7 @@ labels_en.update({
     "battery_source_profile": "Battery data source — Deye / optional YamBMS / manual",
     "entity_prefix": "Deye entity prefix", "topology": "Installation topology",
     "ct_grid_power": "CT grid exchange total (+ import, - export)",
-    "battery_low_soc": "Inverter Battery low SOC (EMS reserve at least 5 percentage points higher)",
+    "battery_low_soc": "Battery Low SOC — read and write the inverter threshold",
     "grid_power": "Inverter GRID port (+ into inverter, - out of inverter)",
     "load_power": "Deye Load Power: backup output in Zero Export To Load, total demand in Zero Export To CT",
     "name": "Consumer name", "energy_entity": "Energy meter entity",
@@ -276,6 +276,25 @@ for language, translation in (("pl", doc), ("en", doc_en)):
             "Konfiguracja zmieniła się od podglądu. Otwórz wybór taryfy ponownie."
             if pl else "Configuration changed after the preview. Open tariff selection again.")
     translation["options"]["step"]["init"]["menu_options"]["tariff"] = tariff_title
+    reserve_messages = {
+        "configuration_reserve_option": ("Wybrana rezerwa EMS nie odpowiada zakresowi lub krokowi nastawy Battery Low SOC powiększonej o 5 p.p.",
+            "The EMS reserve must match the range and step of Battery Low SOC plus 5 percentage points."),
+        "configuration_reserve_busy": ("Zmiana rezerwy jest chwilowo niedostępna. Sprawdź TOP BALANCE i inne sterowniki falownika.",
+            "The reserve cannot be changed right now. Check TOP BALANCE and other inverter controllers."),
+        "configuration_reserve_write": ("Nie udało się potwierdzić przyjęcia nastawy Battery Low SOC. EMS zachowuje dotychczasową rezerwę.",
+            "The Battery Low SOC setting could not be confirmed. EMS keeps the previous reserve."),
+        "configuration_reserve_readback": ("Brak zgodnego odczytu Battery Low SOC po zapisie. EMS zachowuje dotychczasową rezerwę.",
+            "The Battery Low SOC entity did not report the requested value. EMS keeps the previous reserve."),
+        "configuration_reserve_source": ("Brak prawidłowego odczytu Battery Low SOC. Sprawdź przypisaną encję i jednostkę procentową.",
+            "No valid Battery Low SOC reading. Check the mapped entity and its percentage unit."),
+        "configuration_reserve_limit": ("Rezerwa SoC wraz z buforem przekracza maksymalny cel ładowania z sieci.",
+            "The SoC reserve plus its margin exceeds the grid charging target ceiling."),
+    }
+    reserve_messages["reserve_outside_inverter_range"] = reserve_messages["configuration_reserve_option"]
+    translation["options"]["error"].update({key: pair[0 if pl else 1] for key, pair in reserve_messages.items()})
+    translation["options"]["step"]["parameters"]["description"] += "\n\n" + (
+        "Zmiana rezerwy ustawia w Deye Battery Low SOC o 5 p.p. niżej. EMS zapisze nową rezerwę po zgodnym odczycie encji w Home Assistant."
+        if pl else "Changing the reserve sets Battery Low SOC in Deye 5 percentage points lower. EMS saves the new reserve once the Home Assistant entity reports the requested value.")
     completion = ("Po zapisie kreator zamknie się automatycznie. EMS sprawdzi świeże pomiary, plan i zabezpieczenia przed automatycznym włączeniem sterowania. Jeśli warunki nie są spełnione, pozostanie w obserwacji i pokaże przyczynę."
         if pl else "After saving the wizard closes automatically. EMS checks fresh measurements, its plan and safety conditions before enabling control. If conditions are not met, it stays in observation and shows the reason.")
     for section in ("config", "options"):

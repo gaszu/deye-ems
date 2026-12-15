@@ -4,7 +4,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów.
 
-Specyfikacja wydania [Deye EMS 3.2.7](https://github.com/gaszu/deye-ems/releases/tag/v3.2.7). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
+Specyfikacja wydania [Deye EMS 3.3.0](https://github.com/gaszu/deye-ems/releases/tag/v3.3.0). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
 
 Ręczny zapis trybu w obserwacji używa `select.select_option` na przypisanej encji **System Work Mode**. EMS zapisuje układ po odczycie zgodnego stanu encji. Gdy stan już odpowiada żądanemu trybowi, polecenie jest zbędne. Potwierdzeniem jest stan encji w HA. Fizyczny tryb można dodatkowo sprawdzić w odczycie rejestru falownika.
 
@@ -33,6 +33,7 @@ Do ustalenia pozostają sposób rozstrzygania rozbieżności między datami, pro
 - W **Zero Export To CT** wymianę przyłącza mierzy CT. Port GRID oznacza port falownika. Oba pomiary mają znak dodatni dla importu do odpowiednio instalacji i falownika. Obciążenie pomiędzy portem GRID a CT wynika z bilansu CT minus GRID, a zapotrzebowanie domu pochodzi bezpośrednio z Deye Load Power. Fizyczne wyjście LOAD jest szacowane po odjęciu odbiorów między licznikami.
 - Konwerter falownika ma wspólny budżet mocy. Silnik sprawdza sumy i spójność pomiarów faz oraz osobne limity falownika i przyłącza. W układzie trójfazowym ocena możliwości zwiększenia prądu może uwzględnić bilansowanie potwierdzone pomiarami natywnego portu GRID. W układzie jednofazowym używa przypisanej fazy falownika.
 - Ochrona sprawdza aktualność i spójność odczytów, BMS, konfigurację i zgodność trybów pracy. Skuteczna rezerwa uwzględnia aktualne Battery low SOC falownika powiększone o 5 p.p.
+- Zmiana rezerwy sprawdza zakres i krok przypisanej encji Battery Low SOC oraz własność sterowania. EMS utrwala polecenie przed zapisem progu o 5 p.p. niższego od nowej rezerwy. Zapis konfiguracji następuje po zgodnym raporcie encji Home Assistanta. Trwały zapis poprzedniej granicy chroni ją po przerwanym zapisie lub restarcie między potwierdzeniem raportu i zmianą konfiguracji. Mostek może zgłosić stan encji przed niezależnym odczytem rejestru.
 
 [Katalog falowników](custom_components/deye_ems/inverter_models.py) · [Limity i bilans mocy](custom_components/deye_ems/grid_control.py)
 

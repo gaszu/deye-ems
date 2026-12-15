@@ -35,7 +35,7 @@ from .solcast import forecast_summary
 from .slot_meter import update_slot_measurements
 from .slot_history import add_actual_soc
 from .topology import CTBalanceError, ct_load_balance
-from .soc_policy import reserve_lower_bound
+from .soc_policy import RESERVE_MARGIN, reserve_lower_bound, writable_reserves
 from .inverter_models import hardware_profile, applied_limits
 from .tariff_calendar import describe_calendar
 from .tariff_settings import DYNAMIC_RESERVE_PROFILES
@@ -126,7 +126,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                         "slot_measurements": {}, "safety_raise": {},
                         "solcast_cache": {}, "solcast_context": {}, "solcast_seed": {}, "pv_shortfall": {},
                         "grid_dispatch": {}, "current_policy": {}, "initial_charge_window": {},
-                        "metering_context": {}, "soc_floor_guard": {}, "tariff_slot_history": {},
+                        "metering_context": {}, "soc_floor_guard": {}, "reserve_write_guard": {},
+                        "tariff_slot_history": {},
                         "top_balance": {}, "top_balance_result": {}, "top_balance_modules": {}, "applied_tou_defaults": {},
                         "solar_sell_notice": {},
                         "runtime_error_history": {"events": []}}
@@ -212,9 +213,15 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         config = self._options.get("solcast", {})
         public["solcast_configured"] = self._solcast_configured()
         public["solcast_site_count"] = len(config.get("resource_ids", []))
-        bound = self._soc_lower_bound()
+        threshold = self._inverter_soc_threshold()
+        bound = reserve_lower_bound(threshold) if threshold is not None else None
+        choices = self.reserve_write_choices()
         public.update(min_soc_lower_bound=bound, min_soc_bound_valid=bound is not None,
-                      effective_min_soc_percent=self._effective_min_soc())
+                      min_soc_inverter_threshold=threshold,
+                      effective_min_soc_percent=self._effective_min_soc(),
+                      min_soc_write_min=choices[0] if choices else None,
+                      min_soc_write_max=choices[-1] if choices else None,
+                      min_soc_write_step=choices[1] - choices[0] if len(choices) > 1 else 1)
         try:
             public["hardware_profile"] = self._hardware()
             public["effective_hardware_limits"] = applied_limits(self._options)
@@ -232,16 +239,33 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             public["physical_tou"] = self._tou_program(self._now())
         return self._redact(public)
 
+    def _inverter_soc_threshold(self):
+        return self._measurement("battery_low_soc", self._now(), unit="%", low=0, high=85)
+
     def _soc_lower_bound(self):
-        low = self._measurement("battery_low_soc", self._now(), unit="%", low=0, high=85)
+        low = self._inverter_soc_threshold()
         return reserve_lower_bound(low) if low is not None else None
 
-    def _effective_min_soc(self):
+    def _effective_min_soc(self, candidate=None):
         bound = self._soc_lower_bound()
         if bound is None:
             retained = _number(self._memory.get("soc_floor_guard", {}).get("lower_bound"))
             bound = max(40, retained if retained is not None and 5 <= retained <= 90 else 40)
-        return max(self._options["min_soc_percent"], bound)
+        configured = self._options["min_soc_percent"]
+        guard = self._memory["reserve_write_guard"]
+        held = _number(guard.get("previous_floor"))
+        # HA persists entry options independently of the command journal. A
+        # restart between them must retain the old floor until both agree.
+        completed = guard.get("confirmed") is True and guard.get("target") == configured
+        floor = configured if candidate is None else candidate
+        return max(floor, bound, held if not completed and held is not None and 5 <= held <= 90 else 0)
+
+    def reserve_write_choices(self):
+        entity_id = self._sources.get("battery_low_soc", "")
+        if (not isinstance(entity_id, str) or not entity_id.startswith("number.") or self._soc_lower_bound() is None
+                or any(entity == entity_id for key, entity in self._sources.items() if key != "battery_low_soc")):
+            return ()
+        return writable_reserves(self._state("battery_low_soc"))
 
     @property
     def effective_loads(self):
@@ -457,12 +481,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             # whole set. The live coordinator keeps the old hardware limits.
             saved = dict(self.entry.options)
             candidate = {**self._options, **(saved if from_number_entity else {}), key: value}
-            if key == "min_soc_percent":
-                bound = self._soc_lower_bound()
-                if bound is None or value < bound:
-                    raise ConfigurationIssue("reserve_option", "Rezerwa musi wynosić co najmniej Battery low SOC + 5 p.p.; wymagany poprawny odczyt encji.")
-            if max(candidate["min_soc_percent"], self._soc_lower_bound() or 40) + candidate["reserve_margin_soc_percent"] > candidate["grid_max_soc_percent"]:
+            floor = value if key == "min_soc_percent" else self._effective_min_soc(candidate["min_soc_percent"])
+            if floor + candidate["reserve_margin_soc_percent"] > candidate["grid_max_soc_percent"]:
                 raise ConfigurationIssue("reserve_limit", "Minimum SoC plus reserve must not exceed the grid target ceiling")
+            if key == "min_soc_percent":
+                await self._sync_reserve_locked(value)
             if from_number_entity:
                 if candidate[key] != saved.get(key, self._options[key]):
                     # The options listener owns the guarded pause and readback,
@@ -490,6 +513,55 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             self.hass.config_entries.async_update_entry(self.entry, options=dict(self._options))
             await self._save()
         await self.async_request_refresh()
+
+    async def async_prepare_reserve_option(self, changes):
+        """Confirm the inverter threshold before the native options flow saves its entry."""
+        async with self._lock:
+            options = {**self._options, **self.entry.options, **changes}
+            target = options["min_soc_percent"]
+            if target + options["reserve_margin_soc_percent"] > options["grid_max_soc_percent"]:
+                raise ConfigurationIssue("reserve_limit")
+            await self._sync_reserve_locked(target)
+
+    async def _sync_reserve_locked(self, reserve):
+        """Journal an explicit write and retain the previous floor until HA confirms both settings."""
+        if self._stopped or self._memory["top_balance"] or self._owner_conflicts():
+            raise ConfigurationIssue("reserve_busy")
+        choices = self.reserve_write_choices()
+        if not choices:
+            raise ConfigurationIssue("reserve_source")
+        if reserve not in choices:
+            raise ConfigurationIssue("reserve_option")
+        low = reserve - RESERVE_MARGIN
+        current = self._inverter_soc_threshold()
+        previous = self._memory["reserve_write_guard"]
+        if current == low and (not previous or previous.get("confirmed") is True
+                               and previous.get("target") == reserve):
+            return
+        pending = {"previous_floor": self._effective_min_soc(), "target": reserve, "confirmed": False}
+        self._memory["reserve_write_guard"] = pending
+        if current != low:
+            sent_at = self._now().timestamp()
+            if not await self._attempt(self._sources["battery_low_soc"], "set_value", low, sent_at, cooldown=10):
+                raise ConfigurationIssue("reserve_write")
+            for attempt in range(21):
+                state = self._state("battery_low_soc")
+                report = _stamp(getattr(state, "last_reported", None) or getattr(state, "last_updated", None))
+                readback = self._inverter_soc_threshold()
+                if readback == low and report is not None and report >= sent_at:
+                    break
+                if attempt < 20:
+                    await asyncio.sleep(.5)
+            else:
+                raise ConfigurationIssue("reserve_readback")
+        if self._stopped or self._owner_conflicts():
+            raise ConfigurationIssue("reserve_busy")
+        self._memory["reserve_write_guard"] = {**pending, "confirmed": True}
+        try:
+            await self._save()
+        except (OSError, HomeAssistantError):
+            self._memory["reserve_write_guard"] = pending
+            raise ConfigurationIssue("reserve_write") from None
 
     async def _set_topology_work_mode(self, topology):
         desired = _TOPOLOGY_WORK_MODES[topology]
@@ -2116,6 +2188,16 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         return limit if 0 < limit <= maximum and limit >= minimum else None
 
     async def _service(self, entity_id, action, value=None):
+        if action == "set_value" and entity_id == self._sources.get("battery_low_soc"):
+            # Only an explicit reserve save may change this register. Recheck
+            # the request and ownership after the durable attempt was recorded.
+            guard = self._memory["reserve_write_guard"]
+            if (self._stopped or self._memory["top_balance"] or self._owner_conflicts()
+                    or guard.get("confirmed") is not False or value is None
+                    or guard.get("target") != value + RESERVE_MARGIN
+                    or guard.get("target") not in self.reserve_write_choices()):
+                return False
+            return await self._send_service(entity_id, action, value)
         if action == "select_option" and entity_id.startswith("select.") and entity_id == self._sources.get("work_mode"):
             # Recheck ownership after journaling. This explicit configuration
             # write is the only select action permitted while observing.

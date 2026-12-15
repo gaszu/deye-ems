@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 3.2.7](https://github.com/gaszu/deye-ems/releases/tag/v3.2.7).
+Instrukcja dla wydania [Deye EMS 3.3.0](https://github.com/gaszu/deye-ems/releases/tag/v3.3.0).
 
 Pomocnicze encje tabel i wykresów nie zajmują listy głównego urządzenia Deye EMS i są domyślnie ukryte. Główne pomiary, liczniki i nastawy pozostają widoczne. Historia wartości jest dostępna po kliknięciu ich w panelu. Widoczność pojedynczej encji możesz przywrócić w jej ustawieniach w HA.
 
@@ -214,13 +214,13 @@ W osobnym panelu otwórz **Diagnostyka → Zapisy do falownika**. Sekcja tylko d
 
 Pobrana diagnostyka udostępnia `data.command_diagnostics`: ostatnie 20 prób zmiany limitu prądu ładowania z sieci, liczniki wyników oraz oddzielne pominięcia i ostatni odczyt. Ten prywatny ślad jest przechowywany w RAM od bieżącego uruchomienia; po restarcie zaczyna się od nowa. Nie jest pełną ani odtworzoną wstecz historią instalacji. `accepted` oznacza przyjęcie wywołania usługi HA, a nie potwierdzenie nastawy przez urządzenie lub fizyczne ładowanie. Odczyt nastawy i pomiary mocy należy sprawdzać oddzielnie. Sam wykres encji HA może przedstawiać echo integracji źródłowej i nie dowodzi wykonania tylu zapisów Modbus. Nie publikuj eksportu diagnostyki zawierającego dane swojej instalacji.
 
-## Rezerwa SoC — dolna granica z Battery low SOC
+## Rezerwa SoC i Battery Low SOC
 
-Minimalną rezerwę EMS można ustawić od aktualnej nastawy `number.deye_inverter_battery_low_soc` powiększonej o5punktów procentowych do90%. To bieżąca wartość progu falownika, a nie atrybut `min` encji. Przykład: Battery low SOC10% → rezerwa EMS od15%. Ułamkowy próg jest zaokrąglany w górę do pełnego procenta. Domyślna rezerwa EMS pozostaje40%, ale nie jest już dolnym limitem formularza.
+Zmień rezerwę w panelu **Konfiguracja → Magazyn energii**, w parametrach integracji Home Assistanta lub w encji liczbowej rezerwy EMS. Dla rezerwy **30%** EMS ustawia w Deye **Battery Low SOC na 25%**. Dopuszczalne wartości uwzględniają zakres i krok encji falownika oraz maksymalną rezerwę EMS 90%. Domyślna rezerwa wynosi 40%. Formularz pierwszej instalacji korzysta z bieżącego odczytu progu.
 
-Encja jest wybierana wŹródłach i obsługiwana przez prefiksDeye. Limit obowiązuje w panelu, konfiguracji HA, encji liczbowej, walidacji backendu, planowaniu i nastawach TOU. Zwiększenie progu falownika automatycznie podnosi skuteczną rezerwę ponad niższe zapisane życzenie użytkownika. Nowy cel musi także mieścić rezerwę i bufor do maksymalnego celu ładowania.
+W **Pomiar i sterowanie** przypisz encję zapisu progu, np. `number.deye_inverter_battery_low_soc`. EMS zapisuje nową rezerwę po zgodnym odczycie stanu encji w Home Assistant. Błąd usługi lub brak zgodnego odczytu zachowuje dotychczasową rezerwę. Zmiana jest wstrzymana podczas TOP BALANCE i przy konflikcie sterowników. Suma rezerwy i bufora musi się mieścić w maksymalnym celu ładowania. Aby potwierdzić przyjęcie wartości przez urządzenie, sprawdź próg także na samym falowniku.
 
-Brak, restored, niepoprawna jednostka lub wartość encji blokują zmianę rezerwy i aktywację. Przy utracie odczytu w czasie pracy EMS zeruje ładowanie z sieci i wyłączaGC, nie obniżaTOU i zachowuje konserwatywną poprzednią granicę. Nie zmienia samej nastawy Battery low SOC. Wspierany odczyt0–85% zapewnia miejsce na5p.p. zapasu przy maksymalnej rezerwie90%.
+Bieżący próg Deye powiększony o 5 p.p. nadal wyznacza dolną granicę używaną w obliczeniach i TOU. Jeśli wynik ma część ułamkową, EMS zaokrągla go w górę do pełnego procenta. Utrata poprawnego odczytu blokuje zmianę rezerwy i aktywację. W trakcie pracy EMS utrzymuje poprzednią granicę, zeruje ładowanie z sieci i wyłącza zgodę na ładowanie z sieci w TOU.
 
 Wybór trybu Zero Export To Load lub Zero Export To CT jest dostępny bezpośrednio w panelu w sekcji **Pomiar i sterowanie**. Selektor konfiguruje model EMS, a odczyt fizycznego trybu falownika jest pokazany oddzielnie. Zapis wymaga obserwacji i nie zmienia sam nastawy fizycznego trybu falownika. Zmienione opcje uruchamiają sprawdzanie warunków wznowienia; niezgodny tryb sprzętowy blokuje aktywację.
 

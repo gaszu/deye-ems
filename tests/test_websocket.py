@@ -414,6 +414,7 @@ class WebSocketTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(payload["season_calendar"]["control_enabled"])
         self.assertEqual(set(payload["options"]), set(CONSTANTS["DEFAULT_OPTIONS"]) | {
             "effective_min_soc_percent", "min_soc_bound_valid", "min_soc_lower_bound",
+            "min_soc_inverter_threshold", "min_soc_write_min", "min_soc_write_max", "min_soc_write_step",
             "hardware_profile", "effective_hardware_limits", "tariff_calendar", "physical_tou"})
         self.assertEqual(payload["options"]["min_soc_percent"], 50)
         self.assertEqual(payload["sources"]["soc"], "sensor.test_soc")

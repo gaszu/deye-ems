@@ -111,7 +111,7 @@
       },
       "parameters": {
         "title": "Parametry silnika",
-        "description": "Rezerwa SoC obowiązuje we wszystkich slotach. Maksymalny cel musi być nie mniejszy niż rezerwa plus bufor.\n\nPo zapisie kreator zamknie się automatycznie. EMS sprawdzi świeże pomiary, plan i zabezpieczenia przed automatycznym włączeniem sterowania. Jeśli warunki nie są spełnione, pozostanie w obserwacji i pokaże przyczynę.",
+        "description": "Rezerwa SoC obowiązuje we wszystkich slotach. Maksymalny cel musi być nie mniejszy niż rezerwa plus bufor.\n\nZmiana rezerwy ustawia w Deye Battery Low SOC o 5 p.p. niżej. EMS zapisze nową rezerwę po zgodnym odczycie encji w Home Assistant.\n\nPo zapisie kreator zamknie się automatycznie. EMS sprawdzi świeże pomiary, plan i zabezpieczenia przed automatycznym włączeniem sterowania. Jeśli warunki nie są spełnione, pozostanie w obserwacji i pokaże przyczynę.",
         "data": {
           "combined_output_limit_kw": "Wspólny limit modelowy LOAD i odbiorów przed GRID",
           "min_soc_percent": "Minimalny bezpieczny SoC",
@@ -133,7 +133,7 @@
         "title": "Pomiary i sterowanie",
         "description": "Wskaż istniejące encje Deye albo opcjonalnego YamBMS oraz prognoz PV. W trybie Zero Export To Load pomiar na wyjściu LOAD obejmuje modelowane zużycie domu. W trybie Zero Export To CT Deye Load Power obejmuje odbiory na wyjściu falownika i między GRID a zewnętrznym licznikiem CT. Kanałów odbiorników nie doliczamy ponownie. Nie są wymagane helpery ani automatyzacje EMS. Zmiany przypisań wykonuj w trybie obserwacji.\n\n{prefix_preview}\n\nPo zapisie kreator zamknie się automatycznie. EMS sprawdzi świeże pomiary, plan i zabezpieczenia przed automatycznym włączeniem sterowania. Jeśli warunki nie są spełnione, pozostanie w obserwacji i pokaże przyczynę.",
         "data": {
-          "battery_low_soc": "Battery low SOC — próg falownika (odczyt, rezerwa EMS co najmniej +5 p.p.)",
+          "battery_low_soc": "Battery Low SOC — próg falownika do odczytu i zapisu",
           "ct_grid_power": "Wymiana z siecią na CT — suma (+ import, − eksport)",
           "ct_grid_l1_power": "Wymiana z siecią na CT — L1",
           "ct_grid_l2_power": "Wymiana z siecią na CT — L2",
@@ -322,7 +322,14 @@
       "legacy_tariff_clock_unchanged": "Dotychczasowy harmonogram zachowuje lokalny zegar. Wybierz profil operatora, aby zmienić podstawę czasu.",
       "tariff_outside_validity": "Dokument tego profilu nie obejmuje wybranej daty. Wymagana jest aktualizacja katalogu.",
       "confirm_tariff": "Sprawdź harmonogram i zaznacz potwierdzenie przed zapisem.",
-      "tariff_selection_restricted": "Obecnie można wybrać tylko TAURON: G11, G13, G12w albo G12. Dotychczasowa konfiguracja pozostaje zachowana."
+      "tariff_selection_restricted": "Obecnie można wybrać tylko TAURON: G11, G13, G12w albo G12. Dotychczasowa konfiguracja pozostaje zachowana.",
+      "configuration_reserve_option": "Wybrana rezerwa EMS nie odpowiada zakresowi lub krokowi nastawy Battery Low SOC powiększonej o 5 p.p.",
+      "configuration_reserve_busy": "Zmiana rezerwy jest chwilowo niedostępna. Sprawdź TOP BALANCE i inne sterowniki falownika.",
+      "configuration_reserve_write": "Nie udało się potwierdzić przyjęcia nastawy Battery Low SOC. EMS zachowuje dotychczasową rezerwę.",
+      "configuration_reserve_readback": "Brak zgodnego odczytu Battery Low SOC po zapisie. EMS zachowuje dotychczasową rezerwę.",
+      "configuration_reserve_source": "Brak prawidłowego odczytu Battery Low SOC. Sprawdź przypisaną encję i jednostkę procentową.",
+      "configuration_reserve_limit": "Rezerwa SoC wraz z buforem przekracza maksymalny cel ładowania z sieci.",
+      "reserve_outside_inverter_range": "Wybrana rezerwa EMS nie odpowiada zakresowi lub krokowi nastawy Battery Low SOC powiększonej o 5 p.p."
     },
     "abort": {
       "no_extra_loads": "Brak dodatkowych odbiorników do usunięcia.",

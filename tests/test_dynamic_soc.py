@@ -1,6 +1,6 @@
 """Reserve follows the inverter's low-SoC setting, with a five-point margin."""
-from types import SimpleNamespace
 import unittest
+from unittest.mock import AsyncMock, patch
 
 from test_runtime import Harness, SOURCES, runtime
 import test_installable as boundary
@@ -15,15 +15,54 @@ class DynamicSOC(unittest.IsolatedAsyncioTestCase):
         data["config"]["minimum_soc_percent"] = 14
         self.assertEqual(planner_tests.plan_energy(data)["quality"], "invalid")
 
-    async def test_ten_percent_low_allows_fifteen_but_rejects_fourteen(self):
+    async def test_panel_save_updates_inverter_threshold_and_reserve(self):
         h = Harness()
-        await h.co.async_set_option("min_soc_percent", 15)
-        self.assertEqual(h.co.options["min_soc_percent"], 15)
-        self.assertEqual(h.co.options["min_soc_lower_bound"], 15)
-        self.assertEqual(h.co.options["effective_min_soc_percent"], 15)
-        with self.assertRaisesRegex(ValueError, "Battery low SOC"):
+        h.set("battery_low_soc", 35, "%")
+        await h.co.async_set_option("min_soc_percent", 30)
+        self.assertEqual(h.calls, [("number", "set_value", {"entity_id": SOURCES["battery_low_soc"], "value": 25})])
+        self.assertEqual(h.entry.options["min_soc_percent"], 30)
+        self.assertEqual(h.co.options["min_soc_inverter_threshold"], 25)
+        self.assertEqual(h.co.options["min_soc_lower_bound"], 30)
+        self.assertEqual(h.co.options["effective_min_soc_percent"], 30)
+        await h.co.async_set_option("min_soc_percent", 30)
+        self.assertEqual(len(h.calls), 1)
+
+    async def test_number_save_confirms_threshold_before_persisting_changed_options(self):
+        h = Harness(options={"min_soc_percent": 40})
+        h.set("battery_low_soc", 35, "%")
+        await h.co.async_set_option("min_soc_percent", 30, from_number_entity=True)
+        self.assertEqual(h.calls[0][2]["value"], 25)
+        self.assertEqual(h.entry.options["min_soc_percent"], 30)
+        self.assertEqual(h.co._effective_min_soc(), 40)
+
+    async def test_write_failures_and_late_report_keep_previous_effective_floor(self):
+        for transport_error in (True, False):
+            with self.subTest(transport_error=transport_error):
+                h = Harness(options={"min_soc_percent": 20})
+                h.set("battery_low_soc", 35, "%")
+                if transport_error:
+                    h.fail_service = True
+                else:
+                    h.hass.services.async_call = AsyncMock()
+                with patch("asyncio.sleep", new=AsyncMock()):
+                    with self.assertRaises(ValueError) as raised:
+                        await h.co.async_set_option("min_soc_percent", 30)
+                self.assertEqual(raised.exception.code, "configuration_reserve_write" if transport_error
+                                 else "configuration_reserve_readback")
+                self.assertEqual(h.entry.options["min_soc_percent"], 20)
+                h.set("battery_low_soc", 25, "%")
+                self.assertEqual(h.co._effective_min_soc(), 40)
+                self.assertFalse(h.store.saved["reserve_write_guard"]["confirmed"])
+
+    async def test_range_step_and_top_balance_reject_writes(self):
+        h = Harness()
+        h.set("battery_low_soc", 10, "%", attributes={"min": 0, "max": 80, "step": 5})
+        self.assertEqual(h.co.reserve_write_choices(), tuple(range(5, 86, 5)))
+        with self.assertRaises(ValueError):
             await h.co.async_set_option("min_soc_percent", 14)
-        self.assertEqual(h.co.options["min_soc_percent"], 15)
+        h.co._memory["top_balance"] = {"status": "active"}
+        with self.assertRaises(ValueError):
+            await h.co.async_set_option("min_soc_percent", 15)
         self.assertEqual(h.calls, [])
 
     async def test_threshold_rise_raises_effective_floor_and_protected_tou(self):
@@ -79,18 +118,21 @@ class DynamicSOC(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(h.states[SOURCES["tou_gc_6"]].state, "off")
         self.assertEqual(h.states[SOURCES["tou_soc_3"]].state, "60")
 
-    async def test_native_flow_uses_dynamic_minimum_and_rejects_invalid_save(self):
+    async def test_native_flow_confirms_new_threshold_and_rejects_invalid_save(self):
+        h = Harness()
+        h.set("battery_low_soc", 35, "%", attributes={"min": 0, "max": 85, "step": 5})
         flow = boundary.Installation().flow()["DeyeEMSOptionsFlow"]()
-        flow.config_entry = SimpleNamespace(data={}, options={}, runtime_data=None)
-        flow.hass = SimpleNamespace(states=SimpleNamespace(get=lambda entity: SimpleNamespace(
-            state="10", attributes={"unit_of_measurement": "%"})))
+        flow.config_entry = h.entry
+        h.entry.runtime_data = h.co
+        flow.hass = h.hass
         form = await flow.async_step_parameters()
         selector = next(v for k, v in form["data_schema"].items() if k.key == "min_soc_percent")
-        self.assertEqual(selector["args"][0]["min"], 15)
-        result = await flow.async_step_parameters({"min_soc_percent": 15})
+        self.assertEqual(selector["args"][0]["min"], 5)
+        result = await flow.async_step_parameters({"min_soc_percent": 30})
         self.assertEqual(result["type"], "create_entry")
-        result = await flow.async_step_parameters({"min_soc_percent": 14})
-        self.assertEqual(result["errors"]["min_soc_percent"], "reserve_below_low_soc")
+        self.assertEqual(h.calls[0][2]["value"], 25)
+        result = await flow.async_step_parameters({"min_soc_percent": 29})
+        self.assertEqual(result["errors"]["min_soc_percent"], "reserve_outside_inverter_range")
 
     def test_fractional_threshold_rounds_margin_up_and_prefix_includes_low_soc(self):
         h = Harness()

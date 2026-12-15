@@ -311,7 +311,8 @@ class CTTopology(unittest.IsolatedAsyncioTestCase):
 
     async def test_topology_flow_requires_observation(self):
         flow = boundary.Installation().flow()["DeyeEMSOptionsFlow"]()
-        flow.config_entry = type("Entry", (), {"runtime_data": type("Runtime", (), {"mode": "active"})(),
+        flow.config_entry = type("Entry", (), {"runtime_data": type("Runtime", (), {
+                                                   "mode": "active", "reserve_write_choices": lambda self: ()})(),
                                                "options": {}, "data": {}})()
         result = await flow.async_step_topology({"topology": "load_with_external_ct"})
         self.assertEqual(result["reason"], "stop_before_mapping")

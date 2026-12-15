@@ -40,7 +40,8 @@ def _payload(coordinator, updates=None):
         "effective_loads": coordinator.effective_loads, "loads_revision": coordinator.loads_revision,
         "options": {**{k: options.get(k, v) for k, v in DEFAULT_OPTIONS.items()},
                     **{k: options.get(k) for k in (
-                        "min_soc_lower_bound", "min_soc_bound_valid", "effective_min_soc_percent",
+                        "min_soc_lower_bound", "min_soc_bound_valid", "effective_min_soc_percent", "min_soc_inverter_threshold",
+                        "min_soc_write_min", "min_soc_write_max", "min_soc_write_step",
                         "hardware_profile", "effective_hardware_limits", "tariff_calendar", "physical_tou")}},
         "sources": {**DEFAULT_SOURCES, **options.get("sources", {})}}
 

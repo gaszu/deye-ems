@@ -19,6 +19,7 @@ from .solcast_import import SOLCAST_IMPORT_OPTIONS, import_existing_options
 from .appearance import DATA_APPEARANCE
 from . import async_update_panel
 from .soc_policy import reserve_bound_from_state
+from .runtime_messages import ConfigurationIssue
 from .inverter_models import (HARDWARE_KEYS, applied_limits, hardware_profile,
                               model_choices, model_selection)
 from .tariff_calendar import calendar_operators, calendar_profiles, describe_calendar
@@ -148,7 +149,12 @@ def _schema(values, keys):
     for key in keys:
         low, high, step, unit = OPTION_RANGES[key]
         if key == "min_soc_percent":
-            low = values.get("min_soc_lower_bound") or 40
+            choices = values.get("min_soc_write_choices", ())
+            if choices:
+                low, high = choices[0], choices[-1]
+                step = choices[1] - choices[0] if len(choices) > 1 else 1
+            elif "min_soc_write_choices" not in values:
+                low = values.get("min_soc_lower_bound") or 40
         value = values.get(key, DEFAULT_OPTIONS[key])
         if key == "min_soc_percent":
             value = max(value, low)
@@ -668,15 +674,26 @@ class DeyeEMSOptionsFlow(TariffFlowMixin, config_entries.OptionsFlow):
         sources = {**DEFAULT_SOURCES, **self.config_entry.data.get("sources", {}),
                    **self.config_entry.options.get("sources", {})}
         bound = _flow_reserve_bound(self, sources)
+        coordinator = getattr(self.config_entry, "runtime_data", None)
+        choices = coordinator.reserve_write_choices() if coordinator is not None else ()
         values["min_soc_lower_bound"] = bound
+        values["min_soc_write_choices"] = choices
         errors = {}
         if user_input is not None:
             errors = _errors({**values, **user_input})
             proposed = user_input.get("min_soc_percent", values["min_soc_percent"])
-            if proposed < (bound if bound is not None else 40):
-                errors["min_soc_percent"] = "reserve_below_low_soc"
-            if bound is None and proposed != values["min_soc_percent"]:
-                errors["min_soc_percent"] = "battery_low_soc_unavailable"
+            if not errors and proposed == values["min_soc_percent"] and bound is not None:
+                errors = _errors({**values, **user_input, "min_soc_percent": max(proposed, bound)})
+            if not errors and proposed != values["min_soc_percent"]:
+                if not choices:
+                    errors["min_soc_percent"] = "battery_low_soc_unavailable"
+                elif proposed not in choices:
+                    errors["min_soc_percent"] = "reserve_outside_inverter_range"
+                else:
+                    try:
+                        await coordinator.async_prepare_reserve_option(user_input)
+                    except ConfigurationIssue as error:
+                        errors["min_soc_percent"] = error.code
             if not errors:
                 return self.async_create_entry(title="", data={**dict(self.config_entry.options), **user_input})
         return self.async_show_form(step_id="parameters", errors=errors,

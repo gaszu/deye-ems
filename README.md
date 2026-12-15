@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 3.2.7](https://github.com/gaszu/deye-ems/releases/tag/v3.2.7)
+**Aktualne wydanie / Current release:** [Deye EMS 3.3.0](https://github.com/gaszu/deye-ems/releases/tag/v3.3.0)
 
 Górny pasek pokazuje sekcje Deye EMS. W aktywnym motywie Home Assistanta seledynowe sekcje mają delikatne ramki i gradient, a wybrana ma wyraźniejszą obwódkę, a na wąskim ekranie kolejne sekcje odsłaniają strzałki. / The top bar shows Deye EMS sections. It uses the active Home Assistant theme, uses subtle borders and celadon gradients around the section labels and highlights the selected section and reveals additional sections with arrows on narrow screens.
 
@@ -38,7 +38,9 @@ Zakładka **Konfiguracja** od razu pokazuje ustawienia i szczegóły w środkowe
 
 W **Konfiguracja → Pomiar i sterowanie** można przełączyć Deye między **Zero Export To Load** i **Zero Export To CT**. Zapis działa w obserwacji. EMS zapisuje układ pomiarowy po zgodnym odczycie encji trybu falownika w Home Assistant.
 
-![Otwarta zakładka Konfiguracja](preview/screenshots/3.0.8/technical/konfiguracja.png)
+![Otwarta zakładka Konfiguracja](preview/screenshots/3.3.0/technical/konfiguracja.png)
+
+Zapis rezerwy SoC ustawia także **Battery Low SOC** w Deye o 5 p.p. niżej. Przykładowo rezerwa EMS 30% ustawia próg Deye na 25%. EMS przyjmuje nową rezerwę po zgodnym odczycie encji w Home Assistant.
 
 ![Bilans w trybie Zero Export To CT](preview/screenshots/3.0.8/technical/bilans-zero-export-to-ct.png)
 
@@ -234,7 +236,9 @@ The **Configuration** tab immediately shows the settings and details in the main
 
 Use **Configuration → Metering and control** in observation mode to switch Deye between **Zero Export To Load** and **Zero Export To CT**. EMS saves the metering layout when the inverter mode entity in Home Assistant reports the requested value.
 
-![Open Configuration tab](preview/screenshots/3.0.8/technical/konfiguracja.png)
+![Open Configuration tab](preview/screenshots/3.3.0/technical/konfiguracja.png)
+
+Saving the SoC reserve also sets Deye **Battery Low SOC** 5 percentage points lower. An EMS reserve of 30% sets the Deye threshold to 25%. EMS applies the new reserve once the Home Assistant entity reports the requested value.
 
 ![Metering in Zero Export To CT](preview/screenshots/3.0.8/technical/bilans-zero-export-to-ct.png)
 
@@ -413,13 +417,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **3.2.7**. The layout below describes release **3.2.7**.
+Poniższy przewodnik opisuje wydanie **3.3.0**. The layout below describes release **3.3.0**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **3.2.7** |
-| [tests](tests) | Testy offline / Offline tests · **3.2.7** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **3.2.7** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **3.2.7** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **3.3.0** |
+| [tests](tests) | Testy offline / Offline tests · **3.3.0** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **3.3.0** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **3.3.0** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).
