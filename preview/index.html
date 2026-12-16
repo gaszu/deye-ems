@@ -79,6 +79,21 @@
     example.hardware_notices=[{id:"1234567890abcdef1234567890abcdef",entity:"select.demo_work_mode",at:new Date().toISOString(),
       message:"Tryb pracy falownika. Odczytano Zero Export To Load, ustawienie EMS to Zero Export To CT. Home Assistant zgłosił zgodną nastawę."}];
   }
+  if(/(?:^\?|&)diagnostyka=moc-ladowania(?:&|$)/.test(globalThis.location?.search||"")){
+    example.mode="active";
+    example.options.grid_import_limit_kw=15;
+    const now=new Date().toISOString();
+    example.data.runtime_activity="Pomiar potwierdza ładowanie baterii. Moc ładowania: 8,6 kW.";
+    example.data.inputs={...example.data.inputs,soc:67,voltage:54,grid_charge_limit_valid:true,
+      deye_max_charge_current_a:180,deye_grid_charge_limit_a:171,current_a:160,battery_power:-8640,
+      grid_power:11260,grid_port_power:11260,load_power:1660,raw_load_power:1660};
+    example.data.control={...example.data.control,cap_a:164,next_a:160,read_setting_a:160,
+      grid_charge_enabled:true,current_hold_reason:"scheduled_regular",next_current_change_at:null};
+    example.data.command_diagnostics={...example.data.command_diagnostics,attempts:[
+      {at:now,value_a:160,kind:"ordinary",reason:"scheduled_setpoint",outcome:"accepted"}],
+      readback:{observed_at:now,source:"home_assistant_state",status:"matched",value_a:160,intent_a:160,
+        reported_at:now,physical_confirmation:false}};
+  }
   const gridDiagnostics = /(?:^\?|&)pomiary=grid(?:&|$)/.test(globalThis.location?.search||"");
   if(gridDiagnostics){
     const inputs=example.data.inputs;

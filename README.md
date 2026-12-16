@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 3.5.0](https://github.com/gaszu/deye-ems/releases/tag/v3.5.0)
+**Aktualne wydanie / Current release:** [Deye EMS 3.6.0](https://github.com/gaszu/deye-ems/releases/tag/v3.6.0)
 
 Górny pasek pokazuje sekcje Deye EMS. W aktywnym motywie Home Assistanta seledynowe sekcje mają delikatne ramki i gradient, a wybrana ma wyraźniejszą obwódkę, a na wąskim ekranie kolejne sekcje odsłaniają strzałki. / The top bar shows Deye EMS sections. It uses the active Home Assistant theme, uses subtle borders and celadon gradients around the section labels and highlights the selected section and reveals additional sections with arrows on narrow screens.
 
@@ -93,6 +93,10 @@ Pole komunikatów pozostaje widoczne podczas przechodzenia między sekcjami. Sol
 W **Diagnostyce → Zatrzymania doładowania** znajdziesz powód decyzji EMS, aktywny slot TOU, SoC, czasy raportów, żądaną nastawę i odczyty nastawy w HA przed decyzją i po niej, jeśli są dostępne. Gdy stan zegarów Deye jest niepotwierdzony, wpis oznacza slot jako wybrany według EMS. Pięć ostatnich zdarzeń zachowuje się po restarcie.
 
 W aktywnym sterowaniu EMS przywraca ustawienia Deye wynikające z konfiguracji, w tym tryb Zero Export To Load lub Zero Export To CT, priorytet zasilania domu i harmonogram TOU. U góry panelu pokazuje wartość odczytaną, oczekiwaną i wynik potwierdzenia w HA. Komunikat jest widoczny po restarcie i znika po kliknięciu **×**.
+
+Gdy ładowanie w dozwolonym oknie już trwa i PV nie pokrywa potrzeby planu, EMS wykorzystuje bezpieczny zapas mocy do osiągnięcia celu SoC. Wykorzystuje sumaryczne pomiary przyłącza i portu GRID falownika trójfazowego oraz limity Deye i BMS.
+
+![Wykorzystanie dostępnego prądu w trwającym doładowaniu](preview/screenshots/3.6.0/technical/dostepna-moc-ladowania.png)
 
 ![Komunikat o przywróceniu trybu Zero Export To CT w aktywnym EMS](preview/screenshots/3.5.0/technical/uzgadnianie-ustawien.png)
 
@@ -308,6 +312,10 @@ The message area remains visible when navigating between sections. Solcast and m
 
 During active control EMS restores Deye settings defined by setup, including Zero Export To Load or Zero Export To CT, Load First and the TOU schedule. The banner shows the observed and expected values and whether Home Assistant reported a match. It survives a restart and stays visible until dismissed with **×**.
 
+Once charging is underway in an allowed window and PV leaves remaining demand, EMS uses the available safe power to reach the SoC target. It uses three-phase totals at the connection and inverter GRID port alongside the Deye and BMS limits.
+
+![Available current used during an ongoing grid charge](preview/screenshots/3.6.0/technical/dostepna-moc-ladowania.png)
+
 ![Persistent notice after restoring Zero Export To CT during active control](preview/screenshots/3.5.0/technical/uzgadnianie-ustawien.png)
 
 ![Charging stop diagnostic after reaching the maximum SoC](preview/screenshots/3.4.0/technical/zatrzymanie-doladowania.png)
@@ -449,13 +457,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **3.5.0**. The layout below describes release **3.5.0**.
+Poniższy przewodnik opisuje wydanie **3.6.0**. The layout below describes release **3.6.0**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **3.5.0** |
-| [tests](tests) | Testy offline / Offline tests · **3.5.0** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **3.5.0** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **3.5.0** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **3.6.0** |
+| [tests](tests) | Testy offline / Offline tests · **3.6.0** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **3.6.0** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **3.6.0** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

@@ -3,14 +3,16 @@
 The coordinator owns durable policy state. No service calls or physical ACKs here.
 The old pure controller remains a regression-tested safety/cap calculation; its
 stepped ramp is bypassed by the explicit ordinary-policy callback. The
-durable interval is 600 seconds normally and 120 seconds in priority windows.
+durable interval is 600 seconds normally and 120 seconds in priority windows
+or once a permitted charge is running.
 """
 from __future__ import annotations
 
 import math
 from datetime import datetime
 
-from .grid_control import calculate_grid_charge as _base, calculate_grid_charge_increase_cap
+from .grid_control import (calculate_grid_charge as _base, calculate_grid_charge_increase_cap,
+                           charge_at_available_power)
 
 ORDINARY_INTERVAL_SECONDS = 600
 COMMAND_SETTLE_SECONDS = 120
@@ -51,6 +53,12 @@ def dispatch_ready(now, possible, not_sent, positive, *, fast=False):
     return ((positive is None or now - positive >= interval)
             and (possible is None or now - possible >= COMMAND_SETTLE_SECONDS)
             and (not_sent is None or now - not_sent >= 60))
+
+
+def ordinary_change_material(current, candidate, *, at_available_power=False):
+    if candidate > current and at_available_power:
+        return candidate - current >= QUANTUM_A or candidate < QUANTUM_A
+    return abs(candidate - current) >= DEADBAND_A
 
 
 def initial_dispatch_ready(g):
@@ -142,9 +150,10 @@ def update_policy(g, previous):
 def _ordinary(g, result):
     result.update(write=False, next_a=g["current_a"])
     now = g["now_ts"]
+    at_available_power = charge_at_available_power(g)
     scheduled = ("ordinary_last_positive_possible_ts" in g and dispatch_ready(
         now, g.get("ordinary_last_possible_ts"), g.get("ordinary_last_not_sent_ts"),
-        g["ordinary_last_positive_possible_ts"], fast=g.get("fast_target_charge") is True))
+        g["ordinary_last_positive_possible_ts"], fast=at_available_power))
     initial = initial_dispatch_ready(g)
     if not scheduled:
         result["reason"] = "scheduled_hold"
@@ -169,13 +178,13 @@ def _ordinary(g, result):
     candidate = min(math.ceil(wanted / QUANTUM_A) * QUANTUM_A,
                     math.floor(upper / QUANTUM_A) * QUANTUM_A)
     # A sub-5A hardware cap must still permit a safe initial start.
-    if candidate == 0 and wanted > 0 and g["current_a"] == 0:
+    if candidate == 0 and wanted > 0 and (g["current_a"] == 0 or at_available_power and wanted > g["current_a"]):
         candidate = math.floor(min(wanted, upper))
-    # Priority-window increases use the measured headroom above; ordinary reductions
-    # remain stepped. Protective reductions bypass this path.
+    # An armed charge uses its measured headroom in any permitted window.
+    # Ordinary reductions remain stepped. Protective reductions bypass this path.
     current = g["current_a"]
-    material_change = abs(candidate - current) >= DEADBAND_A
-    if candidate > current and g.get("fast_target_charge") is not True:
+    material_change = ordinary_change_material(current, candidate, at_available_power=at_available_power)
+    if candidate > current and not at_available_power:
         candidate = min(candidate, math.floor((current + MAX_STEP_A) / QUANTUM_A) * QUANTUM_A)
     elif candidate < current:
         candidate = max(candidate, math.ceil(max(current - MAX_STEP_A, 0) / QUANTUM_A) * QUANTUM_A)
@@ -235,7 +244,7 @@ def calculate_grid_charge(g):
             result["reason"] = "target_hysteresis"
         return result
     result = _base(g, ordinary_policy=_ordinary)
-    if (g.get("fast_target_charge") is True or result.get("safety")
+    if (charge_at_available_power(g) or result.get("safety")
             or not result.get("telemetry_ok") or g.get("cheap_window") is not True):
         return result
     if result.get("need_a", 0) > 10:
@@ -325,7 +334,7 @@ def describe_current_wait(g):
         return status
     eligible = now
     retry = now
-    interval = COMMAND_SETTLE_SECONDS if g.get("fast_target_charge") is True else ORDINARY_INTERVAL_SECONDS
+    interval = COMMAND_SETTLE_SECONDS if charge_at_available_power(g) else ORDINARY_INTERVAL_SECONDS
     for key, delay in (("ordinary_last_positive_possible_ts", interval),
                        ("ordinary_last_possible_ts", COMMAND_SETTLE_SECONDS),
                        ("ordinary_last_not_sent_ts", 60)):

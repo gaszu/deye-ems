@@ -182,6 +182,26 @@ class OperatorPlanner(unittest.TestCase):
 
 
 class OperatorRuntime(unittest.IsolatedAsyncioTestCase):
+    async def test_g12_afternoon_uses_available_cap_after_a_safe_start(self):
+        h = Harness(when=datetime(2026, 11, 10, 13, tzinfo=TZ), options=options("tauron_g12_2026"))
+        for row in h.co._tou_program(h.now)["rows"]:
+            h.set(f"tou_time_{row['slot']}", row["time"])
+            h.set(f"tou_gc_{row['slot']}", "on" if row["grid_charge_allowed"] else "off")
+        h.active()
+        self.assertFalse(h.co._fast_target_charge(h.now))
+        await h.tick()
+        self.assertEqual(h.current_calls(), [10])
+        h.set("battery_power", -500, "W")
+        h.advance(119)
+        await h.tick()
+        self.assertEqual(h.current_calls(), [10])
+        h.advance(1)
+        await h.tick()
+        self.assertEqual(h.current_calls(), [10, 105])
+        h.set("soc", h.co._target(h.now)[0], "%")
+        await h.tick()
+        self.assertEqual(h.current_calls()[-1], 0)
+
     async def test_priority_windows_charge_at_safe_cap_then_hold_at_zero(self):
         for hour, end in ((13, datetime(2026, 11, 10, 16, tzinfo=TZ)),
                           (21, datetime(2026, 11, 11, 7, tzinfo=TZ))):

@@ -143,6 +143,30 @@ class ScheduledCurrent(unittest.TestCase):
         self.assertTrue(failed["safety"])
         self.assertEqual(failed["next_a"], 0)
 
+    def test_running_charge_recovers_available_power_across_a_five_amp_step(self):
+        g = snapshot(current_a=155, last_attempt_a=155, grid_charge_active=True,
+                     bms_cap_a=180, battery_total_cap_a=180, deye_cap_a=164, actuator_cap_a=185,
+                     total_limit_w=15000, inverter_grid_import_limit_w=14000,
+                     battery_power_w=-8400, grid_w=11000, grid_port_w=11000)
+        for key in ("last_attempt_ts", "ordinary_last_possible_ts", "ordinary_last_positive_possible_ts"):
+            g[key] = g["now_ts"] - 120
+        result = calculate_grid_charge(g)
+        self.assertEqual((result["cap_a"], result["next_a"], result["write"]), (164, 160, True))
+        self.assertFalse(result["unreachable"])
+        inactive = calculate_grid_charge({**g, "grid_charge_active": False})
+        self.assertTrue(inactive["safety"])
+        self.assertLess(inactive["next_a"], 155)
+        self.assertFalse(calculate_grid_charge({**g, "battery_power_w": 0})["write"])
+        result = calculate_grid_charge({**g, "cheap_window": False})
+        self.assertEqual((result["next_a"], result["safety"]), (0, True))
+
+    def test_running_regular_charge_stops_if_pv_already_covers_the_plan(self):
+        g = snapshot(soc=73, target_soc=75, capacity_kwh=16, battery_power_w=-2400,
+                     grid_w=100, grid_port_w=100, grid_charge_active=True,
+                     current_a=20, last_attempt_a=20)
+        result = calculate_grid_charge(g)
+        self.assertEqual((result["next_a"], result["reason"]), (0, "pv_covers_charge_need"))
+
     def test_final_hour_releases_latch_once_then_keeps_five_pp_band(self):
         g = snapshot(soc=75, target_soc=75, remaining_h=4)
         state = update_policy(g, {})

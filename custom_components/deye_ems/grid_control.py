@@ -324,6 +324,22 @@ def _protective_setting(ceiling, cap):
     return math.floor(min(ceiling, cap))
 
 
+def charge_at_available_power(g):
+    """Use the available cap in priority windows and during an armed charge."""
+    current = g.get("current_a")
+    soc, target = g.get("soc"), g.get("target_soc")
+    policy = g.get("current_policy")
+    battery, voltage, grid = (g.get(key) for key in ("battery_power_w", "battery_voltage_v", "grid_port_w"))
+    # An enabled slot and a positive register alone are not charging evidence.
+    live_charge = (all(_number(value) for value in (battery, voltage, grid)) and 40 <= voltage <= 65
+                   and battery < -voltage and grid > 0)
+    continuing = (g.get("use_available_power_while_charging") is True and g.get("grid_charge_active") is True
+                  and _number(current) and current > 0 and _number(soc) and _number(target) and soc < target
+                  and isinstance(policy, dict) and policy.get("stopped") is False and live_charge)
+    return (g.get("cheap_window") is True and (g.get("fast_target_charge") is True or
+            continuing))
+
+
 def calculate_grid_charge(g: dict, *, ordinary_policy=None) -> dict:
     """Propose a bounded setting; persist its ledger before attempting a write.
 
@@ -392,20 +408,28 @@ def calculate_grid_charge(g: dict, *, ordinary_policy=None) -> dict:
     storage_eta = g.get("charge_storage_efficiency", .95)
     power_valid = (_number(voltage) and 40 <= voltage <= 65
                    and _number(storage_eta) and .5 <= storage_eta <= 1)
-    total_pace = gap * 1000 / hours / storage_eta if allowed and power_valid else 0
-    if allowed and power_valid and cap["telemetry_ok"] and (soc < minimum or
-            g.get("fast_target_charge") is True and gap > 0):
-        # Reserve recovery and overnight priority request the maximum TOTAL charge;
-        # local/PV contribution still displaces grid inside that budget.
-        total_pace = max(total_pace, min(g["battery_total_cap_a"], g["bms_cap_a"]) * voltage)
+    scheduled_pace = gap * 1000 / hours / storage_eta if allowed and power_valid else 0
+    total_pace = scheduled_pace
+    if allowed and power_valid and cap["telemetry_ok"]:
+        # A regular window can wait for PV before starting. During an armed
+        # charge use the safe cap when PV still leaves scheduled demand.
+        pv_covers_plan = total_pace <= cap["pv_surplus_credit_w"]
+        priority = g.get("fast_target_charge") is True
+        if (soc < minimum or gap > 0 and charge_at_available_power(g)
+                and (priority or not pv_covers_plan)):
+            total_pace = max(total_pace, min(g["battery_total_cap_a"], g["bms_cap_a"]) * voltage)
     net_need = (max(total_pace - cap["pv_surplus_credit_w"], 0)
                 if cap["telemetry_ok"] else None)
     need = math.ceil(net_need / voltage) if allowed and power_valid and net_need is not None else 0
     wanted = min(cap["cap_a"], need)
+    # Running at the cap is a rate decision. Judge reachability against the
+    # actual energy gap and remaining time, with the same live PV credit.
+    unreachable = (allowed and power_valid and cap["telemetry_ok"]
+                   and scheduled_pace > cap["cap_a"] * voltage + cap["pv_surplus_credit_w"])
     projected = (min(100, soc + cap["cap_a"] * voltage / 1000 * hours * storage_eta / (capacity / 100))
                  if soc_ok and power_valid else None)
     result = dict(cap, need_a=need, next_a=current, write=False, safety=False,
-                  unreachable=bool(allowed and need > cap["cap_a"]),
+                  unreachable=bool(unreachable),
                   gap_kwh=round(gap, 6), projected_soc=round(projected, 3) if projected is not None else None,
                   total_charge_pace_w=round(total_pace, 6) if power_valid and soc_ok else None,
                   net_grid_need_w=round(net_need, 6) if net_need is not None and power_valid and soc_ok else None)

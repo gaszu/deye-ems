@@ -26,9 +26,10 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from .const import (DEFAULT_OPTIONS, DEFAULT_SOURCES, DOMAIN, OWNER_ENTITIES,
                     OPTION_RANGES, battery_source_profile)
 from .grid_control import (calculate_grid_charge_cap, calculate_grid_charge_increase_cap,
-                           calculate_grid_charge as calculate_grid_charge_demand)
+                           calculate_grid_charge as calculate_grid_charge_demand, charge_at_available_power)
 from .scheduled_current import (calculate_grid_charge, update_policy, dispatch_ready, initial_dispatch_ready,
-                                describe_current_wait, policy_ready, tapering, DEADBAND_A, QUANTUM_A, MAX_STEP_A)
+                                describe_current_wait, policy_ready, tapering, ordinary_change_material,
+                                QUANTUM_A, MAX_STEP_A)
 from .planner import (BATTERY_VOLTAGE_MAX_AGE_SECONDS, plan_energy, tariff_context, tariff_identity, tariff_target_items,
                       physical_tariff_tou, tariff_slot_targets, remember_tariff_slot_targets)
 from .solcast import forecast_summary
@@ -2542,11 +2543,19 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 if (slot_switch is None or slot_switch.state != "on" or slot_switch.attributes.get("restored", False)
                         or self._tou_defaults_pending(self._tou_program(now), now)):
                     return False
+            context = self._current_grid_attempt
+            available_power = (context is not None and context.get("available_power_at_proposal") is True
+                               and charge_at_available_power(live_grid))
+            if (context is not None and context.get("available_power_at_proposal") and not available_power
+                    and inputs["current_a"] is not None and value - inputs["current_a"] > MAX_STEP_A):
+                # Losing the active charge before dispatch cannot authorize a
+                # cap-based jump from the newly read current.
+                self._last_error = "last_moment_dispatch_guard"
+                return False
             if (live_need <= 0 and not taper or inputs["current_a"] is not None
                     and value > inputs["current_a"] and value > rounded_need):
                 self._last_error = "last_moment_charge_need_guard"
                 return False
-            context = self._current_grid_attempt
             if (context is not None and not context["ordinary"]
                     and value > self._current_intent_ceiling(inputs,
                         self._dispatch_history(now, own_attempt=context))):
@@ -2566,10 +2575,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     return False
                 delta = abs(value - inputs["current_a"]) if inputs["current_a"] is not None else None
                 starting_small = inputs["current_a"] == 0 and value > 0
-                if (not self._ordinary_dispatch_ready(now, own_attempt=context)
+                if (not self._ordinary_dispatch_ready(now, own_attempt=context, fast=available_power)
                         or inputs["current_a"] is None
-                        or not (starting_small or delta >= DEADBAND_A)
-                        or delta > MAX_STEP_A and not (fast and value > inputs["current_a"])
+                        or not (starting_small or ordinary_change_material(
+                            inputs["current_a"], value, at_available_power=available_power))
+                        or delta > MAX_STEP_A and not (available_power and value > inputs["current_a"])
                         or value >= QUANTUM_A and value % QUANTUM_A != 0
                         or self._memory["current_policy"].get("stopped", True) and not taper
                         or not self._current_policy_ready(now)):
@@ -2578,8 +2588,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             if inputs["current_a"] is not None and value > inputs["current_a"]:
                 if self._dynamic_peak_reserve() and not self._tariff_gc_slot_ready(now, active_slot):
                     return False
-                g = self._grid_input(inputs, now, target, emergency)
-                if value > calculate_grid_charge_increase_cap(g)["increase_cap_a"]:
+                if value > calculate_grid_charge_increase_cap(live_grid)["increase_cap_a"]:
                     self._last_error = "last_moment_grid_step_guard"
                     return False
             reducing_safely = (inputs["current_a"] is not None and 0 < value < inputs["current_a"]
@@ -2751,13 +2760,13 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         chain = self._grid_reduction_chain
         old_ledger = deepcopy(self._memory["ledger"].get(self._sources["grid_current_number"], {}))
         ordinary = value > 0 and not force and not handoff
+        target, emergency, _ = self._target(now)
+        initial_grid = self._grid_input(before, now, target, emergency)
         ready = (self._top_balance_dispatch_ready(before, now) if top_balance
-                 else self._ordinary_dispatch_ready(now)) if ordinary else True
+                 else self._ordinary_dispatch_ready(now, fast=charge_at_available_power(initial_grid))) if ordinary else True
         if not ready:
             self._command_suppressed(value, "ordinary", "ordinary_dispatch_wait")
             return False
-        target, emergency, _ = self._target(now)
-        initial_grid = self._grid_input(before, now, target, emergency)
         if value == 0 and reason == "window_or_policy_blocked":
             if not before["soc_valid"]:
                 reason = "telemetry_invalid"
@@ -2768,6 +2777,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         initial = ordinary and not top_balance and before["current_a"] == 0 and not self._initial_window_started(now)
         context = {"id": uuid4().hex, "ordinary": ordinary, "outcome": "not_sent", "prepared": False,
                    "previous": history, "handoff": handoff,
+                   "available_power_at_proposal": ordinary and charge_at_available_power(initial_grid),
                    "initial_start": initial, "initial_permission": initial_dispatch_ready(initial_grid),
                    "initial_deadline": initial_grid["policy_deadline"] if initial else None,
                    "positive_deadline": initial_grid["policy_deadline"] if value > 0 and initial_grid["cheap_window"] and not top_balance and not handoff else None}
@@ -3069,6 +3079,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         fast = self._fast_target_charge(now)
         return {"now_ts": now.timestamp(), "winter": winter, "cheap_window": night or afternoon,
                 "fast_target_charge": fast,
+                "use_available_power_while_charging": True,
                 "tariff_window_valid": self._tariff_control_ok(now) if self._real_tariff() else False,
                 "inverter_phases": self._options.get("inverter_phases", 3),
                 "connection_phases": self._options.get("connection_phases", 3),

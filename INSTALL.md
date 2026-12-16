@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 3.5.0](https://github.com/gaszu/deye-ems/releases/tag/v3.5.0).
+Instrukcja dla wydania [Deye EMS 3.6.0](https://github.com/gaszu/deye-ems/releases/tag/v3.6.0).
 
 Pomocnicze encje tabel i wykresów nie zajmują listy głównego urządzenia Deye EMS i są domyślnie ukryte. Główne pomiary, liczniki i nastawy pozostają widoczne. Historia wartości jest dostępna po kliknięciu ich w panelu. Widoczność pojedynczej encji możesz przywrócić w jej ustawieniach w HA.
 
@@ -43,7 +43,7 @@ Alternatywnie w Marketplace użyj **Dodaj z linku** i adresu `https://github.com
 
 ## Regulacja prądu i zakończenie ładowania
 
-W potwierdzonej taryfie, w dozwolonych oknach od 21:00 do 07:00, EMS priorytetowo ładuje do porannego celu SoC z dostępną mocą. Między dodatnimi poleceniami zachowuje co najmniej 120 s. Po osiągnięciu celu ustawia 0 A, a histereza wznowienia wynosi 5 p.p. Poza tym trybem zwykła korekta nastawy wynosi najwyżej 10 A co 600 s, z uwzględnieniem kroku urządzenia. Po osiągnięciu celu prąd maleje stopniowo. Maksymalny SoC, niedozwolone okno, stan BMS, utrata prawidłowych pomiarów lub nagły wzrost poboru mogą spowodować natychmiastową redukcję.
+W potwierdzonej taryfie, w dozwolonych oknach od 21:00 do 07:00 i zimą w G13 od 13:00 do 16:00, EMS priorytetowo ładuje do celu SoC z dostępną mocą. W innych dozwolonych oknach zachowuje zwykły rozruch. Gdy nastawa jest dodatnia, Grid Charge jest włączone, odczyty pokazują ładowanie baterii i pobór na porcie GRID, a PV nadal nie pokrywa potrzeby planu, regulator wykorzystuje dostępny zapas. W tym stanie może zwiększyć nastawę co 120 s, także o 5 A. Zwykłe korekty przed potwierdzeniem ładowania mają rampę do 10 A i co najmniej 600 s między dodatnimi poleceniami. Maksymalny SoC, niedozwolone okno, stan BMS, utrata prawidłowych pomiarów lub nagły wzrost poboru mogą spowodować natychmiastową redukcję.
 
 EMS zapisuje domyślne stany Grid Charge przy zapisie taryfy i zmianie sezonowej po weryfikacji warunków synchronizacji. Między tymi zmianami operator wybiera stan przełączników, a potwierdzone rozbieżności pojawiają się w górnym komunikacie i jego historii. Szczegóły poszczególnych slotów są widoczne obok planu taryfy. Gdy wystarczy przerwać doładowanie po osiągnięciu celu, prąd 0 A pozwala zachować uzbrojenie slotu. Przy ocenie efektu rozróżniaj wysłane polecenie, odczyt nastawy i rzeczywistą moc baterii.
 
