@@ -133,6 +133,8 @@ def build_history_entities(coordinator, entry):
                         ("not_sent", "Niewysłane zapisy"), ("suppressed", "Pominięte zapisy")))
     result.extend(PanelHistorySensor(coordinator, entry, key, label, unit, ("scalar", *source))
                   for key, label, unit, source in SCALAR_VALUES)
+    result.append(PanelHistorySensor(coordinator, entry, "charge_stop_event",
+                                    "Zatrzymanie doładowania", None, ("charge_stop", 0, "timestamp")))
     return result
 
 
@@ -225,7 +227,7 @@ SUMMARY_TIMESTAMPS = {"updated_at", "generated_at", "next_change", "next_current
 
 def _is_table_history_sensor(key):
     """Identify generated table cells without including summary sensors."""
-    if key.startswith(("forecast_", "chart_", "tou_", "calendar_", "diagnostic_",
+    if key.startswith(("forecast_", "chart_", "tou_", "calendar_", "diagnostic_", "charge_stop_",
                        "target_", "tariff_slot_", "load_profile_")):
         return True
     # The command rows have a numeric index. Keep command counters and
@@ -281,8 +283,23 @@ class PanelHistorySensor(DeyeEMSEntity, SensorEntity):
         value = self._history_value()
         return round(value, self._value_precision()) if isinstance(value, float) else value
 
+    @property
+    def extra_state_attributes(self):
+        if self.source[0] == "charge_stop":
+            events = self.snapshot.get("charge_stop_events", [])
+            if events:
+                # All stops share one Recorder entity. The event timestamp
+                # identifies the row and its attributes retain its context.
+                return {key: events[-1].get(key) for key in
+                        ("reason", "slot", "slot_clock", "slot_confirmed", "soc", "requested_a", "before_a", "read_a", "read_at",
+                         "action", "outcome", "reports")}
+        return None
+
     def _history_value(self):
         kind, location, *fields = self.source
+        if kind == "charge_stop":
+            events = self.snapshot.get("charge_stop_events", [])
+            return _timestamp(events[-1].get("at")) if events else None
         if kind in {"forecast", "chart"}:
             rows = self.snapshot.get("plan", {}).get("rows", [])
             index, key = location * 2 if kind == "forecast" else location, fields[0]
@@ -393,7 +410,7 @@ class PanelHistorySensor(DeyeEMSEntity, SensorEntity):
             if key == "outcome":
                 return COMMAND_OUTCOMES.get(value)
             if key == "reason":
-                return COMMAND_REASONS.get(value, "Silnik nie podał szczegółowej przyczyny")
+                return rows[location].get("stop_reason") or COMMAND_REASONS.get(value, "Silnik nie podał szczegółowej przyczyny")
             return value
         if kind in {"tou", "calendar"}:
             key = fields[-1]

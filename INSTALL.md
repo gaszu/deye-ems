@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 3.3.2](https://github.com/gaszu/deye-ems/releases/tag/v3.3.2).
+Instrukcja dla wydania [Deye EMS 3.4.0](https://github.com/gaszu/deye-ems/releases/tag/v3.4.0).
 
 Pomocnicze encje tabel i wykresów nie zajmują listy głównego urządzenia Deye EMS i są domyślnie ukryte. Główne pomiary, liczniki i nastawy pozostają widoczne. Historia wartości jest dostępna po kliknięciu ich w panelu. Widoczność pojedynczej encji możesz przywrócić w jej ustawieniach w HA.
 
@@ -211,6 +211,8 @@ Panel pokazuje zachowawczy szacunek nadwyżki i potrzebę doładowania po stroni
 Redukcja ochronna nie zwiększa wcześniejszego niższego żądania w reakcji na opóźnione echo HA. Dodatnie redukcje są zaokrąglane w dół do 5 A, z zachowaniem dopuszczalnej całkowitej nastawy 1–4 A, zaokrąglonej w dół przy limicie poniżej 5 A. Przyjęte powtórzenie tej samej redukcji nie rozpoczyna od nowa maksymalnego 30 s oczekiwania na odczyt. Jeżeli potrzebne jest surowsze zero, nie czeka ono na ten termin. Nie wymaga to zmiany firmware ani przypisań.
 
 W osobnym panelu otwórz **Diagnostyka → Zapisy do falownika**. Sekcja tylko do odczytu pokazuje czas od uruchomienia, liczniki oraz pięć najnowszych prób; nie dodaje przycisków sterujących ani osobnych żądań przy renderowaniu.
+
+W **Diagnostyce → Zatrzymania doładowania** zobaczysz pięć ostatnich zdarzeń zapisanych także po restarcie. Rozwiń **Czasy pomiarów przy zdarzeniu**, aby odczytać znaczniki źródeł. Przyjęcie polecenia przez HA oraz późniejszy odczyt nastawy mają własne pola. Jeśli EMS wyłączył Grid Charge, wpis pokazuje działanie na przełączniku.
 
 Pobrana diagnostyka udostępnia `data.command_diagnostics`: ostatnie 20 prób zmiany limitu prądu ładowania z sieci, liczniki wyników oraz oddzielne pominięcia i ostatni odczyt. Ten prywatny ślad jest przechowywany w RAM od bieżącego uruchomienia; po restarcie zaczyna się od nowa. Nie jest pełną ani odtworzoną wstecz historią instalacji. `accepted` oznacza przyjęcie wywołania usługi HA, a nie potwierdzenie nastawy przez urządzenie lub fizyczne ładowanie. Odczyt nastawy i pomiary mocy należy sprawdzać oddzielnie. Sam wykres encji HA może przedstawiać echo integracji źródłowej i nie dowodzi wykonania tylu zapisów Modbus. Nie publikuj eksportu diagnostyki zawierającego dane swojej instalacji.
 

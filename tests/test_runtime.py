@@ -199,6 +199,50 @@ class Harness:
 
 
 class RuntimeSafety(unittest.IsolatedAsyncioTestCase):
+    async def test_charge_stop_retains_decision_and_later_readback_separately_across_restart(self):
+        h = Harness()
+        h.active()
+        h.set("soc", 75, "%")
+        h.set("grid_current_number", 155, "A")
+        h.set("battery_power", -7000, "W")
+        h.set("grid_power", 8000, "W", age=2)
+        expected_slot = h.co._window(h.now)[4]
+        h.co.data = {"updated_at": (h.now - timedelta(seconds=1)).isoformat(),
+                     "inputs": {"current_a": 155}, "sources": h.co._sources}
+        self.assertTrue(await h.co._grid_attempt(0, h.now.timestamp(), force=True, reason="maximum_soc_reached"))
+        row = h.store.saved["charge_stop_history"]["events"][-1]
+        self.assertEqual((row["reason"], row["slot"], row["soc"]), ("maximum_soc_reached", expected_slot, 75))
+        self.assertEqual((row["requested_a"], row["before_a"], row["read_a"]), (0, 155, None))
+        report = next(item for item in row["reports"] if item["source"] == "grid_power")
+        self.assertEqual(report["entity_id"], SOURCES["grid_power"])
+        self.assertEqual(datetime.fromisoformat(report["last_reported"]), h.now - timedelta(seconds=2))
+
+        h.advance(5)
+        h.co._observe_charge_stop(h.now)
+        h.advance(5)
+        h.set("soc", 76, "%")
+        await h.tick()
+        stops = h.co.data["charge_stop_events"]
+        self.assertEqual(len(stops), 1)
+        self.assertEqual(stops[0]["reason"], "Osiągnięto maksymalny SoC ładowania z sieci")
+        self.assertEqual((stops[0]["soc"], stops[0]["read_a"]), (75, 0))
+        self.assertEqual(datetime.fromisoformat(stops[0]["read_at"]), h.now - timedelta(seconds=5))
+        h.co = type(h.co)(h.hass, h.entry, store=h.store, clock=lambda: h.now,
+                          statistics_provider=h.statistics)
+        await h.co.async_initialize()
+        self.assertEqual(h.co._latest_charge_stop()["read_a"], 0)
+
+    async def test_observed_external_zero_has_no_requested_setting(self):
+        h = Harness()
+        h.set("grid_current_number", 40, "A")
+        await h.tick()
+        h.advance(10)
+        h.set("grid_current_number", 0, "A")
+        await h.tick()
+        row = h.co.data["charge_stop_events"][0]
+        self.assertEqual((row["action"], row["requested_a"], row["before_a"], row["read_a"]),
+                         ("observed", None, 40, 0))
+
     async def test_shadow_never_commands_even_with_stale_or_bad_inputs(self):
         h = Harness()
         h.set("load_l1_power", "unavailable", "W")

@@ -40,7 +40,9 @@ from .inverter_models import hardware_profile, applied_limits
 from .tariff_calendar import describe_calendar
 from .tariff_settings import DYNAMIC_RESERVE_PROFILES
 from .telemetry_diagnostics import describe_telemetry, activation_diagnostics, POWER_TIME_SKEW_SECONDS
-from .runtime_messages import ConfigurationIssue, SOLAR_SELL_OFF_MESSAGE, runtime_activity, runtime_message, runtime_notice
+from .runtime_messages import (
+    ConfigurationIssue, SOLAR_SELL_OFF_MESSAGE, charge_stop_reason, runtime_activity, runtime_message, runtime_notice,
+)
 from .season_calendar import DEFAULT_SEASON_DATES, season_calendar, validate_season_dates
 from .post_save import cancel_post_save, get_post_save_status, configuration_requires_reload
 
@@ -130,10 +132,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                         "tariff_slot_history": {},
                         "top_balance": {}, "top_balance_result": {}, "top_balance_modules": {}, "applied_tou_defaults": {},
                         "solar_sell_notice": {},
-                        "runtime_error_history": {"events": []}}
+                        "runtime_error_history": {"events": []}, "charge_stop_history": {"events": []}}
         self._soc_history = {}
         self._last_save_ts = 0
         self._runtime_history_dirty = False
+        self._charge_stop_dirty = False
         self._last_error = None
         self._tariff_runtime_cache = {}
         # Evidence of an accepted service call, never a physical charging ACK.
@@ -365,6 +368,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 code, description = runtime_message(event["code"])
                 restored.append({"at": timestamp.isoformat(), "code": code, "description": description})
         self._memory["runtime_error_history"] = {"events": restored}
+        stops = self._memory["charge_stop_history"].get("events")
+        self._memory["charge_stop_history"]["events"] = [
+            row for row in (stops[-5:] if isinstance(stops, list) else ())
+            if isinstance(row, dict) and _stamp(row.get("at")) is not None
+        ]
         # Keep the operator's TOP BALANCE intent across restarts. The saved
         # slot, source identities and startup guards are rechecked before writes.
         # A restart retains the target latch and journal; re-read current inputs.
@@ -1200,16 +1208,25 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             control["top_balance_phase"] = "voltage_limit" if stopped else "voltage_stopping"
             if voltage is None:
                 control["top_balance_phase"] = "waiting_for_safety"
+            stop_reason = "top_balance_voltage_unavailable" if voltage is None else "top_balance_voltage"
             if not zero:
-                await self._grid_attempt(0, now.timestamp(), force=True, reason="top_balance_voltage", top_balance=True)
+                await self._grid_attempt(0, now.timestamp(), force=True, reason=stop_reason, top_balance=True)
             if not stopped:
-                await self._gc(slot, False)
+                await self._gc(slot, False, reason=stop_reason)
             return control
         if restoring or not safe:
+            if restoring:
+                stop_reason = ("top_balance_slot_transition" if slot != active_slot and session.get("enabled") is True
+                               else "top_balance_completed" if session.get("completed") is True
+                               else "top_balance_invalid_limits" if limits is None else "top_balance_manual_stop")
+            elif grid_limited:
+                stop_reason = cap["reason"]
+            else:
+                stop_reason = "telemetry_invalid" if not cap["telemetry_ok"] or not inputs["soc_valid"] else "top_balance_safety"
             if not zero:
-                await self._grid_attempt(0, now.timestamp(), force=True, reason="top_balance_stop", top_balance=True)
+                await self._grid_attempt(0, now.timestamp(), force=True, reason=stop_reason, top_balance=True)
                 if not safe and not restoring:
-                    await self._gc(slot, False)
+                    await self._gc(slot, False, reason=stop_reason)
                 return control
             if not restoring:
                 return control
@@ -1230,7 +1247,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             if not restoring:
                 control["top_balance_phase"] = "enabling_charge" if zero else "waiting_for_zero"
             if zero:
-                await self._gc(slot, wanted_gc == "on")
+                await self._gc(slot, wanted_gc == "on", reason=stop_reason if restoring else "top_balance_prepare")
             else:
                 await self._grid_attempt(0, now.timestamp(), force=True, reason="top_balance_prepare", top_balance=True)
             return control
@@ -1275,7 +1292,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             ceiling = self._current_intent_ceiling(inputs, self._dispatch_history(now))
             reduction = min(wanted, ceiling) if wanted < current and grid["pending_current_a"] in (None, 0) else 0
             control["top_balance_phase"] = "reducing_current"
-            await self._grid_attempt(reduction, now.timestamp(), force=True, reason="top_balance_safety", top_balance=True)
+            await self._grid_attempt(reduction, now.timestamp(), force=True, reason=cap["reason"], top_balance=True)
         elif wanted > current and (confirmed or current == 0) and grid["pending_current_a"] in (None, 0):
             accepted = await self._grid_attempt(wanted, now.timestamp(), reason="top_balance_increase", top_balance=True)
             if current == 0:
@@ -1290,6 +1307,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             # must include every newer quota reservation and hardware ledger.
             events = self._memory["runtime_error_history"]["events"]
             last_event = events[-1] if events else None
+            last_stop = self._latest_charge_stop()
             writing = asyncio.create_task(self._store.async_save(self._redact(self._memory)))
             try:
                 await asyncio.shield(writing)
@@ -1301,6 +1319,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             # Zdarzenie dopisane podczas zapisu musi trafić do kolejnego zapisu Store.
             if (events[-1] if events else None) is last_event:
                 self._runtime_history_dirty = False
+            if self._latest_charge_stop() is last_stop:
+                self._charge_stop_dirty = False
             self._last_save_ts = self._now().timestamp()
 
     async def _cancel_planning(self):
@@ -2064,12 +2084,98 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         self._command_diagnostics["last_suppressed"] = {
             "at": self._now().isoformat(), "value_a": value, "kind": kind, "reason": reason}
 
+    def _latest_charge_stop(self):
+        events = self._memory["charge_stop_history"]["events"]
+        return events[-1] if events else None
+
+    def _remember_charge_stop(self, before, now, reason, action, outcome, *, at=None, retry=False):
+        events = self._memory["charge_stop_history"]["events"]
+        previous = events[-1] if events else {}
+        slot = self._window(now)[4] if self._tou_program(now).get("valid") is True else None
+        clock = self._state(f"tou_time_{slot}") if slot is not None else None
+        clock_value = clock.state if clock is not None and not clock.attributes.get("restored", False) else None
+        if not isinstance(clock_value, str) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d:00", clock_value):
+            clock_value = None
+        entity = self._sources["grid_current_number"]
+        previous_at = _stamp(previous.get("at"))
+        same_stop = (previous.get("slot") == slot and previous.get("reason") == reason
+                     and previous_at is not None and 0 <= now.timestamp() - previous_at <= 5)
+        if same_stop and action == "grid_charge" and previous.get("action") == "setpoint":
+            events[-1] = {**previous, "grid_charge_off": True}
+            self._charge_stop_dirty = True
+            return
+        joined = same_stop and action == "setpoint" and previous.get("action") == "grid_charge"
+        # A retry belongs to the original stop. Preserve the measurements
+        # used for that decision instead of substituting newer snapshots.
+        if (retry and previous.get("action") == action and previous.get("slot") == slot
+                and previous.get("reason") == reason and previous.get("setpoint_entity") == entity
+                and previous.get("read_a") != 0):
+            events[-1] = {**previous, "outcome": outcome}
+        else:
+            reports = [{key: row.get(key) for key in
+                        ("source", "entity_id", "last_reported", "value", "unit", "reason",
+                         "ha_last_reported", "timestamp_source")}
+                       for row in before.get("telemetry_details", [])]
+            record = {
+                "at": datetime.fromtimestamp(at, _UTC).isoformat() if at is not None else now.isoformat(),
+                "reason": reason, "action": action, "outcome": outcome, "slot": slot, "slot_clock": clock_value,
+                # The tariff program selects the slot. The live slot is certain only when all Deye clocks match.
+                "slot_confirmed": clock_value is not None and self._clocks_ok(now),
+                "soc": before["soc"] if before["soc_valid"] else None, "soc_entity": self._sources["soc"],
+                "requested_a": 0 if action == "setpoint" else None,
+                "before_a": before["current_a"], "read_a": 0 if action == "observed" else None,
+                "read_at": datetime.fromtimestamp(at, _UTC).isoformat() if action == "observed" else None,
+                "setpoint_entity": entity, "reports": reports, "grid_charge_off": action == "grid_charge" or joined,
+            }
+            if joined:
+                events[-1] = record
+            else:
+                events.append(record)
+            del events[:-5]
+        self._charge_stop_dirty = True
+
+    def _observe_charge_stop(self, now, *, observe_external=False):
+        previous = self._latest_charge_stop()
+        state = self._state("grid_current_number")
+        report = _stamp(getattr(state, "last_reported", None) or getattr(state, "last_updated", None))
+        current = self._measurement("grid_current_number", now, unit="A", low=0, high=1000)
+        prior = (self.data or {}).get("inputs", {}).get("current_a")
+        previous_tick = _stamp((self.data or {}).get("updated_at"))
+        stop_at = _stamp(previous.get("at")) if previous else None
+        own_stop = (previous and previous.get("outcome") in ("accepted", "uncertain")
+                    and stop_at is not None
+                    and (previous.get("read_a") != 0 or _stamp(previous.get("read_at")) == report
+                         or previous_tick is not None and stop_at >= previous_tick)
+                    and report is not None and 0 <= report - stop_at <= 120)
+        if (observe_external and not own_stop and prior is not None and prior > 0 and current == 0
+                and previous_tick is not None and report is not None and previous_tick < report <= now.timestamp()
+                and (self.data or {}).get("sources", {}).get("grid_current_number") == self._sources["grid_current_number"]):
+            before = self._read_inputs(now)
+            self._remember_charge_stop({**before, "current_a": prior}, now, "external_zero",
+                                       "observed", "observed", at=report)
+            return
+        if not previous or previous.get("action") != "setpoint" or previous.get("outcome") == "not_sent":
+            return
+        if previous.get("read_a") == 0 or previous.get("setpoint_entity") != self._sources["grid_current_number"]:
+            return
+        dispatch = self._memory["grid_dispatch"]
+        if dispatch.get("possible_a") != 0:
+            return  # A newer positive command cannot be evidence for this stop.
+        if (stop_at is None or report is None or not stop_at < report <= min(now.timestamp(), stop_at + 120)
+                or current is None or current == previous.get("read_a")):
+            return
+        self._memory["charge_stop_history"]["events"][-1] = {
+            **previous, "read_a": current, "read_at": datetime.fromtimestamp(report, _UTC).isoformat()}
+        self._charge_stop_dirty = True
+
     def _command_attempt_finished(self, value, context, reason):
         outcome = context["outcome"]
         self._command_diagnostics["counts"][outcome] += 1
         record = {"at": datetime.fromtimestamp(context.get("dispatch_at", context["prepared_at"]), _UTC).isoformat(),
                   "value_a": value, "kind": "ordinary" if context["ordinary"] else "safety",
                   "reason": reason, "outcome": outcome}
+        if value == 0:
+            record["stop_reason"] = charge_stop_reason(reason)
         if outcome == "not_sent":
             error = self._last_error
             record["guard"] = (error if isinstance(error, str) and re.fullmatch(r"[a-z][a-z0-9_]{0,79}", error)
@@ -2477,6 +2583,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
     async def _grid_attempt(self, value, now_ts, *, force=False, reason=None, top_balance=False, handoff=False):
         value = value if handoff else int(value)
         now = self._now()
+        self._observe_charge_stop(now)
         before = self._read_inputs(now)
         history = self._dispatch_history(now)
         self._command_readback(before, now, history)
@@ -2499,6 +2606,13 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             return False
         target, emergency, _ = self._target(now)
         initial_grid = self._grid_input(before, now, target, emergency)
+        if value == 0 and reason == "window_or_policy_blocked":
+            if not before["soc_valid"]:
+                reason = "telemetry_invalid"
+            elif not initial_grid["cheap_window"]:
+                reason = "tariff_window_closed" if self._tou_program(now).get("valid") else "invalid_tariff_configuration"
+            elif not initial_grid["winter"] and not initial_grid["emergency_allowed"]:
+                reason = "summer_charge_not_needed"
         initial = ordinary and not top_balance and before["current_a"] == 0 and not self._initial_window_started(now)
         context = {"id": uuid4().hex, "ordinary": ordinary, "outcome": "not_sent", "prepared": False,
                    "previous": history, "handoff": handoff,
@@ -2518,6 +2632,10 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             controlled_reason = reason if isinstance(reason, str) and re.fullmatch(r"[a-z][a-z0-9_]{0,79}", reason) else (
                 "ordinary_current" if ordinary else "protective_current")
             self._command_attempt_finished(value, context, controlled_reason)
+            if value == 0 and (before["current_a"] != 0 or (history.get("upper_a") or 0) > 0):
+                self._remember_charge_stop(before, now, controlled_reason, "setpoint", context["outcome"],
+                                           at=context.get("dispatch_at", context["prepared_at"]),
+                                           retry=history.get("possible_a") == 0)
         else:
             self._command_suppressed(value, "ordinary" if ordinary else "safety", "attempt_cooldown_or_ledger")
         state = self._memory["grid_dispatch"]
@@ -2575,18 +2693,26 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             self._pending_grid_reduction = None
         return accepted
 
-    async def _gc(self, slot, enabled):
+    async def _gc(self, slot, enabled, *, reason="grid_charge_disabled"):
         key = f"tou_gc_{slot}"
         state = self._state(key)
         wanted = "on" if enabled else "off"
         if state is None or state.state == wanted:
             return
-        await self._attempt(self._sources[key], "turn_on" if enabled else "turn_off", None,
-                            self._now().timestamp(), cooldown=10, force=not enabled)
+        now = self._now()
+        before = None
+        if not enabled and slot == self._window(now)[4] and state.state == "on":
+            current = self._measurement("grid_current_number", now, unit="A", low=0, high=1000)
+            if current is None or current > 0:
+                before = self._read_inputs(now)
+        accepted = await self._attempt(self._sources[key], "turn_on" if enabled else "turn_off", None,
+                                       now.timestamp(), cooldown=10, force=not enabled)
+        if before is not None and accepted:
+            self._remember_charge_stop(before, now, reason, "grid_charge", "accepted")
 
-    async def _disable_gc(self):
+    async def _disable_gc(self, *, reason="grid_charge_disabled"):
         for slot in range(1, 7):
-            await self._gc(slot, False)
+            await self._gc(slot, False, reason=reason)
 
     async def _repair_floor(self, now):
         floor = self._effective_min_soc()
@@ -2934,7 +3060,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         program = self._tou_program(now)
         if program.get("valid") is not True:
             if not self._real_tariff():
-                await self._disable_gc()
+                await self._disable_gc(reason="invalid_tariff_configuration")
             await self._grid_attempt(0, now.timestamp(), force=True, reason="invalid_tariff_configuration")
             control["runtime_reason"] = program.get("issue") or "invalid_tariff_configuration"
             return
@@ -2958,7 +3084,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             # Updating a sorted circular program is a transition, not six
             # independent clock writes. Confirm GC OFF and the HA zero
             # setpoint after the latest attempt; service acceptance is not ACK.
-            await self._disable_gc()
+            await self._disable_gc(reason="tariff_program_transition")
             await self._grid_attempt(0, now.timestamp(), force=True, reason="tariff_program_transition")
             if any((state := self._state(f"tou_gc_{i}")) is None or state.state != "off"
                    or state.attributes.get("restored", False) for i in range(1, 7)):
@@ -3000,7 +3126,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 return
             targets = self._tou_switch_targets(program)
             for row in targets:
-                await self._gc(row["slot"], row["grid_charge_allowed"])
+                await self._gc(row["slot"], row["grid_charge_allowed"], reason="tariff_program_transition")
             if self._tou_switch_mismatches({"rows": targets}):
                 control["runtime_reason"] = "waiting_tou_charge_defaults"
                 return
@@ -3106,7 +3232,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         for slot in range(1, 7):
             eligible = self._slot_charge_eligible(self._now(), slot)
             if not self._real_tariff():
-                await self._gc(slot, bool(enabled and slot == active_slot == live_slot and eligible))
+                reason = "tariff_window_closed" if not slot_open else control.get("reason", "grid_charge_disabled")
+                await self._gc(slot, bool(enabled and slot == active_slot == live_slot and eligible), reason=reason)
         control["setting_settled"] = bool(readback_ready)
         control["reduction_pending"] = pending_reduction
         control["actual_battery_w"] = observed["battery_power"]
@@ -3844,7 +3971,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 pass
             elif active and not modes_ok:
                 if not self._real_tariff():
-                    await self._disable_gc()
+                    await self._disable_gc(reason="hardware_mode_mismatch")
                 await self._grid_attempt(0, now.timestamp(), force=True, reason="hardware_mode_mismatch")
             elif active:
                 if safety.get("write"):
@@ -3853,7 +3980,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 unsafe_charge = not inputs["telemetry_valid"] and not self._zero_current_gc_ready(inputs, safety_grid, now, slot)
                 if not (night or afternoon) or unsafe_charge:
                     if not self._real_tariff():
-                        await self._disable_gc()
+                        await self._disable_gc(reason="telemetry_invalid" if unsafe_charge else "tariff_window_closed")
                 await self._repair_floor(now)
             plan = self._memory.get("plan", {})
             if now.timestamp() >= self._plan_due:
@@ -3886,7 +4013,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 control["runtime_reason"] = "waiting_for_startup_control"
             elif active and not modes_ok:
                 if not self._real_tariff():
-                    await self._disable_gc()
+                    await self._disable_gc(reason="hardware_mode_mismatch")
                 await self._grid_attempt(0, now.timestamp(), force=True, reason="hardware_mode_mismatch")
                 control["runtime_reason"] = "hardware_mode_mismatch"
             elif active:
@@ -3903,7 +4030,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 self._memory["tariff_slot_history"])
             history = self._soc_history if self._soc_history.get("source") == self._sources.get("soc") else {}
             public_plan["tariff_slot_targets"] = add_actual_soc(public_plan["tariff_slot_targets"], history)
-            if self._update_solar_sell_notice() or now.timestamp()-self._last_save_ts >= 60:
+            self._observe_charge_stop(self._now(), observe_external=True)
+            if self._update_solar_sell_notice() or self._charge_stop_dirty or now.timestamp()-self._last_save_ts >= 60:
                 try:
                     await self._save()
                 except Exception:
@@ -3953,6 +4081,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     "effective_hardware_limits": panel_options["effective_hardware_limits"],
                     "panel_configuration": {key: panel_options.get(key) for key in ("topology", "min_soc_lower_bound")},
                     "command_diagnostics": deepcopy(self._command_diagnostics),
+                    "charge_stop_events": [{**deepcopy(row), "reason": charge_stop_reason(row.get("reason"))}
+                                           for row in self._memory["charge_stop_history"]["events"]],
                     "control": {**control, "target_soc": target,
                         "target_source": target_source, "deadline": target_deadline,
                         "target_deadline": target_deadline, "target_key": target_key,

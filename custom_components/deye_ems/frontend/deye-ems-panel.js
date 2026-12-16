@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "3.3.2";
+const PANEL_VERSION = "3.4.0";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
   ["G12",[["low","Tania"],["high","Droga"]]],
@@ -34,6 +34,7 @@ function loadPanelAppearance(){
   ]);
 }
 const chargePauseMessages = {
+  maximum_soc_reached:"Osiągnięto maksymalny SoC ładowania z sieci",
   connection_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na przyłączu",
   inverter_grid_headroom_blocked: "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
 };
@@ -850,6 +851,59 @@ class DeyeEMSPanel extends HTMLElement {
     return '<div class="ems-engine-overview">'+groups.map(([heading,values])=>
       '<section><h2>'+heading+'</h2>'+this.infoListHtml(heading,values)+'</section>').join("")+'</div>';
   }
+  chargeStopsHtml(){
+    const section='<section aria-label="Zatrzymania doładowania"><h2>Zatrzymania doładowania</h2>';
+    const events=this.payload?.data?.charge_stop_events;
+    if(!Array.isArray(events))return section+'<p>Oczekiwanie na historię z silnika EMS.</p></section>';
+    if(!events.length)return section+'<p>Brak zarejestrowanych zatrzymań.</p></section>';
+    const openReports=new Set([...this.shadowRoot.querySelectorAll("details[data-stop-reports][open]")].map(row=>row.dataset.stopReports));
+    const clock=value=>{
+      const at=updateTimestamp(value);
+      return at===null?"—":new Date(at).toLocaleString("pl-PL",{timeZone:"Europe/Warsaw",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"});
+    };
+    const quantity=(value,unit,precision)=>typeof value==="number"&&Number.isFinite(value)?num(value,precision)+" "+unit:"—";
+    const outcomes={accepted:"HA przyjął polecenie",uncertain:"Brak potwierdzenia przyjęcia",not_sent:"Polecenie nie zostało wysłane",observed:"Odczyt zmiany w HA"};
+    const issues={missing:"brak odczytu",stale:"odczyt starszy od limitu",time_skew:"odczyty z różnych chwil",restored:"odczyt przywrócony po uruchomieniu",invalid:"nieprawidłowy odczyt",wrong_unit:"nieprawidłowa jednostka",future:"czas odczytu w przyszłości",alias:"wspólne przypisanie encji"};
+    const cards=events.slice(-5).reverse().filter(row=>row&&updateTimestamp(row.at)!==null).map(row=>{
+      const event=(value,label)=>this.historyValue("charge_stop_event",esc(value),label);
+      const setting=(value,label)=>this.entityHistoryValue(row.setpoint_entity,esc(value),label);
+      const slot=Number.isInteger(row.slot)&&row.slot>=1&&row.slot<=6?
+        "Slot "+row.slot+(row.slot_confirmed===false?" wg EMS":"")+
+        (row.slot_confirmed!==false&&/^\d{2}:\d{2}:00$/.test(row.slot_clock??"")?" · od "+row.slot_clock.slice(0,5):""):"—";
+      const requested=row.requested_a===null&&row.grid_charge_off?"Wyłączenie Grid Charge":quantity(row.requested_a,"A",2);
+      const reportList=Array.isArray(row.reports)?row.reports.slice(0,32).filter(report=>report&&typeof report.source==="string"):[];
+      const reports=reportList.map(report=>{
+        const label=report.entity_id|| (report.source==="charge_power"?"Zgodność czasowa pomiarów mocy":"Kontrola pomiaru");
+        const value=quantity(report.value,report.unit??"",["A","V"].includes(report.unit)?2:1).trimEnd();
+        const date=clock(report.last_reported),haDate=clock(report.ha_last_reported);
+        const time=esc(date)+(report.timestamp_source==="esphome_live"&&haDate!==date?' <small>HA '+esc(haDate)+'</small>':"");
+        return '<tr><td>'+this.entityHistoryValue(report.entity_id,esc(label),label)+'</td><td>'+
+          this.entityHistoryValue(report.entity_id,esc(value),label)+'</td><td>'+
+          this.entityHistoryValue(report.entity_id,time,"Czas raportu "+label)+'</td><td>'+
+          esc(Object.hasOwn(issues,report.reason)?issues[report.reason]:report.reason?"wymaga sprawdzenia":"")+'</td></tr>';
+      }).join("");
+      const outcome=Object.hasOwn(outcomes,row.outcome)?outcomes[row.outcome]:"Brak informacji o wyniku";
+      const reason=typeof row.reason==="string"?row.reason:"Brak szczegółowej przyczyny";
+      const read=typeof row.read_a==="number"?quantity(row.read_a,"A",2)+" · "+clock(row.read_at):
+        row.action==="setpoint"&&row.outcome!=="not_sent"?"Brak późniejszego odczytu":"—";
+      const gridOff=row.grid_charge_off&&row.action==="setpoint"?
+        [["read","Grid Charge",event("HA przyjął wyłączenie","Grid Charge")]]:[];
+      return '<article class="command-attempt"><p class="ems-message">'+event(reason,"Przyczyna zatrzymania")+'</p>'+
+        this.infoListHtml("Dane zatrzymania",[
+          ["read","Czas zdarzenia",event(clock(row.at),"Czas zatrzymania")],
+          ["source","Aktywny slot TOU",event(slot,"Aktywny slot TOU")],
+          ["source","SoC przy decyzji",this.entityHistoryValue(row.soc_entity,esc(quantity(row.soc,"%",1)),"SoC przy decyzji")],
+          ["forecast","Żądana nastawa",event(requested,"Żądana nastawa")],
+          ["read","Odczyt HA przed zdarzeniem",setting(quantity(row.before_a,"A",2),"Odczyt HA przed zdarzeniem")],
+          ["read","Późniejszy odczyt HA",setting(read,"Późniejszy odczyt HA")],
+          ["forecast","Wynik",event(outcome,"Wynik polecenia")],...gridOff
+        ])+(reports?'<details data-stop-reports="'+esc(row.at)+'"'+(openReports.has(row.at)?" open":"")+
+          '><summary>Czasy pomiarów przy zdarzeniu</summary><div class="table"><table><thead><tr><th>Źródło</th><th>Odczyt</th><th>Raport</th><th>Kontrola</th></tr></thead><tbody>'+
+          reports+'</tbody></table></div></details>':"")+'</article>';
+    }).join("");
+    return section+(!this.snapshotFresh()?'<p>Ostatni zapisany odczyt historii.</p>':"")+
+      '<div class="charge-stop-list">'+cards+'</div></section>';
+  }
   commandDiagnosticsHtml(){
     const heading='<section aria-label="Zapisy do falownika"><h2>Zapisy do falownika</h2>';
     const note='<p class="legend">Home Assistant może przyjąć polecenie, zanim falownik zmieni nastawę.</p>';
@@ -881,10 +935,11 @@ class DeyeEMSPanel extends HTMLElement {
       const value=(key,html,label)=>this.historyValue("command_"+index+"_"+key,html,label);
       const accepted=row.outcome==="accepted";
       const outcome=accepted?"HA przyjął polecenie":row.outcome==="not_sent"?"Polecenie nie zostało wysłane":"Brak potwierdzenia przyjęcia";
+      const description=typeof row.stop_reason==="string"?esc(row.stop_reason):reason(row.reason);
       return '<li class="command-attempt"><div class="command-attempt-top"><time>'+value("at",esc(clock(stamp(row.at))),"Czas próby")+'</time>'+
         '<span class="command-outcome '+(accepted?"is-accepted":"is-uncertain")+'">'+value("outcome",outcome,"Wynik próby")+'</span></div>'+
         '<div class="command-attempt-setting"><strong>'+value("value_a",esc(amp(row.value_a)),"Żądany prąd")+'</strong><span>'+value("kind",row.kind==="safety"?"Nastawa ochronna":"Nastawa zwykła","Rodzaj nastawy")+'</span></div>'+
-        '<p class="ems-message" data-severity="info">'+this.noticeSeverityLabel("info")+value("reason",reason(row.reason),"Dlaczego wybrano tę nastawę")+'</p></li>';
+        '<p class="ems-message" data-severity="info">'+this.noticeSeverityLabel("info")+value("reason",description,"Dlaczego wybrano tę nastawę")+'</p></li>';
     }).join("")+'</ol>':rows&&rows.length===0?'<p>Od uruchomienia EMS nie próbował zmienić prądu.</p>':'<p>Brak poprawnych wpisów prób nastawy prądu.</p>';
     const invalid=rows&&valid.length<rows.length?'<p class="notice warning" data-severity="warning">'+this.noticeSeverityLabel("warning")+'Pominięto nieprawidłowe wpisy śladu poleceń.</p>':"";
     const counts=object(trace.counts)?trace.counts:{};
@@ -2511,6 +2566,7 @@ class DeyeEMSPanel extends HTMLElement {
       TECHNICAL_PANEL_CSS+sectionStyles+
       ".ems-engine-overview{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:12px}.ems-engine-overview section{margin-bottom:0!important}.ems-engine-overview .panel-info-list{margin-bottom:0}.season-dates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px;margin:12px 0}.season-dates fieldset{margin:0;padding:8px 10px 12px;border:1px solid var(--divider-color);border-radius:6px;min-width:0}.season-dates legend{font-size:13px;font-weight:650;padding-inline:4px}.season-date{display:grid;grid-template-columns:minmax(60px,.7fr) minmax(0,1.3fr);gap:8px}.season-date select{padding:7px}.season-date label{min-width:0}.ems-section-content{display:contents}.ems-message-row{display:flex;align-items:flex-start;gap:8px;margin-block:4px}.ems-message-label{flex:0 0 125px;padding:5px 2px;font-size:13px;font-weight:600}.ems-message-body{flex:1;min-width:0}.ems-message-body .notice{min-height:27px}:is(.notice,.ems-message)[data-severity=info]{--ems-tone:#43b963;--ems-tint:#43b96326}:is(.notice,.ems-message)[data-severity=warning]{--ems-tone:#f49735;--ems-tint:#f4973530}:is(.notice,.ems-message):is([data-severity=error],[data-severity=blocking]){--ems-tone:#ef5350;--ems-tint:#ef535032}.ems-severity-label{font-size:.875em;margin-inline-end:.4em}@media(max-width:580px){.ems-message-row{display:block}.ems-message-label{display:block;padding:2px}.ems-message-body{display:block}}" +
       '.notice.pv-observation[data-severity=info]{--ems-tone:#5aa7e6;--ems-tint:#5aa7e622}.notice.pv-observation[data-severity=warning]{--ems-tone:#e6c75c;--ems-tint:#f6d95d35}.pv-observation .history-value{display:inline}'+
+      '.charge-stop-list{display:grid;gap:12px}.charge-stop-list summary{cursor:pointer;padding:6px 0}.charge-stop-list table td:first-child{white-space:normal;overflow-wrap:anywhere}'+
       '</style>'+this.homeAssistantBarHtml()+'<main'+(this.dashboardEmbedded?'':' data-ems-section="'+this.activePanelSection+'"')+'><div class="ems-controls"><header class="ems-header" aria-label="Sterowanie EMS"><div class="mode-controls"><div class="pill '+modeStyle+(active?'':' shadow')+'">'+this.historyValue('engine_mode',mode,'Tryb pracy EMS')+'</div><button id="mode" '+(this.busy?'disabled':'')+'>'+(active||pendingStart?'Zatrzymaj i obserwuj':'Włącz sterowanie')+'</button></div>' +(this.dashboardEmbedded?'<button class="secondary ems-menu-toggle" id="ems-menu-toggle" aria-controls="ems-section-menu" aria-expanded="'+Boolean(this.sectionMenuOpen)+'">Sekcje</button>':'')+'</header><div class="ems-current-message">'+this.runtimeMessagesHtml()+this.seasonStatusHtml()+'</div></div>'+
       '<div class="ems-layout">'+(this.dashboardEmbedded?'<nav id="ems-section-menu" aria-label="Sekcje Deye EMS" class="ems-side-nav'+(this.sectionMenuOpen?' menu-open':'')+'">'+
       this.navigationHtml(this.panelSections())+'</nav>':'')+'<div class="ems-content">'+
@@ -2561,7 +2617,7 @@ class DeyeEMSPanel extends HTMLElement {
         const defaultHint=reference?' placeholder="'+esc(this.drafts.pv_peak_kwp??o.pv_peak_kwp??"")+'"':'';
         return '<label>'+esc(label)+(reference?' <small>(domyślnie moc paneli PV)</small>':'')+'<input'+defaultHint+' data-key="'+key+'" type="number" min="'+r[0]+'" max="'+r[1]+'" step="'+r[2]+'" value="'+esc(value)+'"'+(locked?' disabled':'')+'><button data-save="'+key+'" class="secondary" '+(locked||this.busy?'disabled':'')+'>Zapisz</button>'+this.settingHistory(key,label)+'</label>';
       }).join("")+'</div><p class="legend">Przypisanie encji: Ustawienia → Urządzenia i usługi → Deye EMS → Konfiguruj.</p><button id="recalculate" class="secondary" '+(this.busy?'disabled':'')+'>Przelicz plan</button></section>')+
-      view('ems-diagnostics',this.telemetryDiagnosticsHtml()+this.commandDiagnosticsHtml())+
+      view('ems-diagnostics',this.telemetryDiagnosticsHtml()+this.chargeStopsHtml()+this.commandDiagnosticsHtml())+
       view('ems-meters','<section aria-label="Regulacja ładowania"><h2>Regulacja ładowania</h2>'+this.infoListHtml("Nastawy ładowania",[
         ["forecast","Żądany limit ładowania",this.historyValue("charge_request",num(request,2)+" A","Żądany limit ładowania")],
         ["read","Odczyt nastawy",num(readSetting,2)+" A"],

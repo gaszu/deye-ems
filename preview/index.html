@@ -32,7 +32,7 @@
     grid_import_limit_kw:12,grid_phase_limit_kw:5,inverter_max_power_kw:12,reserve_margin_soc_percent:5,
     winter_weather_soc_percent:75,topology:"load_only",
     discharge_max_kw:10,grid_max_soc_percent:95,
-    extra_loads:[]},sources:{pv_power:"sensor.demo_pv_power"},history_entities:{forecast_pv_current:"sensor.demo_forecast_p50"},data:{
+    extra_loads:[]},sources:{pv_power:"sensor.demo_pv_power"},history_entities:{forecast_pv_current:"sensor.demo_forecast_p50",charge_stop_event:"sensor.demo_charge_stop"},data:{
     pv_observation:{actual_kw:2.7,expected_kw:3,significant:true,night:false,recovery_threshold_met:true},
     solcast:{status:"ok",api_configured:true,api_enabled:true,quota:{utc:{day:new Date().toISOString().slice(0,10),used:3},limit:10},
       forecast_summary:{date:forecastDate,as_of:new Date().toISOString(),source_updated_at:new Date().toISOString(),
@@ -55,6 +55,23 @@
         pv_kw:Math.max(0,5*Math.sin((i%48-12)/12)),load_kw:2.8,
         grid_import_kw:i<16?1.8:0}))}}};
   // This scenario shows two older GRID readings whose sum is independently confirmed.
+  const stopDiagnostics=globalThis.location?.search?.includes("diagnostyka=zatrzymanie");
+  if(stopDiagnostics){
+    const iso=seconds=>new Date(Date.now()-seconds*1000).toISOString();
+    example.mode="active";
+    example.data.runtime_activity="Osiągnięto maksymalny SoC ładowania z sieci.";
+    example.data.charge_stop_events=[{
+      at:iso(30),reason:"Osiągnięto maksymalny SoC ładowania z sieci",action:"setpoint",outcome:"accepted",
+      slot:6,slot_clock:"21:00:00",slot_confirmed:true,soc:75,soc_entity:"sensor.demo_soc",requested_a:0,before_a:155,
+      read_a:0,read_at:iso(27),setpoint_entity:"number.demo_grid_charge_current",
+      reports:[
+        {source:"grid_power",entity_id:"sensor.demo_grid_power",value:10200,unit:"W",last_reported:iso(31)},
+        {source:"load_power",entity_id:"sensor.demo_load_power",value:2600,unit:"W",last_reported:iso(32)},
+        {source:"battery_power",entity_id:"sensor.demo_battery_power",value:-7100,unit:"W",last_reported:iso(31)},
+        {source:"soc",entity_id:"sensor.demo_soc",value:75,unit:"%",last_reported:iso(31)}
+      ]
+    }];
+  }
   const gridDiagnostics = /(?:^\?|&)pomiary=grid(?:&|$)/.test(globalThis.location?.search||"");
   if(gridDiagnostics){
     const inputs=example.data.inputs;
@@ -358,7 +375,7 @@
   // Use the loaded panel’s registration so the demo follows future version bumps.
   const previewPanel=document.createElement(PANEL_TAG);
   document.getElementById("preview").append(previewPanel);
-  if(gridDiagnostics)previewPanel.pendingDashboardSection="ems-diagnostics";
+  if(gridDiagnostics||stopDiagnostics)previewPanel.pendingDashboardSection="ems-diagnostics";
   if(globalThis.location?.search?.includes("top-balance=zakonczony"))previewPanel.pendingDashboardSection="ems-balance";
   previewPanel.hass=previewHass;
   function updatePreviewScenario(){

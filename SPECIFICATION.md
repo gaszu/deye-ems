@@ -4,7 +4,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów.
 
-Specyfikacja wydania [Deye EMS 3.3.2](https://github.com/gaszu/deye-ems/releases/tag/v3.3.2). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
+Specyfikacja wydania [Deye EMS 3.4.0](https://github.com/gaszu/deye-ems/releases/tag/v3.4.0). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
 
 Ręczny zapis trybu w obserwacji używa `select.select_option` na przypisanej encji **System Work Mode**. EMS zapisuje układ po odczycie zgodnego stanu encji. Gdy stan już odpowiada żądanemu trybowi, polecenie jest zbędne. Potwierdzeniem jest stan encji w HA. Fizyczny tryb można dodatkowo sprawdzić w odczycie rejestru falownika.
 
@@ -126,6 +126,8 @@ Przeładowanie ustawień utrzymuje program TOU i bieżący limit prądu. Po prze
 Odczyt Solar Sell służy do informowania o ustawieniu eksportu nadwyżek PV. Nie jest warunkiem aktywacji ani wysyłania nastaw ładowania.
 
 Komunikat o oczekiwaniu na okno występuje tylko przy potwierdzonym zamknięciu okna. Blokada falownika i harmonogramu TOU oraz wstrzymanie sterowania mają osobne komunikaty.
+
+Historia zatrzymań zachowuje w pamięci trwałej pięć ostatnich wpisów. EMS zapisuje przyczynę zerowania nastawy lub wyłączenia Grid Charge w aktywnym slocie, SoC, dane pomiarów przy decyzji i odczyt nastawy sprzed polecenia. Zgodny albo rozbieżny raport HA z następnych 120 sekund jest pokazywany jako późniejszy odczyt. Wznowienie przez nowe polecenie dodatnie zamyka powiązanie ze wcześniejszym zatrzymaniem. Jeżeli HA odnotuje zmianę nastawy z dodatniej na 0 A bez powiązanego polecenia EMS, wpis wskazuje nieustalone źródło polecenia. Wynik usługi i stan encji HA pozostają oddzielnymi informacjami.
 
 ### Przełączniki Grid Charge i obserwacja
 

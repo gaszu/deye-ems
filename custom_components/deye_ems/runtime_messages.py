@@ -88,6 +88,51 @@ CHARGE_HOLD_MESSAGES = {
     "inverter_grid_headroom_blocked": "Doładowanie z sieci wstrzymane — brak zapasu mocy na porcie GRID falownika",
     "waiting_valid_measurements": "Oczekiwanie na poprawne, świeże pomiary.",
 }
+CHARGE_STOP_REASONS = {
+    "maximum_soc_reached": "Osiągnięto maksymalny SoC ładowania z sieci",
+    "target_reached": "Cel SoC osiągnięty",
+    "target_hysteresis": "Cel osiągnięty — wznowienie po spadku o 5 p.p. SoC",
+    "target_taper": "Stopniowe zakończenie ładowania po osiągnięciu celu",
+    "pv_covers_charge_need": "PV pokrywa potrzebę ładowania",
+    "tariff_window_closed": "Okno taryfy z dozwolonym ładowaniem jest zamknięte",
+    "summer_charge_not_needed": "SoC wystarcza do kolejnego okna bez doładowania z sieci",
+    "window_or_policy_blocked": "Warunki zwykłego doładowania nie są spełnione",
+    "telemetry_invalid": "Brak poprawnych, świeżych pomiarów",
+    "hardware_mode_mismatch": "Tryby falownika wymagają sprawdzenia",
+    "invalid_tariff_configuration": "Konfiguracja taryfy wymaga sprawdzenia",
+    "tariff_program_transition": "Przygotowanie zmiany programu TOU",
+    "bms_blocked": "Blokada ładowania baterii",
+    "bms_cap": "Limit baterii / falownika",
+    "deye_charge_cap": "Limit Deye po odjęciu 5%",
+    "actuator_cap": "Zakres nastawy ładowania w Deye",
+    "converter_cap": "Limit mocy konwersji falownika",
+    "grid_headroom": "Ograniczenie poborem z sieci",
+    "connection_other_phase_headroom": "Ograniczenie przyłącza na fazie poza falownikiem — ładowanie wstrzymane",
+    "inverter_grid_headroom": "Limit mocy pobieranej przez port GRID falownika",
+    "inverter_grid_load_headroom": "Zapas portu GRID po zasileniu LOAD",
+    "load_headroom": "Priorytet zasilania domu",
+    "battery_charge_headroom": "Ograniczenie łącznej mocy ładowania baterii",
+    "grid_start_headroom": "Ograniczenie prądu przed włączeniem ładowania",
+    "pending_current_invalid": "Brak poprawnego potwierdzenia poprzedniej nastawy",
+    "top_balance_prepare": "TOP BALANCE przygotowuje slot i ustawia 0 A przed ładowaniem",
+    "top_balance_voltage": "TOP BALANCE wstrzymuje doładowanie po osiągnięciu limitu napięcia",
+    "top_balance_voltage_unavailable": "TOP BALANCE czeka na poprawny pomiar napięcia baterii",
+    "top_balance_slot_transition": "TOP BALANCE przygotowuje przejście do następnego slotu TOU",
+    "top_balance_completed": "TOP BALANCE potwierdził spadek prądu poniżej progu końcowego",
+    "top_balance_manual_stop": "TOP BALANCE zakończony ręcznie",
+    "top_balance_invalid_limits": "TOP BALANCE przywraca nastawy po utracie prawidłowych limitów sesji",
+    "top_balance_safety": "TOP BALANCE wstrzymuje ładowanie do potwierdzenia warunków bezpieczeństwa",
+    "mode_stop": "Przełączenie EMS w obserwację",
+    "grid_charge_disabled": "EMS wyłączył doładowanie w aktywnym slocie TOU",
+    "external_zero": "Home Assistant zgłosił zmianę nastawy na 0 A. Źródło polecenia nieustalone",
+}
+
+
+def charge_stop_reason(code):
+    plain = code.removeprefix("safety_") if isinstance(code, str) else ""
+    return CHARGE_STOP_REASONS.get(plain, "EMS wstrzymał doładowanie. Brak szczegółowej przyczyny")
+
+
 TOP_BALANCE_MESSAGES = {
     "voltage_stopping": "TOP BALANCE wstrzymuje doładowanie po osiągnięciu limitu napięcia.",
     "voltage_limit": "TOP BALANCE czeka na spadek napięcia poniżej ustawionego limitu.",
@@ -156,6 +201,7 @@ def runtime_activity(mode, control, inputs, *, planning=False):
         "charging_conditions_unconfirmed": "Regulator czeka na potwierdzenie warunków falownika i harmonogramu TOU.",
         "policy_blocked": "Regulator wstrzymał zwykłe doładowanie zgodnie z bieżącymi warunkami sterowania.",
         "target_reached": "Regulator utrzymuje osiągnięty cel SoC.",
+        "maximum_soc_reached": "Osiągnięto maksymalny SoC ładowania z sieci.",
         "pv_covers_charge_need": "Regulator uwzględnia ładowanie pokrywane przez PV.",
         "waiting_readback": "Regulator czeka na odczyt nastawy z falownika.",
         "waiting_retry": "Regulator czeka na możliwość ponowienia polecenia.",

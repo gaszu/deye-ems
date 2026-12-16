@@ -282,6 +282,9 @@ def describe_current_wait(g):
     if g.get("telemetry_valid") is not True or g.get("soc_valid") is not True or not result.get("telemetry_ok"):
         status["current_hold_reason"] = "telemetry_invalid"
         return status
+    if reason == "maximum_soc_reached":
+        status["current_hold_reason"] = reason
+        return status
     if reason in ("target_reached", "target_hysteresis", "pv_covers_charge_need"):
         status["current_hold_reason"] = "pv_covers_charge_need" if reason == "pv_covers_charge_need" else "target_reached"
         return status
