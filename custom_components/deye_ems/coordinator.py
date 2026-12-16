@@ -993,7 +993,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             return None
         return [abs(value) for value in values]
 
-    async def _top_balance_capture(self, slot, target, limits, *, observed_charge=False, grid_taper_blocked=False):
+    async def _top_balance_capture(self, slot, target, limits):
         now = self._now()
         soc_key, gc_key = f"tou_soc_{slot}", f"tou_gc_{slot}"
         setting = self._measurement(soc_key, now, unit="%", low=0, high=100)
@@ -1006,8 +1006,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         old = self._memory["top_balance"]
         self._memory["top_balance"] = dict(enabled=True, target=target, slot=slot, soc=setting, gc=gc.state,
             current_entity=self._sources["grid_current_number"], soc_entity=self._sources[soc_key],
-            gc_entity=self._sources[gc_key], observed_charge=observed_charge,
-            grid_taper_blocked=grid_taper_blocked, **limits)
+            gc_entity=self._sources[gc_key], **limits)
         previous_result = self._memory["top_balance_result"]
         self._memory["top_balance_result"] = {}
         try:
@@ -1039,6 +1038,14 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
     def _top_balance_zero(self, inputs, grid):
         return (inputs["current_a"] == 0 and grid["current_intent_known"]
                 and grid["pending_current_a"] in (0, None))
+
+    def _top_balance_reports_after(self, at, now, sources):
+        for entity in sources:
+            state = self.hass.states.get(entity)
+            reported = _stamp(getattr(state, "last_reported", None) or getattr(state, "last_updated", None))
+            if reported is None or not at < reported <= now.timestamp():
+                return False
+        return True
 
     def _top_balance_allows(self, session, inputs, now, entity, action, value):
         # Revalidate at dispatch because SoC, slot and headroom can change after planning.
@@ -1106,18 +1113,25 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             not cap["grid_within_limits"] or (cap["cap_a"] == 0 and cap["reason"] in (
                 "load_headroom", "inverter_grid_load_headroom", "inverter_grid_headroom", "grid_headroom")))
         grid_taper_blocked = session.get("grid_taper_blocked") is True
-        # Arm completion from measured charging so 0 A during startup does
-        # not count. Keep the observation across restarts and tariff slots.
+        current = inputs["current_a"]
+        request = session.get("charge_request", {})
+        start_requested_at = _number(request.get("at")) if isinstance(request, dict) else None
+        matching_start = (start_requested_at is not None and start_requested_at <= now.timestamp()
+                          and current is not None and current > 0 and current == request.get("a"))
+        confirmed_at = _number(session.get("charge_confirmed_at"))
+        confirmed = confirmed_at is not None and 0 <= confirmed_at <= now.timestamp()
         threshold_w = (voltage * limits["end_current_a"]
                        if limits is not None and voltage is not None and inputs["telemetry_valid"] else None)
         module_entities = session.get("module_current_entities")
-        if module_entities is not None and limits is not None:
-            limits["module_current_entities"] = module_entities
+        power_sources = [self._sources["battery_power"], *(module_entities or ())]
+        charging_now = threshold_w is not None and battery_w is not None and battery_w < 0
         armed_now = threshold_w is not None and battery_w is not None and -battery_w >= threshold_w
         tapered_now = threshold_w is not None and battery_w is not None and 0 <= -battery_w < threshold_w
         if module_entities is not None and limits is not None:
+            limits["module_current_entities"] = module_entities
             module_currents = self._top_balance_module_currents(module_entities, now)
-            # Missing reports block success. Preserve the same list across tariff slots.
+            # Missing reports block success. Accept either BMS current sign.
+            charging_now = charging_now and module_currents is not None and max(module_currents) > 0
             armed_now = (threshold_w is not None and battery_w is not None and battery_w < 0
                          and module_currents is not None and max(module_currents) >= limits["end_current_a"])
             tapered_now = (threshold_w is not None and battery_w is not None and battery_w <= 0
@@ -1126,26 +1140,36 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             # Journal the hold before an artificial current drop has a chance
             # to look like taper. Require actual charging above the threshold
             # again; positive readback alone may precede the BMS measurements.
-            resumed = (grid_taper_blocked and not grid_limited and slot == active_slot
-                       and cap["telemetry_ok"] and (inputs["current_a"] or 0) > 0 and armed_now)
+            # Reports older than our positive command can still describe
+            # tariff charging. Confirm charging before judging the final threshold.
+            start_confirmed = (not confirmed and slot == active_slot and charging_now and matching_start
+                               and self._top_balance_reports_after(start_requested_at, now,
+                                   [self._sources["grid_current_number"], *power_sources]))
+            resumed = (grid_taper_blocked and slot == active_slot and (current or 0) > 0
+                       and (confirmed and armed_now or start_confirmed))
             blocked_now = grid_limited or grid_taper_blocked and not resumed
-            observed = session.get("observed_charge") is True or (armed_now and not blocked_now)
-            if blocked_now != grid_taper_blocked or observed != (session.get("observed_charge") is True):
-                previous_observed = session.get("observed_charge") is True
-                session.update(grid_taper_blocked=blocked_now, observed_charge=observed)
+            confirmed_now = start_confirmed and not blocked_now
+            if blocked_now != grid_taper_blocked or confirmed_now:
+                session["grid_taper_blocked"] = blocked_now
+                if confirmed_now:
+                    session["charge_confirmed_at"] = now.timestamp()
                 try:
                     await self._save()
                 except Exception:
                     # A storage fault must not suppress a safety reduction or
-                    # enable successful taper without a durable first sample.
-                    session.update(grid_taper_blocked=grid_taper_blocked or blocked_now,
-                                   observed_charge=previous_observed)
+                    # allow completion without durable confirmation.
+                    session["grid_taper_blocked"] = grid_taper_blocked or blocked_now
+                    if confirmed_now:
+                        session.pop("charge_confirmed_at", None)
+                        confirmed_now = False
                     blocked_now = session["grid_taper_blocked"]
                     self._last_error = "top_balance_hold_store_failed"
             grid_taper_blocked = blocked_now
         # Voltage protection still applies independently. A GRID pause must
         # never be mistaken for natural taper, even after the readings settle.
-        tapered = session.get("observed_charge") is True and tapered_now and not grid_taper_blocked
+        tapered = (confirmed and slot == active_slot and tapered_now and not grid_taper_blocked
+                   and self._top_balance_reports_after(confirmed_at, now, power_sources))
+        confirmed = confirmed or session.get("charge_confirmed_at") == now.timestamp()
         # Legacy sessions have no operator-approved ceiling. Restore their
         # original settings before allowing a new, voltage-limited session.
         if session.get("enabled") is True and (limits is None or tapered):
@@ -1215,9 +1239,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             if session.get("enabled") is True:
                 # The next slot may lack fresh readback right after a restart
                 # or transition. Retain the intent and retry after zero current.
-                if not await self._top_balance_capture(
-                        active_slot, goal, limits, observed_charge=session.get("observed_charge") is True,
-                        grid_taper_blocked=grid_taper_blocked):
+                if not await self._top_balance_capture(active_slot, goal, limits):
                     control["top_balance_phase"] = "waiting_for_slot"
                 return control
             previous_result = self._memory["top_balance_result"]
@@ -1232,7 +1254,12 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 self._memory["top_balance"] = session
                 raise
             return None
-        current = inputs["current_a"]
+        if not confirmed and current > 0 and not matching_start:
+            # Confirm a fresh start even when the previous slot or normal
+            # schedule already had the same SoC and Grid Charge settings.
+            control["top_balance_phase"] = "waiting_for_zero"
+            await self._grid_attempt(0, now.timestamp(), force=True, reason="top_balance_prepare", top_balance=True)
+            return control
         upper = calculate_grid_charge_increase_cap(grid)["increase_cap_a"]
         wanted = upper // QUANTUM_A * QUANTUM_A if upper >= QUANTUM_A else upper
         if reached:
@@ -1241,14 +1268,15 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             wanted = min(wanted, current)
         control["next_a"] = wanted
         control["top_balance_phase"] = ("waiting_for_grid_headroom" if grid_limited else
-                                        "waiting_for_taper" if reached and not grid_taper_blocked else
+                                        "waiting_for_taper" if reached and confirmed and not grid_taper_blocked else
+                                        "waiting_for_charge_measurement" if current > 0 and not confirmed else
                                         "charging_allowed" if current > 0 else "waiting_for_headroom")
         if current > cap["cap_a"] or (grid["pending_current_a"] or 0) > cap["cap_a"]:
             ceiling = self._current_intent_ceiling(inputs, self._dispatch_history(now))
             reduction = min(wanted, ceiling) if wanted < current and grid["pending_current_a"] in (None, 0) else 0
             control["top_balance_phase"] = "reducing_current"
             await self._grid_attempt(reduction, now.timestamp(), force=True, reason="top_balance_safety", top_balance=True)
-        elif wanted > current and grid["pending_current_a"] in (None, 0):
+        elif wanted > current and (confirmed or current == 0) and grid["pending_current_a"] in (None, 0):
             accepted = await self._grid_attempt(wanted, now.timestamp(), reason="top_balance_increase", top_balance=True)
             if current == 0:
                 control["top_balance_phase"] = "current_requested" if accepted else "waiting_for_dispatch"
@@ -2501,6 +2529,15 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                              unconfirmed_upper_a=context["previous"].get("upper_a"), not_sent_at=self._now().timestamp())
             else:
                 state.update(possible_at=context["dispatch_at"], possible_a=value)
+                if top_balance:
+                    session = self._memory["top_balance"]
+                    if value == 0:
+                        session.pop("charge_request", None)
+                    elif "charge_confirmed_at" not in session and (
+                            before["current_a"] == 0 or "charge_request" in session):
+                        # Only a dispatch from the zero handshake establishes a
+                        # new charging start. Keep its value with the command.
+                        session["charge_request"] = {"at": context["dispatch_at"], "a": value}
             previous_ordinary = context["previous"].get("ordinary_positive_at")
             self._set_ordinary_positive_history(state,
                 known=context["previous"].get("known") is True and

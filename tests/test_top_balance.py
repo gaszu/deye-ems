@@ -13,6 +13,54 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
         h.active()
         return h
 
+    async def wait_for_charge_request(self, h):
+        for _ in range(6):
+            if h.co._memory["top_balance"].get("charge_request"):
+                return
+            h.advance(10)
+            await h.tick()
+        self.fail("TOP BALANCE never requested positive current")
+
+    async def test_tariff_charge_and_startup_zero_cannot_complete_top_balance(self):
+        h = self.prepare()
+        modules = ["sensor.module_one_current", "sensor.module_two_current"]
+        h.set("grid_current_number", 60, "A")
+        h.set("tou_gc_5", "on")
+        h.set("battery_power", -2800, "W")
+        for entity in modules:
+            h.set_entity(entity, 25, "A")
+
+        await h.co.async_set_top_balance(True, 100, 56, 2, modules)
+        self.assertEqual(h.current_calls(), [0])
+        self.assertNotIn("charge_confirmed_at", h.co._memory["top_balance"])
+        h.advance(10)
+        h.set("battery_power", 0, "W")
+        for entity in modules:
+            h.set_entity(entity, 0, "A")
+        await h.tick()
+        self.assertTrue(h.co._memory["top_balance"]["enabled"])
+        self.assertFalse(h.co.data["top_balance_completed"])
+
+        await self.wait_for_charge_request(h)
+        # A low charging current can confirm startup, but the same reports
+        # must not serve as proof of the later taper.
+        h.set("battery_power", -90, "W")
+        for entity in modules:
+            h.set_entity(entity, 1, "A")
+        await h.tick()
+        self.assertNotIn("charge_confirmed_at", h.co._memory["top_balance"])
+        h.advance(10)
+        await h.tick()
+        self.assertEqual(h.store.saved["top_balance"]["charge_confirmed_at"], h.now.timestamp())
+        await h.tick()
+        self.assertTrue(h.co._memory["top_balance"]["enabled"])
+        h.advance(10)
+        h.set("battery_power", 0, "W")
+        for entity in modules:
+            h.set_entity(entity, 0, "A")
+        await h.tick()
+        self.assertFalse(h.co._memory["top_balance"].get("enabled", False))
+
     async def test_protected_slot_charges_then_restores_at_100_percent(self):
         h = self.prepare()
         await h.co.async_set_top_balance(True, 100, 56.0, 2.0)
@@ -43,9 +91,11 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
         for entity in modules:
             h.set_entity(entity, 5, "A")
         await h.co.async_set_top_balance(True, 100, 56, 2, modules)
+        await self.wait_for_charge_request(h)
+        h.advance(10)
         h.set("battery_power", -540, "W")
         await h.tick()
-        self.assertTrue(h.co._memory["top_balance"]["observed_charge"])
+        self.assertIn("charge_confirmed_at", h.co._memory["top_balance"])
         h.advance(10)
         h.set("grid_power", 13000, "W")
         for i, power in enumerate((4300, 4300, 4400), 1):
@@ -310,7 +360,7 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(h.co._memory["top_balance"]["enabled"])
         # Older startup readings cannot confirm charging or completion.
         self.assertIsNone(h.co._top_balance_module_currents([first, second], h.now))
-        self.assertFalse(h.co._memory["top_balance"]["observed_charge"])
+        self.assertNotIn("charge_confirmed_at", h.co._memory["top_balance"])
 
     async def test_module_taper_requires_every_fresh_reading_strictly_below_threshold(self):
         h = self.prepare()
@@ -318,12 +368,15 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
         for entity in modules:
             h.set_entity(entity, 0, "A")
         await h.co.async_set_top_balance(True, 100, 56.0, 2.0, modules)
-        self.assertFalse(h.co._memory["top_balance"]["observed_charge"])
+        self.assertNotIn("charge_confirmed_at", h.co._memory["top_balance"])
+        await self.wait_for_charge_request(h)
+        h.advance(10)
         h.set("battery_power", -320, "W")
         h.set_entity(modules[0], -3, "A")
         h.set_entity(modules[1], 3, "A")
         await h.tick()
-        self.assertTrue(h.co._memory["top_balance"]["observed_charge"])
+        self.assertIn("charge_confirmed_at", h.co._memory["top_balance"])
+        h.advance(10)
         h.set("battery_power", -185, "W")
         h.set_entity(modules[0], -1.9, "A")
         for value, age in [(2, 0), (1.9, 31), ("unavailable", 0)]:
@@ -349,12 +402,14 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
                     from test_ct_topology import ct_harness
                     h = ct_harness()
                     h.set("tou_soc_6", 40, "%", attributes={"max": 100})
+                    await h.tick()  # Initialize the metering context before taking control.
                     h.active()
                 await h.co.async_set_top_balance(True, 100, 55.2, 2.0)
+                await self.wait_for_charge_request(h)
                 h.advance(10)
                 h.set("battery_power", -160, "W")
                 await h.co._top_balance_tick(h.co._read_inputs(h.now), h.now)
-                self.assertTrue(h.co._memory["top_balance"]["observed_charge"])
+                self.assertIn("charge_confirmed_at", h.co._memory["top_balance"])
                 h.advance(10)
                 h.set("soc", 97, "%")
                 h.set("voltage", 55.2, "V")

@@ -163,6 +163,14 @@
       module_current_entities:[...example.top_balance_modules]};
     Object.assign(example.data.control,{grid_charge_enabled:true,top_balance_phase:"charging_allowed"});
   }
+  if(globalThis.location?.search?.includes("top-balance=start")){
+    example.mode="active";
+    example.top_balance_modules=["sensor.modul_1_prad","sensor.modul_2_prad"];
+    example.data.top_balance={enabled:true,target:100,max_voltage_v:56,end_current_a:2,
+      module_current_entities:[...example.top_balance_modules]};
+    example.data.runtime_activity="TOP BALANCE · czeka na pomiar, który potwierdzi rozpoczęcie ładowania w tej sesji.";
+    Object.assign(example.data.control,{grid_charge_enabled:true,top_balance_phase:"waiting_for_charge_measurement"});
+  }
   if(globalThis.location?.search?.includes("komunikaty=otwarte-okno")){
     // Synthetic policy hold within an open tariff window.
     example.mode="active";
@@ -246,7 +254,7 @@
   }
   const previewHass={states:{
     "sensor.deye_inverter_battery_voltage":{state:"52.55",attributes:{unit_of_measurement:"V"}},
-    "sensor.deye_inverter_battery_current":{state:globalThis.location?.search?.includes("top-balance=grid-hold")?"0":"-23.47",attributes:{unit_of_measurement:"A"}},
+    "sensor.deye_inverter_battery_current":{state:/top-balance=(grid-hold|start)/.test(globalThis.location?.search??"")?"0":"-23.47",attributes:{unit_of_measurement:"A"}},
     "sensor.demo_pump_energy":{state:"123",attributes:{friendly_name:"Pompa ciepła — energia",unit_of_measurement:"kWh"}},
     "sensor.demo_cwu_energy":{state:"456",attributes:{friendly_name:"CWU — energia",unit_of_measurement:"kWh"}},
     "sensor.demo_cwu_power":{state:"500",attributes:{friendly_name:"CWU — moc",unit_of_measurement:"W"}}

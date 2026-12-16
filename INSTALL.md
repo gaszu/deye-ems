@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 3.3.1](https://github.com/gaszu/deye-ems/releases/tag/v3.3.1).
+Instrukcja dla wydania [Deye EMS 3.3.2](https://github.com/gaszu/deye-ems/releases/tag/v3.3.2).
 
 Pomocnicze encje tabel i wykresów nie zajmują listy głównego urządzenia Deye EMS i są domyślnie ukryte. Główne pomiary, liczniki i nastawy pozostają widoczne. Historia wartości jest dostępna po kliknięciu ich w panelu. Widoczność pojedynczej encji możesz przywrócić w jej ustawieniach w HA.
 
@@ -359,4 +359,4 @@ W obu trybach trójfazowych porównuj odczyt portu GRID z limitem sumarycznym. K
 
 Komunikat o oczekiwaniu na zapas mocy oznacza, że sesja TOP BALANCE pozostaje aktywna i czeka na możliwość wznowienia ładowania.
 
-Przy starcie TOP BALANCE starszy poprawny odczyt prądu modułu o dowolnej wartości jest dopuszczalny niezależnie od nastawy Deye. Standardowa ważność napięcia baterii w całym EMS wynosi 240 s. Panel pokazuje napięcie i prąd do dwóch miejsc po przecinku. Pola limitu napięcia i prądu końcowego TOP BALANCE przyjmują nastawy z krokiem 0,01. Do potwierdzenia ładowania i zakończenia sesji potrzebne są świeże odczyty prądów modułów. W sekcji TOP BALANCE znajdziesz czas zakończenia, zapisany przed przywracaniem nastaw.
+Przy starcie TOP BALANCE starszy poprawny odczyt prądu modułu o dowolnej wartości jest dopuszczalny niezależnie od nastawy Deye. Do potwierdzenia ładowania potrzebne są świeże odczyty po dodatniej nastawie wysłanej w tej sesji. Zerowa nastawa podczas przygotowania pozwala EMS bezpiecznie ustawić slot. Próg końcowy jest sprawdzany na kolejnych świeżych pomiarach. Standardowa ważność napięcia baterii wynosi 240 s. Panel pokazuje napięcie i prąd do dwóch miejsc po przecinku, a pola limitu napięcia i prądu końcowego przyjmują nastawy z krokiem 0,01. W sekcji TOP BALANCE znajdziesz czas zakończenia, zapisany przed przywracaniem nastaw.
