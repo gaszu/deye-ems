@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "3.6.0";
+const PANEL_VERSION = "3.7.0";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
   ["G12",[["low","Tania"],["high","Droga"]]],
@@ -641,6 +641,7 @@ class DeyeEMSPanel extends HTMLElement {
       reducing_current:["warning","Ograniczanie prądu","EMS dostosowuje nastawę do limitów instalacji."],
       charging_allowed:["source","Nastawa ładowania aktywna","Falownik zgłasza dodatnią nastawę prądu ładowania z sieci."],
       waiting_for_safety:["warning","Oczekiwanie na bezpieczne warunki","Cel jest zapisany. EMS wznowi sesję po potwierdzeniu pomiarów, limitów i stanu falownika."],
+      waiting_for_settings:["warning","Uzgadnianie ustawień falownika","Cel jest zapisany. EMS wznowi sesję po potwierdzeniu ustawień i warunków ładowania."],
       waiting_for_slot:["warning","Oczekiwanie na odczyt nowego slotu","Cel jest zapisany. EMS czeka na potwierdzenie nastaw bieżącego slotu."],
       voltage_stopping:["warning","Wstrzymywanie doładowania","Osiągnięto "+num(balanceVoltage,2)+" V. EMS czeka na odczyt 0 A i wyłączenie doładowania z sieci."],
       voltage_limit:["warning","Osiągnięto limit napięcia","EMS wstrzymał doładowanie z sieci do spadku napięcia poniżej "+num(balanceVoltage,2)+" V."],

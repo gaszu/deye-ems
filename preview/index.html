@@ -79,6 +79,19 @@
     example.hardware_notices=[{id:"1234567890abcdef1234567890abcdef",entity:"select.demo_work_mode",at:new Date().toISOString(),
       message:"Tryb pracy falownika. Odczytano Zero Export To Load, ustawienie EMS to Zero Export To CT. Home Assistant zgłosił zgodną nastawę."}];
   }
+  if(/(?:^\?|&)diagnostyka=uzgodnienie-top-balance(?:&|$)/.test(globalThis.location?.search||"")){
+    example.mode="active";
+    example.options.topology=example.data.inputs.topology="load_with_external_ct";
+    example.data.inputs.inverter_work_mode="Zero Export To Load";
+    example.data.inputs.battery_power=0;
+    example.data.inputs.current_a=0;
+    example.data.control={...example.data.control,top_balance_phase:"waiting_for_settings",next_a:0,
+      read_setting_a:0,grid_charge_enabled:false};
+    example.data.top_balance={enabled:true,target:100,max_voltage_v:56,end_current_a:2};
+    example.data.runtime_activity="TOP BALANCE · czeka na potwierdzenie ustawień falownika.";
+    example.hardware_notices=[{id:"1234567890abcdef1234567890abcdef",entity:"select.demo_work_mode",at:new Date().toISOString(),
+      message:"Tryb pracy falownika. Odczytano Zero Export To Load, ustawienie EMS to Zero Export To CT. Oczekiwanie na zgodny odczyt Deye."}];
+  }
   if(/(?:^\?|&)diagnostyka=moc-ladowania(?:&|$)/.test(globalThis.location?.search||"")){
     example.mode="active";
     example.options.grid_import_limit_kw=15;

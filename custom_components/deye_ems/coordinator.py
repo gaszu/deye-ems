@@ -1050,8 +1050,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         program = self._tou_program(now)
         if self._real_tariff() and program.get("valid") is True:
             row = next((row for row in program["rows"] if row["slot"] == slot), None)
-            if row is not None and row["grid_charge_allowed"] is False:
-                return "off"
+            if row is not None:
+                return "on" if row["grid_charge_allowed"] else "off"
         return session["gc"]
 
     def _top_balance_zero(self, inputs, grid):
@@ -1071,10 +1071,18 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         current_entity = self._sources["grid_current_number"]
         if entity == current_entity and action == "set_value" and value == 0:
             return True
-        if action == "turn_off":
-            return entity == session.get("gc_entity")
+        if action == "turn_off" and entity == session.get("gc_entity"):
+            return True
         if not self._top_balance_record_valid(session):
             return False
+        if session.get("settings_hold") is True:
+            # Maintenance owns zero and the six charging switches. It must not
+            # recreate a positive TOP BALANCE command while settings settle.
+            return ((action == "turn_off" and self._reconciliation_authorized(now)
+                     and entity in {self._sources[f"tou_gc_{i}"] for i in range(1, 7)})
+                    or (action == "set_value" and self._tou_clock_write_allowed(inputs, now, entity, value)))
+        if action in ("turn_on", "turn_off") and entity != session.get("gc_entity"):
+            return self._inactive_tariff_switch_allowed(inputs, now, session, entity, action)
         slot, goal = session["slot"], session["target"]
         limits = self._top_balance_limits(session.get("max_voltage_v"), session.get("end_current_a"))
         restoring = session.get("enabled") is not True or limits is None or self._window(now)[4] != slot
@@ -1116,6 +1124,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         if not self._top_balance_record_valid(session):
             self._last_error = "top_balance_restore_invalid"
             return {"runtime_reason": "top_balance_restoring", "top_balance_phase": "restore_error"}
+        if session.get("settings_hold") is True:
+            return {"runtime_reason": "top_balance_active", "top_balance_phase": "waiting_for_settings", "next_a": 0}
         slot, goal = session["slot"], session["target"]
         active_slot = self._window(now)[4]
         # Require the actual reported SoC to reach the goal; rounding 99.96%
@@ -1311,6 +1321,57 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         elif current == 0 and (grid["pending_current_a"] or 0) > 0:
             control["top_balance_phase"] = "waiting_for_readback"
         return control
+
+    async def _top_balance_with_reconciliation(self, inputs, now):
+        session = self._memory["top_balance"]
+        if not self._top_balance_record_valid(session):
+            return await self._top_balance_tick(inputs, now)
+        program = self._tou_program(now)
+        hold = {"runtime_reason": "top_balance_active", "top_balance_phase": "waiting_for_settings", "next_a": 0}
+        owned_slots = (session["slot"], self._window(now)[4])
+        read_modes = self._hardware_modes_ok()
+        detect_switches = read_modes and self._clocks_ok(now) and not session.get("settings_hold")
+        if self._watch_tou_settings(program, now, detect=read_modes, detect_switches=detect_switches,
+                                    owned_slots=owned_slots):
+            await self._save()
+        if await self._reconcile_hardware(now):
+            return hold
+
+        now = self._now()
+        inputs = self._read_inputs(now)
+        modes_ok, clocks_ok = self._hardware_modes_ok(), self._clocks_ok(now)
+        if (not modes_ok or not clocks_ok) and self._reconciliation_authorized(now):
+            await self._hold_balance_for_settings()
+            if modes_ok and inputs["telemetry_valid"]:
+                await self._sync_tou_clock_settings(self._tou_program(now), now, hold)
+                return hold
+        if session.get("settings_hold") is True:
+            if not (modes_ok and clocks_ok and self._reconciliation_ready(now)):
+                if self._reconciliation_authorized(now):
+                    await self._disable_gc(reason="hardware_mode_mismatch", confirmed_only=True)
+                    await self._grid_attempt(0, now.timestamp(), force=True, reason="hardware_mode_mismatch")
+                return hold
+            session.pop("settings_hold")
+            try:
+                await self._save()
+            except BaseException:
+                session["settings_hold"] = True
+                raise
+
+        # A session owns only its current slot (and the old slot until restored).
+        # The tariff continues to own the remaining switches.
+        for mismatch in self._tou_switch_mismatches(self._tou_program(now), include_unknown=False):
+            slot, expected = mismatch["slot"], mismatch["expected"]
+            key = f"tou_gc_{slot}"
+            action = "turn_on" if expected else "turn_off"
+            now = self._now()
+            inputs = self._read_inputs(now)
+            if self._inactive_tariff_switch_allowed(inputs, now, session, self._sources[key], action):
+                await self._gc(slot, expected, reason="tariff_program_transition")
+                if self._watch_setting(key, "on" if expected else "off", self._now(), detect=False):
+                    await self._save()
+        now = self._now()
+        return await self._top_balance_tick(self._read_inputs(now), now)
 
     async def _save(self):
         async with self._store_lock:
@@ -1954,14 +2015,38 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
 
     def _reconciliation_authorized(self, now):
         return (self.mode == "active" and not self._stopped and self._startup_control_issue is None
-                and not self._memory["top_balance"] and not self._owner_conflicts()
+                and not self._owner_conflicts()
                 and not configuration_requires_reload(self.hass, self.entry.entry_id, self)
                 and self._tariff_control_ok(now))
+
+    async def _hold_balance_for_settings(self):
+        session = self._memory["top_balance"]
+        if not session or session.get("settings_hold") is True:
+            return
+        previous = dict(session)
+        session["settings_hold"] = True
+        session["grid_taper_blocked"] = True
+        # A forced 0 A must not complete the session. A later positive write
+        # and a new battery report will confirm charging again after the hold.
+        session.pop("charge_request", None)
+        session.pop("charge_confirmed_at", None)
+        try:
+            await self._save()
+        except BaseException:
+            self._memory["top_balance"] = previous
+            raise
 
     def _reconciliation_ready(self, now):
         # Register zero and six disabled charging slots precede any mode write.
         # Current telemetry and ownership are checked again after journaling.
         return (self._reconciliation_authorized(now) and self._tou_zero_readback(self._read_inputs(now), now)
+                and all(self._setting_observation(f"tou_gc_{i}", now)[0] == "off" for i in range(1, 7)))
+
+    def _tou_clock_write_allowed(self, inputs, now, entity, value):
+        expected = next((row["time"] for row in self._tou_program(now).get("rows", [])
+                         if self._sources[f"tou_time_{row['slot']}"] == entity), None)
+        return (expected is not None and value == expected and self._reconciliation_authorized(now)
+                and self._hardware_modes_ok() and self._tou_zero_readback(inputs, now)
                 and all(self._setting_observation(f"tou_gc_{i}", now)[0] == "off" for i in range(1, 7)))
 
     async def _reconcile_hardware(self, now):
@@ -1971,11 +2056,15 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         if (not pending or not self._reconciliation_authorized(now)
                 or not self._read_inputs(now)["telemetry_valid"]):
             return False
+        session = self._memory["top_balance"]
+        if session and not self._top_balance_record_valid(session):
+            return False
+        await self._hold_balance_for_settings()
         # Persist the selected tariff's restoration before disabling its slots.
         if self._real_tariff() and self._memory["applied_tou_defaults"].get("signature") != "pending":
             self._memory["applied_tou_defaults"] = {"signature": "pending"}
             await self._save()
-        await self._disable_gc(reason="hardware_mode_mismatch")
+        await self._disable_gc(reason="hardware_mode_mismatch", confirmed_only=True)
         await self._grid_attempt(0, now.timestamp(), force=True, reason="hardware_mode_mismatch")
         now = self._now()
         if self._reconciliation_ready(now):
@@ -2468,13 +2557,14 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             if (wanted is None or entity_id != self._sources.get(reconciliation_key)
                     or action != _HARDWARE_SETTINGS[reconciliation_key][1]
                     or ("on" if action == "turn_on" else value) != wanted
+                    or (self._memory["top_balance"] and self._memory["top_balance"].get("settings_hold") is not True)
                     or not self._reconciliation_ready(now)
                     or not self._setting_is_writable(reconciliation_key, wanted, now)):
                 return False
             return await self._send_service(entity_id, action, value)
         if action == "set_value" and entity_id == self._sources.get("battery_low_soc"):
-            # Only an explicit reserve save may change this register. Recheck
-            # the request and ownership after the durable attempt was recorded.
+            # An explicit reserve save has its own journal and confirmation.
+            # Recheck the request and ownership after recording the attempt.
             guard = self._memory["reserve_write_guard"]
             if (self._stopped or self._memory["top_balance"] or self._owner_conflicts()
                     or guard.get("confirmed") is not False or value is None
@@ -2642,14 +2732,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         if entity_id in [self._sources[f"tou_soc_{slot}"] for slot in range(1, 7)]:
             if value < floor or value > self._options["grid_max_soc_percent"] or not self._hardware_modes_ok():
                 return False
-        if entity_id in [self._sources[f"tou_time_{slot}"] for slot in range(1, 7)] and (not self._hardware_modes_ok() or not self._tariff_control_ok(now)):
-            return False
         if entity_id in [self._sources[f"tou_time_{slot}"] for slot in range(1, 7)]:
-            program = self._tou_program(now)
-            expected = next((row["time"] for row in program.get("rows", [])
-                             if self._sources[f"tou_time_{row['slot']}"] == entity_id), None)
-            if value != expected or not self._tou_zero_readback(inputs, now) or any((state := self._state(f"tou_gc_{i}")) is None or state.state != "off"
-                    or state.attributes.get("restored", False) for i in range(1, 7)):
+            if not self._tou_clock_write_allowed(inputs, now, entity_id, value):
                 self._last_error = "last_moment_tariff_program_guard"
                 return False
         return await self._send_service(entity_id, action, value)
@@ -2872,8 +2956,10 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         if before is not None and accepted:
             self._remember_charge_stop(before, now, reason, "grid_charge", "accepted")
 
-    async def _disable_gc(self, *, reason="grid_charge_disabled"):
+    async def _disable_gc(self, *, reason="grid_charge_disabled", confirmed_only=False):
         for slot in range(1, 7):
+            if confirmed_only and self._setting_observation(f"tou_gc_{slot}", self._now())[0] != "on":
+                continue
             await self._gc(slot, False, reason=reason)
 
     async def _repair_floor(self, now):
@@ -2935,7 +3021,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         return (prior != self._tou_defaults_signature(program) if prior is not None else
                 bool(self._options.get("_tariff_save_id")) or not self._clocks_ok(now))
 
-    def _watch_tou_settings(self, program, now, *, detect, detect_switches=False):
+    def _watch_tou_settings(self, program, now, *, detect, detect_switches=False, owned_slots=()):
         changes = []
         for row in program.get("rows", []):
             slot = row["slot"]
@@ -2943,7 +3029,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             allowed = row["grid_charge_allowed"]
             # Legacy slots can be armed dynamically. Only its protected slots
             # have a fixed switch target that can be compared with the setup.
-            if self._real_tariff() or not allowed:
+            if slot not in owned_slots and (self._real_tariff() or not allowed):
                 changes.append(self._watch_setting(f"tou_gc_{slot}", "on" if allowed else "off",
                                                    now, detect=detect_switches))
         return any(changes)
@@ -2960,6 +3046,31 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             elif (value == "on") != row["grid_charge_allowed"]:
                 mismatches.append({"slot": slot, "expected": row["grid_charge_allowed"], "actual": value == "on"})
         return mismatches
+
+    def _inactive_tariff_switch_allowed(self, inputs, now, session, entity, action):
+        if (not self._real_tariff() or not self._reconciliation_authorized(now)
+                or not inputs["telemetry_valid"] or not self._hardware_modes_ok() or not self._clocks_ok(now)):
+            return False
+        active_slot = self._window(now)[4]
+        row = next((row for row in self._tou_program(now)["rows"]
+                    if self._sources[f"tou_gc_{row['slot']}"] == entity), None)
+        if (row is None or row["slot"] in (active_slot, session["slot"])
+                or action != ("turn_on" if row["grid_charge_allowed"] else "turn_off")
+                or not entity.startswith("switch.") or sum(e == entity for e in self._sources.values()) != 1):
+            return False
+        current_switch, _ = self._setting_observation(f"tou_gc_{row['slot']}", now)
+        if current_switch != ("off" if action == "turn_on" else "on"):
+            return False
+        if action == "turn_off" or self._tou_zero_readback(inputs, now):
+            return True
+        grid = self._grid_input(inputs, now, session["target"], True)
+        cap = calculate_grid_charge_cap(grid)
+        # A nonzero setting may be kept only when an inactive slot already
+        # has the correct reserve and both the read and pending amps are safe.
+        return (self._tariff_gc_slot_ready(now, row["slot"]) and grid["ordinary_history_known"]
+                and cap["grid_within_limits"] and inputs["current_a"] is not None
+                and inputs["current_a"] <= cap["hard_current_cap_a"]
+                and (grid["pending_current_a"] or 0) <= cap["hard_current_cap_a"])
 
     def _tariff_control_ok(self, now):
         return not self._real_tariff() or (self._tariff_context(now).get("valid") is True
@@ -3220,6 +3331,52 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             return True
         return ledger.get("a") == 0 and report >= attempted
 
+    async def _sync_tou_clock_settings(self, program, now, control):
+        sync_needed = self._tou_defaults_pending(program, now)
+        saved = self._memory["applied_tou_defaults"]
+        if self._real_tariff() and not saved.get("signature"):
+            saved["signature"] = "pending"
+            await self._save()
+        elif self._real_tariff() and not sync_needed:
+            self._memory["applied_tou_defaults"] = {"signature": "pending"}
+            await self._save()
+        # Updating a sorted circular program is a transition, not six
+        # independent clock writes. Confirm GC OFF and the HA zero
+        # setpoint after the latest attempt; service acceptance is not ACK.
+        await self._disable_gc(reason="tariff_program_transition", confirmed_only=True)
+        await self._grid_attempt(0, now.timestamp(), force=True, reason="tariff_program_transition")
+        if any((state := self._state(f"tou_gc_{i}")) is None or state.state != "off"
+               or state.attributes.get("restored", False) for i in range(1, 7)):
+            control["runtime_reason"] = "waiting_tou_charge_off_readback"
+            return
+        observed_at = self._now()
+        if not self._tou_zero_readback(self._read_inputs(observed_at), observed_at):
+            control["runtime_reason"] = "waiting_tou_zero_current_readback"
+            return
+        old = []
+        for i in range(1, 7):
+            state = self._state(f"tou_time_{i}")
+            value = getattr(state, "state", "")
+            if (state is None or state.attributes.get("restored", False)
+                    or not isinstance(value, str) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d:00", value)):
+                control["runtime_reason"] = "invalid_tou_clock_readback"
+                return
+            old.append(int(value[:2])*60+int(value[3:5]))
+        if old != sorted(set(old)):
+            control["runtime_reason"] = "invalid_tou_clock_readback"
+            return
+        wanted = [int(row["time"][:2])*60 + int(row["time"][3:5]) for row in program["rows"]]
+        order = [i for i in range(6) if wanted[i] < old[i]] + [i for i in reversed(range(6)) if wanted[i] > old[i]]
+        for index in order:
+            entity = self._sources[f"tou_time_{index+1}"]
+            clock = program["rows"][index]["time"]
+            await self._attempt(entity, "set_value", clock, self._now().timestamp(), cooldown=600)
+            state = self._state(f"tou_time_{index+1}")
+            if state is None or state.state != clock or state.attributes.get("restored", False):
+                control["runtime_reason"] = "waiting_tou_clock_readback"
+                return
+        control["runtime_reason"] = "tariff_program_updated"
+
     async def _run_driver(self, inputs, control, target, emergency, now):
         winter, night, afternoon, _, active_slot = self._window(now)
         hardware_target = self._charge_slot_soc(target)
@@ -3239,49 +3396,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             self._memory["applied_tou_defaults"] = {"signature": self._tou_defaults_signature(program)}
             await self._save()
         if not self._clocks_ok(now):
-            saved = self._memory["applied_tou_defaults"]
-            if self._real_tariff() and not saved.get("signature"):
-                saved["signature"] = "pending"
-                await self._save()
-            elif self._real_tariff() and not sync_needed:
-                self._memory["applied_tou_defaults"] = {"signature": "pending"}
-                await self._save()
-            # Updating a sorted circular program is a transition, not six
-            # independent clock writes. Confirm GC OFF and the HA zero
-            # setpoint after the latest attempt; service acceptance is not ACK.
-            await self._disable_gc(reason="tariff_program_transition")
-            await self._grid_attempt(0, now.timestamp(), force=True, reason="tariff_program_transition")
-            if any((state := self._state(f"tou_gc_{i}")) is None or state.state != "off"
-                   or state.attributes.get("restored", False) for i in range(1, 7)):
-                control["runtime_reason"] = "waiting_tou_charge_off_readback"
-                return
-            observed_at = self._now()
-            if not self._tou_zero_readback(self._read_inputs(observed_at), observed_at):
-                control["runtime_reason"] = "waiting_tou_zero_current_readback"
-                return
-            old = []
-            for i in range(1, 7):
-                state = self._state(f"tou_time_{i}")
-                value = getattr(state, "state", "")
-                if (state is None or state.attributes.get("restored", False)
-                        or not isinstance(value, str) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d:00", value)):
-                    control["runtime_reason"] = "invalid_tou_clock_readback"
-                    return
-                old.append(int(value[:2])*60+int(value[3:5]))
-            if old != sorted(set(old)):
-                control["runtime_reason"] = "invalid_tou_clock_readback"
-                return
-            wanted = [int(row["time"][:2])*60 + int(row["time"][3:5]) for row in program["rows"]]
-            order = [i for i in range(6) if wanted[i] < old[i]] + [i for i in reversed(range(6)) if wanted[i] > old[i]]
-            for index in order:
-                entity = self._sources[f"tou_time_{index+1}"]
-                clock = program["rows"][index]["time"]
-                await self._attempt(entity, "set_value", clock, self._now().timestamp(), cooldown=600)
-                state = self._state(f"tou_time_{index+1}")
-                if state is None or state.state != clock or state.attributes.get("restored", False):
-                    control["runtime_reason"] = "waiting_tou_clock_readback"
-                    return
-            control["runtime_reason"] = "tariff_program_updated"
+            await self._sync_tou_clock_settings(program, now, control)
             return  # Fresh control/SoC observations are required after conversion.
         if sync_needed:
             await self._grid_attempt(0, now.timestamp(), force=True, reason="tariff_program_transition")
@@ -4129,7 +4244,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 if any(hardware_changes):
                     await self._save()
             if self._memory["top_balance"]:
-                top_control = (await self._top_balance_tick(inputs, now) if active
+                top_control = (await self._top_balance_with_reconciliation(inputs, now) if active
                                else {"runtime_reason": "top_balance_restoring", "next_a": 0,
                                      "top_balance_phase": "waiting_for_safety"})
             elif active:

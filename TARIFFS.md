@@ -4,9 +4,11 @@ Sekcja **Taryfa energii** pokazuje ostatnią zapisaną taryfę odczytaną z Home
 
 Panel pokazuje dzisiejszy plan i noc do 07:00 czasu Europe/Warsaw. Zakres dotyczy prezentacji planu.
 
-Opis dotyczy wydania [Deye EMS 3.6.0](https://github.com/gaszu/deye-ems/releases/tag/v3.6.0). Nową konfigurację można zapisać dla **TAURON Dystrybucja G11, G12, G12w lub G13**. Wybierz profil zgodny z umową i potwierdź zegar licznika. EMS używa profilu do planowania i sterowania ładowaniem. Rozliczenie energii odbywa się zgodnie z umową z dostawcą. [Dostępne profile](custom_components/deye_ems/tariff_settings.py)
+Opis dotyczy wydania [Deye EMS 3.7.0](https://github.com/gaszu/deye-ems/releases/tag/v3.7.0). Nową konfigurację można zapisać dla **TAURON Dystrybucja G11, G12, G12w lub G13**. Wybierz profil zgodny z umową i potwierdź zegar licznika. EMS używa profilu do planowania i sterowania ładowaniem. Rozliczenie energii odbywa się zgodnie z umową z dostawcą. [Dostępne profile](custom_components/deye_ems/tariff_settings.py)
 
 W aktywnym sterowaniu EMS przywraca godziny TOU i stany Grid Charge z wybranej taryfy. Komunikat o wykrytej rozbieżności pokazuje godzinę lub stan odczytany oraz oczekiwany. W obserwacji integracja pokazuje rozbieżności bez przywracania nastaw.
+
+TOP BALANCE przejmuje Grid Charge wyłącznie swojego slotu. Pozostałe sloty nadal podlegają zapisanej taryfie. Jeśli trzeba skorygować godziny TOU, EMS wstrzymuje ładowanie w sesji do potwierdzenia przełączników, 0 A i poprawnych godzin.
 
 Każde dozwolone okno może wykorzystać dostępny zapas mocy po potwierdzeniu trwającego ładowania i potrzeby dalszego doładowania. Profil i plan nadal wyznaczają zgodę na ładowanie, czas rozruchu oraz cel SoC.
 
@@ -50,4 +52,4 @@ W trybach Zero Export To Load i Zero Export To CT ostatni odrzucony bilans w Dia
 
 - Ręczne przejście do obserwacji przekazuje nastawę ładowania z sieci na poziomie 90% odczytanego limitu baterii, bez zmieniania przełączników slotów.
 - Zapis taryfy i sezonowa zmiana programu synchronizują godziny TOU oraz domyślne stany Grid Charge. Panel pokazuje trwałe rozbieżności dla pozostałych ręcznych zmian.
-- TOP BALANCE przywraca wyłączenie Grid Charge w chronionych slotach zapisanej taryfy.
+- Gdy TOP BALANCE oddaje slot, przywraca stan Grid Charge właściwy dla zapisanej taryfy.

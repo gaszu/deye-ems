@@ -138,6 +138,7 @@ TOP_BALANCE_MESSAGES = {
     "voltage_limit": "TOP BALANCE czeka na spadek napięcia poniżej ustawionego limitu.",
     "waiting_for_taper": "TOP BALANCE czeka na spadek prądu ładowania poniżej ustawionego progu.",
     "waiting_for_safety": "TOP BALANCE czeka na potwierdzenie pomiarów i warunków ładowania.",
+    "waiting_for_settings": "TOP BALANCE wstrzymuje doładowanie do potwierdzenia ustawień falownika.",
 }
 
 
@@ -154,6 +155,7 @@ TOP_BALANCE_ACTIVITY = {
     "reducing_current": "ogranicza nastawę prądu",
     "charging_allowed": "falownik potwierdził dodatnią nastawę prądu",
     "waiting_for_safety": "sprawdza pomiary i warunki bezpieczeństwa",
+    "waiting_for_settings": "czeka na potwierdzenie ustawień falownika",
     "waiting_for_slot": "czeka na odczyt ustawień bieżącego programu TOU",
     "voltage_stopping": "wstrzymuje doładowanie przy limicie napięcia",
     "voltage_limit": "czeka na spadek napięcia",

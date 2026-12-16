@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 3.6.0](https://github.com/gaszu/deye-ems/releases/tag/v3.6.0).
+Instrukcja dla wydania [Deye EMS 3.7.0](https://github.com/gaszu/deye-ems/releases/tag/v3.7.0).
 
 Pomocnicze encje tabel i wykresów nie zajmują listy głównego urządzenia Deye EMS i są domyślnie ukryte. Główne pomiary, liczniki i nastawy pozostają widoczne. Historia wartości jest dostępna po kliknięciu ich w panelu. Widoczność pojedynczej encji możesz przywrócić w jej ustawieniach w HA.
 
@@ -343,6 +343,8 @@ Ostrzeżenie o wyłączonym Solar Sell pozostaje widoczne po przeładowaniu i re
 
 Podczas aktywnego sterowania EMS uzgadnia System Work Mode, Time of Use, Load First, zapisany próg Battery Low SOC oraz program TOU. Przed zapisem podstawowych ustawień czeka na odczyt 0 A i wyłączenie doładowania we wszystkich slotach. W górnym komunikacie sprawdzisz wartość odczytaną, oczekiwaną i potwierdzenie w Home Assistant. Tekst otwiera historię encji. Przycisk **×** trwale zamyka komunikat. Obserwacja pokazuje odczyty bez automatycznych zapisów.
 
+Jeśli rozbieżność pojawi się podczas TOP BALANCE, panel pokazuje „Uzgadnianie ustawień falownika”. EMS zachowuje cel sesji i czeka na potwierdzenie nastaw przed wznowieniem ładowania. W tle dba o zgodność Grid Charge z taryfą w slotach poza bieżącą sesją, gdy pozwalają na to odczyty i warunki bezpieczeństwa.
+
 Po odmowie ręcznego lub automatycznego startu górne pole komunikatów wskazuje niespełniony warunek konfiguracji, np. wyłączony Time of Use, brak mocy paneli PV albo nieprawidłowe przypisania zapisu.
 
 Z menu bocznego otwórz osobny panel Deye EMS pod adresem `/deye-ems`. Pozycję zaznacza Home Assistant. Własną kartę EMS możesz dodać ręcznie na pulpicie.
@@ -357,7 +359,7 @@ Do nowej sesji TOP BALANCE przygotuj identyfikator encji rzeczywistego prądu w 
 
 - Ręczne przejście do obserwacji przekazuje nastawę ładowania z sieci na poziomie 90% odczytanego limitu baterii, bez zmieniania przełączników slotów.
 - Zapisana taryfa wyznacza godziny TOU i dozwolone stany Grid Charge. Aktywny EMS przywraca je po ręcznej zmianie w Deye. W obserwacji możesz wprowadzać zmiany bez automatycznego przywracania.
-- TOP BALANCE przywraca wyłączenie Grid Charge w chronionych slotach zapisanej taryfy.
+- Gdy TOP BALANCE oddaje slot, przywraca stan Grid Charge właściwy dla zapisanej taryfy.
 
 W obu trybach trójfazowych porównuj odczyt portu GRID z limitem sumarycznym. Katalogowa moc wyjściowa konwertera na fazę i przepust sieciowy do LOAD są osobnymi parametrami. W Zero Export To CT zewnętrzny CT mierzy przyłącze i obejmuje odbiory poza LOAD.
 

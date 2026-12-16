@@ -182,6 +182,90 @@ class OperatorPlanner(unittest.TestCase):
 
 
 class OperatorRuntime(unittest.IsolatedAsyncioTestCase):
+    async def test_top_balance_repairs_either_work_mode_and_resumes_same_session(self):
+        modes = ["Zero Export To Load", "Zero Export To CT"]
+        for topology, mode in zip(("load_only", "load_with_external_ct"), modes):
+            with self.subTest(topology=topology):
+                h = Harness(options={**options("tauron_g13_2026"), "topology": topology})
+                h.set("work_mode", mode, attributes={"options": modes})
+                h.set("ct_grid_power", 1800, "W")
+                for row in h.co._tou_program(h.now)["rows"]:
+                    h.set(f"tou_time_{row['slot']}", row["time"])
+                    h.set(f"tou_gc_{row['slot']}", "on" if row["grid_charge_allowed"] else "off")
+                h.set("tou_soc_6", 50, "%", attributes={"max": 100})
+                await h.tick()
+                h.active()
+                await h.co.async_set_top_balance(True, 100, 56, 2)
+                for _ in range(6):
+                    h.advance(10)
+                    await h.tick()
+                    if h.current_calls() and h.current_calls()[-1] > 0:
+                        break
+                self.assertGreater(h.current_calls()[-1], 0)
+                h.set("battery_power", -2200, "W")
+                h.advance(10)
+                await h.tick()
+                self.assertIn("charge_confirmed_at", h.co._memory["top_balance"])
+                h.set("work_mode", modes[1-modes.index(mode)], attributes={"options": modes})
+                h.set("battery_power", 0, "W")
+                first = len(h.calls)
+                await h.tick()
+                writes = h.calls[first:]
+                zero = next(i for i, (_, action, data) in enumerate(writes)
+                            if action == "set_value" and data.get("value") == 0)
+                change = next(i for i, (_, action, _) in enumerate(writes) if action == "select_option")
+                self.assertLess(zero, change)
+                self.assertEqual(h.co._state("work_mode").state, mode)
+                session = h.co._memory["top_balance"]
+                self.assertTrue(session["enabled"])
+                self.assertTrue(any(record["top_balance"].get("settings_hold") for record in h.store.history))
+                self.assertEqual(session["target"], 100)
+                self.assertNotIn("charge_confirmed_at", session)
+                self.assertFalse(h.co.data["top_balance_completed"])
+                for _ in range(10):
+                    h.advance(10)
+                    await h.tick()
+                    if h.current_calls()[-1] > 0:
+                        break
+                self.assertGreater(h.current_calls()[-1], 0)
+                self.assertNotIn("settings_hold", h.co._memory["top_balance"])
+                self.assertTrue(h.co._memory["top_balance"]["enabled"])
+
+    async def test_top_balance_keeps_inactive_grid_charge_synced_with_tariff(self):
+        h = Harness(when=datetime(2026, 11, 10, 17, tzinfo=TZ), options=options("tauron_g13_2026"))
+        program = h.co._tou_program(h.now)
+        for row in program["rows"]:
+            h.set(f"tou_time_{row['slot']}", row["time"])
+            h.set(f"tou_gc_{row['slot']}", "on" if row["grid_charge_allowed"] else "off")
+        h.set("tou_soc_5", 40, "%", attributes={"max": 100})
+        h.active()
+        h.set("grid_current_number", 40, "A")
+        await h.co.async_set_top_balance(True, 100, 56, 2)
+        h.set("tou_gc_1", "off")
+        h.set("tou_gc_3", "on")
+        h.advance(10)
+        await h.tick()
+        self.assertEqual(h.co._state("tou_gc_1").state, "on")
+        self.assertEqual(h.co._state("tou_gc_3").state, "off")
+        self.assertTrue(h.co._memory["top_balance"]["enabled"])
+        self.assertEqual(h.co._memory["top_balance"]["slot"], 5)
+        for slot in (1, 3):
+            self.assertEqual(h.store.saved["hardware_reconciliation"][f"tou_gc_{slot}"]["status"], "confirmed")
+
+    async def test_top_balance_repairs_a_mismatched_tou_clock_at_zero(self):
+        h = Harness(when=datetime(2026, 11, 10, 17, tzinfo=TZ), options=options("tauron_g13_2026"))
+        for row in h.co._tou_program(h.now)["rows"]:
+            h.set(f"tou_time_{row['slot']}", row["time"])
+            h.set(f"tou_gc_{row['slot']}", "on" if row["grid_charge_allowed"] else "off")
+        h.set("tou_soc_5", 40, "%", attributes={"max": 100})
+        h.active()
+        await h.co.async_set_top_balance(True, 100, 56, 2)
+        h.set("tou_time_2", "04:05:00")
+        await h.tick()
+        self.assertEqual(h.current_calls(), [0])
+        self.assertEqual(h.co._state("tou_time_2").state, "04:00:00")
+        self.assertTrue(h.co._memory["top_balance"]["enabled"])
+
     async def test_g12_afternoon_uses_available_cap_after_a_safe_start(self):
         h = Harness(when=datetime(2026, 11, 10, 13, tzinfo=TZ), options=options("tauron_g12_2026"))
         for row in h.co._tou_program(h.now)["rows"]:
