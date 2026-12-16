@@ -408,7 +408,7 @@ class WebSocketTests(unittest.IsolatedAsyncioTestCase):
         module, _ = load_module()
         co = coordinator()
         payload = module["_payload"](co)
-        self.assertEqual(set(payload), {"entry_id", "mode", "data", "options", "sources", "effective_loads", "loads_revision", "backend_version", "updates", "post_save_activation", "top_balance_modules", "season_calendar"})
+        self.assertEqual(set(payload), {"entry_id", "mode", "data", "options", "sources", "effective_loads", "loads_revision", "backend_version", "updates", "post_save_activation", "top_balance_modules", "season_calendar", "hardware_notices"})
         self.assertNotIn("appearance", payload)
         self.assertEqual(payload["season_calendar"], co.season_calendar)
         self.assertFalse(payload["season_calendar"]["control_enabled"])

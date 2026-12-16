@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "3.4.0";
+const PANEL_VERSION = "3.5.0";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
   ["G12",[["low","Tania"],["high","Droga"]]],
@@ -111,6 +111,7 @@ const reasons = {
   ledger_missing_or_future:"Brak poprawnego rejestru poprzedniej próby",
   window_or_policy_blocked:"Regulator wstrzymał zwykłe doładowanie",
   hardware_mode_mismatch:"Tryby falownika wymagają sprawdzenia",
+  correcting_inverter_settings:"EMS przywraca ustawienia falownika zgodne z konfiguracją",
   owner_conflict:"Działa inny sterownik", ownership_conflict:"Konflikt sterowników",
   forecast_energy_or_power_deficit:"Prognoza wskazuje niedobór energii lub mocy",
   no_grid_permission:"Brak zgody na ładowanie z sieci", solar_reserve_sufficient:"Wystarcza zapas ze słońca"
@@ -564,6 +565,15 @@ class DeyeEMSPanel extends HTMLElement {
     const content=(important?row("important","Najważniejsze",important):"")+
       (manual?row("manual","Wymaga reakcji",manual):"")+row("activity","Bieżąca praca",activityHtml);
     return this.historyValue("runtime_message",content,"Historia komunikatu silnika","runtime-history-toggle");
+  }
+  hardwareNoticesHtml(){
+    const notices=this.payload?.hardware_notices??this.payload?.data?.hardware_notices;
+    if(!Array.isArray(notices)||!notices.length)return "";
+    const rows=notices.filter(row=>row&&/^[a-f0-9]{32}$/.test(row.id)&&typeof row.message==="string").map(row=>
+      '<div class="ems-message hardware-notice">'+this.entityHistoryValue(row.entity,esc(row.message),"Historia nastawy falownika")+
+      '<button class="secondary" type="button" data-dismiss-hardware-notice="'+row.id+'" aria-label="Zamknij komunikat o ustawieniu falownika"'+
+      (this.busy?' disabled':'')+'>×</button></div>').join("");
+    return rows?'<div class="hardware-notices" aria-label="Ustawienia falownika" aria-live="polite">'+rows+'</div>':"";
   }
   startupControlHtml(){
     const issue=this.payload?.data?.startup_control_issue;
@@ -2478,8 +2488,11 @@ class DeyeEMSPanel extends HTMLElement {
     const hardwareStage=[this.hardwareOpen,this.hardwareFlow?.type,this.hardwareFlow?.step_id,this.hardwareError,this.hardwareNotice,this.hardwareFlow?.errors?.join("|")].join(":");
     const tariffStage=[this.tariffOpen,this.tariffFlow?.type,this.tariffFlow?.step_id,this.tariffError,this.tariffNotice,this.tariffFlow?.errors?.join("|")].join(":");
     const telemetryStage=this.telemetryDiagnosticStage();
+    const hardwareNotices=JSON.stringify(this.payload?.hardware_notices??this.payload?.data?.hardware_notices);
+    const hardwareNoticesChanged=hardwareNotices!==this.renderedHardwareNotices;
     const urgent=this.renderedPostSave!==JSON.stringify(this.payload?.post_save_activation)||this.renderedSavedNotice!==this.savedWizardNotice||this.renderedTariffStage!==tariffStage||this.renderedActionError!==this.actionError?.message||this.renderedRuntimeError!==this.payload?.data?.error||this.renderedCurrentError!==this.payload?.data?.current_error||this.renderedRuntimeActivity!==this.payload?.data?.runtime_activity||this.renderedRuntimeNotice!==this.payload?.data?.runtime_notice||this.renderedTouSwitchNotice!==this.payload?.data?.tou_switch_notice||this.renderedConfigurationNotice!==this.payload?.data?.configuration_notice||this.renderedMode!==this.payload?.mode||this.renderedError!==this.error||this.renderedLoadsReady!==Array.isArray(this.payload?.effective_loads)||this.renderedSolcastStage!==solcastStage||this.renderedSourceStage!==sourceStage||this.renderedSolcastError!==this.solcastError||this.renderedSolcastNotice!==this.solcastNotice||this.renderedHardwareStage!==hardwareStage||this.renderedTelemetryStage!==telemetryStage;
-    if(!urgent&&!this.busy&&this.shadowRoot.activeElement?.matches?.("input[data-key],input[data-top-balance-field],input[data-load-field],input[data-source-field],select[data-source-field],input[data-hardware-field],select[data-hardware-field],input[data-tariff-field],select[data-tariff-field],input[data-solcast-field],select[data-solcast-field],select[data-topology],select[data-season-day],select[data-season-month]"))return;
+    if(!urgent&&!hardwareNoticesChanged&&!this.busy&&this.shadowRoot.activeElement?.matches?.("input[data-key],input[data-top-balance-field],input[data-load-field],input[data-source-field],select[data-source-field],input[data-hardware-field],select[data-hardware-field],input[data-tariff-field],select[data-tariff-field],input[data-solcast-field],select[data-solcast-field],select[data-topology],select[data-season-day],select[data-season-month]"))return;
+    this.renderedHardwareNotices=hardwareNotices;
     this.renderedMode=this.payload?.mode;this.renderedError=this.error;this.renderedLoadsReady=Array.isArray(this.payload?.effective_loads);
     this.renderedSolcastStage=solcastStage;this.renderedSolcastError=this.solcastError;this.renderedSolcastNotice=this.solcastNotice;
     this.renderedPostSave=JSON.stringify(this.payload?.post_save_activation);this.renderedSavedNotice=this.savedWizardNotice;
@@ -2567,7 +2580,8 @@ class DeyeEMSPanel extends HTMLElement {
       ".ems-engine-overview{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:12px}.ems-engine-overview section{margin-bottom:0!important}.ems-engine-overview .panel-info-list{margin-bottom:0}.season-dates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px;margin:12px 0}.season-dates fieldset{margin:0;padding:8px 10px 12px;border:1px solid var(--divider-color);border-radius:6px;min-width:0}.season-dates legend{font-size:13px;font-weight:650;padding-inline:4px}.season-date{display:grid;grid-template-columns:minmax(60px,.7fr) minmax(0,1.3fr);gap:8px}.season-date select{padding:7px}.season-date label{min-width:0}.ems-section-content{display:contents}.ems-message-row{display:flex;align-items:flex-start;gap:8px;margin-block:4px}.ems-message-label{flex:0 0 125px;padding:5px 2px;font-size:13px;font-weight:600}.ems-message-body{flex:1;min-width:0}.ems-message-body .notice{min-height:27px}:is(.notice,.ems-message)[data-severity=info]{--ems-tone:#43b963;--ems-tint:#43b96326}:is(.notice,.ems-message)[data-severity=warning]{--ems-tone:#f49735;--ems-tint:#f4973530}:is(.notice,.ems-message):is([data-severity=error],[data-severity=blocking]){--ems-tone:#ef5350;--ems-tint:#ef535032}.ems-severity-label{font-size:.875em;margin-inline-end:.4em}@media(max-width:580px){.ems-message-row{display:block}.ems-message-label{display:block;padding:2px}.ems-message-body{display:block}}" +
       '.notice.pv-observation[data-severity=info]{--ems-tone:#5aa7e6;--ems-tint:#5aa7e622}.notice.pv-observation[data-severity=warning]{--ems-tone:#e6c75c;--ems-tint:#f6d95d35}.pv-observation .history-value{display:inline}'+
       '.charge-stop-list{display:grid;gap:12px}.charge-stop-list summary{cursor:pointer;padding:6px 0}.charge-stop-list table td:first-child{white-space:normal;overflow-wrap:anywhere}'+
-      '</style>'+this.homeAssistantBarHtml()+'<main'+(this.dashboardEmbedded?'':' data-ems-section="'+this.activePanelSection+'"')+'><div class="ems-controls"><header class="ems-header" aria-label="Sterowanie EMS"><div class="mode-controls"><div class="pill '+modeStyle+(active?'':' shadow')+'">'+this.historyValue('engine_mode',mode,'Tryb pracy EMS')+'</div><button id="mode" '+(this.busy?'disabled':'')+'>'+(active||pendingStart?'Zatrzymaj i obserwuj':'Włącz sterowanie')+'</button></div>' +(this.dashboardEmbedded?'<button class="secondary ems-menu-toggle" id="ems-menu-toggle" aria-controls="ems-section-menu" aria-expanded="'+Boolean(this.sectionMenuOpen)+'">Sekcje</button>':'')+'</header><div class="ems-current-message">'+this.runtimeMessagesHtml()+this.seasonStatusHtml()+'</div></div>'+
+      '.hardware-notices{display:grid;gap:6px;margin-block:6px}.hardware-notice{display:flex;align-items:center;justify-content:space-between;gap:8px}.hardware-notice [data-dismiss-hardware-notice]{min-width:32px;min-height:32px;padding:0;flex:none;font-size:20px;line-height:1}'+
+      '</style>'+this.homeAssistantBarHtml()+'<main'+(this.dashboardEmbedded?'':' data-ems-section="'+this.activePanelSection+'"')+'><div class="ems-controls"><header class="ems-header" aria-label="Sterowanie EMS"><div class="mode-controls"><div class="pill '+modeStyle+(active?'':' shadow')+'">'+this.historyValue('engine_mode',mode,'Tryb pracy EMS')+'</div><button id="mode" '+(this.busy?'disabled':'')+'>'+(active||pendingStart?'Zatrzymaj i obserwuj':'Włącz sterowanie')+'</button></div>' +(this.dashboardEmbedded?'<button class="secondary ems-menu-toggle" id="ems-menu-toggle" aria-controls="ems-section-menu" aria-expanded="'+Boolean(this.sectionMenuOpen)+'">Sekcje</button>':'')+'</header><div class="ems-current-message">'+this.hardwareNoticesHtml()+this.runtimeMessagesHtml()+this.seasonStatusHtml()+'</div></div>'+
       '<div class="ems-layout">'+(this.dashboardEmbedded?'<nav id="ems-section-menu" aria-label="Sekcje Deye EMS" class="ems-side-nav'+(this.sectionMenuOpen?' menu-open':'')+'">'+
       this.navigationHtml(this.panelSections())+'</nav>':'')+'<div class="ems-content">'+
       (this.actionError?'<div role="alert" class="notice error" data-action-error="true" data-severity="error">'+this.noticeSeverityLabel("error")+'<p><b>Ostatnia nieudana akcja</b></p><p>'+esc(this.actionError.message)+'</p><button id="action-error-dismiss" class="secondary">Zamknij komunikat</button></div>':'')+
@@ -2661,6 +2675,9 @@ class DeyeEMSPanel extends HTMLElement {
     this.bindHardware();
     this.bindTariff();
     this.shadowRoot.getElementById("action-error-dismiss")?.addEventListener("click",()=>this.dismissActionError());
+    this.shadowRoot.querySelectorAll("[data-dismiss-hardware-notice]").forEach(button=>button.addEventListener("click",()=>
+      this.command({command:"dismiss_hardware_notice",notice_id:button.dataset.dismissHardwareNotice},null,
+        "Nie udało się zamknąć komunikatu o ustawieniu falownika.")));
     this.bindUpdates();
     this.bindTelemetryDiagnostics();
     // Bubble through both shadow roots to Home Assistant's native entity dialog.

@@ -324,7 +324,7 @@ class OperatorRuntime(unittest.IsolatedAsyncioTestCase):
                                      "on" if row["grid_charge_allowed"] else "off")
                 self.assertFalse(any(h.current_calls()))
 
-    async def test_manual_override_survives_ticks_but_not_tariff_save_or_season_change(self):
+    async def test_active_runtime_restores_tariff_grid_charge_and_keeps_notice(self):
         h = Harness(when=datetime(2026, 9, 30, 12, tzinfo=TZ), options=options("tauron_g13_2026"))
         for row in h.co._tou_program(h.now)["rows"]:
             h.set(f"tou_time_{row['slot']}", row["time"])
@@ -335,9 +335,9 @@ class OperatorRuntime(unittest.IsolatedAsyncioTestCase):
         slot = row["slot"]
         h.set(f"tou_gc_{slot}", "off")
         await h.tick()
-        self.assertIn({"slot": slot, "expected": True, "actual": False}, h.co.data["tou_switch_mismatches"])
-        self.assertIn(f"Sloty TOU: {slot}.", h.co.data["tou_switch_notice"])
-        self.assertEqual(h.co._state(f"tou_gc_{slot}").state, "off")
+        self.assertFalse(h.co.data["tou_switch_mismatches"])
+        self.assertEqual(h.co._state(f"tou_gc_{slot}").state, "on")
+        self.assertIn(f"Slot TOU {slot}", h.co.data["hardware_notices"][0]["message"])
         h.co._options["_tariff_save_id"] = "saved-again"
         h.advance(60)
         await h.tick()

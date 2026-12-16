@@ -31,6 +31,7 @@ def _payload(coordinator, updates=None):
         "plan_source": None, "plan_reason": None}
     return {"entry_id": coordinator.entry.entry_id, "mode": coordinator.mode, "data": coordinator.data or {},
         "backend_version": VERSION,
+        "hardware_notices": getattr(coordinator, "hardware_notices", []),
         "season_calendar": getattr(coordinator, "season_calendar", None),
         "top_balance_modules": getattr(coordinator, "top_balance_modules", []),
         "post_save_activation": completion,
@@ -115,7 +116,8 @@ async def tariff_costs(hass, connection, msg):
 
 
 @websocket_api.websocket_command({vol.Required("type"): "deye_ems/command",
-    vol.Required("command"): vol.In(("recalculate", "mode", "option", "load_save", "load_delete", "load_toggle", "season_dates", "check_updates", "top_balance", "top_balance_module")),
+    vol.Required("command"): vol.In(("recalculate", "mode", "option", "load_save", "load_delete", "load_toggle", "season_dates", "check_updates", "top_balance", "top_balance_module", "dismiss_hardware_notice")),
+    vol.Optional("notice_id"): str,
     vol.Optional("season_dates"): dict,
     vol.Optional("mode"): vol.In(("shadow", "active")),
     vol.Optional("original_energy_entity"): str, vol.Optional("channel"): dict,
@@ -169,6 +171,8 @@ async def command(hass, connection, msg):
                 expected_revision=msg.get("expected_loads_revision"))
         elif msg["command"] == "season_dates":
             await coordinator.async_save_season_dates(msg.get("season_dates"))
+        elif msg["command"] == "dismiss_hardware_notice":
+            await coordinator.async_dismiss_hardware_notice(msg["notice_id"])
         else:
             await coordinator.async_set_option(msg["key"], msg["value"])
     except ConfigurationIssue as err:

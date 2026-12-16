@@ -199,6 +199,59 @@ class Harness:
 
 
 class RuntimeSafety(unittest.IsolatedAsyncioTestCase):
+    async def test_active_settings_reconcile_after_zero_and_notices_survive_restart_and_dismissal(self):
+        h = Harness(options={"topology": "load_with_external_ct", "min_soc_percent": 40})
+        h.set("ct_grid_power", 1800, "W")
+        modes = {"options": ["Zero Export To Load", "Zero Export To CT"]}
+        h.set("work_mode", "Zero Export To CT", attributes=modes)
+        await h.tick()  # Acknowledge the configured meter topology before activation.
+        h.active()
+        h.set("work_mode", "Zero Export To Load", attributes=modes)
+        h.set("energy_priority", "Battery First", attributes={"options": ["Battery First", "Load First"]})
+        h.set("tou_enabled", "off")
+        h.set("grid_current_number", 20, "A")
+        h.set("tou_gc_6", "on")
+        await h.tick()
+        written = [data["entity_id"] for _, _, data in h.calls]
+        self.assertIn(SOURCES["tou_gc_6"], written, (h.co.data["status"], written, h.co.hardware_notices))
+        self.assertLess(written.index(SOURCES["tou_gc_6"]), written.index(SOURCES["work_mode"]))
+        self.assertLess(written.index(SOURCES["grid_current_number"]), written.index(SOURCES["work_mode"]))
+        self.assertEqual(h.states[SOURCES["work_mode"]].state, "Zero Export To CT")
+        self.assertEqual(h.states[SOURCES["energy_priority"]].state, "Load First")
+        self.assertEqual(h.states[SOURCES["tou_enabled"]].state, "on")
+        self.assertEqual(h.states[SOURCES["battery_low_soc"]].state, "35")
+        self.assertEqual(len(h.co.hardware_notices), 4)
+        mode = next(row for row in h.co.hardware_notices if row["entity"] == SOURCES["work_mode"])
+        self.assertIn("Home Assistant zgłosił zgodną nastawę.", mode["message"])
+        await h.co.async_shutdown()
+        h.co = type(h.co)(h.hass, h.entry, store=h.store, clock=lambda: h.now,
+                          statistics_provider=h.statistics)
+        await h.co.async_initialize()
+        self.assertIn(mode, h.co.hardware_notices)
+        await h.co.async_dismiss_hardware_notice(mode["id"])
+        self.assertEqual(len(h.co.hardware_notices), 3)
+        self.assertTrue(h.store.saved["hardware_reconciliation"]["work_mode"]["dismissed"])
+
+    async def test_observation_leaves_inverter_settings_and_notices_untouched(self):
+        h = Harness(options={"min_soc_percent": 40})
+        h.set("work_mode", "Zero Export To CT", attributes={"options": ["Zero Export To CT", "Zero Export To Load"]})
+        h.set("tou_enabled", "off")
+        await h.tick()
+        self.assertEqual(h.calls, [])
+        self.assertEqual(h.co.hardware_notices, [])
+
+    async def test_mode_write_is_rechecked_after_journaling(self):
+        h = Harness()
+        h.active()
+        h.set("work_mode", "Zero Export To CT", attributes={"options": ["Zero Export To CT", "Zero Export To Load"]})
+        def lose_zero_readback():
+            if SOURCES["work_mode"] in h.store.saved["ledger"]:
+                h.set("grid_current_number", 20, "A")
+        h.store.on_save = lose_zero_readback
+        await h.tick()
+        self.assertTrue(all(data["entity_id"] != SOURCES["work_mode"] for _, _, data in h.calls))
+        self.assertIn("Oczekiwanie na zgodny odczyt", h.co.hardware_notices[0]["message"])
+
     async def test_charge_stop_retains_decision_and_later_readback_separately_across_restart(self):
         h = Harness()
         h.active()
@@ -443,6 +496,7 @@ class RuntimeSafety(unittest.IsolatedAsyncioTestCase):
 
     async def test_minimum_is_configurable_and_protected_slots_restore_before_cache(self):
         h = Harness(options={"min_soc_percent": 50})
+        h.set("battery_low_soc", 45, "%")
         h.set("tou_soc_3", 80, "%")
         h.set("tou_gc_3", "on")
         h.active()
@@ -451,6 +505,7 @@ class RuntimeSafety(unittest.IsolatedAsyncioTestCase):
             self.assertGreaterEqual(float(h.states[SOURCES[f"tou_soc_{slot}"]].state), 50)
         self.assertEqual(float(h.states[SOURCES["tou_soc_3"]].state), 50)
         self.assertEqual(h.states[SOURCES["tou_gc_3"]].state, "off")
+        self.assertIn("Slot TOU 3", h.co.hardware_notices[0]["message"])
 
     async def test_gc_off_after_on_is_not_identical_retry(self):
         h = Harness()
@@ -525,6 +580,7 @@ class RuntimeSafety(unittest.IsolatedAsyncioTestCase):
         h = Harness()
         h.store.saved = {"mode": "active"}
         h.set("tou_enabled", "off")
+        h.set("soc", "unknown", "%")
         await h.co.async_initialize()
         await h.co.async_request_refresh()
         self.assertEqual(h.co.mode, "active")

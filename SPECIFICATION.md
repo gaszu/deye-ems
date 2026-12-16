@@ -4,7 +4,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów.
 
-Specyfikacja wydania [Deye EMS 3.4.0](https://github.com/gaszu/deye-ems/releases/tag/v3.4.0). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
+Specyfikacja wydania [Deye EMS 3.5.0](https://github.com/gaszu/deye-ems/releases/tag/v3.5.0). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
 
 Ręczny zapis trybu w obserwacji używa `select.select_option` na przypisanej encji **System Work Mode**. EMS zapisuje układ po odczycie zgodnego stanu encji. Gdy stan już odpowiada żądanemu trybowi, polecenie jest zbędne. Potwierdzeniem jest stan encji w HA. Fizyczny tryb można dodatkowo sprawdzić w odczycie rejestru falownika.
 
@@ -69,7 +69,7 @@ W strefowych profilach TAURON dostępnych do sterowania nastawa SoC taniego slot
 
 ## Regulacja ładowania
 
-- **Grid Charge.** W zapisanej taryfie domyślne stany slotów są ustawiane po zapisaniu taryfy i przy zmianie programu sezonowego. Zwykła regulacja respektuje ręczne wybory i ogranicza prąd zgodnie z zabezpieczeniami. Potwierdzone rozbieżności pozostają w górnym komunikacie i szczegółach slotów aż do zgodnego odczytu. Historia encji komunikatu rejestruje ich wystąpienie.
+- **Grid Charge.** W wybranej taryfie aktywny EMS przywraca dozwolone stany slotów po wykryciu rozbieżności, zgodnie z tymi samymi warunkami co po zapisie taryfy. Harmonogram użytkownika TOP BALANCE ma pierwszeństwo do zakończenia sesji. Bez wybranego profilu regulatory slotów zachowują dotychczasowe reguły.
 - **Szybkie okna ładowania.** W dozwolonym oknie potwierdzonej taryfy od 21:00 do 07:00 oraz zimą w G13 od 13:00 do 16:00 EMS dąży do celu SoC z bieżącą bezpieczną mocą. Między dodatnimi poleceniami zachowuje co najmniej 120 s. Po osiągnięciu celu ustawia 0 A. Zatrzask celu stosuje histerezę 5 p.p. z uwzględnieniem rezerwy.
 - **Zwykłe ładowanie.** Poza szybkim oknem EMS dopasowuje prąd do potrzeb i czasu pozostałego do celu. Zwykłe korekty mają rampę do 10 A i co najmniej 600 s między dodatnimi poleceniami, z uwzględnieniem progów, kroku urządzenia i limitów. Po miękkim celu prąd może być stopniowo wygaszany. Twardy limit SoC może zatrzymać go od razu.
 - **Ochrona.** Nagły wzrost obciążenia, ograniczenie BMS albo nieprawidłowe dane mogą spowodować natychmiastową redukcję. Po ustaniu ograniczenia dodatnie korekty podlegają odstępom regulatora. Przed wysłaniem polecenia EMS ponownie sprawdza pomiary, uprawnienie i nastawy.
@@ -125,6 +125,8 @@ Przeładowanie ustawień utrzymuje program TOU i bieżący limit prądu. Po prze
 
 Odczyt Solar Sell służy do informowania o ustawieniu eksportu nadwyżek PV. Nie jest warunkiem aktywacji ani wysyłania nastaw ładowania.
 
+Aktywne sterowanie uzgadnia jawnie zarządzane rejestry Deye. Tryb pracy wynika z ustawionej topologii, EMS wymaga włączonego TOU i priorytetu Load First, a Battery Low SOC wynika z zapisanej rezerwy pomniejszonej o 5 p.p. Zapis wymaga osobnego przypisania encji, poprawnych odczytów, wyłączonego Grid Charge we wszystkich slotach i potwierdzonej nastawy 0 A. EMS ponownie sprawdza te warunki po trwałym zapisaniu próby, zanim wywoła usługę HA. W obserwacji oraz podczas aktywnej sesji TOP BALANCE zapisy korygujące są wstrzymane. Stałe godziny TOU i Grid Charge wybranego profilu są przywracane przez procedurę synchronizacji taryfy, a cele SoC poszczególnych slotów wyznacza zwykły regulator. Solar Sell i asymetria faz nie mają zapisanej wartości docelowej w setupie EMS. Górne komunikaty z rozbieżnościami są zachowywane w Store do zamknięcia przez użytkownika. Zgodny raport HA potwierdza stan encji.
+
 Komunikat o oczekiwaniu na okno występuje tylko przy potwierdzonym zamknięciu okna. Blokada falownika i harmonogramu TOU oraz wstrzymanie sterowania mają osobne komunikaty.
 
 Historia zatrzymań zachowuje w pamięci trwałej pięć ostatnich wpisów. EMS zapisuje przyczynę zerowania nastawy lub wyłączenia Grid Charge w aktywnym slocie, SoC, dane pomiarów przy decyzji i odczyt nastawy sprzed polecenia. Zgodny albo rozbieżny raport HA z następnych 120 sekund jest pokazywany jako późniejszy odczyt. Wznowienie przez nowe polecenie dodatnie zamyka powiązanie ze wcześniejszym zatrzymaniem. Jeżeli HA odnotuje zmianę nastawy z dodatniej na 0 A bez powiązanego polecenia EMS, wpis wskazuje nieustalone źródło polecenia. Wynik usługi i stan encji HA pozostają oddzielnymi informacjami.
@@ -132,7 +134,7 @@ Historia zatrzymań zachowuje w pamięci trwałej pięć ostatnich wpisów. EMS 
 ### Przełączniki Grid Charge i obserwacja
 
 - Ręczne przejście do obserwacji przekazuje nastawę ładowania z sieci na poziomie 90% odczytanego limitu baterii, bez zmieniania przełączników slotów.
-- Zapis taryfy i sezonowa zmiana programu synchronizują godziny TOU oraz domyślne stany Grid Charge. Panel pokazuje trwałe rozbieżności dla pozostałych ręcznych zmian.
+- Zapisana taryfa i jej program sezonowy wyznaczają godziny TOU oraz dozwolone stany Grid Charge. W aktywnym sterowaniu te nastawy są ponownie uzgadniane po rozbieżności.
 - TOP BALANCE przywraca wyłączenie Grid Charge w chronionych slotach zapisanej taryfy.
 
 TOP BALANCE zachowuje blokadę potwierdzenia zakończenia po ochronnym wstrzymaniu przez limit GRID lub przyłącza. Sesja czeka na zapas i wznawia sterowanie. Przed kolejną oceną spadku prądu wymaga potwierdzonej dodatniej nastawy i ponownego odczytu ładowania na poziomie progu lub wyżej. Blokada pozostaje zapisana podczas restartu i zmiany slotu.

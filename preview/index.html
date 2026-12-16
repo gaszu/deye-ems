@@ -72,6 +72,13 @@
       ]
     }];
   }
+  if(/(?:^\?|&)diagnostyka=uzgodnienie(?:&|$)/.test(globalThis.location?.search||"")){
+    example.mode="active";
+    example.options.topology=example.data.inputs.topology="load_with_external_ct";
+    example.data.inputs.inverter_work_mode="Zero Export To CT";
+    example.hardware_notices=[{id:"1234567890abcdef1234567890abcdef",entity:"select.demo_work_mode",at:new Date().toISOString(),
+      message:"Tryb pracy falownika. Odczytano Zero Export To Load, ustawienie EMS to Zero Export To CT. Home Assistant zgłosił zgodną nastawę."}];
+  }
   const gridDiagnostics = /(?:^\?|&)pomiary=grid(?:&|$)/.test(globalThis.location?.search||"");
   if(gridDiagnostics){
     const inputs=example.data.inputs;
@@ -332,6 +339,7 @@
       return {month:summarize(1,240),year:summarize(8,7400)};
     }
     if(message.command==="season_dates")example.season_calendar=calendarFor(message.season_dates);
+    if(message.command==="dismiss_hardware_notice")example.hardware_notices=example.hardware_notices?.filter(row=>row.id!==message.notice_id);
     if(message.command==="check_updates")example.updates={status:"current",latest_version:PANEL_VERSION,checked_at:new Date().toISOString(),retry_at:new Date(Date.now()+60000).toISOString(),reason:null,release_url:"https://github.com/gaszu/deye-ems/releases/tag/v"+PANEL_VERSION,marketplace_url:"/marketplace",stale:false};
     if(message.command==="top_balance_module"){
       const index=example.top_balance_modules.indexOf(message.original_module_entity);

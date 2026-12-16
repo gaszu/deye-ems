@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 3.4.0](https://github.com/gaszu/deye-ems/releases/tag/v3.4.0).
+Instrukcja dla wydania [Deye EMS 3.5.0](https://github.com/gaszu/deye-ems/releases/tag/v3.5.0).
 
 Pomocnicze encje tabel i wykresów nie zajmują listy głównego urządzenia Deye EMS i są domyślnie ukryte. Główne pomiary, liczniki i nastawy pozostają widoczne. Historia wartości jest dostępna po kliknięciu ich w panelu. Widoczność pojedynczej encji możesz przywrócić w jej ustawieniach w HA.
 
@@ -67,7 +67,7 @@ Wybór fazy L1/L2/L3 pojawia się na ekranie potwierdzenia tylko dla falownika j
 
 Ustaw limit importu całej instalacji w sekcji **Przyłącze sieciowe**. Limit fazowy służy do obliczeń falownika jednofazowego. W trybie Zero Export To CT bilans uwzględnia też odbiory pomiędzy portem GRID a licznikiem CT. Dobierz limity do przyłącza i osobno wpisz właściwe parametry falownika.
 
-Wymagane pomiary obejmują SoC i napięcie baterii, GRID/LOAD zgodnie z wybraną liczbą faz, moc baterii oraz odczyt nastawy prądu ładowania. Profile YamBMS i ręczny zachowują wymagania limitu i blokady BMS. Sterowanie wymaga zgodnych ustawień trybów falownika i mapowań TOU. Szczegółowe warunki opisuje [SPECIFICATION.md](SPECIFICATION.md). Integracja nie ustawia automatycznie wszystkich trybów sprzętowych.
+Wymagane pomiary obejmują SoC i napięcie baterii, GRID/LOAD zgodnie z wybraną liczbą faz, moc baterii oraz odczyt nastawy prądu ładowania. Profile YamBMS i ręczny zachowują wymagania limitu i blokady BMS. Pierwsze uruchomienie sterowania wymaga zgodnych trybów falownika i prawidłowych mapowań TOU. Szczegółowe warunki opisuje [SPECIFICATION.md](SPECIFICATION.md).
 
 Dla wybranego falownika jednofazowego i profilu baterii „Deye” formularz źródeł może zaproponować istniejące w HA encje `sensor.<prefiks>_battery`, `switch.<prefiks>_time_of_use_<n>_charge_enable` oraz `sensor.<prefiks>_device_alarm` i `sensor.<prefiks>_device_fault`. Są to nazwy używane przez [Lewa-Reka dla baterii 1P](https://github.com/Lewa-Reka/esphome-deye-inverter/blob/v0.13.0/pv_inverter/packages/deye_hybrid_1p/battery.yaml), [ładowania w slotach 1P](https://github.com/Lewa-Reka/esphome-deye-inverter/blob/v0.13.0/pv_inverter/packages/deye_hybrid_1p/tou.yaml) i [alarmów falownika 1P](https://github.com/Lewa-Reka/esphome-deye-inverter/blob/v0.13.0/pv_inverter/packages/deye_hybrid_1p/device.yaml). Propozycja dotyczy tylko brakującego domyślnego przypisania; własne encje i puste wyłączenia pozostają zachowane. Samo otwarcie formularza lub aktualizacja nie zmienia zapisanych źródeł.
 
@@ -341,6 +341,8 @@ Górne pole komunikatów informuje o wyłączonym Solar Sell. Ta opcja służy d
 
 Ostrzeżenie o wyłączonym Solar Sell pozostaje widoczne po przeładowaniu i restarcie integracji. Usuwa je potwierdzony odczyt włączonej opcji.
 
+Podczas aktywnego sterowania EMS uzgadnia System Work Mode, Time of Use, Load First, zapisany próg Battery Low SOC oraz program TOU. Przed zapisem podstawowych ustawień czeka na odczyt 0 A i wyłączenie doładowania we wszystkich slotach. W górnym komunikacie sprawdzisz wartość odczytaną, oczekiwaną i potwierdzenie w Home Assistant. Tekst otwiera historię encji. Przycisk **×** trwale zamyka komunikat. Obserwacja pokazuje odczyty bez automatycznych zapisów.
+
 Po odmowie ręcznego lub automatycznego startu górne pole komunikatów wskazuje niespełniony warunek konfiguracji, np. wyłączony Time of Use, brak mocy paneli PV albo nieprawidłowe przypisania zapisu.
 
 Z menu bocznego otwórz osobny panel Deye EMS pod adresem `/deye-ems`. Pozycję zaznacza Home Assistant. Własną kartę EMS możesz dodać ręcznie na pulpicie.
@@ -354,7 +356,7 @@ Do nowej sesji TOP BALANCE przygotuj identyfikator encji rzeczywistego prądu w 
 ### Przełączniki Grid Charge i obserwacja
 
 - Ręczne przejście do obserwacji przekazuje nastawę ładowania z sieci na poziomie 90% odczytanego limitu baterii, bez zmieniania przełączników slotów.
-- Zapis taryfy i sezonowa zmiana programu synchronizują godziny TOU oraz domyślne stany Grid Charge. Panel pokazuje trwałe rozbieżności dla pozostałych ręcznych zmian.
+- Zapisana taryfa wyznacza godziny TOU i dozwolone stany Grid Charge. Aktywny EMS przywraca je po ręcznej zmianie w Deye. W obserwacji możesz wprowadzać zmiany bez automatycznego przywracania.
 - TOP BALANCE przywraca wyłączenie Grid Charge w chronionych slotach zapisanej taryfy.
 
 W obu trybach trójfazowych porównuj odczyt portu GRID z limitem sumarycznym. Katalogowa moc wyjściowa konwertera na fazę i przepust sieciowy do LOAD są osobnymi parametrami. W Zero Export To CT zewnętrzny CT mierzy przyłącze i obejmuje odbiory poza LOAD.

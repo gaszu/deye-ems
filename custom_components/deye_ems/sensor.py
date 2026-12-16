@@ -60,6 +60,7 @@ class DeyeEMSSensor(DeyeEMSEntity, SensorEntity):
             code = self.snapshot.get("current_error", self.snapshot.get("error"))
             runtime = runtime_message(code)[1] if code else self.snapshot.get("runtime_notice")
             configuration_notice = " ".join(filter(None, (
+                *(row["message"] for row in self.snapshot.get("hardware_notices", [])),
                 self.snapshot.get("tou_switch_notice"), self.snapshot.get("configuration_notice"),
             )))
             if configuration_notice:

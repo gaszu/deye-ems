@@ -234,6 +234,8 @@ def runtime_notice(mode, control, inputs):
         return "EMS czeka na potwierdzenie warunków sterowania po uruchomieniu."
     if reason == "hardware_mode_mismatch":
         return "Doładowanie wstrzymane. Ustawienia falownika nie odpowiadają konfiguracji EMS."
+    if reason == "correcting_inverter_settings":
+        return "EMS wstrzymał doładowanie na czas uzgadniania ustawień falownika."
     if inputs.get("telemetry_valid") is not True:
         return "Brak poprawnych, świeżych pomiarów."
     cap_reason = control.get("reason")
