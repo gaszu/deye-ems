@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 3.7.5](https://github.com/gaszu/deye-ems/releases/tag/v3.7.5).
+Instrukcja dla wydania [Deye EMS 3.7.6](https://github.com/gaszu/deye-ems/releases/tag/v3.7.6).
 
 Pomocnicze encje tabel i wykresów nie zajmują listy głównego urządzenia Deye EMS i są domyślnie ukryte. Główne pomiary, liczniki i nastawy pozostają widoczne. Historia wartości jest dostępna po kliknięciu ich w panelu. Widoczność pojedynczej encji możesz przywrócić w jej ustawieniach w HA.
 
@@ -54,6 +54,8 @@ W aktywnym EMS ustaw docelowy SoC jako liczbę całkowitą od 1 do 100% w zakres
 Przed uruchomieniem sprawdź maksymalne napięcie TOP BALANCE, domyślnie 56 V, i wpisz prąd końcowy odpowiedni dla baterii. Przy osiągnięciu napięcia EMS wstrzymuje doładowanie z sieci do spadku odczytu. W Zero Export To Load i Zero Export To CT do zakończenia wystarcza potwierdzony spadek prądu, nawet poniżej celu SoC. Po spadku prądu poniżej zadanego progu albo po ręcznym zakończeniu EMS przywraca próg SoC i Grid Charge slotu, a następnie przelicza prąd według zwykłego planu. Przy zmianie slotu najpierw odtwarza nastawy poprzedniego. Po restarcie EMS zachowuje aktywną sesję i kontynuuje ją po potwierdzeniu bieżących pomiarów, nastaw i zabezpieczeń. Gdy nastąpiła zmiana slotu, przywraca nastawy poprzedniego i czeka na poprawny odczyt nowego slotu.
 
 ## Pierwsza konfiguracja
+
+Tło panelu EMS korzysta z motywu Home Assistanta. Przy domyślnym motywie aplikacji EMS korzysta także z tła motywu wybranego dla widoku domyślnego pulpitu.
 
 Potwierdzenie modelu katalogowego ustawia jego moc na fazę w sekcji „Limity używane przez EMS”. Przy falowniku jednofazowym moc na fazę nie przekracza ustawionego limitu łącznego falownika.
 

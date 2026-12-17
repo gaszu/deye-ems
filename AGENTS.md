@@ -1,6 +1,6 @@
 # Deye EMS — development guidance
 
-Current Deye EMS release: **3.7.5**.
+Current Deye EMS release: **3.7.6**.
 
 - Maintain an independently installable Home Assistant custom integration with a local engine. Runtime must not depend on EMHASS, auxiliary helpers or user automations.
 - Preserve the engine contract documented in SPECIFICATION.md. Treat source mappings, safety settings, capacity and power ratings as private configuration. Do not change live settings as part of interface work.
@@ -10,7 +10,7 @@ Current Deye EMS release: **3.7.5**.
 - Keep slow forecast and history requests outside the immediate control path. Preserve durable request accounting across restarts and configuration changes.
 - Keep credentials in Home Assistant configuration. Never expose stored keys through status, diagnostics, plans, cache, logs or public files. A newly entered wizard key may exist only in transient form memory; clear it on completion, cancellation or disconnect.
 - Use the native Home Assistant options flow for Solcast configuration. Opening or cancelling a wizard must not change the forecast source. Saving and disabling require explicit actions; do not prefetch a step that performs a write.
-- Keep the interface simple, with muted pastel colors derived from the current HA theme and readable text and focus states in light and dark modes.
+- Keep the interface simple, with muted pastel colors derived from the current HA theme and readable text and focus states in light and dark modes. Use the selected HA theme for the panel background, including the default dashboard view theme when the app uses the default theme. Embedded cards leave the dashboard background visible.
 - Public documentation describes product behavior and synthetic validation. Keep deployment records, personal configuration, household telemetry and private audits outside the repository.
 - Run meaningful checks for changed behavior. Build the standalone ZIP with build_release.py and verify published sources against the tested files. Describe publication and live deployment separately.
 - Document non-obvious behavior as part of each code change. Explain why an invariant, safety check, ordering rule, or fallback exists where it is implemented. Keep affected comments and public documentation in sync with behavior, and avoid restating obvious code.
