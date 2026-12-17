@@ -199,7 +199,7 @@ class Harness:
 
 
 class RuntimeSafety(unittest.IsolatedAsyncioTestCase):
-    async def test_active_settings_reconcile_after_zero_and_notices_survive_restart_and_dismissal(self):
+    async def test_active_settings_reconcile_after_zero_and_confirmed_notices_clear_on_restart(self):
         h = Harness(options={"topology": "load_with_external_ct", "min_soc_percent": 40})
         h.set("ct_grid_power", 1800, "W")
         modes = {"options": ["Zero Export To Load", "Zero Export To CT"]}
@@ -223,14 +223,41 @@ class RuntimeSafety(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(h.co.hardware_notices), 4)
         mode = next(row for row in h.co.hardware_notices if row["entity"] == SOURCES["work_mode"])
         self.assertIn("Home Assistant zgłosił zgodną nastawę.", mode["message"])
+        await h.co.async_dismiss_hardware_notice(mode["id"])
+        self.assertEqual(len(h.co.hardware_notices), 3)
+        self.assertTrue(h.store.saved["hardware_reconciliation"]["work_mode"]["dismissed"])
         await h.co.async_shutdown()
         h.co = type(h.co)(h.hass, h.entry, store=h.store, clock=lambda: h.now,
                           statistics_provider=h.statistics)
         await h.co.async_initialize()
-        self.assertIn(mode, h.co.hardware_notices)
-        await h.co.async_dismiss_hardware_notice(mode["id"])
-        self.assertEqual(len(h.co.hardware_notices), 3)
-        self.assertTrue(h.store.saved["hardware_reconciliation"]["work_mode"]["dismissed"])
+        self.assertEqual(h.co.hardware_notices, [])
+        self.assertEqual((await h.tick())["hardware_notices"], [])
+
+    async def test_startup_clock_notice_requires_visible_readback_and_clears_after_recovery(self):
+        h = Harness()
+        h.active()
+        h.set("tou_time_3", "07:05:00")
+        h.co._watch_setting("tou_time_3", "07:00:00", h.now)
+        old_notice = h.co.hardware_notices[0]
+        await h.co._save()
+        h.set("tou_time_3", "07:05:00", attributes={"restored": True})
+        h.co = type(h.co)(h.hass, h.entry, store=h.store, clock=lambda: h.now,
+                          statistics_provider=h.statistics)
+        await h.co.async_initialize()
+        self.assertEqual((await h.tick())["hardware_notices"], [])
+
+        h.advance(10)
+        h.set("tou_time_3", "07:05:00")
+        h.fail_service = True
+        notices = (await h.tick())["hardware_notices"]
+        self.assertEqual(len(notices), 1)
+        self.assertNotEqual(notices[0]["id"], old_notice["id"])
+        self.assertIn("Slot TOU 3 · godzina startu. Odczytano 07:05:00", notices[0]["message"])
+
+        h.advance(10)
+        h.set("tou_time_3", "07:00:00")
+        self.assertEqual((await h.tick())["hardware_notices"], [])
+        self.assertNotIn("tou_time_3", h.store.saved["hardware_reconciliation"])
 
     async def test_observation_leaves_inverter_settings_and_notices_untouched(self):
         h = Harness(options={"min_soc_percent": 40})

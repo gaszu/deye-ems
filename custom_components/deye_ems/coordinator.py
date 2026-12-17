@@ -124,6 +124,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         self._startup_plan_deadline = 0
         self._waiting_for_plan_inputs = False
         self._startup_control_issue = None
+        self._startup_unchecked_settings = set()
         self._planning_revision = 0
         self._pv_evidence = None
         self._stopped = False
@@ -378,12 +379,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             row for row in (stops[-5:] if isinstance(stops, list) else ())
             if isinstance(row, dict) and _stamp(row.get("at")) is not None
         ]
-        managed = {*_HARDWARE_SETTINGS, *(f"tou_{field}_{slot}" for field in ("time", "gc")
-                                          for slot in range(1, 7))}
-        self._memory["hardware_reconciliation"] = {
-            key: row for key, row in self._memory["hardware_reconciliation"].items()
-            if key in managed and isinstance(row, dict) and _stamp(row.get("at")) is not None
-            and all(name in row for name in ("id", "status", "entity", "actual", "wanted"))}
+        # A previous run's notifications do not establish the current inverter
+        # state. Recreate discrepancies from usable HA readbacks after restart.
+        self._memory["hardware_reconciliation"] = {}
+        self._startup_unchecked_settings = {
+            *_HARDWARE_SETTINGS, *(f"tou_{field}_{slot}" for field in ("time", "gc") for slot in range(1, 7))}
         # Keep the operator's TOP BALANCE intent across restarts. The saved
         # slot, source identities and startup guards are rechecked before writes.
         # A restart retains the target latch and journal; re-read current inputs.
@@ -1963,39 +1963,56 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         actual, report = self._setting_observation(key, now)
         records = self._memory["hardware_reconciliation"]
         row = records.get(key, {})
-        pending = row.get("status") == "pending"
-        same = row.get("wanted") == wanted and row.get("entity") == self._sources.get(key)
-        if pending and not same:
-            records[key] = {**row, "status": "superseded"}
-            return True
+        obsolete = bool(row and (row["wanted"] != wanted or row["entity"] != self._sources.get(key)))
+        if obsolete:
+            del records[key]
+            row = {}
         if actual is None:
-            return False
+            return obsolete
+
+        startup = key in self._startup_unchecked_settings
+        # A read-only pass during a TOU transition can see temporary flags.
+        # Keep the startup check open until detection is allowed or the desired
+        # value is observed, so such flags cannot become a lasting warning.
+        if detect or actual == wanted:
+            self._startup_unchecked_settings.discard(key)
+        pending = row.get("status") == "pending"
         if actual == wanted:
             if pending and report >= _stamp(row["at"]):
-                records[key] = {**row, "status": "confirmed"}
+                if row.get("startup"):
+                    del records[key]
+                else:
+                    records[key] = {**row, "status": "confirmed"}
                 return True
         elif detect and not pending:
             records[key] = {"id": uuid4().hex, "at": now.isoformat(), "status": "pending",
-                            "entity": self._sources[key], "actual": actual, "wanted": wanted}
+                            "entity": self._sources[key], "actual": actual, "wanted": wanted, "startup": startup}
             return True
-        return False
+        return obsolete
 
     @property
     def hardware_notices(self):
+        if self.mode != "active":
+            return []
         statuses = {"pending": "Oczekiwanie na zgodny odczyt Deye.",
-                    "confirmed": "Home Assistant zgłosił zgodną nastawę.",
-                    "superseded": "Zmieniono konfigurację EMS, której dotyczył wpis."}
+                    "confirmed": "Home Assistant zgłosił zgodną nastawę."}
         def display(value):
             if value in ("on", "off"):
                 return "włączone" if value == "on" else "wyłączone"
             return f"{value:g}%" if isinstance(value, (int, float)) else str(value)
         notices = []
+        now = self._now()
         for key, row in self._memory["hardware_reconciliation"].items():
             if row.get("dismissed") or row.get("status") not in statuses:
                 continue
+            actual = row["actual"]
+            if row["status"] == "pending":
+                actual, _ = self._setting_observation(key, now)
+                if actual is None or actual == row["wanted"]:
+                    continue
             label = (_HARDWARE_SETTINGS[key][0] if key in _HARDWARE_SETTINGS else
                      f"Slot TOU {key[-1]} · " + ("godzina startu" if key.startswith("tou_time_") else "doładowanie z sieci"))
-            message = f"{label}. Odczytano {display(row['actual'])}, ustawienie EMS to {display(row['wanted'])}. "
+            message = f"{label}. Odczytano {display(actual)}, ustawienie EMS to {display(row['wanted'])}. "
             notices.append({"id": row["id"], "entity": row["entity"], "at": row["at"],
                             "message": message + statuses[row["status"]]})
         return sorted(notices, key=lambda row: row["at"], reverse=True)

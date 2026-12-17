@@ -4,7 +4,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów.
 
-Specyfikacja wydania [Deye EMS 3.7.4](https://github.com/gaszu/deye-ems/releases/tag/v3.7.4). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
+Specyfikacja wydania [Deye EMS 3.7.5](https://github.com/gaszu/deye-ems/releases/tag/v3.7.5). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
 
 Ręczny zapis trybu w obserwacji używa `select.select_option` na przypisanej encji **System Work Mode**. EMS zapisuje układ po odczycie zgodnego stanu encji. Gdy stan już odpowiada żądanemu trybowi, polecenie jest zbędne. Potwierdzeniem jest stan encji w HA. Fizyczny tryb można dodatkowo sprawdzić w odczycie rejestru falownika.
 
@@ -120,6 +120,8 @@ Przypisanie pomiaru mocy PV ma oddzielny kontekst wykrywania niedoboru. Uaktualn
 Górny pasek oraz encja „Komunikat silnika” pokazują błędy wykonania i ważne powody wstrzymania sterowania, w tym brak zapasu na przyłączu lub porcie GRID, brak pomiarów i przerwy TOP BALANCE. Pole w osobnym panelu pokazuje wszystkie aktywne komunikaty w kolejności: blokady i błędy, korekty wymagające reakcji, bieżąca praca silnika. Puste grupy są pomijane. Zielony oznacza informację, pomarańczowy ostrzeżenie, a czerwony błąd lub blokadę. Przy nieaktualnym odczycie panel informuje o oczekiwaniu na stan silnika.
 
 Brak osobnej mocy referencyjnej w trybie skalowania oznacza użycie mocy paneli PV, również w metadanych planu i kontroli zgodności pamięci podręcznej. Jawna moc referencyjna jest zachowywana.
+
+Po uruchomieniu EMS sprawdza ustawienia falownika na podstawie bieżącego odczytu z Home Assistanta. Komunikaty o ustawieniach z poprzedniego uruchomienia pozostają w historii encji. Odczyty oznaczone jako odtworzone lub niedostępne nie potwierdzają rozbieżności ani zgodności. Komunikat startowy znika po zgodnym odczycie. Potwierdzona korekta wykryta później w trakcie sterowania pozostaje widoczna do zamknięcia przez użytkownika lub do kolejnego uruchomienia.
 
 Przeładowanie ustawień utrzymuje program TOU i bieżący limit prądu. Po przeładowaniu EMS sprawdza warunki aktywacji i stosuje nastawę wyznaczoną przez aktualny plan oraz zabezpieczenia.
 
