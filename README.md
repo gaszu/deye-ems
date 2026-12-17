@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 3.7.1](https://github.com/gaszu/deye-ems/releases/tag/v3.7.1)
+**Aktualne wydanie / Current release:** [Deye EMS 3.7.2](https://github.com/gaszu/deye-ems/releases/tag/v3.7.2)
 
 Górny pasek pokazuje sekcje Deye EMS. W aktywnym motywie Home Assistanta seledynowe sekcje mają delikatne ramki i gradient, a wybrana ma wyraźniejszą obwódkę, a na wąskim ekranie kolejne sekcje odsłaniają strzałki. / The top bar shows Deye EMS sections. It uses the active Home Assistant theme, uses subtle borders and celadon gradients around the section labels and highlights the selected section and reveals additional sections with arrows on narrow screens.
 
@@ -44,7 +44,7 @@ Zapis rezerwy SoC ustawia także **Battery Low SOC** w Deye o 5 p.p. niżej. Prz
 
 ![Bilans w trybie Zero Export To CT](preview/screenshots/3.0.8/technical/bilans-zero-export-to-ct.png)
 
-*Zrzuty panelu w stylu Technicznym, z zaokrąglonymi rogami kafelka akumulatora, w motywie `ios-dark-mode-blue-red` z danymi syntetycznymi.*
+*Zrzuty panelu w stylu Technicznym, z zaokrąglonymi rogami kafelka akumulatora, w motywie `ios-dark-mode-blue-red` z danymi syntetycznymi. Kolorowe gradienty i obramowania wyróżniają karty, a P10 i P50 używają tego samego niebieskiego akcentu.*
 
 Przeładowanie konfiguracji zachowuje program TOU i bieżący limit prądu. Po ponownym uruchomieniu EMS wylicza potrzebną nastawę. Przy ręcznej i automatycznej próbie włączenia sterowania górne pole wskazuje niespełniony warunek konfiguracji. Górne pole jest wspólne dla wszystkich sekcji i mieści wszystkie aktywne komunikaty. Kalendarz okresów jest widoczny na górze panelu i edytowalny w zakładce Sezony. Na tym etapie daty są informacyjne. Najpierw pokazuje blokady i błędy, dalej ustawienia wymagające reakcji, a na końcu bieżącą pracę, w tym etap TOP BALANCE. Komunikaty w każdej sekcji używają tych samych etykiet i kolorów. Zielony oznacza informację, pomarańczowy ostrzeżenie, a czerwony błąd lub blokadę. Górne pole komunikatów pokazuje też przyczyny wstrzymanego przeładowania konfiguracji lub automatycznego startu. Dla prognozy całej instalacji wystarczy moc paneli PV. Pole mocy referencyjnej jest dostępne w trybie skalowania profilu i domyślnie przyjmuje moc paneli.
 
@@ -60,7 +60,7 @@ Gdy odczyt falownika wskazuje wyłączone **Solar Sell**, górny komunikat infor
 
 Podsumowanie w osobnym panelu i karcie Lovelace pokazuje stan silnika i zabezpieczeń, plan i taryfę, limity prądu oraz zgodność ostatniego odczytu nastawy w HA.
 
-![Podsumowanie EMS z bieżącą produkcją PV oraz P10 i P50 w górnej belce](preview/screenshots/3.7.1/technical/podsumowanie-pv.png)
+![Podsumowanie EMS z bieżącą produkcją PV oraz P10 i P50 w górnej belce](preview/screenshots/3.7.2/technical/podsumowanie-pv.png)
 
 [Podsumowanie w osadzonej karcie Lovelace](preview/screenshots/3.0.6/technical/summary-lovelace.png)
 
@@ -176,9 +176,9 @@ Przy trwałym niedoborze rzeczywistej mocy PV EMS przelicza plan magazynu z zero
 
 **Prognoza modelu** i górna belka EMS pokazują bieżącą moc PV obok równorzędnych prognoz P10 i P50 dla bieżącego półgodzinnego przedziału. Kliknięcie wartości otwiera historię jej encji. P50 pozostaje punktem odniesienia do wykrywania niedoboru. Po zachodzie słońca panel wyświetla informację o nocy i wskazuje, czy wcześniejszy niedobór nadal wpływa na plan.
 
-![P10, P50 i bieżąca produkcja po wykryciu niedoboru PV, dane syntetyczne](preview/screenshots/3.7.1/technical/niedobor-pv.png)
+![P10, P50 i bieżąca produkcja po wykryciu niedoboru PV, dane syntetyczne](preview/screenshots/3.7.2/technical/niedobor-pv.png)
 
-![Prognoza modelu w nocy po niedoborze PV, dane syntetyczne](preview/screenshots/3.7.1/technical/prognoza-pv-noca.png)
+![Prognoza modelu w nocy po niedoborze PV, dane syntetyczne](preview/screenshots/3.7.2/technical/prognoza-pv-noca.png)
 
 W obserwacji potwierdzona nastawa Deye pojawia się w głównym kafelku także wtedy, gdy brakuje wyliczonego limitu.
 
@@ -266,7 +266,7 @@ Saving the SoC reserve also sets Deye **Battery Low SOC** 5 percentage points lo
 
 ![Metering in Zero Export To CT](preview/screenshots/3.0.8/technical/bilans-zero-export-to-ct.png)
 
-*Panel screenshots use synthetic data, the Technical panel style with rounded corners on the battery tile, and the `ios-dark-mode-blue-red` theme.*
+*Panel screenshots use synthetic data, the Technical panel style with rounded corners on the battery tile, and the `ios-dark-mode-blue-red` theme. Saturated gradients and borders distinguish the cards, with the same blue accent for P10 and P50.*
 
 Reloading settings preserves the TOU schedule and current limit. After restart, EMS calculates the required setting. For a manual or automatic start, the top banner names the failed configuration check. The first line reports the current controller activity, including the TOP BALANCE phase. Subsequent lines show current warnings and errors. The top message area also shows why a configuration reload or automatic start was blocked. Whole-system forecasts only need the installed PV capacity. Profile scaling exposes a reference capacity that defaults to the installed capacity.
 
@@ -282,7 +282,7 @@ When the inverter reports **Solar Sell** off, the top banner reports that surplu
 
 The Overview in both the standalone panel and the Lovelace card shows the engine and safety state, plan and tariff, current limits, and the latest Home Assistant setpoint readback.
 
-![EMS Overview with live PV power, P10 and P50 in the header](preview/screenshots/3.7.1/technical/podsumowanie-pv.png)
+![EMS Overview with live PV power, P10 and P50 in the header](preview/screenshots/3.7.2/technical/podsumowanie-pv.png)
 
 [Overview in the embedded Lovelace card](preview/screenshots/3.0.6/technical/summary-lovelace.png)
 
@@ -398,9 +398,9 @@ When measured PV power remains far below the forecast, EMS recalculates the batt
 
 The **Model forecast** and the EMS header show live PV power alongside equally prominent P10 and P50 forecasts for the current half-hour. Each value opens its own entity history. Shortfall detection continues to use P50. After sunset, the panel shows a night-time message and indicates whether an earlier shortfall still affects the plan.
 
-![P10, P50 and live PV power after a shortfall, synthetic data](preview/screenshots/3.7.1/technical/niedobor-pv.png)
+![P10, P50 and live PV power after a shortfall, synthetic data](preview/screenshots/3.7.2/technical/niedobor-pv.png)
 
-![Night-time model forecast after a PV shortfall, synthetic data](preview/screenshots/3.7.1/technical/prognoza-pv-noca.png)
+![Night-time model forecast after a PV shortfall, synthetic data](preview/screenshots/3.7.2/technical/prognoza-pv-noca.png)
 
 In observation mode, the main card shows the validated Deye setting while the calculated limit is unavailable.
 
@@ -465,13 +465,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **3.7.1**. The layout below describes release **3.7.1**.
+Poniższy przewodnik opisuje wydanie **3.7.2**. The layout below describes release **3.7.2**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **3.7.1** |
-| [tests](tests) | Testy offline / Offline tests · **3.7.1** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **3.7.1** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **3.7.1** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **3.7.2** |
+| [tests](tests) | Testy offline / Offline tests · **3.7.2** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **3.7.2** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **3.7.2** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

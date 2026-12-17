@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "3.7.1";
+const PANEL_VERSION = "3.7.2";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
   ["G12",[["low","Tania"],["high","Droga"]]],
@@ -175,21 +175,21 @@ const tariffMessages={tariff_selection_restricted:"Obecnie można wybrać tylko 
 
 /* Optional presentation only. Keep the native panel structure and controls. */
 const TECHNICAL_PANEL_CSS = `
-:host{--console-line:#405371;--console-panel:#18283c;--console-ink:#f0f7ff;--console-muted:#c3d2e8;--console-cyan:#63dfc7;--ems-surface:var(--console-panel);color:var(--console-ink)}
+:host{--console-line:#617fbc;--console-panel:#192d50;--console-ink:#f4f8ff;--console-muted:#d1dff6;--console-cyan:#63dfc7;--ems-surface:var(--console-panel);color:var(--console-ink)}
 main{max-width:1450px!important;margin:auto;padding:22px 28px 60px!important}
-.ems-controls{min-height:0;margin-bottom:20px;padding:8px 12px;border-radius:6px;background:linear-gradient(120deg,#113239,#182a46 62%,#24294b);border-color:var(--console-line);backdrop-filter:none}
+.ems-controls{min-height:0;margin-bottom:20px;padding:8px 12px;border-radius:6px;background:linear-gradient(115deg,#124d56,#253e77 60%,#48336e);border-color:var(--console-line);backdrop-filter:none}
 .ems-controls .pill,.ems-controls #mode{font-size:13px;padding:8px 12px;border-radius:5px}
 .ems-current-message .notice,.ems-content [data-severity]{font-size:13px;padding:5px 10px!important;border-radius:3px}
-.ems-side-nav{padding:9px 0;border:1px solid var(--console-line);border-radius:6px;background:#15212f;gap:1px}
+.ems-side-nav{padding:9px 0;border:1px solid var(--console-line);border-radius:6px;background:linear-gradient(155deg,#294776,#1a2c50);gap:1px}
 .ems-side-nav a{font-size:13px;font-weight:550;border-radius:0;padding:10px 13px;border-inline-start:3px solid transparent}
 .ems-side-nav a:hover,.ems-side-nav a:focus-visible{border-inline-start-color:var(--console-cyan);background:#223648;color:var(--console-cyan)}
-/* Keep the status color inside the rounded surface and the text on a dark base. */
-section,article{border:1px solid var(--console-line)!important;border-radius:6px!important;box-shadow:none!important;background:linear-gradient(145deg,var(--console-wash,#528fff24),transparent 82%),var(--console-panel)!important}
-.meter-info{--console-wash:#d6a53f29}
-.meter-load{--console-wash:#427efb33}
-.meter-good{--console-wash:#37c69e31}
-.meter-target{--console-wash:#65c97936}
-.meter-alert{--console-wash:#f35c7633}
+/* Use a saturated ramp and a matching frame on each semantic surface. */
+section,article{border:1px solid var(--console-card-line,var(--console-line))!important;border-radius:6px!important;box-shadow:none!important;background:linear-gradient(145deg,var(--console-card-start,#2d4d85),var(--console-card-end,#192d50) 82%)!important}
+.meter-info{--console-card-start:#624921;--console-card-end:#322c32;--console-card-line:#bb8f4b}
+.meter-load{--console-card-start:#284e98;--console-card-end:#1a305b;--console-card-line:#678fda}
+.meter-good{--console-card-start:#165b50;--console-card-end:#17374a;--console-card-line:#54ae99}
+.meter-target{--console-card-start:#285d46;--console-card-end:#1a383c;--console-card-line:#64aa7d}
+.meter-alert{--console-card-start:#70344b;--console-card-end:#3d253f;--console-card-line:#d77e9e}
 section{padding:16px 18px!important;margin-bottom:14px!important}
 h2{font-size:19px!important;font-weight:650!important;margin:0 0 13px!important}
 h3{font-size:15px!important}.grid.stats strong,.meter-tile strong{font-variant-numeric:tabular-nums;font-size:28px!important}
@@ -2603,7 +2603,7 @@ class DeyeEMSPanel extends HTMLElement {
       TECHNICAL_PANEL_CSS+sectionStyles+
       ".ems-engine-overview{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:12px}.ems-engine-overview section{margin-bottom:0!important}.ems-engine-overview .panel-info-list{margin-bottom:0}.season-dates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px;margin:12px 0}.season-dates fieldset{margin:0;padding:8px 10px 12px;border:1px solid var(--divider-color);border-radius:6px;min-width:0}.season-dates legend{font-size:13px;font-weight:650;padding-inline:4px}.season-date{display:grid;grid-template-columns:minmax(60px,.7fr) minmax(0,1.3fr);gap:8px}.season-date select{padding:7px}.season-date label{min-width:0}.ems-section-content{display:contents}.ems-message-row{display:flex;align-items:flex-start;gap:8px;margin-block:4px}.ems-message-label{flex:0 0 125px;padding:5px 2px;font-size:13px;font-weight:600}.ems-message-body{flex:1;min-width:0}.ems-message-body .notice{min-height:27px}:is(.notice,.ems-message)[data-severity=info]{--ems-tone:#43b963;--ems-tint:#43b96326}:is(.notice,.ems-message)[data-severity=warning]{--ems-tone:#f49735;--ems-tint:#f4973530}:is(.notice,.ems-message):is([data-severity=error],[data-severity=blocking]){--ems-tone:#ef5350;--ems-tint:#ef535032}.ems-severity-label{font-size:.875em;margin-inline-end:.4em}@media(max-width:580px){.ems-message-row{display:block}.ems-message-label{display:block;padding:2px}.ems-message-body{display:block}}" +
       '.notice.pv-observation[data-severity=info]{--ems-tone:#5aa7e6;--ems-tint:#5aa7e622}.notice.pv-observation[data-severity=warning]{--ems-tone:#e6c75c;--ems-tint:#f6d95d35}'+
-      '.pv-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}.pv-metrics.pv-energy{grid-template-columns:repeat(2,minmax(0,1fr))}.pv-metrics div{--pv-accent:#a8bfff;--pv-wash:#557fda42;min-width:0;padding:6px 9px;border:1px solid color-mix(in srgb,var(--pv-accent) 46%,var(--console-line));border-radius:5px;background:linear-gradient(135deg,var(--pv-wash),transparent 82%),var(--ems-surface)}.pv-metrics:not(.pv-energy) div:first-child{--pv-accent:#8cebd1;--pv-wash:#23b98e40}.pv-metrics dt{font-size:12px;color:var(--pv-accent);line-height:1.25}.pv-metrics dd{margin:2px 0 0;font-weight:650;font-size:clamp(14px,2.1vw,19px);font-variant-numeric:tabular-nums}.pv-metrics .history-value{display:inline}.pv-metrics small{font-size:.77em}.ems-controls .pv-metrics{margin-bottom:0}@media(max-width:540px){.solcast-panel .solcast-forecast-grid{grid-template-columns:1fr}}@media(max-width:420px){.pv-metrics div{padding:5px}.pv-metrics dt{font-size:11px}}'+
+      '.pv-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}.pv-metrics.pv-energy{grid-template-columns:repeat(2,minmax(0,1fr))}.pv-metrics div{--pv-accent:#d9e3ff;--pv-border:#8caaff;--pv-start:#3559aa;--pv-end:#263c74;min-width:0;padding:8px 10px 6px;border:1px solid var(--pv-border);border-radius:5px;background:linear-gradient(135deg,var(--pv-start),var(--pv-end));box-shadow:inset 0 2px var(--pv-border)}.pv-metrics:not(.pv-energy) div:first-child{--pv-accent:#bcffe9;--pv-border:#6de3c0;--pv-start:#176a59;--pv-end:#204b5a}.pv-metrics dt{font-size:12px;font-weight:650;color:var(--pv-accent);line-height:1.25}.pv-metrics dd{margin:2px 0 0;font-weight:750;font-size:clamp(15px,2.1vw,21px);font-variant-numeric:tabular-nums}.pv-metrics .history-value{display:inline}.pv-metrics small{font-size:.77em}.ems-controls .pv-metrics{margin-bottom:0}@media(max-width:540px){.solcast-panel .solcast-forecast-grid{grid-template-columns:1fr}}@media(max-width:420px){.pv-metrics div{padding:6px 5px 5px}.pv-metrics dt{font-size:11px}.grid.stats strong{font-size:clamp(19px,5.6vw,23px)!important}}'+
       '.charge-stop-list{display:grid;gap:12px}.charge-stop-list summary{cursor:pointer;padding:6px 0}.charge-stop-list table td:first-child{white-space:normal;overflow-wrap:anywhere}'+
       '.hardware-notices{display:grid;gap:6px;margin-block:6px}.hardware-notice{display:flex;align-items:center;justify-content:space-between;gap:8px}.hardware-notice [data-dismiss-hardware-notice]{min-width:32px;min-height:32px;padding:0;flex:none;font-size:20px;line-height:1}'+
       '</style>'+this.homeAssistantBarHtml()+'<main'+(this.dashboardEmbedded?'':' data-ems-section="'+this.activePanelSection+'"')+'><div class="ems-controls"><header class="ems-header" aria-label="Sterowanie EMS"><div class="mode-controls"><div class="pill '+modeStyle+(active?'':' shadow')+'">'+this.historyValue('engine_mode',mode,'Tryb pracy EMS')+'</div><button id="mode" '+(this.busy?'disabled':'')+'>'+(active||pendingStart?'Zatrzymaj i obserwuj':'Włącz sterowanie')+'</button></div>' +(this.dashboardEmbedded?'<button class="secondary ems-menu-toggle" id="ems-menu-toggle" aria-controls="ems-section-menu" aria-expanded="'+Boolean(this.sectionMenuOpen)+'">Sekcje</button>':'')+'</header><div class="ems-current-message">'+this.hardwareNoticesHtml()+this.runtimeMessagesHtml()+this.seasonStatusHtml()+'</div>'+this.pvMetricsHtml()+'</div>'+
