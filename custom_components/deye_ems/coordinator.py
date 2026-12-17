@@ -3857,18 +3857,27 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         installed = _number(self._options.get("pv_peak_kwp"))
         specific = self._options.get("pv_forecast_mode") == "specific_profile"
         capacity = _number(self._pv_reference_capacity()) if specific else installed
-        # Compare with this half-hour's source P50. The chart and plan can
-        # already contain zeroed PV values after a persistent shortfall.
+        # Show both source scenarios for this half-hour on the installed PV
+        # scale. The plan may already have zeroed both after a shortfall.
         slot = int(now.timestamp() // 1800) * 1800
         point = self._memory["forecast_cache"].get(str(slot), {})
-        p50 = _number(point.get("p50")) if isinstance(point, dict) else None
-        expected = (p50 * installed / capacity if installed and installed > 0 and capacity and capacity > 0
-                    and p50 is not None and 0 <= p50 <= 1.5 * capacity else None)
+        def scaled_forecast(key):
+            estimate = _number(point.get(key)) if isinstance(point, dict) else None
+            return (estimate * installed / capacity
+                    if installed and installed > 0 and capacity and capacity > 0
+                    and estimate is not None and 0 <= estimate <= 1.5 * capacity else None)
+
+        expected = scaled_forecast("p50")
+        conservative = scaled_forecast("p10")
+        if expected is not None and conservative is not None and conservative > expected:
+            conservative = None
+        # P50 remains the reference for detection and recovery.
         significant = expected is not None and expected >= max(.3, .10 * installed)
         comparable = significant and actual is not None
         sun = self.hass.states.get("sun.sun")
         return {
-            "actual_kw": actual, "expected_kw": expected, "significant": significant,
+            "actual_kw": actual, "expected_p10_kw": conservative, "expected_kw": expected,
+            "significant": significant,
             "night": sun is not None and sun.state == "below_horizon" and not sun.attributes.get("restored", False),
             "below_threshold": comparable and actual <= .10 * expected,
             "recovery_threshold_met": comparable and actual >= .35 * expected,

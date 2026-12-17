@@ -19,7 +19,9 @@ SOLCAST_COUNTERS = (("used", "Wykorzystane zapytania Solcast"),
                     ("limit", "Limit zapytań Solcast"),
                     ("remaining", "Pozostałe zapytania Solcast"))
 SCALAR_VALUES = (
+    # Keep the existing P50 key so Recorder history survives the upgrade.
     ("forecast_pv_current", "Bieżąca prognoza PV P50", "kW", ("pv_observation", "expected_kw")),
+    ("forecast_pv_current_p10", "Bieżąca prognoza PV P10", "kW", ("pv_observation", "expected_p10_kw")),
     ("pv_surplus_credit_w", "Nadwyżka PV do ładowania", "W", ("control", "pv_surplus_credit_w")),
     ("net_grid_need_w", "Wyliczona potrzeba doładowania z sieci", "W", ("control", "net_grid_need_w")),
     ("battery_bms_cap", "Limit prądu BMS", "A", ("inputs", "bms_cap_a")),

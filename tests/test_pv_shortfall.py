@@ -53,10 +53,11 @@ class PVShortfallTests(unittest.TestCase):
         self.assertEqual(comparison["actual_kw"], 0)
         self.assertFalse(self.active())
 
-    def test_compares_source_p50_for_current_interval_and_retains_missing_measurement(self):
+    def test_exposes_both_source_forecasts_and_compares_p50_with_fresh_measurement(self):
         self.co._memory["plan"] = {"quality": "valid", "pv_shortfall": True, "rows": [{"pv_kw": 0.0}]}
         comparison = self.sample(250, forecast=5)
         self.assertEqual(comparison["actual_kw"], .25)
+        self.assertEqual(comparison["expected_p10_kw"], 2.5)
         self.assertEqual(comparison["expected_kw"], 5)
         self.assertTrue(comparison["below_threshold"])
         low_power = self.sample(.04, unit="kW", forecast=.1)
@@ -64,12 +65,14 @@ class PVShortfallTests(unittest.TestCase):
         self.assertFalse(low_power["significant"])
         stale = self.sample(250, forecast=5, age=120)
         self.assertIsNone(stale["actual_kw"])
+        self.assertEqual(stale["expected_p10_kw"], 2.5)
         self.assertEqual(stale["expected_kw"], 5)
         self.assertFalse(stale["below_threshold"])
         self.h.advance(1800)
         self.h.set("pv_power", 0, "W")
         next_interval = self.co._update_pv_shortfall(self.h.now)
         self.assertIsNone(next_interval["expected_kw"])
+        self.assertIsNone(next_interval["expected_p10_kw"])
         self.assertEqual(next_interval["actual_kw"], 0)
 
     def test_gaps_restored_and_stale_zero_cannot_complete_evidence(self):
@@ -90,6 +93,7 @@ class PVShortfallTests(unittest.TestCase):
             self.h.advance(60)
         self.assertTrue(self.active())
         self.assertEqual(comparison["expected_kw"], 10)
+        self.assertEqual(comparison["expected_p10_kw"], 5)
         self.assertEqual(comparison["actual_kw"], .8)
         self.co._sources["pv_power"] = "sensor.different_inverter"
         self.co._update_pv_shortfall(self.h.now)

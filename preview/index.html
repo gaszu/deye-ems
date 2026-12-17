@@ -32,8 +32,8 @@
     grid_import_limit_kw:12,grid_phase_limit_kw:5,inverter_max_power_kw:12,reserve_margin_soc_percent:5,
     winter_weather_soc_percent:75,topology:"load_only",
     discharge_max_kw:10,grid_max_soc_percent:95,
-    extra_loads:[]},sources:{pv_power:"sensor.demo_pv_power"},history_entities:{forecast_pv_current:"sensor.demo_forecast_p50",charge_stop_event:"sensor.demo_charge_stop"},data:{
-    pv_observation:{actual_kw:2.7,expected_kw:3,significant:true,night:false,recovery_threshold_met:true},
+    extra_loads:[]},sources:{pv_power:"sensor.demo_pv_power"},history_entities:{forecast_pv_current_p10:"sensor.demo_forecast_p10",forecast_pv_current:"sensor.demo_forecast_p50",charge_stop_event:"sensor.demo_charge_stop"},data:{
+    pv_observation:{actual_kw:2.7,expected_p10_kw:1.6,expected_kw:3,significant:true,night:false,recovery_threshold_met:true},
     solcast:{status:"ok",api_configured:true,api_enabled:true,quota:{utc:{day:new Date().toISOString().slice(0,10),used:3},limit:10},
       forecast_summary:{date:forecastDate,as_of:new Date().toISOString(),source_updated_at:new Date().toISOString(),
         today:{complete:true,p10_kwh:0.8,p50_kwh:1.7},tomorrow:{complete:true,p10_kwh:6.4,p50_kwh:12.8}}},
@@ -419,9 +419,9 @@
     const night=selection==="pv-shortfall-night";
     const shortfall=night||selection==="pv-shortfall";
     // The correction changes model rows, while the message compares independent source data.
-    example.data.pv_observation=night?{actual_kw:0,expected_kw:0,significant:false,night:true}:
-      shortfall?{actual_kw:.2,expected_kw:4,significant:true,night:false,below_threshold:true}:
-      {actual_kw:2.7,expected_kw:3,significant:true,night:false,recovery_threshold_met:true};
+    example.data.pv_observation=night?{actual_kw:0,expected_p10_kw:0,expected_kw:0,significant:false,night:true}:
+      shortfall?{actual_kw:.2,expected_p10_kw:2.1,expected_kw:4,significant:true,night:false,below_threshold:true}:
+      {actual_kw:2.7,expected_p10_kw:1.6,expected_kw:3,significant:true,night:false,recovery_threshold_met:true};
     example.data.plan.pv_shortfall=shortfall;
     example.data.plan.rows=previewForecastRows.map(row=>({...row,pv_kw:shortfall?0:row.pv_kw}));
     applyPreviewScenario(document.getElementById("preview-schedule").value,shortfall?"forecast":selection);

@@ -33,6 +33,16 @@ class PanelHistoryTests(unittest.TestCase):
         self.assertEqual(entities["forecast_1_pv_kw"].native_value, 2.5)
         self.assertIsNone(entities["forecast_2_pv_kw"].native_value)
 
+    def test_current_pv_preserves_p50_history_and_reports_p10_independently(self):
+        readings = {"expected_kw": 4.0, "expected_p10_kw": 2.0}
+        coordinator = SimpleNamespace(data={"pv_observation": readings})
+        entities = {item.key: item for item in MODULE["build_history_entities"](coordinator, object())}
+        self.assertEqual(entities["forecast_pv_current"].native_value, 4)
+        self.assertEqual(entities["forecast_pv_current_p10"].native_value, 2)
+        readings["expected_p10_kw"] = None
+        self.assertIsNone(entities["forecast_pv_current_p10"].native_value)
+        self.assertEqual(entities["forecast_pv_current"].native_value, 4)
+
     def test_solcast_quota_and_forecast_use_independent_validated_values(self):
         now = datetime(2026, 11, 28, 15, tzinfo=timezone.utc)
         coordinator = SimpleNamespace(_now=lambda: now, data={"solcast": {

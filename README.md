@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 3.7.0](https://github.com/gaszu/deye-ems/releases/tag/v3.7.0)
+**Aktualne wydanie / Current release:** [Deye EMS 3.7.1](https://github.com/gaszu/deye-ems/releases/tag/v3.7.1)
 
 Górny pasek pokazuje sekcje Deye EMS. W aktywnym motywie Home Assistanta seledynowe sekcje mają delikatne ramki i gradient, a wybrana ma wyraźniejszą obwódkę, a na wąskim ekranie kolejne sekcje odsłaniają strzałki. / The top bar shows Deye EMS sections. It uses the active Home Assistant theme, uses subtle borders and celadon gradients around the section labels and highlights the selected section and reveals additional sections with arrows on narrow screens.
 
@@ -60,7 +60,7 @@ Gdy odczyt falownika wskazuje wyłączone **Solar Sell**, górny komunikat infor
 
 Podsumowanie w osobnym panelu i karcie Lovelace pokazuje stan silnika i zabezpieczeń, plan i taryfę, limity prądu oraz zgodność ostatniego odczytu nastawy w HA.
 
-![Podsumowanie EMS w symulacji Home Assistanta](preview/screenshots/3.0.6/technical/summary.png)
+![Podsumowanie EMS z bieżącą produkcją PV oraz P10 i P50 w górnej belce](preview/screenshots/3.7.1/technical/podsumowanie-pv.png)
 
 [Podsumowanie w osadzonej karcie Lovelace](preview/screenshots/3.0.6/technical/summary-lovelace.png)
 
@@ -174,11 +174,11 @@ W trybie obserwacji panel pokazuje poprawne pomiary także wtedy, gdy inny odczy
 
 Przy trwałym niedoborze rzeczywistej mocy PV EMS przelicza plan magazynu z zerową produkcją. Prognozę przywraca po potwierdzonym powrocie produkcji. Aktualizacja z 2.8.x zachowuje zapisany tryb pracy. [Warunki wykrywania](SPECIFICATION.md)
 
-W **Prognozie modelu** widać zmierzoną moc PV i źródłową prognozę P50 dla bieżącego półgodzinnego przedziału. Po zachodzie słońca panel wyświetla informację o nocy. Jeśli wcześniejszy niedobór nadal wpływa na plan, panel wyjaśnia to obok pomiaru.
+**Prognoza modelu** i górna belka EMS pokazują bieżącą moc PV obok równorzędnych prognoz P10 i P50 dla bieżącego półgodzinnego przedziału. Kliknięcie wartości otwiera historię jej encji. P50 pozostaje punktem odniesienia do wykrywania niedoboru. Po zachodzie słońca panel wyświetla informację o nocy i wskazuje, czy wcześniejszy niedobór nadal wpływa na plan.
 
-![Plan po wykryciu niedoboru PV, dane syntetyczne](preview/screenshots/3.3.1/technical/niedobor-pv.png)
+![P10, P50 i bieżąca produkcja po wykryciu niedoboru PV, dane syntetyczne](preview/screenshots/3.7.1/technical/niedobor-pv.png)
 
-![Prognoza modelu w nocy po niedoborze PV, dane syntetyczne](preview/screenshots/3.3.1/technical/prognoza-pv-noca.png)
+![Prognoza modelu w nocy po niedoborze PV, dane syntetyczne](preview/screenshots/3.7.1/technical/prognoza-pv-noca.png)
 
 W obserwacji potwierdzona nastawa Deye pojawia się w głównym kafelku także wtedy, gdy brakuje wyliczonego limitu.
 
@@ -282,7 +282,7 @@ When the inverter reports **Solar Sell** off, the top banner reports that surplu
 
 The Overview in both the standalone panel and the Lovelace card shows the engine and safety state, plan and tariff, current limits, and the latest Home Assistant setpoint readback.
 
-![EMS Overview in a simulated Home Assistant layout](preview/screenshots/3.0.6/technical/summary.png)
+![EMS Overview with live PV power, P10 and P50 in the header](preview/screenshots/3.7.1/technical/podsumowanie-pv.png)
 
 [Overview in the embedded Lovelace card](preview/screenshots/3.0.6/technical/summary-lovelace.png)
 
@@ -396,11 +396,11 @@ In observation mode, the panel shows valid readings when another input fails val
 
 When measured PV power remains far below the forecast, EMS recalculates the battery plan with zero PV generation. It restores the forecast after measured production recovers. Upgrading from 2.8.x preserves the saved operating mode. [Detection criteria](SPECIFICATION.md)
 
-The **Model forecast** compares measured PV power with the source P50 forecast for the current half-hour. After sunset it shows a night-time message. If an earlier shortfall still affects the plan, the panel explains this alongside the reading.
+The **Model forecast** and the EMS header show live PV power alongside equally prominent P10 and P50 forecasts for the current half-hour. Each value opens its own entity history. Shortfall detection continues to use P50. After sunset, the panel shows a night-time message and indicates whether an earlier shortfall still affects the plan.
 
-![Plan after detecting a PV shortfall, synthetic data](preview/screenshots/3.3.1/technical/niedobor-pv.png)
+![P10, P50 and live PV power after a shortfall, synthetic data](preview/screenshots/3.7.1/technical/niedobor-pv.png)
 
-![Night-time model forecast after a PV shortfall, synthetic data](preview/screenshots/3.3.1/technical/prognoza-pv-noca.png)
+![Night-time model forecast after a PV shortfall, synthetic data](preview/screenshots/3.7.1/technical/prognoza-pv-noca.png)
 
 In observation mode, the main card shows the validated Deye setting while the calculated limit is unavailable.
 
@@ -465,13 +465,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **3.7.0**. The layout below describes release **3.7.0**.
+Poniższy przewodnik opisuje wydanie **3.7.1**. The layout below describes release **3.7.1**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **3.7.0** |
-| [tests](tests) | Testy offline / Offline tests · **3.7.0** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **3.7.0** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **3.7.0** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **3.7.1** |
+| [tests](tests) | Testy offline / Offline tests · **3.7.1** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **3.7.1** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **3.7.1** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).
