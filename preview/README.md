@@ -8,7 +8,7 @@ Menu boczne EMS zawiera odnośniki do sekcji. Na telefonie jest dostępne pod pr
 
 Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID, a w trybie Zero Export To CT także przyłącza. Odczyty faz są na tych samych kafelkach. Zielony oznacza poprawny stan, czerwony błąd, żółty informację, a niebieski grupuje odczyty odbiorów.
 
-Podgląd dokumentuje wydanie **3.7.2** i ładuje panel z bieżącego drzewa kodu. W Home Assistant pasek sekcji pobiera ustawienia nagłówka z aktywnego motywu aplikacji. Jeśli sekcje wykraczają poza ekran, odsłaniają je strzałki. Kliknięcie sekcji przełącza zawartość środka panelu, a karty znikają pod paskiem sterowania z zachowaniem odstępu również podczas ręcznego przewijania.
+Podgląd dokumentuje wydanie **3.7.3** i ładuje panel z bieżącego drzewa kodu. Wyśrodkowane zakładki mają zielono-turkusowy gradient i jasną ramkę aktywnej sekcji. Nagłówek korzysta z motywu Home Assistanta. Na wąskim ekranie strzałki przewijają zakładki w obie strony. Kliknięcie zakładki przełącza zawartość panelu.
 
 Podgląd dobiera identyfikator i wersję z załadowanego komponentu panelu, więc pokazuje interfejs z bieżącego drzewa kodu.
 
@@ -57,7 +57,7 @@ Zrzuty planu i ustawień w [motywie iOS](screenshots/2.7.10) korzystają z danyc
 
 Podgląd używa stałego układu Technicznego. Selektor motywu witryny podglądu symuluje wygląd otaczającego Home Assistanta.
 
-W polu **Jakość planu** wybierz **Trwały niedobór PV** lub **Noc po niedoborze PV**, potem otwórz **Prognozę modelu**. Oba przykłady pokazują źródłowe P10 i P50 obok pomiaru w widoku prognozy i w górnej belce. Komunikat objaśnia wpływ wcześniejszego niedoboru na plan. [Górna belka w podsumowaniu](screenshots/3.7.2/technical/podsumowanie-pv.png) · [Zrzut w dzień](screenshots/3.7.2/technical/niedobor-pv.png) · [Zrzut w nocy](screenshots/3.7.2/technical/prognoza-pv-noca.png).
+W polu **Jakość planu** wybierz **Trwały niedobór PV** lub **Noc po niedoborze PV**, potem otwórz **Prognozę modelu**. Oba przykłady pokazują źródłowe P10 i P50 obok pomiaru w widoku prognozy i w górnej belce. Komunikat objaśnia wpływ wcześniejszego niedoboru na plan. [Górna belka w podsumowaniu](screenshots/3.7.3/technical/podsumowanie-pv.png) · [Zrzut w dzień](screenshots/3.7.3/technical/niedobor-pv.png) · [Zrzut w nocy](screenshots/3.7.3/technical/prognoza-pv-noca.png).
 
 [Diagnostyka GRID](index.html?pomiary=grid) pokazuje dwie starsze fazy z potwierdzoną sumą. [Zrzut danych syntetycznych w motywie iOS](screenshots/2.10.8/technical/diagnostyka-grid.png).
 

@@ -1,6 +1,6 @@
 # Deye EMS — development guidance
 
-Current Deye EMS release: **3.7.2**.
+Current Deye EMS release: **3.7.3**.
 
 - Maintain an independently installable Home Assistant custom integration with a local engine. Runtime must not depend on EMHASS, auxiliary helpers or user automations.
 - Preserve the engine contract documented in SPECIFICATION.md. Treat source mappings, safety settings, capacity and power ratings as private configuration. Do not change live settings as part of interface work.
@@ -44,3 +44,5 @@ Use MAJOR.MINOR.PATCH versioning for new releases without zero-padding. Bump MIN
 Use the full mode names Zero Export To Load and Zero Export To CT in all user-facing labels, messages, instructions and screenshot captions. LOAD, GRID and CT denote the physical output, port or meter when used on their own. Preserve stored topology identifiers.
 
 When the standalone sidebar panel opens, keep the configured Home Assistant dashboard views in the top navigation with their order and user visibility. Use read-only dashboard configuration, keep the EMS route selected in the sidebar and never insert an EMS tab automatically. Verify both bars and navigation through an existing tab.
+
+- Treat the top EMS navigation as part of the integration appearance. Keep saturated tab fills, readable labels, a distinct active state and visible keyboard focus. Center the tab strip within the available panel width at every viewport. On narrow screens retain horizontal scrolling and test both directions without shifting the strip off-center. Include the top navigation in Technical style screenshots.

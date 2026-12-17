@@ -1,8 +1,9 @@
 /* Deye EMS default appearance, shipped with the integration. */
 :host {
-  --ems-section-text: #96dfa9;
-  --ems-section-border: rgb(150 223 169 / .35);
+  --ems-section-text: #e0fff3;
+  --ems-section-border: #69bda6;
+  --ems-section-active-border: #a5ffe0;
   --ems-section-radius: 6px;
-  --ems-section-fill: linear-gradient(180deg, rgb(150 223 169 / .20), rgb(53 117 74 / .14));
-  --ems-section-active-fill: linear-gradient(180deg, rgb(150 223 169 / .33), rgb(53 117 74 / .25));
+  --ems-section-fill: linear-gradient(180deg, #206a5a, #12453e);
+  --ems-section-active-fill: linear-gradient(180deg, #288672, #155f52);
 }
