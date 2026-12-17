@@ -34,6 +34,19 @@ async def preview(flow, operator="tauron_dystrybucja", profile="tauron_g13_2026"
     return await flow.async_step_tariff_plan({"profile_id": profile, "clock_basis": clock})
 
 
+class OptionsMenu(unittest.IsolatedAsyncioTestCase):
+    async def test_native_options_put_control_parameters_last(self):
+        flow = options_flow()
+        before = deepcopy(flow.config_entry.options)
+        menu = await flow.async_step_init()
+        self.assertEqual(menu["type"], "menu")
+        self.assertEqual(menu["menu_options"], [
+            "sidebar", "tariff", "solcast", "entity_prefix", "sources",
+            "add_load", "remove_load", "inverter", "topology", "parameters",
+        ])
+        self.assertEqual(flow.config_entry.options, before)
+
+
 class TariffWizard(unittest.IsolatedAsyncioTestCase):
     async def test_options_save_is_explicit_and_preserves_other_settings(self):
         flow = options_flow()

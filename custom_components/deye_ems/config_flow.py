@@ -400,7 +400,12 @@ class DeyeEMSOptionsFlow(TariffFlowMixin, config_entries.OptionsFlow):
         return battery_source_profile(self.config_entry.data, self.config_entry.options)
 
     async def async_step_init(self, user_input=None):
-        return self.async_show_menu(step_id="init", menu_options=["sidebar", "tariff", "inverter", "topology", "parameters", "solcast", "entity_prefix", "sources", "add_load", "remove_load"])
+        # HA displays this sequence as provided. Put everyday settings first
+        # and keep technical parameters together at the end of the menu.
+        return self.async_show_menu(step_id="init", menu_options=[
+            "sidebar", "tariff", "solcast", "entity_prefix", "sources",
+            "add_load", "remove_load", "inverter", "topology", "parameters",
+        ])
 
     async def async_step_inverter(self, user_input=None):
         if self._mapping_locked():

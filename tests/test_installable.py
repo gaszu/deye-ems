@@ -68,6 +68,7 @@ class Flow:
     def async_create_entry(self, **kw): return {"type":"create_entry", **kw}
     def async_abort(self, **kw): return {"type":"abort", **kw}
     def async_show_form(self, **kw): return {"type":"form", **kw}
+    def async_show_menu(self, **kw): return {"type":"menu", **kw}
 
 class Marker:
     def __init__(self, key, **kw): self.key, self.kw = key, kw

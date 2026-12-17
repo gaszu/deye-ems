@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 3.7.3](https://github.com/gaszu/deye-ems/releases/tag/v3.7.3).
+Instrukcja dla wydania [Deye EMS 3.7.4](https://github.com/gaszu/deye-ems/releases/tag/v3.7.4).
 
 Pomocnicze encje tabel i wykresów nie zajmują listy głównego urządzenia Deye EMS i są domyślnie ukryte. Główne pomiary, liczniki i nastawy pozostają widoczne. Historia wartości jest dostępna po kliknięciu ich w panelu. Widoczność pojedynczej encji możesz przywrócić w jej ustawieniach w HA.
 
@@ -58,6 +58,8 @@ Przed uruchomieniem sprawdź maksymalne napięcie TOP BALANCE, domyślnie 56 V, 
 Potwierdzenie modelu katalogowego ustawia jego moc na fazę w sekcji „Limity używane przez EMS”. Przy falowniku jednofazowym moc na fazę nie przekracza ustawionego limitu łącznego falownika.
 
 Wybór fazy L1/L2/L3 pojawia się na ekranie potwierdzenia tylko dla falownika jednofazowego podłączonego do przyłącza trójfazowego.
+
+W natywnym menu **Ustawienia → Urządzenia i usługi → Deye EMS → Konfiguruj** opcje integracji są na górze. Model i topologia falownika oraz **Parametry i bezpieczny SoC** są na końcu.
 
 1. Wybierz model falownika z listy albo wybierz konfigurację własną i wpisz parametry falownika, w tym moc łączną i moc na fazę. Ustaw minimalny bezpieczny SoC, pojemność baterii, moc instalacji PV oraz osobne limity poboru z sieci.
 2. Uzupełniaj lub zmieniaj konfigurację po wybraniu trybu **Obserwacja**. W tym trybie integracja pokazuje obliczenia bez zwykłego sterowania ładowaniem.

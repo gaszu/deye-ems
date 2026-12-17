@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 3.7.3](https://github.com/gaszu/deye-ems/releases/tag/v3.7.3)
+**Aktualne wydanie / Current release:** [Deye EMS 3.7.4](https://github.com/gaszu/deye-ems/releases/tag/v3.7.4)
 
 Zakładki Deye EMS są wyśrodkowane w panelu niezależnie od szerokości ekranu. Mają intensywniejsze zielono-turkusowe gradienty, a wybraną zakładkę wyróżnia jasna ramka. Na wąskim ekranie strzałki przewijają zakładki w obie strony. / The Deye EMS tabs stay centered in the panel at every screen width. They use richer green and teal gradients, with a bright outline around the active tab. On narrow screens, arrows scroll the tabs in both directions.
 
@@ -29,6 +29,8 @@ Standardowa paczka EMS zawiera arkusz wyglądu. Przy zmianach samego CSS panel p
 4. **TOP BALANCE.** Operator może zadać własny cel SoC do 100%, w zakresie akceptowanym przez falownik, wpisać maksymalne napięcie baterii (domyślnie 56 V) i wskazać encje prądu wszystkich modułów i ustawić próg końcowy (domyślnie 2 A na moduł). Przy limicie napięcia EMS wstrzymuje doładowanie z sieci. Po potwierdzonym spadku prądu każdego modułu poniżej zadanej wartości, również przed osiągnięciem celu SoC, przywraca nastawy slotu i wraca do zwykłego planu. Balansowaniem ogniw zajmuje się BMS.
 
 ### Panel w Home Assistant
+
+W natywnym menu **Konfiguruj** integracji Home Assistant ustawienia są u góry, a **Parametry i bezpieczny SoC** na końcu listy.
 
 Deye EMS z menu bocznego otwiera osobny panel w głównej części Home Assistanta. Pozycja Deye EMS jest zaznaczona w menu bocznym. Pozioma nawigacja u góry przełącza treść środkowego panelu na wybraną sekcję. Pasek sterowania pozostaje widoczny przy przewijaniu. Po zapisaniu modelu katalogowego oba pola mocy falownika w sekcji „Ustawienia limitów i parametrów modelu sterowania” są nieaktywne. W konfiguracji własnej można je edytować.
 
@@ -60,7 +62,7 @@ Gdy odczyt falownika wskazuje wyłączone **Solar Sell**, górny komunikat infor
 
 Podsumowanie w osobnym panelu i karcie Lovelace pokazuje stan silnika i zabezpieczeń, plan i taryfę, limity prądu oraz zgodność ostatniego odczytu nastawy w HA.
 
-![Podsumowanie EMS z bieżącą produkcją PV oraz P10 i P50 w górnej belce](preview/screenshots/3.7.3/technical/podsumowanie-pv.png)
+![Podsumowanie EMS z bieżącą produkcją PV oraz P10 i P50 w górnej belce](preview/screenshots/3.7.4/technical/podsumowanie-pv.png)
 
 [Podsumowanie w osadzonej karcie Lovelace](preview/screenshots/3.0.6/technical/summary-lovelace.png)
 
@@ -176,9 +178,9 @@ Przy trwałym niedoborze rzeczywistej mocy PV EMS przelicza plan magazynu z zero
 
 **Prognoza modelu** i górna belka EMS pokazują bieżącą moc PV obok równorzędnych prognoz P10 i P50 dla bieżącego półgodzinnego przedziału. Kliknięcie wartości otwiera historię jej encji. P50 pozostaje punktem odniesienia do wykrywania niedoboru. Po zachodzie słońca panel wyświetla informację o nocy i wskazuje, czy wcześniejszy niedobór nadal wpływa na plan.
 
-![P10, P50 i bieżąca produkcja po wykryciu niedoboru PV, dane syntetyczne](preview/screenshots/3.7.3/technical/niedobor-pv.png)
+![P10, P50 i bieżąca produkcja po wykryciu niedoboru PV, dane syntetyczne](preview/screenshots/3.7.4/technical/niedobor-pv.png)
 
-![Prognoza modelu w nocy po niedoborze PV, dane syntetyczne](preview/screenshots/3.7.3/technical/prognoza-pv-noca.png)
+![Prognoza modelu w nocy po niedoborze PV, dane syntetyczne](preview/screenshots/3.7.4/technical/prognoza-pv-noca.png)
 
 W obserwacji potwierdzona nastawa Deye pojawia się w głównym kafelku także wtedy, gdy brakuje wyliczonego limitu.
 
@@ -252,6 +254,8 @@ Zainstaluj integrację przez Marketplace albo użyj paczki ZIP z opublikowanego 
 
 ### Home Assistant dashboard
 
+In the native Home Assistant integration menu, **Configure** lists integration settings first and **Parameters and safe SoC** last.
+
 The Deye EMS sidebar entry opens a dedicated panel in the main Home Assistant area. The sidebar highlights Deye EMS. The horizontal section bar shows the selected section in the main panel. The control bar stays visible while scrolling. The panel displays the current calendar season. Users can edit the transition dates in the Seasons tab. These dates are informational and do not control the inverter. All tabs share a status area that shows active errors and blockers, settings that need attention, and the engine’s current activity in that order. Messages use the same labels and colors in every section. Green marks information, orange marks warnings and red marks errors or blockers. After saving a catalog model, the inverter total and per-phase power fields in the control model settings are disabled. They remain editable for a custom model.
 
 The overview shows battery SoC, reserve, voltage, current and direction of flow, alongside grid and household power, the next target, and grid charging status. Green tiles show a healthy state or an SoC target, red indicates a block or error, and yellow provides information. When a numeric setting is saved from the HA integration, an active EMS enters observation mode and resumes control after confirming a safe pause, fresh measurements and a current plan. [Setup guide](INSTALL.md)
@@ -282,7 +286,7 @@ When the inverter reports **Solar Sell** off, the top banner reports that surplu
 
 The Overview in both the standalone panel and the Lovelace card shows the engine and safety state, plan and tariff, current limits, and the latest Home Assistant setpoint readback.
 
-![EMS Overview with live PV power, P10 and P50 in the header](preview/screenshots/3.7.3/technical/podsumowanie-pv.png)
+![EMS Overview with live PV power, P10 and P50 in the header](preview/screenshots/3.7.4/technical/podsumowanie-pv.png)
 
 [Overview in the embedded Lovelace card](preview/screenshots/3.0.6/technical/summary-lovelace.png)
 
@@ -398,9 +402,9 @@ When measured PV power remains far below the forecast, EMS recalculates the batt
 
 The **Model forecast** and the EMS header show live PV power alongside equally prominent P10 and P50 forecasts for the current half-hour. Each value opens its own entity history. Shortfall detection continues to use P50. After sunset, the panel shows a night-time message and indicates whether an earlier shortfall still affects the plan.
 
-![P10, P50 and live PV power after a shortfall, synthetic data](preview/screenshots/3.7.3/technical/niedobor-pv.png)
+![P10, P50 and live PV power after a shortfall, synthetic data](preview/screenshots/3.7.4/technical/niedobor-pv.png)
 
-![Night-time model forecast after a PV shortfall, synthetic data](preview/screenshots/3.7.3/technical/prognoza-pv-noca.png)
+![Night-time model forecast after a PV shortfall, synthetic data](preview/screenshots/3.7.4/technical/prognoza-pv-noca.png)
 
 In observation mode, the main card shows the validated Deye setting while the calculated limit is unavailable.
 
@@ -465,13 +469,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **3.7.3**. The layout below describes release **3.7.3**.
+Poniższy przewodnik opisuje wydanie **3.7.4**. The layout below describes release **3.7.4**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **3.7.3** |
-| [tests](tests) | Testy offline / Offline tests · **3.7.3** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **3.7.3** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **3.7.3** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **3.7.4** |
+| [tests](tests) | Testy offline / Offline tests · **3.7.4** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **3.7.4** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **3.7.4** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).
