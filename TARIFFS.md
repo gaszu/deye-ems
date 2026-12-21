@@ -4,7 +4,9 @@ Sekcja **Taryfa energii** pokazuje ostatnią zapisaną taryfę odczytaną z Home
 
 Panel pokazuje dzisiejszy plan i noc do 07:00 czasu Europe/Warsaw. Zakres dotyczy prezentacji planu.
 
-Opis dotyczy wydania [Deye EMS 3.7.7](https://github.com/gaszu/deye-ems/releases/tag/v3.7.7). Nową konfigurację można zapisać dla **TAURON Dystrybucja G11, G12, G12w lub G13**. Wybierz profil zgodny z umową i potwierdź zegar licznika. EMS używa profilu do planowania i sterowania ładowaniem. Rozliczenie energii odbywa się zgodnie z umową z dostawcą. [Dostępne profile](custom_components/deye_ems/tariff_settings.py)
+Opis dotyczy wydania [Deye EMS 3.7.8](https://github.com/gaszu/deye-ems/releases/tag/v3.7.8). Nową konfigurację można zapisać dla **TAURON Dystrybucja G11, G12, G12w lub G13**. Wybierz profil zgodny z umową i potwierdź zegar licznika. EMS używa profilu do planowania i sterowania ładowaniem. Rozliczenie energii odbywa się zgodnie z umową z dostawcą. [Dostępne profile](custom_components/deye_ems/tariff_settings.py)
+
+Podczas zmiany programu TOU wszystkie sześć godzin musi tworzyć ściśle rosnący ciąg. EMS nie przyjmuje raportu z przyszłości, nawet gdy podana w nim godzina pasuje do taryfy.
 
 W aktywnym sterowaniu EMS przywraca godziny TOU i stany Grid Charge z wybranej taryfy. Komunikat o wykrytej rozbieżności pokazuje godzinę lub stan odczytany oraz oczekiwany. Ostrzeżenie o godzinie startu slotu TOU znika po zgodnym odczycie z HA, także po przerwie w komunikacji. Każdy slot jest sprawdzany oddzielnie. W obserwacji integracja pokazuje rozbieżności bez przywracania nastaw.
 

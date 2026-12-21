@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 3.7.7](https://github.com/gaszu/deye-ems/releases/tag/v3.7.7)
+**Aktualne wydanie / Current release:** [Deye EMS 3.7.8](https://github.com/gaszu/deye-ems/releases/tag/v3.7.8)
 
 Zakładki Deye EMS są wyśrodkowane w panelu niezależnie od szerokości ekranu. Mają intensywniejsze zielono-turkusowe gradienty, a wybraną zakładkę wyróżnia jasna ramka. Na wąskim ekranie strzałki przewijają zakładki w obie strony. / The Deye EMS tabs stay centered in the panel at every screen width. They use richer green and teal gradients, with a bright outline around the active tab. On narrow screens, arrows scroll the tabs in both directions.
 
@@ -12,7 +12,11 @@ Komunikat ładowania odróżnia pomiar mocy baterii od odczytu nastawy i podaje 
 
 Ostrzeżenie o godzinie startu slotu TOU znika po zgodnym odczycie z HA, także po przerwie w komunikacji. Każdy slot jest sprawdzany oddzielnie. / Each TOU start-time warning clears independently when Home Assistant reports the expected time, including after a connection loss.
 
-![Slot TOU 3 przed powrotem prawidłowej godziny / TOU slot 3 before recovery](preview/screenshots/3.7.7/technical/start-tou.png)
+EMS sprawdza wszystkie sześć godzin TOU przed korektą i po niej. Brak odczytu, czas raportu z przyszłości lub nieprawidłowa kolejność godzin blokują doładowanie. Gdy stan encji „Komunikat silnika” przekroczyłby 255 znaków, EMS pokazuje skrót i zapisuje pełne teksty w atrybucie `komunikaty`. / EMS checks all six TOU start times before and after each correction. Missing readings, future report timestamps or out-of-order times block grid charging. If the engine message would exceed 255 characters, the state shows a summary and the `komunikaty` attribute keeps the full messages.
+
+![Nieprawidłowy odczyt godzin TOU / Invalid TOU clock readings](preview/screenshots/3.7.8/technical/tou-invalid.png)
+
+![Slot TOU 3 przed powrotem prawidłowej godziny / TOU slot 3 before recovery](preview/screenshots/3.7.8/technical/start-tou.png)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -472,13 +476,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **3.7.7**. The layout below describes release **3.7.7**.
+Poniższy przewodnik opisuje wydanie **3.7.8**. The layout below describes release **3.7.8**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **3.7.7** |
-| [tests](tests) | Testy offline / Offline tests · **3.7.7** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **3.7.7** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **3.7.7** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **3.7.8** |
+| [tests](tests) | Testy offline / Offline tests · **3.7.8** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **3.7.8** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **3.7.8** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

@@ -176,12 +176,15 @@ def runtime_activity(mode, control, inputs, *, planning=False):
                 else "Obserwacja · EMS odczytuje dane instalacji.")
     if reason == "waiting_for_startup_control":
         return "EMS sprawdza warunki wznowienia sterowania."
+    # Invalid clocks block the whole schedule, even during a retry or TOP BALANCE.
+    if reason == "invalid_tou_clock_readback":
+        return "Doładowanie wstrzymane. Sprawdź dostępność i kolejność sześciu godzin TOU w Home Assistant."
     if phase in TOP_BALANCE_ACTIVITY:
         return f"TOP BALANCE · {TOP_BALANCE_ACTIVITY[phase]}."
     tou_activity = {
         "waiting_tou_charge_off_readback": "EMS czeka na potwierdzenie wyłączenia Grid Charge przed zmianą godzin TOU.",
         "waiting_tou_zero_current_readback": "EMS czeka na potwierdzenie 0 A przed synchronizacją TOU.",
-        "waiting_tou_clock_readback": "EMS czeka na odczyt zmienionej godziny TOU.",
+        "waiting_tou_clock_readback": "EMS czeka na zgodny odczyt godzin TOU.",
         "waiting_tou_charge_defaults": "EMS czeka na potwierdzenie stanów Grid Charge zapisanej taryfy.",
         "tariff_program_updated": "EMS sprawdza aktualny program TOU po zapisie.",
     }

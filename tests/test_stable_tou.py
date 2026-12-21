@@ -219,6 +219,67 @@ class StableClockRuntime(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(h.co.data["control"].get("runtime_reason"), "waiting_tou_zero_current_readback")
                 self.assertTrue(all(h.co._state(f"tou_gc_{i}").state == "off" for i in range(1, 7)))
 
+    async def test_clock_snapshot_must_survive_save_and_service(self):
+        for variant in ("neighbour", "missing", "future", "recovered", "after_service"):
+            with self.subTest(variant=variant):
+                h = Harness(when=datetime(2026, 12, 21, 22, 10, tzinfo=CAL.WARSAW),
+                            options=options("tauron_g13_2026"))
+                h.active()
+                h.set("tou_time_3", "07:05:00")
+                entity = h.co._sources["tou_time_3"]
+                def change():
+                    if entity not in h.store.saved["ledger"]:
+                        return
+                    h.store.on_save = None
+                    if variant == "neighbour":
+                        # The current program is still ordered, but 07:00 would cross 07:02.
+                        h.set("tou_time_2", "07:02:00")
+                    elif variant == "missing":
+                        h.set("tou_time_4", "unavailable")
+                    elif variant == "future":
+                        h.set("tou_time_5", "16:00:00", age=-60)
+                    elif variant == "recovered":
+                        h.set("tou_time_3", "07:00:00")
+                h.store.on_save = change
+                async def call(domain, action, data, **kw):
+                    await h.call(domain, action, data, **kw)
+                    if domain == "time" and variant == "after_service":
+                        h.set("tou_time_4", "unavailable")
+                h.hass.services.async_call = call
+                await h.tick()
+                self.assertIn(entity, h.store.saved["ledger"])
+                self.assertEqual(len([d for domain, _, d in h.calls if domain == "time"]),
+                                 int(variant == "after_service"))
+                self.assertFalse(any(a > 0 for a in h.current_calls()))
+                if variant != "recovered":
+                    self.assertNotEqual(h.co.data["status"], "tariff_program_updated")
+                if variant in ("missing", "future", "after_service"):
+                    self.assertEqual(h.co.data["status"], "invalid_tou_clock_readback")
+                    self.assertIn("kolejność", h.co.data["runtime_activity"])
+
+    async def test_future_clock_never_authorizes_charge(self):
+        for variant in ("normal", "future", "during_save"):
+            h = Harness(when=datetime(2026, 12, 21, 22, 10, tzinfo=CAL.WARSAW),
+                        options=options("tauron_g13_2026"))
+            h.active()
+            for row in h.co._tou_program(h.now)["rows"]:
+                h.set(f"tou_gc_{row['slot']}", "on" if row["grid_charge_allowed"] else "off")
+            def future():
+                h.set("tou_time_3", "07:00:00", age=-60)
+            if variant == "future":
+                future()
+            if variant == "during_save":
+                def change():
+                    if h.store.saved["ledger"].get(h.co._sources["grid_current_number"], {}).get("a", 0) > 0:
+                        future()
+                h.store.on_save = change
+            await h.tick()
+            self.assertEqual(h.co._clocks_ok(h.now), variant == "normal")
+            self.assertEqual(any(a > 0 for a in h.current_calls()), variant == "normal")
+            if variant == "future":
+                self.assertFalse(any(domain == "time" or action == "turn_on" for domain, action, _ in h.calls))
+                self.assertIn("sześciu godzin TOU", h.co.data["runtime_activity"])
+
     async def test_store_race_invalidates_zero_readback_before_any_time_service(self):
         for variant in ("positive", "stale", "restored", "future", "pending_positive", "ledger_positive", "unknown_intent"):
             with self.subTest(variant=variant):

@@ -51,34 +51,46 @@ class DeyeEMSSensor(DeyeEMSEntity, SensorEntity):
         value = self._diagnostic_value()
         return round(value, 2 if self._attr_native_unit_of_measurement in ('A', 'V') else 1) if isinstance(value, float) else value
 
+    def _message_state(self):
+        data = self.snapshot
+        code = data.get("current_error", data.get("error"))
+        save = data.get("post_save_activation", {})
+        blocked = save.get("status") == "blocked"
+        activity = data.get("runtime_activity")
+        if blocked:
+            activity = {
+                **CONFIGURATION_MESSAGES,
+                "configuration_pause_failed": "Nie udało się przejść do obserwacji przed przeładowaniem konfiguracji. Sprawdź diagnostykę i ponów zapis.",
+                "configuration_reload_failed": "Nie udało się załadować zapisanej konfiguracji. EMS pozostaje w obserwacji.",
+                "activation_conditions_failed": "Warunki automatycznego włączenia nie są spełnione. EMS pozostaje w obserwacji.",
+                "activation_failed": "Nie udało się bezpiecznie włączyć sterowania. Sprawdź diagnostykę.",
+            }.get(save.get("reason"), "Nie można automatycznie włączyć sterowania. EMS pozostaje w obserwacji.")
+        rows = data.get("hardware_notices", [])
+        runtime = runtime_message(code)[1] if code else data.get("runtime_notice")
+        other = list(filter(None, (data.get("tou_switch_notice"), data.get("configuration_notice"), runtime)))
+        details = [row["message"] for row in rows] + other
+        full = (" " if blocked else " | ").join(filter(None, (activity, " ".join(details))))
+        if len(full) <= 255:
+            return full or "Brak komunikatów", None
+
+        # Use complete clauses only. Slot numbers and both times remain visible
+        # even when multiple clocks lose their values in the same HA update.
+        attrs = {"komunikaty": list(filter(None, [activity, *details]))}
+        parts = [row.get("clock_summary") or row["message"] for row in rows]
+        parts = list(filter(None, [activity, *parts, *other]))
+        suffix = "Pełna treść w atrybucie komunikaty."
+        selected = []
+        for part in parts:
+            if len(" | ".join([*selected, part, suffix])) <= 255:
+                selected.append(part)
+        return " | ".join([*selected, suffix]), attrs
+
     def _diagnostic_value(self):
         plan, control = self.snapshot.get("plan", {}), self.snapshot.get("control", {})
         if self.key == "status":
             return self.snapshot.get("status", "starting")
         if self.key == "runtime_message":
-            # Recorder stores the same Polish states the native history shows.
-            code = self.snapshot.get("current_error", self.snapshot.get("error"))
-            runtime = runtime_message(code)[1] if code else self.snapshot.get("runtime_notice")
-            configuration_notice = " ".join(filter(None, (
-                *(row["message"] for row in self.snapshot.get("hardware_notices", [])),
-                self.snapshot.get("tou_switch_notice"), self.snapshot.get("configuration_notice"),
-            )))
-            if configuration_notice:
-                # The configuration block takes precedence in Recorder; keep
-                # the actionable message intact within HA's state length.
-                runtime = (configuration_notice + (" " + runtime if runtime else ""))[:255]
-            save = self.snapshot.get("post_save_activation", {})
-            if save.get("status") == "blocked":
-                configuration = {
-                    **CONFIGURATION_MESSAGES,
-                    "configuration_pause_failed": "Nie udało się przejść do obserwacji przed przeładowaniem konfiguracji. Sprawdź diagnostykę i ponów zapis.",
-                    "configuration_reload_failed": "Nie udało się załadować zapisanej konfiguracji. EMS pozostaje w obserwacji.",
-                    "activation_conditions_failed": "Warunki automatycznego włączenia nie są spełnione. EMS pozostaje w obserwacji.",
-                    "activation_failed": "Nie udało się bezpiecznie włączyć sterowania. Sprawdź diagnostykę.",
-                }.get(save.get("reason"), "Nie można automatycznie włączyć sterowania. EMS pozostaje w obserwacji.")
-                return (configuration + (" " + runtime if runtime else ""))[:255]
-            activity = self.snapshot.get("runtime_activity")
-            return " | ".join(part for part in (activity, runtime) if part)[:255] or "Brak komunikatów"
+            return self._message_state()[0]
         if self.key == "plan":
             return plan.get("status", "waiting")
         if self.key in ("night_soc", "peak_soc"):
@@ -96,6 +108,9 @@ class DeyeEMSSensor(DeyeEMSEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self):
+        if self.key == "runtime_message":
+            # Preserve the complete messages in Recorder when the state is compact.
+            return self._message_state()[1]
         if self.key == "deye_grid_charge_limit":
             inputs = self.snapshot.get("inputs", {})
             return {"deye_max_charge_current_a": inputs.get("deye_max_charge_current_a"),

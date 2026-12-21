@@ -63,6 +63,13 @@
       message:"Slot TOU 3 · godzina startu. Odczytano 07:05:00, ustawienie EMS to 07:00:00. Oczekiwanie na zgodny odczyt Deye."
     }];
   }
+  // The clock error takes precedence over a previously scheduled current retry.
+  if (globalThis.location?.search?.includes("diagnostyka=tou-invalid")) {
+    example.mode="active";
+    example.data.runtime_activity="Doładowanie wstrzymane. Sprawdź dostępność i kolejność sześciu godzin TOU w Home Assistant.";
+    Object.assign(example.data.control,{runtime_reason:"invalid_tou_clock_readback",current_hold_reason:"waiting_retry",
+      grid_charge_enabled:false,next_a:0});
+  }
   const stopDiagnostics=globalThis.location?.search?.includes("diagnostyka=zatrzymanie");
   if(stopDiagnostics){
     const iso=seconds=>new Date(Date.now()-seconds*1000).toISOString();

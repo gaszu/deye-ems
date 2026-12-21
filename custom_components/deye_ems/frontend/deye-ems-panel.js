@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "3.7.7";
+const PANEL_VERSION = "3.7.8";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
   ["G12",[["low","Tania"],["high","Droga"]]],
@@ -118,7 +118,7 @@ const reasons = {
   telemetry_invalid:"Brak poprawnych, świeżych pomiarów",
   waiting_tou_zero_current_readback:"Oczekiwanie na odczyt nastawy prądu z sieci równy 0 A przed zmianą godzin TOU",
   waiting_tou_charge_off_readback:"Oczekiwanie na potwierdzenie wyłączenia ładowania przed zmianą TOU",waiting_tou_charge_defaults:"Oczekiwanie na potwierdzenie stanów Grid Charge zapisanej taryfy",
-  waiting_tou_clock_readback:"Oczekiwanie na odczyt godzin TOU po zmianie",tariff_program_updated:"Przygotowano nowy harmonogram TOU — trwa weryfikacja",invalid_tou_clock_readback:"Nieprawidłowy odczyt godzin TOU falownika",
+  waiting_tou_clock_readback:"Oczekiwanie na odczyt godzin TOU po zmianie",tariff_program_updated:"Przygotowano nowy harmonogram TOU — trwa weryfikacja",invalid_tou_clock_readback:"Doładowanie wstrzymane. Sprawdź dostępność i kolejność sześciu godzin TOU w Home Assistant.",
   bms_blocked:"Blokada ładowania baterii", grid_headroom:"Ograniczenie poborem z sieci",
   connection_other_phase_headroom:"Ograniczenie przyłącza na fazie poza falownikiem — ładowanie wstrzymane",
   deye_charge_cap:"Limit Deye po odjęciu 5%", actuator_cap:"Zakres nastawy ładowania w Deye",
@@ -1057,6 +1057,9 @@ class DeyeEMSPanel extends HTMLElement {
     if(p.mode!=="active")return "Tryb obserwacji — EMS nie steruje ładowaniem.";
     if(!this.snapshotFresh())return "Brak aktualnego stanu sterowania. Oczekiwanie na świeży odczyt.";
     if(reason==="waiting_for_startup_control")return "Oczekiwanie na spełnienie warunków sterowania po starcie.";
+    // A scheduled retry cannot explain a stop caused by an invalid clock snapshot.
+    if(c.runtime_reason==="invalid_tou_clock_readback"||reason==="invalid_tou_clock_readback")
+      return reasons.invalid_tou_clock_readback;
     // The backend distinguishes connection and inverter GRID limits using fresh measurements.
     if(input.telemetry_valid===true&&Object.hasOwn(chargePauseMessages,c.current_hold_reason))
       return chargePauseMessages[c.current_hold_reason];

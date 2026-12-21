@@ -133,6 +133,35 @@ class CurrentLimitInterface(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(cell._attr_device_info)
         self.assertFalse(hasattr(summary, "_attr_entity_registry_visible_default"))
 
+    def test_message_history_preserves_complete_notices_and_clock_values(self):
+        bindings = {"datetime": datetime, "DeyeEMSEntity": Base, "SensorEntity": type("SensorEntity", (), {}),
+                    "EntityCategory": SimpleNamespace(DIAGNOSTIC="diagnostic")}
+        diagnostic = load("sensor.py", bindings)["DeyeEMSSensor"]
+        h = Harness()
+        h.active()
+        for row in h.co._tou_program(h.now)["rows"]:
+            key = f"tou_time_{row['slot']}"
+            h.set(key, "00:01:00")
+            h.co._watch_setting(key, row["time"], h.now)
+        rows = h.co.hardware_notices
+        activity = "Doładowanie wstrzymane. Sprawdź dostępność i kolejność sześciu godzin TOU w Home Assistant."
+        h.co.data = {"hardware_notices": rows, "runtime_activity": activity}
+        item = diagnostic(h.co, object(), "runtime_message", "Komunikat", None)
+        self.assertEqual(len(rows), 6)
+        self.assertLessEqual(len(item.native_value), 255)
+        for i in range(1, 7):
+            self.assertIn(f"TOU {i} 00:01→", item.native_value)
+        self.assertEqual(item.extra_state_attributes["komunikaty"], [activity, *(r["message"] for r in rows)])
+        h.co.data = {"runtime_notice": "A" * 255}
+        self.assertEqual(item.native_value, "A" * 255)
+        self.assertIsNone(item.extra_state_attributes)
+        h.co.data = {"runtime_notice": "B" * 256}
+        self.assertNotIn("BBB", item.native_value)
+        self.assertEqual(item.extra_state_attributes["komunikaty"], ["B" * 256])
+        h.co.data = {}
+        self.assertEqual(item.native_value, "Brak komunikatów")
+        self.assertIsNone(item.extra_state_attributes)
+
     def test_numeric_precision_is_never_declared_for_text_or_timestamp(self):
         bindings = {"datetime": datetime, "DeyeEMSEntity": Base, "SensorEntity": type("SensorEntity", (), {}),
                     "EntityCategory": SimpleNamespace(DIAGNOSTIC="diagnostic")}

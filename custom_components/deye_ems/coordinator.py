@@ -1941,7 +1941,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         observed = self._inverter_soc_threshold() if key == "battery_low_soc" else state.state
         if key == "tou_enabled" or key.startswith("tou_gc_"):
             observed = observed if observed in ("on", "off") else None
-        if key.startswith("tou_time_") and not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d:00", state.state):
+        if key.startswith("tou_time_") and (not isinstance(state.state, str)
+                or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d:00", state.state)):
             observed = None
         return observed, stamp
 
@@ -2018,6 +2019,10 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             message = f"{label}. Odczytano {display(actual)}, ustawienie EMS to {display(row['wanted'])}. "
             notices.append({"id": row["id"], "entity": row["entity"], "at": row["at"],
                             "message": message + statuses[row["status"]]})
+            if key.startswith("tou_time_"):
+                # Preserve all six clock differences in the short Recorder state
+                # without asking the sensor to parse a translated sentence.
+                notices[-1]["clock_summary"] = f"TOU {key[-1]} {actual[:5]}→{row['wanted'][:5]}"
         return sorted(notices, key=lambda row: row["at"], reverse=True)
 
     async def async_dismiss_hardware_notice(self, notice_id):
@@ -2062,10 +2067,28 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         return (self._reconciliation_authorized(now) and self._tou_zero_readback(self._read_inputs(now), now)
                 and all(self._setting_observation(f"tou_gc_{i}", now)[0] == "off" for i in range(1, 7)))
 
+    def _observed_clocks(self, now):
+        """One ordered HA snapshot for diagnostics, charging and clock writes."""
+        times = tuple(self._setting_observation(f"tou_time_{slot}", now)[0] for slot in range(1, 7))
+        # Fixed-width HH:MM:00 sorts in time order. Do not repair a partial
+        # or duplicated program while the bridge is still reconnecting.
+        if None in times or any(a >= b for a, b in zip(times, times[1:])):
+            return None
+        return times
+
     def _tou_clock_write_allowed(self, inputs, now, entity, value):
-        expected = next((row["time"] for row in self._tou_program(now).get("rows", [])
-                         if self._sources[f"tou_time_{row['slot']}"] == entity), None)
-        return (expected is not None and value == expected and self._reconciliation_authorized(now)
+        rows = self._tou_program(now).get("rows", [])
+        current = self._observed_clocks(now)
+        if current is None or len(rows) != 6:
+            return False
+        index = next((i for i, row in enumerate(rows)
+                      if self._sources[f"tou_time_{row['slot']}"] == entity), None)
+        # Re-evaluate the exact intermediate program at dispatch. A neighbour
+        # might have changed while the journal was being persisted.
+        return (index is not None and value == rows[index]["time"] and value != current[index]
+                and (index == 0 or current[index-1] < value)
+                and (index == 5 or value < current[index+1])
+                and self._reconciliation_authorized(now)
                 and self._hardware_modes_ok() and self._tou_zero_readback(inputs, now)
                 and all(self._setting_observation(f"tou_gc_{i}", now)[0] == "off" for i in range(1, 7)))
 
@@ -2124,10 +2147,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         program = self._tou_program(now)
         if program.get("valid") is not True:
             return False
-        clocks = [row["time"] for row in program["rows"]]
-        return all((state := self._state(f"tou_time_{slot}")) is not None and
-                   state.state == clock and not state.attributes.get("restored", False)
-                   for slot, clock in enumerate(clocks, 1))
+        return self._observed_clocks(now) == tuple(row["time"] for row in program["rows"])
 
     def _pv_reference_capacity(self):
         # A missing override follows the installed PV power. Explicit profiles
@@ -2648,6 +2668,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         taper = tapering(live_grid)
         hardware_target = self._charge_slot_soc(target)
         if entity_id == self._sources["grid_current_number"] and value > 0:
+            # Even a correct HH:MM cannot authorize charging with a future
+            # or restored report. Protective zero and manual handoff stay independent.
+            if not self._clocks_ok(now):
+                self._last_error = "last_moment_tariff_program_guard"
+                return False
             if self._real_tariff():
                 slot_switch = self._state(f"tou_gc_{active_slot}")
                 if (slot_switch is None or slot_switch.state != "on" or slot_switch.attributes.get("restored", False)
@@ -2782,7 +2807,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             return False
 
     async def _attempt(self, entity_id, action, value, now_ts, *, cooldown, force=False, current_attempt=None,
-                       reconciliation_key=None):
+                       reconciliation_key=None, clock_snapshot=None):
         old = self._memory["ledger"].get(entity_id, {})
         if not isinstance(old, dict):
             self._last_error = "invalid_attempt_ledger"
@@ -2826,6 +2851,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             await self._save()  # Mandatory durable journal BEFORE every command.
         except Exception:
             self._last_error = "attempt_store_failed"
+            return False
+        # A saved clock attempt is not permission to execute a stale plan.
+        # This guard also applies to the TOP BALANCE maintenance path.
+        if clock_snapshot is not None and self._observed_clocks(self._now()) != clock_snapshot:
+            self._last_error = "last_moment_tariff_program_guard"
             return False
         if reconciliation_key is not None:
             return await self._service(entity_id, action, value, reconciliation_key=reconciliation_key)
@@ -3373,29 +3403,29 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         if not self._tou_zero_readback(self._read_inputs(observed_at), observed_at):
             control["runtime_reason"] = "waiting_tou_zero_current_readback"
             return
-        old = []
-        for i in range(1, 7):
-            state = self._state(f"tou_time_{i}")
-            value = getattr(state, "state", "")
-            if (state is None or state.attributes.get("restored", False)
-                    or not isinstance(value, str) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d:00", value)):
-                control["runtime_reason"] = "invalid_tou_clock_readback"
-                return
-            old.append(int(value[:2])*60+int(value[3:5]))
-        if old != sorted(set(old)):
+        old = self._observed_clocks(observed_at)
+        if old is None:
             control["runtime_reason"] = "invalid_tou_clock_readback"
             return
-        wanted = [int(row["time"][:2])*60 + int(row["time"][3:5]) for row in program["rows"]]
+        wanted = tuple(row["time"] for row in program["rows"])
+        # Move earlier clocks from the left and later ones from the right.
+        # No later step may rely on an unconfirmed intermediate schedule.
         order = [i for i in range(6) if wanted[i] < old[i]] + [i for i in reversed(range(6)) if wanted[i] > old[i]]
         for index in order:
             entity = self._sources[f"tou_time_{index+1}"]
-            clock = program["rows"][index]["time"]
-            await self._attempt(entity, "set_value", clock, self._now().timestamp(), cooldown=600)
-            state = self._state(f"tou_time_{index+1}")
-            if state is None or state.state != clock or state.attributes.get("restored", False):
+            clock = wanted[index]
+            await self._attempt(entity, "set_value", clock, self._now().timestamp(), cooldown=600,
+                                clock_snapshot=old)
+            current = self._observed_clocks(self._now())
+            if current is None:
+                control["runtime_reason"] = "invalid_tou_clock_readback"
+                return
+            old = old[:index] + (clock,) + old[index+1:]
+            if current != old:
                 control["runtime_reason"] = "waiting_tou_clock_readback"
                 return
-        control["runtime_reason"] = "tariff_program_updated"
+        control["runtime_reason"] = ("tariff_program_updated" if self._clocks_ok(self._now())
+                                     else "waiting_tou_clock_readback")
 
     async def _run_driver(self, inputs, control, target, emergency, now):
         winter, night, afternoon, _, active_slot = self._window(now)
@@ -3427,6 +3457,10 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             targets = program["rows"]
             for row in targets:
                 await self._gc(row["slot"], row["grid_charge_allowed"], reason="tariff_program_transition")
+            # Clock telemetry may have changed during asynchronous switch calls.
+            if not self._clocks_ok(self._now()):
+                control["runtime_reason"] = "invalid_tou_clock_readback"
+                return
             if self._tou_switch_mismatches({"rows": targets}):
                 control["runtime_reason"] = "waiting_tou_charge_defaults"
                 return
