@@ -1,4 +1,4 @@
-# Testy Deye EMS 3.7.6
+# Testy Deye EMS 3.7.7
 
 Testy korzystają z danych syntetycznych. W katalogu głównym repozytorium uruchom:
 
@@ -6,5 +6,7 @@ Testy korzystają z danych syntetycznych. W katalogu głównym repozytorium uruc
 python -m unittest discover -s tests -p 'test_*.py'
 node --test tests/test_frontend.cjs
 ```
+
+Test `test_runtime_tou_reconnection_clears_only_recovered_clocks` sprawdza stopniowy powrót godzin TOU po przerwie w komunikacji.
 
 [Zakres walidacji](../VALIDATION.md)

@@ -6,7 +6,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 3.7.6](https://github.com/gaszu/deye-ems/releases/tag/v3.7.6).
+Instrukcja dla wydania [Deye EMS 3.7.7](https://github.com/gaszu/deye-ems/releases/tag/v3.7.7).
 
 Pomocnicze encje tabel i wykresów nie zajmują listy głównego urządzenia Deye EMS i są domyślnie ukryte. Główne pomiary, liczniki i nastawy pozostają widoczne. Historia wartości jest dostępna po kliknięciu ich w panelu. Widoczność pojedynczej encji możesz przywrócić w jej ustawieniach w HA.
 
@@ -345,7 +345,7 @@ Górne pole komunikatów informuje o wyłączonym Solar Sell. Ta opcja służy d
 
 Ostrzeżenie o wyłączonym Solar Sell pozostaje widoczne po przeładowaniu i restarcie integracji. Usuwa je potwierdzony odczyt włączonej opcji.
 
-Podczas aktywnego sterowania EMS uzgadnia System Work Mode, Time of Use, Load First, zapisany próg Battery Low SOC oraz program TOU. Przed zapisem podstawowych ustawień czeka na odczyt 0 A i wyłączenie doładowania we wszystkich slotach. W górnym komunikacie sprawdzisz wartość odczytaną, oczekiwaną i potwierdzenie w Home Assistant. Tekst otwiera historię encji. Przycisk **×** trwale zamyka komunikat. Obserwacja pokazuje odczyty bez automatycznych zapisów.
+Podczas aktywnego sterowania EMS uzgadnia System Work Mode, Time of Use, Load First, zapisany próg Battery Low SOC oraz program TOU. Przed zapisem podstawowych ustawień czeka na odczyt 0 A i wyłączenie doładowania we wszystkich slotach. W górnym komunikacie sprawdzisz wartość odczytaną, oczekiwaną i potwierdzenie w Home Assistant. Tekst otwiera historię encji. Ostrzeżenie o godzinie startu slotu TOU znika po zgodnym odczycie z HA, także po przerwie w komunikacji. Każdy slot jest sprawdzany oddzielnie. Przycisk **×** ukrywa bieżący komunikat. Jeżeli ostrzeżenie wróci, porównaj historię encji godziny z zapisaną taryfą. Obserwacja pokazuje odczyty bez automatycznych zapisów.
 
 Jeśli rozbieżność pojawi się podczas TOP BALANCE, panel pokazuje „Uzgadnianie ustawień falownika”. EMS zachowuje cel sesji i czeka na potwierdzenie nastaw przed wznowieniem ładowania. W tle dba o zgodność Grid Charge z taryfą w slotach poza bieżącą sesją, gdy pozwalają na to odczyty i warunki bezpieczeństwa.
 

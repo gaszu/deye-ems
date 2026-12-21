@@ -259,6 +259,43 @@ class RuntimeSafety(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await h.tick())["hardware_notices"], [])
         self.assertNotIn("tou_time_3", h.store.saved["hardware_reconciliation"])
 
+    async def test_runtime_tou_reconnection_clears_only_recovered_clocks(self):
+        h = Harness()
+        h.active()
+        clocks = {"tou_time_2": "04:00:00", "tou_time_3": "07:00:00",
+                  "tou_time_4": "13:00:00", "tou_time_6": "21:00:00"}
+        # Complete startup before simulating a loss of HA telemetry.
+        for key, wanted in clocks.items():
+            h.set(key, wanted)
+            h.co._watch_setting(key, wanted, h.now)
+        h.advance(10)
+        for key, wanted in clocks.items():
+            h.set(key, "unavailable")
+            self.assertFalse(h.co._watch_setting(key, wanted, h.now))
+            h.set(key, "00:00:00")
+            self.assertTrue(h.co._watch_setting(key, wanted, h.now))
+        notices = h.co.hardware_notices
+        self.assertEqual(len(notices), 4)
+        h.advance(11)
+        # A restored value cannot acknowledge the last outstanding clock.
+        for key, wanted in clocks.items():
+            h.set(key, wanted, attributes={"restored": True} if key == "tou_time_6" else {})
+            h.co._watch_setting(key, wanted, h.now, detect=False)
+        self.assertEqual(set(h.co._memory["hardware_reconciliation"]), {"tou_time_6"})
+        h.set("tou_time_6", "00:00:00")
+        self.assertEqual([row["entity"] for row in h.co.hardware_notices], [SOURCES["tou_time_6"]])
+        h.advance(1)
+        h.set("tou_time_6", "21:00:00")
+        self.assertTrue(h.co._watch_setting("tou_time_6", "21:00:00", h.now))
+        await h.co._save()
+        self.assertEqual(h.store.saved["hardware_reconciliation"], {})
+        self.assertEqual(h.co.hardware_notices, [])
+        h.advance(1)
+        h.set("tou_time_3", "07:05:00")
+        h.co._watch_setting("tou_time_3", "07:00:00", h.now)
+        self.assertNotIn(h.co.hardware_notices[0]["id"], {row["id"] for row in notices})
+        self.assertEqual(h.calls, [])
+
     async def test_observation_leaves_inverter_settings_and_notices_untouched(self):
         h = Harness(options={"min_soc_percent": 40})
         h.set("work_mode", "Zero Export To CT", attributes={"options": ["Zero Export To CT", "Zero Export To Load"]})

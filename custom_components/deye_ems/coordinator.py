@@ -1979,7 +1979,10 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         pending = row.get("status") == "pending"
         if actual == wanted:
             if pending and report >= _stamp(row["at"]):
-                if row.get("startup"):
+                # TOU clocks can briefly report midnight after reconnecting.
+                # Retire only the recovered slot, even outside startup. Keep
+                # acknowledgements for other operator-managed settings.
+                if row.get("startup") or key.startswith("tou_time_"):
                     del records[key]
                 else:
                     records[key] = {**row, "status": "confirmed"}

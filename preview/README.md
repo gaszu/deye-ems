@@ -8,11 +8,11 @@ Menu boczne EMS zawiera odnośniki do sekcji. Na telefonie jest dostępne pod pr
 
 Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID, a w trybie Zero Export To CT także przyłącza. Odczyty faz są na tych samych kafelkach. Zielony oznacza poprawny stan, czerwony błąd, żółty informację, a niebieski grupuje odczyty odbiorów.
 
-Podgląd dokumentuje wydanie **3.7.6** i ładuje panel z bieżącego drzewa kodu. Wyśrodkowane zakładki mają zielono-turkusowy gradient i jasną ramkę aktywnej sekcji. Nagłówek korzysta z motywu Home Assistanta. Na wąskim ekranie strzałki przewijają zakładki w obie strony. Kliknięcie zakładki przełącza zawartość panelu.
+Podgląd dokumentuje wydanie **3.7.7** i ładuje panel z bieżącego drzewa kodu. Wyśrodkowane zakładki mają zielono-turkusowy gradient i jasną ramkę aktywnej sekcji. Nagłówek korzysta z motywu Home Assistanta. Na wąskim ekranie strzałki przewijają zakładki w obie strony. Kliknięcie zakładki przełącza zawartość panelu.
 
 Podgląd dobiera identyfikator i wersję z załadowanego komponentu panelu, więc pokazuje interfejs z bieżącego drzewa kodu.
 
-[Przykład ostrzeżenia startowego TOU](screenshots/3.7.6/technical/start-tou.png) pokazuje syntetyczny odczyt 07:05 przy wymaganej 07:00. W EMS ostrzeżenie znika po zgodnym odczycie.
+[Przykład ostrzeżenia startowego TOU](screenshots/3.7.7/technical/start-tou.png) pokazuje syntetyczny odczyt 07:05 przy wymaganej 07:00. Ostrzeżenie o godzinie startu slotu TOU znika po zgodnym odczycie z HA, także po przerwie w komunikacji. Każdy slot jest sprawdzany oddzielnie. Porównaj [stan przed korektą](index.html?styl=techniczny&diagnostyka=tou) i [stan po korekcie](index.html?styl=techniczny&diagnostyka=tou-ok).
 
 [Podgląd zatrzymania doładowania po osiągnięciu maksymalnego SoC](index.html?styl=techniczny&diagnostyka=zatrzymanie) · [zrzut z czasami pomiarów](screenshots/3.4.0/technical/zatrzymanie-doladowania.png).
 

@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 3.7.6](https://github.com/gaszu/deye-ems/releases/tag/v3.7.6)
+**Aktualne wydanie / Current release:** [Deye EMS 3.7.7](https://github.com/gaszu/deye-ems/releases/tag/v3.7.7)
 
 Zakładki Deye EMS są wyśrodkowane w panelu niezależnie od szerokości ekranu. Mają intensywniejsze zielono-turkusowe gradienty, a wybraną zakładkę wyróżnia jasna ramka. Na wąskim ekranie strzałki przewijają zakładki w obie strony. / The Deye EMS tabs stay centered in the panel at every screen width. They use richer green and teal gradients, with a bright outline around the active tab. On narrow screens, arrows scroll the tabs in both directions.
 
@@ -10,9 +10,9 @@ Tło EMS bierze kolor lub tapetę z motywu Home Assistanta. Jeśli motyw ustawio
 
 Komunikat ładowania odróżnia pomiar mocy baterii od odczytu nastawy i podaje czas możliwego ponowienia polecenia. / The charging status distinguishes measured battery power from a setting readback and shows the earliest retry time.
 
-Po uruchomieniu Home Assistanta EMS sprawdza aktualny odczyt godzin i doładowania w slotach TOU. Ostrzeżenie startowe znika po zgodnym odczycie. / On Home Assistant startup, EMS checks the current TOU times and grid charging settings. A startup warning clears after a matching readback.
+Ostrzeżenie o godzinie startu slotu TOU znika po zgodnym odczycie z HA, także po przerwie w komunikacji. Każdy slot jest sprawdzany oddzielnie. / Each TOU start-time warning clears independently when Home Assistant reports the expected time, including after a connection loss.
 
-![Ostrzeżenie o rozbieżności godziny slotu TOU po uruchomieniu / TOU time mismatch after startup](preview/screenshots/3.7.6/technical/start-tou.png)
+![Slot TOU 3 przed powrotem prawidłowej godziny / TOU slot 3 before recovery](preview/screenshots/3.7.7/technical/start-tou.png)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -97,7 +97,7 @@ Pole komunikatów pozostaje widoczne podczas przechodzenia między sekcjami. Sol
 
 W **Diagnostyce → Zatrzymania doładowania** znajdziesz powód decyzji EMS, aktywny slot TOU, SoC, czasy raportów, żądaną nastawę i odczyty nastawy w HA przed decyzją i po niej, jeśli są dostępne. Gdy stan zegarów Deye jest niepotwierdzony, wpis oznacza slot jako wybrany według EMS. Pięć ostatnich zdarzeń zachowuje się po restarcie.
 
-W aktywnym sterowaniu EMS przywraca ustawienia Deye wynikające z konfiguracji, w tym tryb Zero Export To Load lub Zero Export To CT, priorytet zasilania domu i harmonogram TOU. U góry panelu pokazuje wartość odczytaną, oczekiwaną i wynik potwierdzenia w HA. Komunikat jest widoczny po restarcie i znika po kliknięciu **×**.
+W aktywnym sterowaniu EMS przywraca ustawienia Deye wynikające z konfiguracji, w tym tryb Zero Export To Load lub Zero Export To CT, priorytet zasilania domu i harmonogram TOU. U góry panelu pokazuje wartość odczytaną, oczekiwaną i wynik potwierdzenia w HA. Ostrzeżenie o godzinie startu slotu TOU znika po zgodnym odczycie z HA, także po przerwie w komunikacji. Każdy slot jest sprawdzany oddzielnie. Przyciskiem **×** można ukryć bieżące ostrzeżenie.
 
 Podczas TOP BALANCE zmiana trybu lub godzin TOU wstrzymuje doładowanie do potwierdzenia 0 A i wyłączenia doładowania w slotach. EMS poprawia nastawę i wznawia tę samą sesję. Stany Grid Charge pozostałych slotów nadal wynikają z taryfy.
 
@@ -321,7 +321,7 @@ The message area remains visible when navigating between sections. Solcast and m
 
 **Diagnostics → Charging stops** shows the reason for the EMS decision, active TOU slot, battery SoC, measurement report times, requested current and available Home Assistant readbacks before and after the decision. If the Deye clock settings are unconfirmed, the entry labels the slot as selected by EMS. The five latest entries survive a restart.
 
-During active control EMS restores Deye settings defined by setup, including Zero Export To Load or Zero Export To CT, Load First and the TOU schedule. The banner shows the observed and expected values and whether Home Assistant reported a match. It survives a restart and stays visible until dismissed with **×**.
+During active control EMS restores Deye settings defined by setup, including Zero Export To Load or Zero Export To CT, Load First and the TOU schedule. The banner shows the observed and expected values and whether Home Assistant reported a match. Each TOU start-time warning clears independently when Home Assistant reports the expected time, including after a connection loss. Use **×** to dismiss the current notice.
 
 During TOP BALANCE, correcting the work mode or TOU clocks pauses grid charging until Home Assistant reports 0 A and disabled charging slots. EMS applies the correction and resumes the same session. Grid Charge in the other slots continues to follow the selected tariff.
 
@@ -472,13 +472,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **3.7.6**. The layout below describes release **3.7.6**.
+Poniższy przewodnik opisuje wydanie **3.7.7**. The layout below describes release **3.7.7**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **3.7.6** |
-| [tests](tests) | Testy offline / Offline tests · **3.7.6** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **3.7.6** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **3.7.6** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **3.7.7** |
+| [tests](tests) | Testy offline / Offline tests · **3.7.7** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **3.7.7** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **3.7.7** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

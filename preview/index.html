@@ -55,6 +55,14 @@
         pv_kw:Math.max(0,5*Math.sin((i%48-12)/12)),load_kw:2.8,
         grid_import_kw:i<16?1.8:0}))}}};
   // This scenario shows two older GRID readings whose sum is independently confirmed.
+  // Two synthetic snapshots of the same slot. A recovered clock has no banner.
+  if (/[?&]diagnostyka=tou(-ok)?(&|$)/.test(globalThis.location?.search||"")) {
+    example.mode="active";
+    example.hardware_notices=globalThis.location.search.includes("diagnostyka=tou-ok") ? [] : [{
+      id:"1234567890abcdef1234567890abcdef",entity:"time.demo_tou_3",at:new Date().toISOString(),
+      message:"Slot TOU 3 · godzina startu. Odczytano 07:05:00, ustawienie EMS to 07:00:00. Oczekiwanie na zgodny odczyt Deye."
+    }];
+  }
   const stopDiagnostics=globalThis.location?.search?.includes("diagnostyka=zatrzymanie");
   if(stopDiagnostics){
     const iso=seconds=>new Date(Date.now()-seconds*1000).toISOString();
