@@ -2,7 +2,15 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 3.7.8](https://github.com/gaszu/deye-ems/releases/tag/v3.7.8)
+**Aktualne wydanie / Current release:** [Deye EMS 4.0.0](https://github.com/gaszu/deye-ems/releases/tag/v4.0.0)
+
+W zakładce **Sezony** ustaw początek zimy i wiosny. Domyślnie zima trwa od 15 listopada do 14 lutego włącznie. Poza nią EMS zachowuje wcześniejsze sterowanie, które od października do marca również stosuje reguły zimowe. Przy ustawieniach domyślnych udział tych reguł zmienia się więc wokół 1 kwietnia i 1 października. Przejście trwa 7 dni przed zmianą i 7 dni po niej. Krótsze okresy mogą skrócić przejście. Wskaźnik udziału reguł zimowych w górnym pasku pokazuje wpływ na planowany zapas energii. Harmonogram taryfy i minimalny SoC pozostają niezależne.
+
+Use **Seasons** to set the start of winter and spring. Winter runs from 15 November through 14 February by default. Outside winter, EMS keeps the previous policy, which also uses winter rules from October through March. With default dates, the reserve therefore changes around 1 April and 1 October. Each transition spans seven days on either side of the change, shortened for closely spaced boundaries. The status bar shows how much the winter rules contribute to the planned reserve. Tariff hours and the minimum SoC remain independent.
+
+![Sezony 4.0.0, połowa przejścia 1 kwietnia / Seasons 4.0.0 at the midpoint on 1 April](preview/screenshots/4.0.0/technical/sezony.png)
+
+![Diagnostyka po rozruchu, osiągnięty cel planu i ostatni pomiar PV / Diagnostics after startup, plan target reached and last PV reading](preview/screenshots/4.0.0/technical/po-starcie.png)
 
 Zakładki Deye EMS są wyśrodkowane w panelu niezależnie od szerokości ekranu. Mają intensywniejsze zielono-turkusowe gradienty, a wybraną zakładkę wyróżnia jasna ramka. Na wąskim ekranie strzałki przewijają zakładki w obie strony. / The Deye EMS tabs stay centered in the panel at every screen width. They use richer green and teal gradients, with a bright outline around the active tab. On narrow screens, arrows scroll the tabs in both directions.
 
@@ -14,9 +22,9 @@ Ostrzeżenie o godzinie startu slotu TOU znika po zgodnym odczycie z HA, także 
 
 EMS sprawdza wszystkie sześć godzin TOU przed korektą i po niej. Brak odczytu, czas raportu z przyszłości lub nieprawidłowa kolejność godzin blokują doładowanie. Gdy stan encji „Komunikat silnika” przekroczyłby 255 znaków, EMS pokazuje skrót i zapisuje pełne teksty w atrybucie `komunikaty`. / EMS checks all six TOU start times before and after each correction. Missing readings, future report timestamps or out-of-order times block grid charging. If the engine message would exceed 255 characters, the state shows a summary and the `komunikaty` attribute keeps the full messages.
 
-![Nieprawidłowy odczyt godzin TOU / Invalid TOU clock readings](preview/screenshots/3.7.8/technical/tou-invalid.png)
+![Nieprawidłowy odczyt godzin TOU / Invalid TOU clock readings](preview/screenshots/4.0.0/technical/tou-invalid.png)
 
-![Slot TOU 3 przed powrotem prawidłowej godziny / TOU slot 3 before recovery](preview/screenshots/3.7.8/technical/start-tou.png)
+![Slot TOU 3 przed powrotem prawidłowej godziny / TOU slot 3 before recovery](preview/screenshots/4.0.0/technical/start-tou.png)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -55,7 +63,7 @@ Zapis rezerwy SoC ustawia także **Battery Low SOC** w Deye o 5 p.p. niżej. Prz
 
 *Zrzuty panelu w stylu Technicznym, z zaokrąglonymi rogami kafelka akumulatora, w motywie `ios-dark-mode-blue-red` z danymi syntetycznymi. Kolorowe gradienty i obramowania wyróżniają karty, a P10 i P50 używają tego samego niebieskiego akcentu.*
 
-Przeładowanie konfiguracji zachowuje program TOU i bieżący limit prądu. Po ponownym uruchomieniu EMS wylicza potrzebną nastawę. Przy ręcznej i automatycznej próbie włączenia sterowania górne pole wskazuje niespełniony warunek konfiguracji. Górne pole jest wspólne dla wszystkich sekcji i mieści wszystkie aktywne komunikaty. Kalendarz okresów jest widoczny na górze panelu i edytowalny w zakładce Sezony. Na tym etapie daty są informacyjne. Najpierw pokazuje blokady i błędy, dalej ustawienia wymagające reakcji, a na końcu bieżącą pracę, w tym etap TOP BALANCE. Komunikaty w każdej sekcji używają tych samych etykiet i kolorów. Zielony oznacza informację, pomarańczowy ostrzeżenie, a czerwony błąd lub blokadę. Górne pole komunikatów pokazuje też przyczyny wstrzymanego przeładowania konfiguracji lub automatycznego startu. Dla prognozy całej instalacji wystarczy moc paneli PV. Pole mocy referencyjnej jest dostępne w trybie skalowania profilu i domyślnie przyjmuje moc paneli.
+Przeładowanie konfiguracji zachowuje program TOU i bieżący limit prądu. Po ponownym uruchomieniu EMS wylicza potrzebną nastawę. Przy ręcznej i automatycznej próbie włączenia sterowania górne pole wskazuje niespełniony warunek konfiguracji. Górne pole jest wspólne dla wszystkich sekcji i mieści wszystkie aktywne komunikaty. Kalendarz okresów jest widoczny na górze panelu i edytowalny w zakładce Sezony. Udział reguł zimowych ma własną historię w HA. Pasek najpierw pokazuje blokady i błędy, dalej ustawienia wymagające reakcji, a na końcu bieżącą pracę, w tym etap TOP BALANCE. Komunikaty w każdej sekcji używają tych samych etykiet i kolorów. Zielony oznacza informację, pomarańczowy ostrzeżenie, a czerwony błąd lub blokadę. Górne pole komunikatów pokazuje też przyczyny wstrzymanego przeładowania konfiguracji lub automatycznego startu. Dla prognozy całej instalacji wystarczy moc paneli PV. Pole mocy referencyjnej jest dostępne w trybie skalowania profilu i domyślnie przyjmuje moc paneli.
 
 Gdy odczyt falownika wskazuje wyłączone **Solar Sell**, górny komunikat informuje o wyłączonym eksporcie nadwyżek PV. EMS może sterować baterią. Komunikat pozostaje widoczny do potwierdzenia włączenia Solar Sell przez odczyt EMS. Kliknięcie otwiera historię komunikatów.
 
@@ -115,7 +123,7 @@ Gdy ładowanie w dozwolonym oknie już trwa i PV nie pokrywa potrzeby planu, EMS
 
 ![Wpis diagnostyczny po osiągnięciu maksymalnego SoC](preview/screenshots/3.4.0/technical/zatrzymanie-doladowania.png)
 
-Diagnostyka sprawdza aktualność pomiarów publikowanych przez encje HA. Ostatni problem pomiarów zachowuje przyczynę, czas pierwszego wykrycia i ważność. Panel pokazuje też bieżący wpływ na sterowanie.
+Po potwierdzeniu wszystkich pomiarów, SoC i BMS panel ukrywa zakończone ostrzeżenie rozruchowe. Problemy wykryte w trakcie pracy pozostają widoczne w diagnostyce. EMS odróżnia osiągnięcie celu planu od dojścia do maksymalnego SoC ładowania z sieci. Poprawny odczyt PV starszy niż 90 sekund pojawia się z datą i godziną jako ostatni pomiar. Nie zastępuje świeżego odczytu w obliczeniach.
 
 Diagnostyka wskazuje starsze odczyty, których silnik użył po sprawdzeniu pomiarów z tego samego falownika. Nieobciążona faza LOAD może pozostać na 0 W, gdy świeże pomiary potwierdzają bilans. W trybie Zero Export To Load bilans może też potwierdzić starszy odczyt dowolnej fazy portu GRID. Gdy starsze są dwa odczyty, regulator może potwierdzić ich sumę, a diagnostyka nadal oznacza poszczególne fazy jako nieaktualne.
 
@@ -263,7 +271,7 @@ Zainstaluj integrację przez Marketplace albo użyj paczki ZIP z opublikowanego 
 
 In the native Home Assistant integration menu, **Configure** lists integration settings first and **Parameters and safe SoC** last.
 
-The Deye EMS sidebar entry opens a dedicated panel in the main Home Assistant area. The sidebar highlights Deye EMS. The horizontal section bar shows the selected section in the main panel. The control bar stays visible while scrolling. The panel displays the current calendar season. Users can edit the transition dates in the Seasons tab. These dates are informational and do not control the inverter. All tabs share a status area that shows active errors and blockers, settings that need attention, and the engine’s current activity in that order. Messages use the same labels and colors in every section. Green marks information, orange marks warnings and red marks errors or blockers. After saving a catalog model, the inverter total and per-phase power fields in the control model settings are disabled. They remain editable for a custom model.
+The Deye EMS sidebar entry opens a dedicated panel in the main Home Assistant area. The sidebar highlights Deye EMS. The horizontal section bar shows the selected section in the main panel. The control bar stays visible while scrolling. The panel displays the current calendar season. Users can edit the transition dates in the Seasons tab. Winter and spring dates affect the planned reserve. The effective winter weight has its own HA history. All tabs share a status area that shows active errors and blockers, settings that need attention, and the engine’s current activity in that order. Messages use the same labels and colors in every section. Green marks information, orange marks warnings and red marks errors or blockers. After saving a catalog model, the inverter total and per-phase power fields in the control model settings are disabled. They remain editable for a custom model.
 
 The overview shows battery SoC, reserve, voltage, current and direction of flow, alongside grid and household power, the next target, and grid charging status. Green tiles show a healthy state or an SoC target, red indicates a block or error, and yellow provides information. When a numeric setting is saved from the HA integration, an active EMS enters observation mode and resumes control after confirming a safe pause, fresh measurements and a current plan. [Setup guide](INSTALL.md)
 
@@ -340,6 +348,8 @@ Once charging is underway in an allowed window and PV leaves remaining demand, E
 ![Charging stop diagnostic after reaching the maximum SoC](preview/screenshots/3.4.0/technical/zatrzymanie-doladowania.png)
 
 Diagnostics validate the freshness of measurements published by HA entities and show the latest fault, its first detection time, severity and current impact on control.
+
+Once all measurements, SoC and BMS checks pass, the panel hides the resolved startup warning. Runtime incidents remain visible in diagnostics. EMS distinguishes reaching the planned target from reaching the grid charging ceiling. A valid PV report older than 90 seconds appears as a time-stamped previous reading and stays out of live calculations.
 
 Diagnostics marks older readings that the engine used after checking other measurements from the same inverter. An unloaded LOAD phase may retain 0 W while fresh readings confirm the total. In Zero Export To Load, the balance can also confirm an older reading from any GRID port phase. When two readings are older, the controller can confirm their sum while diagnostics continues to mark the individual phase readings as stale.
 
@@ -476,13 +486,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **3.7.8**. The layout below describes release **3.7.8**.
+Poniższy przewodnik opisuje wydanie **4.0.0**. The layout below describes release **4.0.0**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **3.7.8** |
-| [tests](tests) | Testy offline / Offline tests · **3.7.8** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **3.7.8** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **3.7.8** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **4.0.0** |
+| [tests](tests) | Testy offline / Offline tests · **4.0.0** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **4.0.0** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **4.0.0** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

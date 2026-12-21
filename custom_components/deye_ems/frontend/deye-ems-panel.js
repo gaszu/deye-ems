@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "3.7.8";
+const PANEL_VERSION = "4.0.0";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
   ["G12",[["low","Tania"],["high","Droga"]]],
@@ -538,10 +538,16 @@ class DeyeEMSPanel extends HTMLElement {
     const calendar=this.payload?.season_calendar;
     const names={autumn:"Jesień",winter:"Zima",spring:"Wiosna",summer:"Lato"};
     if(!Object.hasOwn(names,calendar?.period))return "";
-    // Calendar information uses the shared status styling and has its own row,
-    // outside the button that opens the engine message history.
-    return this.statusRowHtml("Okres EMS",this.runtimeNoticeHtml("info",
-      names[calendar.period]+" według kalendarza. Algorytm sezonowy nieaktywny."),"season");
+    // A calendar label is distinct from the actual weight of the winter
+    // reserve. Each value opens its own native HA history, including on cards.
+    const period=this.historyValue("season_period",names[calendar.period],"Historia okresów EMS");
+    const weight=calendar.winter_percent;
+    const active=calendar.control_enabled===true&&Number.isFinite(weight)&&weight>=0&&weight<=100;
+    const detail=active?"Udział reguł zimowych "+this.historyValue("winter_percent",
+      weight.toLocaleString("pl-PL",{maximumFractionDigits:1})+"%","Historia udziału reguł zimowych"):
+      "Oczekiwanie na dane o sterowaniu sezonowym.";
+    return this.statusRowHtml("Okres EMS",'<span role="status" class="notice ems-message" data-severity="info">'+
+      this.noticeSeverityLabel("info")+'<span>'+period+" · "+detail+'</span></span>',"season");
   }
   statusRowHtml(label,body,name){
     return '<span class="ems-message-row" data-message-row="'+name+'"><span class="ems-message-label">'+label+
@@ -558,13 +564,13 @@ class DeyeEMSPanel extends HTMLElement {
     const controls=Object.entries(names).map(([key,label])=>{
       const [month,day]=(draft[key]||calendar.dates[key]).split("-");
       const days=new Date(Date.UTC(2001,Number(month),0)).getUTCDate();
-      return '<fieldset><legend>'+label+'</legend><div class="season-date"><label>Dzień<select data-season-day="'+key+'">'+
+      return '<fieldset><legend>'+this.historyValue('season_start_'+key,label,'Historia ustawienia '+label)+'</legend><div class="season-date"><label>Dzień<select data-season-day="'+key+'">'+
         options(Array.from({length:days},(_,index)=>[String(index+1).padStart(2,"0"),String(index+1)]),day)+
         '</select></label><label>Miesiąc<select data-season-month="'+key+'">'+
         options(months.map((name,index)=>[String(index+1).padStart(2,"0"),name]),month)+'</select></label></div></fieldset>';
     }).join("");
     return heading+
-      '<div class="ems-current-message ems-message-body">'+this.runtimeNoticeHtml("info","Daty są informacyjne. Algorytm sezonowy jest nieaktywny.")+'</div>'+
+      '<div class="ems-current-message ems-message-body">'+this.runtimeNoticeHtml("info","Daty początku zimy i wiosny wyznaczają okres zimowy. Poza nim EMS zachowuje dotychczasowe sterowanie, w tym reguły zimowe od października do marca. Udział tych reguł zmienia się płynnie przez 7 dni przed zmianą i 7 dni po niej. Przy krótkich okresach przejście trwa krócej. Godziny taryfy pozostają bez zmian.")+'</div>'+
       '<div class="season-dates">'+controls+'</div><button class="secondary" id="season-dates-save" '+(this.busy||!Object.keys(draft).length?'disabled':'')+'>Zapisz daty okresów</button>'+
       (this.seasonSaved?'<div id="season-dates-saved" class="ems-current-message ems-message-body">'+this.runtimeNoticeHtml("info","Zapisano daty okresów.")+'</div>':'')+'</section>';
   }
@@ -870,7 +876,10 @@ class DeyeEMSPanel extends HTMLElement {
       :!current&&validNow?"Ten wpis nie blokuje obecnie sterowania."
       :!current?"Bieżąca gotowość sterowania wymaga potwierdzenia.":"Brak danych o wpływie na sterowanie.";
     const stamp=updateTimestamp(fault?.at);
-    const lastFault=faultDetail?'<div class="notice ems-message" data-severity="warning">'+this.noticeSeverityLabel("warning")+'<b>Ostatnio wykryty problem pomiarów</b><p>'+esc(faultDetail)+'.</p>'+
+    // A cold-start gap remains visible until every source, SoC and BMS
+    // have recovered. Keep genuine runtime incidents available for diagnosis.
+    const recoveredStartup=fault?.kind==="startup"&&!current&&validNow&&healthy>0&&failed.length===0;
+    const lastFault=faultDetail&&!recoveredStartup?'<div class="notice ems-message" data-severity="warning">'+this.noticeSeverityLabel("warning")+'<b>Ostatnio wykryty problem pomiarów</b><p>'+esc(faultDetail)+'.</p>'+
       this.infoListHtml("Czas i wpływ problemu",[
         ["read","Wykryto",stamp===null?"Brak zapisanego czasu":'<time datetime="'+esc(fault.at)+'">'+esc(reported(fault.at))+'</time>'+(faultKind?' · '+faultKind:'')],
         ["warning","Ważność",importance],
@@ -1821,8 +1830,15 @@ class DeyeEMSPanel extends HTMLElement {
       const kw=numeric(value);
       return kw===null?"Brak danych":this.meteringPowerHtml(kw);
     };
+    // A stale measurement is historical. Keep its time attached and never
+    // infer a live zero from darkness or from the forecast.
+    const stamp=updateTimestamp(view?.last_at),last=numeric(view?.last_kw);
+    const historical=numeric(view?.actual_kw)===null&&last!==null&&last>=0&&stamp!==null&&stamp<=Date.now();
+    const label=historical?"PV · ostatni pomiar":"Produkcja PV teraz";
+    const measured=historical?power(last)+' <small>· '+esc(new Date(stamp).toLocaleString("pl-PL",{
+      timeZone:"Europe/Warsaw",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"}))+'</small>':power(view?.actual_kw);
     const metrics=[
-      ["Produkcja PV teraz",this.entityHistoryValue(this.payload?.sources?.pv_power,power(view?.actual_kw),"Aktualna moc PV")],
+      [label,this.entityHistoryValue(this.payload?.sources?.pv_power,measured,historical?"Ostatni pomiar PV":"Aktualna moc PV")],
       ["P10 · bieżące 30 min",this.historyValue("forecast_pv_current_p10",power(view?.expected_p10_kw),"Bieżąca prognoza PV P10")],
       ["P50 · bieżące 30 min",this.historyValue("forecast_pv_current",power(view?.expected_kw),"Bieżąca prognoza PV P50")]
     ];

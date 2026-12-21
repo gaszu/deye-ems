@@ -1,10 +1,12 @@
 # Taryfy i harmonogram sterowania Deye EMS
 
+Okna przejścia wokół 1 kwietnia i 1 października dotyczą zapasu energii. Przykładowo 1 kwietnia o północy przy domyślnych datach udział reguł zimowych wynosi 50%, a godziny szczytu G13 wynikają już z kalendarza operatora. Zmiana daty zimy nie przesuwa droższych stref ani przyspieszonego ładowania przed godziną 16.
+
 Sekcja **Taryfa energii** pokazuje ostatnią zapisaną taryfę odczytaną z Home Assistanta oraz bieżący wybór w kreatorze. Zapisana wartość odświeża się po odczycie konfiguracji z HA.
 
 Panel pokazuje dzisiejszy plan i noc do 07:00 czasu Europe/Warsaw. Zakres dotyczy prezentacji planu.
 
-Opis dotyczy wydania [Deye EMS 3.7.8](https://github.com/gaszu/deye-ems/releases/tag/v3.7.8). Nową konfigurację można zapisać dla **TAURON Dystrybucja G11, G12, G12w lub G13**. Wybierz profil zgodny z umową i potwierdź zegar licznika. EMS używa profilu do planowania i sterowania ładowaniem. Rozliczenie energii odbywa się zgodnie z umową z dostawcą. [Dostępne profile](custom_components/deye_ems/tariff_settings.py)
+Opis dotyczy wydania [Deye EMS 4.0.0](https://github.com/gaszu/deye-ems/releases/tag/v4.0.0). Nową konfigurację można zapisać dla **TAURON Dystrybucja G11, G12, G12w lub G13**. Wybierz profil zgodny z umową i potwierdź zegar licznika. EMS używa profilu do planowania i sterowania ładowaniem. Rozliczenie energii odbywa się zgodnie z umową z dostawcą. [Dostępne profile](custom_components/deye_ems/tariff_settings.py)
 
 Podczas zmiany programu TOU wszystkie sześć godzin musi tworzyć ściśle rosnący ciąg. EMS nie przyjmuje raportu z przyszłości, nawet gdy podana w nim godzina pasuje do taryfy.
 

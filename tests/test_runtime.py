@@ -1262,13 +1262,14 @@ class SeasonCalendarTests(unittest.IsolatedAsyncioTestCase):
         harness = Harness(when=datetime(2026, 12, 8, 12, 0, tzinfo=TZ))
         coordinator = harness.co
         self.assertEqual(coordinator.season_calendar["period"], "winter")
-        self.assertFalse(coordinator.season_calendar["control_enabled"])
+        self.assertTrue(coordinator.season_calendar["control_enabled"])
         runtime_before = deepcopy(coordinator._memory)
         changed = {**runtime.DEFAULT_SEASON_DATES, "winter": "12-15"}
         await coordinator.async_save_season_dates(changed)
         self.assertEqual(coordinator.season_calendar["period"], "autumn")
         self.assertEqual(coordinator._season_store.saved, changed)
-        self.assertEqual(coordinator._memory, runtime_before)
+        self.assertEqual(coordinator._memory, {**runtime_before, "season_context": {"winter": "12-15", "spring": "02-15"}})
+        self.assertEqual(coordinator.season_calendar["winter_percent"], 100)
         self.assertEqual(harness.calls, [])
         restarted = Harness(when=harness.now).co
         restarted._season_store = coordinator._season_store

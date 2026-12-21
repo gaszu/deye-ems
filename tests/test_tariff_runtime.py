@@ -25,6 +25,17 @@ def request(now="2026-11-10T01:00:00+01:00", profile="enea_g12w_2026", **kwargs)
 
 
 class PerDeadlineAcceptance(unittest.TestCase):
+    def test_dynamic_slot_target_and_system_maximum_stop_with_distinct_reasons(self):
+        h = Harness(when=datetime(2026, 12, 22, 0, 3, tzinfo=TZ),
+                    options={**options("tauron_g13_2026"), "grid_max_soc_percent": 95})
+        grid = h.co._grid_input(h.co._read_inputs(h.now), h.now, 75, False)
+        self.assertEqual(grid["grid_max_soc_percent"], 75)
+        self.assertEqual(grid["configured_grid_max_soc_percent"], 95)
+        for soc, reason in ((75, "target_reached"), (85, "target_reached"), (95, "maximum_soc_reached")):
+            result = runtime.calculate_grid_charge({**grid, "soc": soc})
+            self.assertEqual((result["next_a"], result["reason"]), (0, reason))
+        self.assertEqual(h.calls, [])
+
     def test_unreachable_evening_does_not_block_reachable_morning(self):
         h = Harness(options=options("tauron_g13_2026"))
         now = h.now

@@ -31,7 +31,8 @@ from .scheduled_current import (calculate_grid_charge, update_policy, dispatch_r
                                 describe_current_wait, policy_ready, tapering, ordinary_change_material,
                                 QUANTUM_A, MAX_STEP_A)
 from .planner import (BATTERY_VOLTAGE_MAX_AGE_SECONDS, plan_energy, tariff_context, tariff_identity, tariff_target_items,
-                      physical_tariff_tou, tariff_slot_targets, remember_tariff_slot_targets)
+                      physical_tariff_tou, tariff_slot_targets, remember_tariff_slot_targets,
+                      seasonal_cache_floor, seasonal_fallback)
 from .solcast import forecast_summary
 from .slot_meter import update_slot_measurements
 from .slot_history import add_actual_soc
@@ -44,7 +45,7 @@ from .telemetry_diagnostics import describe_telemetry, activation_diagnostics, P
 from .runtime_messages import (
     ConfigurationIssue, SOLAR_SELL_OFF_MESSAGE, charge_stop_reason, runtime_activity, runtime_message, runtime_notice,
 )
-from .season_calendar import DEFAULT_SEASON_DATES, season_calendar, validate_season_dates
+from .season_calendar import DEFAULT_SEASON_DATES, season_calendar, validate_season_dates, winter_share
 from .post_save import cancel_post_save, get_post_save_status, configuration_requires_reload
 
 _LOGGER = logging.getLogger(__name__)
@@ -113,7 +114,6 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         # Calendar edits are UI-only and have their own storage and lock. They
         # must neither reload the config entry nor wait on the control lock.
         self._season_store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.season_calendar")
-        self._season_lock = asyncio.Lock()
         self._season_dates = DEFAULT_SEASON_DATES.copy()
         self._planner = planner or plan_energy
         self._controller = controller or calculate_grid_charge
@@ -135,7 +135,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                         "solcast_cache": {}, "solcast_context": {}, "solcast_seed": {}, "pv_shortfall": {},
                         "grid_dispatch": {}, "current_policy": {}, "initial_charge_window": {},
                         "metering_context": {}, "soc_floor_guard": {}, "reserve_write_guard": {},
-                        "tariff_slot_history": {},
+                        "tariff_slot_history": {}, "season_context": {},
                         "top_balance": {}, "top_balance_result": {}, "top_balance_modules": {}, "applied_tou_defaults": {},
                         "solar_sell_notice": {}, "hardware_reconciliation": {},
                         "runtime_error_history": {"events": []}, "charge_stop_history": {"events": []}}
@@ -351,6 +351,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     self._memory[key] = {"invalid": True}
                 elif isinstance(saved.get(key), dict):
                     self._memory[key] = saved[key]
+        self._sync_season_context()
         # Older releases stored module IDs only for a running session. Carry
         # that list forward once, while preserving intentionally empty lists.
         if "entities" not in self._memory["top_balance_modules"]:
@@ -441,16 +442,48 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
 
     @property
     def season_calendar(self):
-        return season_calendar(self._season_dates, self._now().date())
+        return season_calendar(self._season_dates, self._now())
+
+    def _sync_season_context(self):
+        # The calendar and controller have separate durable stores. A restart
+        # between writes must not revive targets from a different calendar.
+        # The continuous weight itself is NOT the key: a plan must remain valid
+        # between normal five-minute updates.
+        context = {k: self._season_dates[k] for k in ("winter", "spring")}
+        if self._memory["season_context"] == context:
+            return
+        previous = self._memory["season_context"]
+        self._memory["season_context"] = context
+        self._planning_revision += 1
+        self._plan_due = 0
+        # A harmless edit (or migration from a matching binary policy) must
+        # not briefly replace a valid plan with the higher no-forecast target.
+        now = self._now()
+        if previous:
+            try:
+                old_dates = validate_season_dates({**self._season_dates, **previous})
+            except ValueError:
+                pass
+            else:
+                if winter_share(old_dates, now) == winter_share(context, now):
+                    return
+        if not previous and context == {k: DEFAULT_SEASON_DATES[k] for k in context}:
+            if winter_share(context, now) == float(now.month in (10, 11, 12, 1, 2, 3)):
+                return
+        for key in ("plan", "target_cache", "safety_raise"):
+            self._memory[key] = {}
 
     async def async_save_season_dates(self, value):
         dates = validate_season_dates(value)
-        async with self._season_lock:
+        # Serialize with dispatch and plan acceptance. Saving never calls
+        # inverter services. A failed write leaves the old snapshot intact.
+        async with self._lock:
             try:
                 await self._season_store.async_save(dates)
             except (OSError, HomeAssistantError) as error:
                 raise ValueError("Nie udało się zapisać dat okresów EMS.") from error
             self._season_dates = dates
+            self._sync_season_context()
 
     async def async_set_option(self, key, value, *, from_number_entity=False):
         if from_number_entity and key not in OPTION_RANGES:
@@ -3134,10 +3167,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         local = now.astimezone(_TZ)
         if not self._real_tariff():
             return False
-        winter, cheap, _, _, _ = self._window(now)
+        _, cheap, _, _, _ = self._window(now)
         # Confirmed tariff permission comes first. The extra delivery window is
         # specific to the winter G13 preparation for the 16:00 peak.
-        winter_g13_afternoon = (winter and 13 <= local.hour < 16
+        # The reserve ramp does not extend the operator's fast-charge window.
+        winter_g13_afternoon = (local.month in (10, 11, 12, 1, 2, 3) and 13 <= local.hour < 16
                                 and self._options.get("tariff_profile") == "tauron_g13_2026")
         return cheap and (local.hour >= 21 or local.hour < 7 or winter_g13_afternoon)
 
@@ -3180,6 +3214,21 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 and grid["ordinary_history_known"] and self._tariff_gc_slot_ready(now, slot))
 
     def _window(self, now):
+        # Only the first flag governs seasonal demand. Always derive clock
+        # times and tariff eligibility from the original operator rules.
+        weight = winter_share(self._season_dates, now)
+        winter_policy = weight > 0
+        # At a flat end of the ramp the first positive fraction is tiny.
+        # Keep a fresh, accepted plan until its normal replacement, otherwise
+        # a change of cache label alone could request the emergency ceiling.
+        plan = self._memory.get("plan", {})
+        previous = _number(plan.get("winter_share"))
+        generated = _stamp(plan.get("generated_at"))
+        if (previous is not None and 0 <= previous <= 1 and abs(previous - weight) < .001
+                and (previous > 0) != winter_policy and generated is not None
+                and 0 <= now.timestamp() - generated <= 300 and plan.get("quality") == "valid"
+                and plan.get("source") == "own_deterministic_planner"):
+            winter_policy = previous > 0
         if self._real_tariff():
             context, program = self._tariff_context(now), self._tou_program(now)
             window = context.get("charge_window") or {}
@@ -3188,7 +3237,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             end = _stamp(window.get("end"))
             deadline = (datetime.fromtimestamp(end, _TZ) if cheap and end is not None else
                         items[0]["at"].astimezone(_TZ) if items else now + timedelta(hours=1))
-            return now.month in (10, 11, 12, 1, 2, 3), cheap, False, deadline, program.get("active_slot", 1)
+            return winter_policy, cheap, False, deadline, program.get("active_slot", 1)
         winter = now.month in (10, 11, 12, 1, 2, 3)
         peak, late = (16, 21) if winter else (19, 22)
         hour = now.hour + now.minute / 60 + now.second / 3600
@@ -3198,7 +3247,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         if night and hour >= late:
             deadline += timedelta(days=1)
         slot = next(i for i, end in enumerate((4, 7, 13, peak, late, 24), 1) if hour < end)
-        return winter, night, afternoon, deadline, slot
+        return winter_policy, night, afternoon, deadline, slot
 
     def _grid_input(self, inputs, now, target, emergency, *, safety_only=False):
         limits = self._effective_hardware_limits()
@@ -3265,7 +3314,10 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 "soc_valid": inputs["soc_valid"], "soc": inputs["soc"], "target_soc": target,
                 "remaining_h": remaining,
                 "minimum_soc_percent": self._effective_min_soc(),
+                # Dynamic TOU uses the planned target as an operational stop.
+                # Preserve the configured ceiling separately for diagnostics.
                 "grid_max_soc_percent": self._charge_slot_soc(target),
+                "configured_grid_max_soc_percent": self._options["grid_max_soc_percent"],
                 "dynamic_peak_reserve": self._dynamic_peak_reserve(),
                 "minimum_soc_lower_bound": self._soc_lower_bound(),
                 "capacity_kwh": self._options["capacity_kwh"],
@@ -3907,6 +3959,15 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         power = (self._measurement("pv_power", now, unit=unit, age=90, low=0, exact=True)
                  if unit in ("W", "kW") else None)
         actual = power / 1000 if power is not None and unit == "W" else power
+        # A constant 0 W may stop generating reports overnight. Show the last
+        # valid timestamp separately, never as fresh PV or shortfall evidence.
+        previous = {}
+        if power is None and unit in ("W", "kW"):
+            last = self._measurement("pv_power", now, unit=unit, low=0, exact=True)
+            if last is not None:
+                stamp = _stamp(getattr(state, "last_reported", None) or state.last_updated)
+                previous = {"last_kw": last / 1000 if unit == "W" else last,
+                            "last_at": datetime.fromtimestamp(stamp, _TZ).isoformat()}
         report = _stamp(getattr(state, "last_reported", None) or state.last_updated) if power is not None else None
         installed = _number(self._options.get("pv_peak_kwp"))
         specific = self._options.get("pv_forecast_mode") == "specific_profile"
@@ -3930,7 +3991,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         comparable = significant and actual is not None
         sun = self.hass.states.get("sun.sun")
         return {
-            "actual_kw": actual, "expected_p10_kw": conservative, "expected_kw": expected,
+            **previous, "actual_kw": actual, "expected_p10_kw": conservative, "expected_kw": expected,
             "significant": significant,
             "night": sun is not None and sun.state == "below_horizon" and not sun.attributes.get("restored", False),
             "below_threshold": comparable and actual <= .10 * expected,
@@ -3972,6 +4033,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
 
     async def _make_plan(self, now, inputs):
         revision = self._planning_revision
+        share = winter_share(self._season_dates, now)
         options = deepcopy(self._options)
         sources = dict(self._sources)
         profiles = await self._load_profile(now)
@@ -4013,6 +4075,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                                            and all(value is not None for value in total_caps) else None)
         config["grid_current_max_a"] = (min(grid_caps) if valid
                                         and all(value is not None for value in grid_caps) else None)
+        config["winter_share"] = share
         config["battery_voltage_v"] = charging_inputs["voltage"]
         # Match the live controller's AC/DC and stored-energy assumptions.
         config["eta_ac_dc"] = .9
@@ -4032,10 +4095,13 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                               "forecast": rows, "config": config,
                               "pv_shortfall": pv_shortfall,
                               "retained_targets": self._memory["target_cache"]})
+        plan["winter_share"] = share
         if pv_shortfall and plan.get("quality") == "valid":
             plan["pv_shortfall"] = True
         async with self._lock:
-            if (self._stopped or revision != self._planning_revision or options != self._options or sources != self._sources):
+            if (self._stopped or revision != self._planning_revision or options != self._options or sources != self._sources
+                    or (share > 0) != (winter_share(self._season_dates, self._now()) > 0)):
+                self._plan_due = 0
                 self._last_error = "stale_planning_snapshot"
                 return plan
             old_plan = self._memory["plan"]
@@ -4117,18 +4183,18 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         generated = datetime.fromtimestamp(accepted, _TZ) if accepted is not None else None
         summer_normal = not winter and value == floor and saved.get("emergency") is False
         valid_cache = (None not in (value, deadline, accepted) and floor <= value <= 95 and
-                (value >= minimum_target or summer_normal) and
+                value >= seasonal_cache_floor(saved, winter, floor, minimum_target) and
                 deadline == self._deadlines(now)[key] and 0 <= now.timestamp() - accepted <= 86400
                 and accepted < deadline and self._deadlines(generated)[key] == deadline
-                and (generated.month in (10, 11, 12, 1, 2, 3)) == winter
+                and (winter_share(self._season_dates, generated) > 0) == winter
                 and saved.get("season") == ("winter" if winter else "summer")
                 and saved.get("source") == "own_deterministic_planner" and saved.get("unreachable") is False
                 and self._pv_metadata_matches(saved)
                 and isinstance(saved.get("emergency"), bool) and isinstance(saved.get("grid_charge_allowed"), bool)
                 and (winter or saved["emergency"] is (not summer_normal)))
         # TOU now stores the hard charge ceiling, not the planned SoC target.
-        fallback = min(self._options["grid_max_soc_percent"], max(
-            self._options["winter_weather_soc_percent"], minimum_target)) if winter else self._options["grid_max_soc_percent"]
+        fallback = seasonal_fallback(winter_share(self._season_dates, now),
+            self._options["grid_max_soc_percent"], self._options["winter_weather_soc_percent"], minimum_target)
         selected, emergency, source = (value, saved.get("emergency") is True, "dated_cache") if valid_cache else (
             fallback, not winter, "winter_fallback" if winter else "summer_emergency_fallback")
         plan = self._memory.get("plan", {})
@@ -4185,7 +4251,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         value, created, deadline = _number(cache.get("soc_percent")), _stamp(cache.get("generated_at")), _stamp(cache.get("deadline"))
         minimum = min(self._options["grid_max_soc_percent"], floor + self._options["reserve_margin_soc_percent"])
         valid = (key is not None and value is not None and floor <= value <= self._options["grid_max_soc_percent"]
-                 and (value >= minimum or not winter and value == floor and cache.get("emergency") is False)
+                 and value >= seasonal_cache_floor(cache, winter, floor, minimum)
                  and created is not None and 0 <= now.timestamp()-created <= 86400
                  and deadline == self._deadlines(now)[key] and created < deadline
                  and cache.get("source") == "own_deterministic_planner" and cache.get("unreachable") is False
@@ -4193,8 +4259,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                  and isinstance(cache.get("emergency"), bool) and isinstance(cache.get("grid_charge_allowed"), bool)
                  and self._pv_metadata_matches(cache) and self._tariff_metadata_matches(cache, now))
         live = self._live_record(self._memory.get("plan", {}), key, now) if key is not None else None
-        fallback = (min(self._options["grid_max_soc_percent"], max(
-                    self._options["winter_weather_soc_percent"], minimum)) if winter else self._options["grid_max_soc_percent"])
+        fallback = seasonal_fallback(winter_share(self._season_dates, now),
+            self._options["grid_max_soc_percent"], self._options["winter_weather_soc_percent"], minimum)
         # A live record at the same deadline does not prove it supplied the cached target.
         live_accepted = (live is not None and live.get("unreachable") is False
                          and created == _stamp(self._memory["plan"].get("generated_at"))

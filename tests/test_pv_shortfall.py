@@ -19,6 +19,19 @@ class PVShortfallTests(unittest.TestCase):
     def active(self):
         return self.co._memory["pv_shortfall"].get("active", False)
 
+    def test_last_valid_power_is_for_display_only(self):
+        for power, unit, expected in ((0, "W", 0), (600, "W", .6), (1.2, "kW", 1.2)):
+            sample = self.sample(power, age=120, unit=unit)
+            self.assertIsNone(sample["actual_kw"])
+            self.assertEqual(sample["last_kw"], expected)
+            self.assertEqual(datetime.fromisoformat(sample["last_at"]).timestamp(), self.h.now.timestamp()-120)
+            self.assertFalse(sample["below_threshold"])
+            self.assertFalse(sample["recovery_threshold_met"])
+        for invalid in (self.sample("unavailable"), self.sample(0, age=-15),
+                        self.sample(0, age=120, attributes={"restored": True}), self.sample(0, unit="A")):
+            self.assertNotIn("last_kw", invalid)
+        self.assertNotIn("last_kw", self.sample(0, age=90))
+
     def test_detection_night_retention_and_daylight_recovery(self):
         for _ in range(30):
             self.sample(0)

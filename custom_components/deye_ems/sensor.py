@@ -9,6 +9,11 @@ from .telemetry import build_entities
 DESCRIPTIONS = (
     ("status", "Stan silnika", None),
     ("runtime_message", "Komunikat silnika", None),
+    ("season_period", "Okres EMS", None),
+    ("winter_percent", "Udział reguł zimowych", "%"),
+    *((f"season_start_{k}", name, None) for k, name in (
+        ("autumn", "Początek jesieni"), ("winter", "Początek zimy"),
+        ("spring", "Początek wiosny"), ("summer", "Początek lata"))),
     ("plan", "Jakość planu", None),
     ("night_soc", "Modelowy cel SoC noc", "%"),
     ("peak_soc", "Modelowy cel SoC popołudnie", "%"),
@@ -91,6 +96,16 @@ class DeyeEMSSensor(DeyeEMSEntity, SensorEntity):
             return self.snapshot.get("status", "starting")
         if self.key == "runtime_message":
             return self._message_state()[0]
+        # Recorder stores the calendar label and the effective contribution
+        # separately: the latter is a policy weight, never a battery SoC.
+        if self.key == "winter_percent":
+            return self.coordinator.season_calendar["winter_percent"]
+        if self.key == "season_period":
+            return {"winter": "Zima", "autumn": "Jesień", "spring": "Wiosna",
+                    "summer": "Lato"}.get(self.coordinator.season_calendar["period"])
+        if self.key.startswith("season_start_"):
+            md = self.coordinator.season_calendar["dates"][self.key.removeprefix("season_start_")]
+            return f"{md[3:]}.{md[:2]}"
         if self.key == "plan":
             return plan.get("status", "waiting")
         if self.key in ("night_soc", "peak_soc"):

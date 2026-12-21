@@ -234,7 +234,11 @@ def calculate_grid_charge(g):
     policy = g.get("current_policy", {})
     if _finite(g.get("soc")) and g["soc"] >= g.get("grid_max_soc_percent", 95):
         result = _base({**g, "soc": g.get("target_soc")}, ordinary_policy=_ordinary)
-        result["reason"] = "maximum_soc_reached"
+        # Keep the same stop and zero-current decision. A dynamic slot may
+        # reach its planned target well before the configured maximum.
+        maximum = g.get("configured_grid_max_soc_percent", g.get("grid_max_soc_percent", 95))
+        result["reason"] = ("target_reached" if _finite(maximum) and g["soc"] < maximum
+                            else "maximum_soc_reached")
         return result
     if policy.get("stopped", True):
         if g.get("fast_target_charge") is not True and tapering(g):

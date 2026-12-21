@@ -4,30 +4,44 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów.
 
-Specyfikacja wydania [Deye EMS 3.7.8](https://github.com/gaszu/deye-ems/releases/tag/v3.7.8). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
+Specyfikacja wydania [Deye EMS 4.0.0](https://github.com/gaszu/deye-ems/releases/tag/v4.0.0). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
 
 Ręczny zapis trybu w obserwacji używa `select.select_option` na przypisanej encji **System Work Mode**. EMS zapisuje układ po odczycie zgodnego stanu encji. Gdy stan już odpowiada żądanemu trybowi, polecenie jest zbędne. Potwierdzeniem jest stan encji w HA. Fizyczny tryb można dodatkowo sprawdzić w odczycie rejestru falownika.
 
-## Planowana zmiana: cztery tryby sezonowe
+## Sterowanie sezonowe w 4.0.0
+
+W zakładce **Sezony** ustaw początek zimy i wiosny. Domyślnie zima trwa od 15 listopada do 14 lutego włącznie. Poza nią EMS zachowuje wcześniejsze sterowanie, które od października do marca również stosuje reguły zimowe. Przy ustawieniach domyślnych udział tych reguł zmienia się więc wokół 1 kwietnia i 1 października. Przejście trwa 7 dni przed zmianą i 7 dni po niej. Krótsze okresy mogą skrócić przejście. Wskaźnik udziału reguł zimowych w górnym pasku pokazuje wpływ na planowany zapas energii. Harmonogram taryfy i minimalny SoC pozostają niezależne.
+
+Przedziały są lewostronnie domknięte, w strefie Europe/Warsaw. Obliczenia łączą okres od początku zimy do początku wiosny z dotychczasowym okresem od 1 października do 1 kwietnia. Dzięki temu przesunięcie zimy poza ten przedział może go wydłużyć. Przesunięcie wewnątrz niego zmienia nazwę okresu bez sztucznego obniżenia zapasu. Początki lata i jesieni porządkują kalendarz. Nie przełączają jeszcze odrębnych algorytmów.
+
+Dla każdej rzeczywistej granicy połowa okna to najmniejsza z trzech długości — 7 dni, połowa odstępu do poprzedniej granicy oraz połowa odstępu do następnej granicy. Udział rośnie według wzoru `w = x²(3 − 2x)` lub maleje jako `1 − w`. Środek przypada o północy czasu lokalnego, kiedy udział wynosi 50%. Każda połowa ma własną skalę sekund, również przy zmianie czasu. Obliczenia używają jednej wagi dla całego przebiegu planowania. Panel zaokrągla ją do 0,1 punktu procentowego.
+
+Dla każdego terminu planista liczy zapotrzebowanie z P10 wraz z rezerwą i marginesem. Jeśli symulacja bez doładowania przewiduje import w chronionym okresie lub naruszenie marginesu, zapotrzebowanie stanowi dolną granicę celu. W pozostałych przypadkach bazą jest minimalny SoC. Cel zimowy uwzględnia większą z wartości zapotrzebowania i zapasu pogodowego. EMS liczy `baza + w × (cel zimowy − baza)`, zaokrągla w górę i ogranicza do maksimum doładowania. Niewykonalny cel nadal zgłasza niedobór. Bez prognozy pierwszeństwo ma prawidłowy zapis dla tego samego terminu. W przeciwnym razie waga łączy dotychczasowe cele awaryjne. Nie stosuje się tej wagi do prądu, limitów BMS ani godzin TOU.
+
+Po zmianie dat zimy lub wiosny EMS odrzuca spóźniony wynik planowania i zleca przeliczenie w kolejnym cyklu. Zmieniona waga unieważnia stary plan, cele oraz podwyższony zapas. Przy zgodnej wadze dotychczasowy cel może pozostać do przeliczenia. Zapis dat sam nie wysyła poleceń. Przy końcu przejścia ważny plan może zachować klasyfikację do 300 sekund, by zmiana samej etykiety nie wymusiła celu awaryjnego.
+
+## Kolejne etapy projektu czterech algorytmów
 
 EMS ma rozróżniać cztery tryby zarządzania energią: letni, jesienny, zimowy i wiosenny. Każdy ma mieć własne reguły planowania i sterowania. Zasady wspólne dla wszystkich trybów, w tym limity sprzętu, rezerwa SoC i zabezpieczenia falownika, pozostają wspólne.
 
-Tryb sterowania i sezon taryfowy OSD są niezależne. Kalendarz taryfy nadal wyznacza strefy i program TOU według reguł operatora. Obecny planner zapisuje sezon letni lub zimowy w planach i pamięci podręcznej. Przy wdrażaniu czterech trybów trzeba uwzględnić odczyt dotychczasowych zapisów oraz ponowne przeliczenie planu przy zmianie trybu.
+Sezon taryfowy OSD nadal niezależnie wyznacza strefy i program TOU. Wartości `winter` i `summer` w zapisach planisty opisują odpowiednio dodatni lub zerowy udział zimowy. Sam okres kalendarza i wartość procentowa mają oddzielne encje historii.
 
-EMS wybiera tryb automatycznie, łącząc ustalone dla instalacji daty z długoterminową prognozą PV. EMS zapisuje kolejne wersje prognozy z datą pobrania i okresem, którego dotyczą. Porównuje prognozowaną energię dla porównywalnych okresów, aby ocenić zarówno trend, jak i poziom produkcji:
+Docelowo EMS ma wybierać tryb automatycznie, łącząc ustalone dla instalacji daty z długoterminową prognozą PV. EMS zapisuje kolejne wersje prognozy z datą pobrania i okresem, którego dotyczą. Porównuje prognozowaną energię dla porównywalnych okresów, aby ocenić zarówno trend, jak i poziom produkcji:
 
 - **Wiosenny:** utrzymujący się wzrost prognozowanej produkcji PV.
 - **Letni:** utrzymująca się bardzo wysoka prognozowana produkcja PV.
 - **Jesienny:** utrzymujący się spadek prognozowanej produkcji PV.
 - **Zimowy:** prognozowana produkcja PV bliska zeru przez dłuższy okres.
 
-Domyślny kalendarz zaczyna jesień 1 października, zimę 15 listopada, wiosnę 15 lutego i lato 1 kwietnia. Daty są coroczne, edytowalne w zakładce Sezony i służą obecnie do opisu okresu w górnym pasku. Na tym etapie algorytmy sezonowe są nieaktywne. W przyszłości wybór trybu uwzględni przebieg danego roku, prognozy i historię instalacji.
+Terminy orientacyjne to 15 lutego, 1 kwietnia, 1 października i 15 listopada. W 4.0.0 obserwowany trend PV nie przesuwa tych dat. Każdy przyszły algorytm powinien zwracać dodatkowy zapas dla tych samych terminów, by można było płynnie łączyć sąsiednie propozycje przed wspólną kontrolą wykonalności.
 
 Home Assistant zapisuje historię zmierzonej produkcji PV oraz kolejne wersje prognozy w swojej bazie przez integrację Recorder. EMS odczytuje tę historię przez mechanizmy Home Assistanta. Przy wdrożeniu trzeba sprawdzić, czy sposób zapisu oraz retencja danych obejmują okres potrzebny do porównań sezonowych. Pomiary służą do wyznaczania charakterystycznego poziomu i trendu produkcji tej instalacji oraz oceny bieżącej prognozy. Podczas niedostępności prognozy EMS korzysta z lokalnej historii pomiarów. Brak danych nie jest odczytem zerowej produkcji.
 
 Do ustalenia pozostają sposób rozstrzygania rozbieżności między datami, prognozami i pomiarami, długość okna porównania, progi produkcji i trendu, warunki potwierdzenia zmiany, zachowanie przy niedostatecznej historii pomiarów oraz reguły sterowania w każdym trybie. Testy offline powinny objąć granice trybów, zmienne i brakujące prognozy, restart po zmianie sezonu i działanie stref taryfowych niezależnie od trybu EMS.
 
 ## Pomiary i topologie
+
+Po potwierdzeniu wszystkich pomiarów, SoC i BMS panel ukrywa zakończone ostrzeżenie rozruchowe. Problemy wykryte w trakcie pracy pozostają widoczne w diagnostyce. EMS odróżnia osiągnięcie celu planu od dojścia do maksymalnego SoC ładowania z sieci. Poprawny odczyt PV starszy niż 90 sekund pojawia się z datą i godziną jako ostatni pomiar. Nie zastępuje świeżego odczytu w obliczeniach. Ograniczenie slotu TOU może odpowiadać celowi planu. Do opisu przyczyny zatrzymania regulator porównuje SoC również z niezależnym maksimum zapisanym przez użytkownika. Nie zmienia to żądanego prądu.
 
 - W **Zero Export To Load** dom jest mierzony na wyjściu LOAD. Mierniki portu GRID opisują wymianę falownika z siecią.
 - W **Zero Export To CT** wymianę przyłącza mierzy CT. Port GRID oznacza port falownika. Oba pomiary mają znak dodatni dla importu do odpowiednio instalacji i falownika. Obciążenie pomiędzy portem GRID a CT wynika z bilansu CT minus GRID, a zapotrzebowanie domu pochodzi bezpośrednio z Deye Load Power. Fizyczne wyjście LOAD jest szacowane po odjęciu odbiorów między licznikami.

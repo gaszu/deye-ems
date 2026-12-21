@@ -21,12 +21,32 @@
   // Forecast summaries are valid only for the same Warsaw calendar day as the panel.
   const forecastDate=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Warsaw",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
   const previewDates={autumn:"10-01",winter:"11-15",spring:"02-15",summer:"04-01"};
+  // The synthetic calendar uses local calendar days. Live weights always
+  // come from the backend, including the precise DST offset at each edge.
   const calendarFor=dates=>{
-    const parts=new Intl.DateTimeFormat("en",{timeZone:"Europe/Warsaw",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
-    const today=["month","day"].map(type=>parts.find(part=>part.type===type).value).join("-");
+    const todayISO=globalThis.location?.search?.includes("sezony=przejscie")?"2026-04-01":forecastDate;
+    const today=todayISO.slice(5), year=Number(todayISO.slice(0,4)), day=86400000;
     const ordered=Object.keys(dates).sort((a,b)=>dates[a].localeCompare(dates[b]));
     const period=ordered.findLast(season=>dates[season]<=today)||ordered.at(-1);
-    return {dates,period,control_enabled:false};
+    const winter=stamp=>{
+      const md=new Date(stamp).toISOString().slice(5,10);
+      return md<"04-01"||md>="10-01"||(dates.winter<dates.spring?
+        md>=dates.winter&&md<dates.spring:md>=dates.winter||md<dates.spring);
+    };
+    const now=Date.parse(todayISO), edges=[];
+    for(let y=year-2;y<=year+2;y++)for(const md of [...new Set([dates.winter,dates.spring,"04-01","10-01"])].sort()){
+      const at=Date.parse(y+"-"+md);
+      if(winter(at)!==winter(at-day))edges.push(at);
+    }
+    let weight=winter(now)?1:0;
+    for(let i=1;i<edges.length-1;i++){
+      const at=edges[i], half=Math.min(7*day,(at-edges[i-1])/2,(edges[i+1]-at)/2);
+      if(Math.abs(now-at)>half)continue;
+      const x=.5+(now-at)/(2*half), transition=x*x*(3-2*x);
+      weight=winter(at)?transition:1-transition;
+      break;
+    }
+    return {dates,period,control_enabled:true,winter_percent:Math.round(1000*weight)/10};
   };
   const example={season_calendar:calendarFor(previewDates),entry_id:"preview-entry",backend_version:PANEL_VERSION,top_balance_modules:[],updates:{status:"not_checked",latest_version:null,checked_at:null,retry_at:null,reason:null,release_url:null,marketplace_url:"/marketplace"},mode:"shadow",loads_revision:"demo-1",effective_loads:[{id:"demo-pump",name:"Pompa ciepła (przykład)",energy_entity:"sensor.demo_pump_energy",power_entity:"",included_in_load:true}],options:{min_soc_percent:50,min_soc_lower_bound:40,min_soc_bound_valid:true,min_soc_inverter_threshold:35,min_soc_write_min:5,min_soc_write_max:90,min_soc_write_step:1,effective_min_soc_percent:50,capacity_kwh:66,
     grid_import_limit_kw:12,grid_phase_limit_kw:5,inverter_max_power_kw:12,reserve_margin_soc_percent:5,
@@ -428,6 +448,22 @@
   document.getElementById("preview").append(previewPanel);
   if(gridDiagnostics||stopDiagnostics)previewPanel.pendingDashboardSection="ems-diagnostics";
   if(globalThis.location?.search?.includes("top-balance=zakonczony"))previewPanel.pendingDashboardSection="ems-balance";
+  if(globalThis.location?.search?.includes("diagnostyka=po-starcie")){
+    // The full sample is healthy now. Only the retained incident predates
+    // startup recovery. An old PV zero is explicitly historical.
+    example.mode="active";
+    example.data.runtime_activity="Regulator utrzymuje osiągnięty cel SoC.";
+    Object.assign(example.data.inputs,{soc:70,battery_power:0,current_a:0,telemetry_issues:[],
+      last_telemetry_fault:{kind:"startup",blocks_control:true,at:new Date(Date.now()-480000).toISOString(),
+        issues:[{source:"voltage",reason:"invalid"}]}});
+    Object.assign(example.data.control,{target_soc:70,read_setting_a:0,next_a:0,
+      current_hold_reason:"target_reached",reason:"target_reached",next_current_change_at:null});
+    example.data.pv_observation={night:true,actual_kw:null,last_kw:0,last_at:new Date(Date.now()-420000).toISOString(),
+      expected_p10_kw:0,expected_kw:0,significant:false};
+    for(const row of example.data.inputs.telemetry_details){
+      Object.assign(row,{age_seconds:3,last_reported:new Date(Date.now()-3000).toISOString(),older_reading_accepted:false});
+    }
+  }
   previewPanel.hass=previewHass;
   function updatePreviewScenario(){
     const selection=document.getElementById("preview-quality").value;

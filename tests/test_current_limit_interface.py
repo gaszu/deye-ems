@@ -72,6 +72,17 @@ class CurrentLimitInterface(unittest.IsolatedAsyncioTestCase):
         registry.async_update_entity.assert_not_called()
         self.assertTrue(added.called)
 
+    def test_season_diagnostics_have_independent_recorder_values(self):
+        module = load("sensor.py", {"DeyeEMSEntity": Base, "SensorEntity": type("SensorEntity", (), {}),
+            "EntityCategory": SimpleNamespace(DIAGNOSTIC="diagnostic")})
+        co = SimpleNamespace(data={}, season_calendar={"period": "spring", "winter_percent": 37.5,
+            "dates": {"winter": "11-15", "spring": "02-15", "autumn": "10-01", "summer": "04-01"}})
+        values = {row[0]: module["DeyeEMSSensor"](co, object(), *row).native_value
+                  for row in module["DESCRIPTIONS"] if row[0].startswith(("season_", "winter_"))}
+        self.assertEqual(values, {"winter_percent": 37.5, "season_period": "Wiosna",
+            "season_start_winter": "15.11", "season_start_spring": "15.02",
+            "season_start_autumn": "01.10", "season_start_summer": "01.04"})
+
     def test_read_only_sensor_has_no_numeric_fallback_when_limit_invalid(self):
         module = load("sensor.py", {"DeyeEMSEntity": Base, "SensorEntity": type("SensorEntity", (), {}),
             "EntityCategory": SimpleNamespace(DIAGNOSTIC="diagnostic")})

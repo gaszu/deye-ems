@@ -1,12 +1,14 @@
 # Instalacja i obsługa Deye EMS
 
+Po aktualizacji otwórz **Sezony** i sprawdź daty. Domyślna zima zaczyna się 15 listopada, a 15 lutego rozpoczyna się wiosna. Udział reguł zimowych może wynosić 100% także poza zimą kalendarzową. Kliknięcie okresu, udziału lub nazwy daty otwiera historię właściwej encji HA. Wartość udziału nie jest odczytem SoC.
+
 Menu boczne EMS zawiera odnośniki do sekcji. Na telefonie jest dostępne pod przyciskiem „Sekcje”.
 
 Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID, a w trybie Zero Export To CT także przyłącza. Odczyty faz są na tych samych kafelkach. Zielony oznacza poprawny stan, czerwony błąd, żółty informację, a niebieski grupuje odczyty odbiorów.
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 3.7.8](https://github.com/gaszu/deye-ems/releases/tag/v3.7.8).
+Instrukcja dla wydania [Deye EMS 4.0.0](https://github.com/gaszu/deye-ems/releases/tag/v4.0.0).
 
 Pomocnicze encje tabel i wykresów nie zajmują listy głównego urządzenia Deye EMS i są domyślnie ukryte. Główne pomiary, liczniki i nastawy pozostają widoczne. Historia wartości jest dostępna po kliknięciu ich w panelu. Widoczność pojedynczej encji możesz przywrócić w jej ustawieniach w HA.
 
@@ -357,7 +359,7 @@ Z menu bocznego otwórz osobny panel Deye EMS pod adresem `/deye-ems`. Pozycję 
 
 Górne pole pokazuje kolejno aktywne blokady i błędy, ustawienia wymagające ręcznej reakcji oraz bieżącą pracę EMS. Liczba komunikatów zależy od stanu instalacji. Zielony oznacza informację, pomarańczowy ostrzeżenie, a czerwony błąd lub blokadę. Kliknięcie pola otwiera historię encji komunikatów.
 
-Górny pasek osobnego panelu EMS prowadzi do jego sekcji. Kliknięcie pokazuje treść wybranej sekcji. Zakładka Konfiguracja od razu pokazuje ustawienia i szczegóły w środkowej części panelu. Zakładka Sezony pozwala zapisać osobną datę rozpoczęcia każdej pory roku. Wyświetlany w górnym pasku okres jest informacyjny. Zapis dat nie zmienia sterowania. Stan sterowania i wspólne pole komunikatów są widoczne w każdej sekcji.
+Górny pasek osobnego panelu EMS prowadzi do jego sekcji. Kliknięcie pokazuje treść wybranej sekcji. Zakładka Konfiguracja od razu pokazuje ustawienia i szczegóły w środkowej części panelu. Zakładka Sezony pozwala zapisać osobną datę rozpoczęcia każdej pory roku. Początek zimy i wiosny wpływa na udział reguł zimowych w planie. Zapis dat nie zmienia godzin taryfy. Stan sterowania i wspólne pole komunikatów są widoczne w każdej sekcji.
 
 Do nowej sesji TOP BALANCE przygotuj identyfikator encji rzeczywistego prądu w amperach dla każdego fizycznego modułu baterii. W sekcji **TOP BALANCE** wpisz jedną encję w polu **Nowa encja prądu** i wybierz **Dodaj i zapisz**. Powtórz dla pozostałych modułów. Obok zapisanych encji dostępne są przyciski **Edytuj** i **Usuń**. Zapis obowiązuje po ponownym otwarciu panelu i restarcie HA.
 
@@ -372,3 +374,5 @@ W obu trybach trójfazowych porównuj odczyt portu GRID z limitem sumarycznym. K
 Komunikat o oczekiwaniu na zapas mocy oznacza, że sesja TOP BALANCE pozostaje aktywna i czeka na możliwość wznowienia ładowania.
 
 Przy starcie TOP BALANCE starszy poprawny odczyt prądu modułu o dowolnej wartości jest dopuszczalny niezależnie od nastawy Deye. Do potwierdzenia ładowania potrzebne są świeże odczyty po dodatniej nastawie wysłanej w tej sesji. Zerowa nastawa podczas przygotowania pozwala EMS bezpiecznie ustawić slot. Próg końcowy jest sprawdzany na kolejnych świeżych pomiarach. Standardowa ważność napięcia baterii wynosi 240 s. Panel pokazuje napięcie i prąd do dwóch miejsc po przecinku, a pola limitu napięcia i prądu końcowego przyjmują nastawy z krokiem 0,01. W sekcji TOP BALANCE znajdziesz czas zakończenia, zapisany przed przywracaniem nastaw.
+
+Po potwierdzeniu wszystkich pomiarów, SoC i BMS panel ukrywa zakończone ostrzeżenie rozruchowe. Problemy wykryte w trakcie pracy pozostają widoczne w diagnostyce. EMS odróżnia osiągnięcie celu planu od dojścia do maksymalnego SoC ładowania z sieci. Poprawny odczyt PV starszy niż 90 sekund pojawia się z datą i godziną jako ostatni pomiar. Nie zastępuje świeżego odczytu w obliczeniach.

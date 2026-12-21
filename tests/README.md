@@ -1,4 +1,6 @@
-# Testy Deye EMS 3.7.8
+# Testy Deye EMS 4.0.0
+
+Testy w [test_season_control.py](test_season_control.py) sprawdzają oba warianty planisty, granice zimy, zmianę czasu, pokrycie niedoboru P10, plany awaryjne i ponowne uruchomienie. Próby na danych syntetycznych nie wysyłają poleceń do falownika.
 
 Testy korzystają z danych syntetycznych. W katalogu głównym repozytorium uruchom:
 
@@ -12,3 +14,5 @@ Testy TOU obejmują zmianę odczytu podczas zapisu dziennika i po wywołaniu atr
 Test `test_runtime_tou_reconnection_clears_only_recovered_clocks` sprawdza stopniowy powrót godzin TOU po przerwie w komunikacji.
 
 [Zakres walidacji](../VALIDATION.md)
+
+Testy diagnostyki odróżniają zakończony rozruch od bieżącego problemu i zapisu awarii w trakcie pracy. Obejmują też różnicę między celem TOU a limitem sieci oraz datowany ostatni pomiar PV.
