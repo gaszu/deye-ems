@@ -4,13 +4,13 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów.
 
-Specyfikacja wydania [Deye EMS 4.0.0](https://github.com/gaszu/deye-ems/releases/tag/v4.0.0). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
+Specyfikacja wydania [Deye EMS 4.1.0](https://github.com/gaszu/deye-ems/releases/tag/v4.1.0). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
 
 Ręczny zapis trybu w obserwacji używa `select.select_option` na przypisanej encji **System Work Mode**. EMS zapisuje układ po odczycie zgodnego stanu encji. Gdy stan już odpowiada żądanemu trybowi, polecenie jest zbędne. Potwierdzeniem jest stan encji w HA. Fizyczny tryb można dodatkowo sprawdzić w odczycie rejestru falownika.
 
-## Sterowanie sezonowe w 4.0.0
+## Sterowanie sezonowe w 4.1.0
 
-W zakładce **Sezony** ustaw początek zimy i wiosny. Domyślnie zima trwa od 15 listopada do 14 lutego włącznie. Poza nią EMS zachowuje wcześniejsze sterowanie, które od października do marca również stosuje reguły zimowe. Przy ustawieniach domyślnych udział tych reguł zmienia się więc wokół 1 kwietnia i 1 października. Przejście trwa 7 dni przed zmianą i 7 dni po niej. Krótsze okresy mogą skrócić przejście. Wskaźnik udziału reguł zimowych w górnym pasku pokazuje wpływ na planowany zapas energii. Harmonogram taryfy i minimalny SoC pozostają niezależne.
+W zakładce **Sezony** ustaw początek zimy i wiosny. Domyślnie zima trwa od 15 listopada do 14 lutego włącznie. Poza nią EMS zachowuje wcześniejsze sterowanie, które od października do marca również stosuje reguły zimowe. Przy ustawieniach domyślnych bez korekt PV udział tych reguł zmienia się wokół 1 kwietnia i 1 października. Przejście trwa 7 dni przed zmianą i 7 dni po niej. Krótsze okresy mogą skrócić przejście. Wskaźnik udziału reguł zimowych w górnym pasku pokazuje wpływ na planowany zapas energii. Harmonogram taryfy i minimalny SoC pozostają niezależne.
 
 Przedziały są lewostronnie domknięte, w strefie Europe/Warsaw. Obliczenia łączą okres od początku zimy do początku wiosny z dotychczasowym okresem od 1 października do 1 kwietnia. Dzięki temu przesunięcie zimy poza ten przedział może go wydłużyć. Przesunięcie wewnątrz niego zmienia nazwę okresu bez sztucznego obniżenia zapasu. Początki lata i jesieni porządkują kalendarz. Nie przełączają jeszcze odrębnych algorytmów.
 
@@ -20,24 +20,40 @@ Dla każdego terminu planista liczy zapotrzebowanie z P10 wraz z rezerwą i marg
 
 Po zmianie dat zimy lub wiosny EMS odrzuca spóźniony wynik planowania i zleca przeliczenie w kolejnym cyklu. Zmieniona waga unieważnia stary plan, cele oraz podwyższony zapas. Przy zgodnej wadze dotychczasowy cel może pozostać do przeliczenia. Zapis dat sam nie wysyła poleceń. Przy końcu przejścia ważny plan może zachować klasyfikację do 300 sekund, by zmiana samej etykiety nie wymusiła celu awaryjnego.
 
+## Jak EMS koryguje daty według produkcji PV
+
+Dla wiosny, lata, jesieni i zimy terminami bazowymi są odpowiednio 15 lutego, 1 kwietnia, 1 października i 15 listopada. Można je zmienić w panelu. Adaptacja działa także na rzeczywistych granicach dotychczasowego zapasu zimowego. Najpierw łączymy przedziały zimowe. Dopiero potem przesuwamy powstałe krawędzie. Daty przypadające na ten sam dzień mają jedną korektę. Dzięki temu zmiana etykiety wewnątrz zimy nie tworzy dodatkowego przejścia.
+
+### Pomiar i prognoza
+
+Po 04:00 w strefie Europe/Warsaw zadanie w tle pobiera z Recorder godzinowe średnie mocy PV w W z ostatnich 42 zakończonych dób. Każda godzina musi wystąpić dokładnie raz i mieć prawidłowy zakres od 0 do 150% mocy znamionowej PV. Suma średnich godzinowych podzielona przez 1000 daje energię dobową w kWh. Doba ma 23, 24 lub 25 godzin. Brak odczytu wyklucza dobę, a prawidłowe zero zostaje.
+
+Potrzeba co najmniej 21 kompletnych dni, w tym 5 w każdym z ostatnich dwóch tygodni i co najmniej jednego z ostatnich dwóch dni. Odniesienie R to lokalny 75. percentyl energii dobowej z dostępnych dni, element o indeksie ⌊0,75 × (n − 1)⌋ po uporządkowaniu rosnącym. Przy R równym zero nie powstaje sygnał. Zmiana w panelu to różnica średnich ostatniego i poprzedniego tygodnia podzielona przez R, wyrażona w procentach. Obliczenie sezonu nie używa pojemności magazynu, jego mocy ani bieżącego SoC.
+
+EMS zbiera prognozę P50 z tych samych odpowiedzi Solcast (bez dodatkowych wywołań) albo ze skonfigurowanych encji HA dla kolejnych dni. Planista zachowuje horyzont 72 godzin. Analiza sezonowa przyjmuje do 7 kolejnych pełnych dni od jutra z prognozy nie starszej niż 24 godziny. Horyzont zależy od dostawcy. Nie uzupełniamy luk zerami ani starymi wersjami. Każdy punkt obejmuje 30 minut i spełnia 0 ≤ P10 ≤ P50 ≤ 1,5 × moc odniesienia. Dla profilu wzorcowego skalujemy wynik do mocy instalacji. Dla encji HA czas aktualizacji zastępuje czas wydania.
+
+Recorder przechowuje kolejne wersje w atrybutach encji **Sezony · prognoza PV na jutro**. Uwzględniamy ostatnią prognozę wydaną i zaobserwowaną przed rozpoczęciem przewidywanego dnia, maksymalnie z 10 dni historii. Po co najmniej trzech dopasowaniach mnożymy prognozę sezonową przez medianę ilorazów pomiaru i dodatniej prognozy z poprzedniego dnia, ograniczoną do 0,75–1,25. Nie zmieniamy prognozy planisty. Wersje o innym źródle lub skali PV są odrzucane.
+
+### Decyzja o terminie
+
+Poniższe progi są ustawieniami algorytmu 4.1.0, bez kalibracji dla konkretnego domu. L oznacza średnią energię z ostatniego tygodnia podzieloną przez R, a T zmianę tygodniową jako ułamek R. Dodatni wynik oznacza wcześniejszy termin, ujemny późniejszy.
+
+| Początek | Sygnał |
+| --- | --- |
+| Wiosna | T, a przy L poniżej 0,35 mniejsza z wartości T i L − 0,35 |
+| Lato | Mniejsza z wartości L − 0,75 i 0,45 + T |
+| Jesień | −T |
+| Zima | Mniejsza z wartości 0,35 − L i 0,45 − T |
+
+Wartość bezwzględna musi wynosić przynajmniej 0,10. Ten sam warunek i kierunek muszą spełnić co najmniej 5 z 7 par dni porównanych tydzień do tygodnia. Dla prognozy przyjmujemy jako L średnią z kolejnych dni względem R i jako T jej różnicę względem poprzedniego tygodnia podzieloną przez R. Przy co najmniej dwóch dniach prognozy wymagamy zgodnego kierunku i wartości bezwzględnej od 0,05. Przy co najmniej czterech dniach sprawdzamy też zmianę od pierwszej do ostatniej połowy prognozy, pomijając środkowy dzień przy nieparzystej długości. Przeciwny trend o co najmniej 15% R wstrzymuje zmianę.
+
+Słabszy z dwóch sygnałów wyznacza wielkość korekty. Od 0,30 to 21 dni, od 0,20 to 14 dni, niżej 7 dni. Przy braku pełnej prognozy same pomiary pozwalają na maksymalnie 7 dni. Bez dostatecznych pomiarów EMS nie wprowadza nowej korekty.
+
+Ocena zaczyna się 42 dni przed datą bazową. Trzy kolejne dni analiz muszą potwierdzić ten sam kierunek. Obowiązuje najmniejsza potwierdzona wielkość. Restart nie dodaje głosu, a przerwa przerywa serię. Niejednoznaczny wynik zachowuje ostatni potwierdzony termin, początkowo bazowy. Zmiana dat lub źródła PV unieważnia zapisane decyzje. Przesunięcie ograniczamy do ±21 dni oraz do połowy odstępu od bliższego sąsiada po odjęciu dnia. Początek przesuniętego okna może wypaść najwcześniej następnej nocy. Siedem dni przed skorygowanym terminem blokujemy go dla dalszych analiz pogody. Zapis harmonogramu nie wywołuje usługi falownika.
+
 ## Kolejne etapy projektu czterech algorytmów
 
-EMS ma rozróżniać cztery tryby zarządzania energią: letni, jesienny, zimowy i wiosenny. Każdy ma mieć własne reguły planowania i sterowania. Zasady wspólne dla wszystkich trybów, w tym limity sprzętu, rezerwa SoC i zabezpieczenia falownika, pozostają wspólne.
-
-Sezon taryfowy OSD nadal niezależnie wyznacza strefy i program TOU. Wartości `winter` i `summer` w zapisach planisty opisują odpowiednio dodatni lub zerowy udział zimowy. Sam okres kalendarza i wartość procentowa mają oddzielne encje historii.
-
-Docelowo EMS ma wybierać tryb automatycznie, łącząc ustalone dla instalacji daty z długoterminową prognozą PV. EMS zapisuje kolejne wersje prognozy z datą pobrania i okresem, którego dotyczą. Porównuje prognozowaną energię dla porównywalnych okresów, aby ocenić zarówno trend, jak i poziom produkcji:
-
-- **Wiosenny:** utrzymujący się wzrost prognozowanej produkcji PV.
-- **Letni:** utrzymująca się bardzo wysoka prognozowana produkcja PV.
-- **Jesienny:** utrzymujący się spadek prognozowanej produkcji PV.
-- **Zimowy:** prognozowana produkcja PV bliska zeru przez dłuższy okres.
-
-Terminy orientacyjne to 15 lutego, 1 kwietnia, 1 października i 15 listopada. W 4.0.0 obserwowany trend PV nie przesuwa tych dat. Każdy przyszły algorytm powinien zwracać dodatkowy zapas dla tych samych terminów, by można było płynnie łączyć sąsiednie propozycje przed wspólną kontrolą wykonalności.
-
-Home Assistant zapisuje historię zmierzonej produkcji PV oraz kolejne wersje prognozy w swojej bazie przez integrację Recorder. EMS odczytuje tę historię przez mechanizmy Home Assistanta. Przy wdrożeniu trzeba sprawdzić, czy sposób zapisu oraz retencja danych obejmują okres potrzebny do porównań sezonowych. Pomiary służą do wyznaczania charakterystycznego poziomu i trendu produkcji tej instalacji oraz oceny bieżącej prognozy. Podczas niedostępności prognozy EMS korzysta z lokalnej historii pomiarów. Brak danych nie jest odczytem zerowej produkcji.
-
-Do ustalenia pozostają sposób rozstrzygania rozbieżności między datami, prognozami i pomiarami, długość okna porównania, progi produkcji i trendu, warunki potwierdzenia zmiany, zachowanie przy niedostatecznej historii pomiarów oraz reguły sterowania w każdym trybie. Testy offline powinny objąć granice trybów, zmienne i brakujące prognozy, restart po zmianie sezonu i działanie stref taryfowych niezależnie od trybu EMS.
+Obecna wersja wybiera termin i wygładza zapas. Odrębne zasady planowania na wiosnę, lato i jesień pozostają do ustalenia. Każdy przyszły algorytm powinien zwracać dodatkowy zapas dla tych samych terminów, aby można było łączyć propozycje przed wspólną kontrolą wykonalności. Sezon taryfowy OSD nadal niezależnie wyznacza strefy i program TOU. Etykiety zimy i lata w zapisach planisty opisują odpowiednio dodatni lub zerowy udział zimowy. Sam okres kalendarza i wartość procentowa mają oddzielne encje historii.
 
 ## Pomiary i topologie
 

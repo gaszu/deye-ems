@@ -2,15 +2,19 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 4.0.0](https://github.com/gaszu/deye-ems/releases/tag/v4.0.0)
+**Aktualne wydanie / Current release:** [Deye EMS 4.1.0](https://github.com/gaszu/deye-ems/releases/tag/v4.1.0)
 
-W zakładce **Sezony** ustaw początek zimy i wiosny. Domyślnie zima trwa od 15 listopada do 14 lutego włącznie. Poza nią EMS zachowuje wcześniejsze sterowanie, które od października do marca również stosuje reguły zimowe. Przy ustawieniach domyślnych udział tych reguł zmienia się więc wokół 1 kwietnia i 1 października. Przejście trwa 7 dni przed zmianą i 7 dni po niej. Krótsze okresy mogą skrócić przejście. Wskaźnik udziału reguł zimowych w górnym pasku pokazuje wpływ na planowany zapas energii. Harmonogram taryfy i minimalny SoC pozostają niezależne.
+W zakładce **Sezony** ustaw daty bazowe dla swojej instalacji. Domyślne terminy to 15 lutego, 1 kwietnia, 1 października i 15 listopada. EMS sprawdza lokalną historię produkcji i prognozę PV. Może skorygować termin o maksymalnie 21 dni w każdą stronę. W panelu zobaczysz obie daty i dane użyte do oceny. Pojemność magazynu nie wpływa na wybór terminu.
 
-Use **Seasons** to set the start of winter and spring. Winter runs from 15 November through 14 February by default. Outside winter, EMS keeps the previous policy, which also uses winter rules from October through March. With default dates, the reserve therefore changes around 1 April and 1 October. Each transition spans seven days on either side of the change, shortened for closely spaced boundaries. The status bar shows how much the winter rules contribute to the planned reserve. Tariff hours and the minimum SoC remain independent.
+Zapas zimowy zmienia się płynnie przez 14 dni wokół rzeczywistej granicy, krócej przy bliskich datach. Nadal obowiązują wspólne ograniczenia, minimalny SoC i godziny taryfy. Poza zimą zachowano wcześniejsze sterowanie. Trzy osobne strategie dla pozostałych pór roku są w przygotowaniu.
 
-![Sezony 4.0.0, połowa przejścia 1 kwietnia / Seasons 4.0.0 at the midpoint on 1 April](preview/screenshots/4.0.0/technical/sezony.png)
+Use **Seasons** to set the base dates for your installation. The defaults are 15 February, 1 April, 1 October and 15 November. Local PV production and forecasts can move a boundary by up to 21 days either way. The panel shows both dates and the underlying measurements. Battery capacity does not affect timing.
 
-![Diagnostyka po rozruchu, osiągnięty cel planu i ostatni pomiar PV / Diagnostics after startup, plan target reached and last PV reading](preview/screenshots/4.0.0/technical/po-starcie.png)
+The winter reserve changes gradually over 14 days around an effective boundary, with shorter transitions for closely spaced dates. Minimum SoC, safeguards and tariff hours stay in force. Existing control continues outside winter while three separate seasonal strategies remain under development.
+
+![Sezony 4.1.0, termin przesunięty z 1 kwietnia na 18 marca / Seasons 4.1.0, 1 April moved to 18 March](preview/screenshots/4.1.0/technical/sezony.png)
+
+![Diagnostyka po rozruchu, osiągnięty cel planu i ostatni pomiar PV / Diagnostics after startup, plan target reached and last PV reading](preview/screenshots/4.1.0/technical/po-starcie.png)
 
 Zakładki Deye EMS są wyśrodkowane w panelu niezależnie od szerokości ekranu. Mają intensywniejsze zielono-turkusowe gradienty, a wybraną zakładkę wyróżnia jasna ramka. Na wąskim ekranie strzałki przewijają zakładki w obie strony. / The Deye EMS tabs stay centered in the panel at every screen width. They use richer green and teal gradients, with a bright outline around the active tab. On narrow screens, arrows scroll the tabs in both directions.
 
@@ -22,9 +26,9 @@ Ostrzeżenie o godzinie startu slotu TOU znika po zgodnym odczycie z HA, także 
 
 EMS sprawdza wszystkie sześć godzin TOU przed korektą i po niej. Brak odczytu, czas raportu z przyszłości lub nieprawidłowa kolejność godzin blokują doładowanie. Gdy stan encji „Komunikat silnika” przekroczyłby 255 znaków, EMS pokazuje skrót i zapisuje pełne teksty w atrybucie `komunikaty`. / EMS checks all six TOU start times before and after each correction. Missing readings, future report timestamps or out-of-order times block grid charging. If the engine message would exceed 255 characters, the state shows a summary and the `komunikaty` attribute keeps the full messages.
 
-![Nieprawidłowy odczyt godzin TOU / Invalid TOU clock readings](preview/screenshots/4.0.0/technical/tou-invalid.png)
+![Nieprawidłowy odczyt godzin TOU / Invalid TOU clock readings](preview/screenshots/4.1.0/technical/tou-invalid.png)
 
-![Slot TOU 3 przed powrotem prawidłowej godziny / TOU slot 3 before recovery](preview/screenshots/4.0.0/technical/start-tou.png)
+![Slot TOU 3 przed powrotem prawidłowej godziny / TOU slot 3 before recovery](preview/screenshots/4.1.0/technical/start-tou.png)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -486,13 +490,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **4.0.0**. The layout below describes release **4.0.0**.
+Poniższy przewodnik opisuje wydanie **4.1.0**. The layout below describes release **4.1.0**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **4.0.0** |
-| [tests](tests) | Testy offline / Offline tests · **4.0.0** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **4.0.0** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **4.0.0** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **4.1.0** |
+| [tests](tests) | Testy offline / Offline tests · **4.1.0** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **4.1.0** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **4.1.0** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

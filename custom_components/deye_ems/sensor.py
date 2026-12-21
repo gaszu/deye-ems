@@ -10,6 +10,20 @@ DESCRIPTIONS = (
     ("status", "Stan silnika", None),
     ("runtime_message", "Komunikat silnika", None),
     ("season_period", "Okres EMS", None),
+    ("season_forecast", "Sezony · prognoza PV na jutro", "kWh"),
+    ("season_nominal", "Sezony · termin bazowy", None),
+    ("season_effective", "Sezony · termin po korekcie", None),
+    ("season_shift", "Sezony · przesunięcie", "dni"),
+    ("season_evaluated", "Sezony · dzień analizy", None),
+    ("season_status", "Sezony · ocena terminu", None),
+    ("season_recent_kwh", "Sezony · średnia dobowa PV z ostatniego tygodnia", "kWh"),
+    ("season_previous_kwh", "Sezony · średnia dobowa PV z poprzedniego tygodnia", "kWh"),
+    ("season_reference_kwh", "Sezony · poziom odniesienia PV", "kWh"),
+    ("season_trend_percent", "Sezony · zmiana produkcji PV", "%"),
+    ("season_complete_days", "Sezony · pełne dni pomiarów", "dni"),
+    ("season_forecast_kwh", "Sezony · średnia dobowa prognozy PV", "kWh"),
+    ("season_forecast_days", "Sezony · pełne dni prognozy", "dni"),
+    ("season_forward_percent", "Sezony · trend w prognozie", "%"),
     ("winter_percent", "Udział reguł zimowych", "%"),
     *((f"season_start_{k}", name, None) for k, name in (
         ("autumn", "Początek jesieni"), ("winter", "Początek zimy"),
@@ -106,6 +120,10 @@ class DeyeEMSSensor(DeyeEMSEntity, SensorEntity):
         if self.key.startswith("season_start_"):
             md = self.coordinator.season_calendar["dates"][self.key.removeprefix("season_start_")]
             return f"{md[3:]}.{md[:2]}"
+        if self.key == "season_forecast":
+            return self.coordinator.tomorrow_pv
+        if self.key.startswith("season_"):
+            return self.coordinator.season_calendar.get("adaptation", {}).get(self.key.removeprefix("season_"))
         if self.key == "plan":
             return plan.get("status", "waiting")
         if self.key in ("night_soc", "peak_soc"):
@@ -123,6 +141,10 @@ class DeyeEMSSensor(DeyeEMSEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self):
+        if self.key == "season_forecast":
+            # Recorder must retain revisions even if two forecasts agree on
+            # tomorrow but differ on subsequent days. No site IDs or keys.
+            return {"version": self.coordinator.season_forecast}
         if self.key == "runtime_message":
             # Preserve the complete messages in Recorder when the state is compact.
             return self._message_state()[1]

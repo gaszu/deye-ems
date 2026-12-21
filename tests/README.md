@@ -1,4 +1,6 @@
-# Testy Deye EMS 4.0.0
+# Testy Deye EMS 4.1.0
+
+[Testy adaptacji](test_season_adaptation.py) sprawdzają godzinowe pomiary, pełne dni prognozy, zmianę czasu, zgodność kierunku, krótkie zachmurzenie, potwierdzanie i blokadę terminu, restart oraz niezależność od pojemności baterii. [Testy Solcast](test_solcast.py) oddzielają horyzont sezonowy od 72 godzin planisty. [Testy panelu](test_frontend.cjs) sprawdzają encje historii i brakujące wartości.
 
 Testy w [test_season_control.py](test_season_control.py) sprawdzają oba warianty planisty, granice zimy, zmianę czasu, pokrycie niedoboru P10, plany awaryjne i ponowne uruchomienie. Próby na danych syntetycznych nie wysyłają poleceń do falownika.
 

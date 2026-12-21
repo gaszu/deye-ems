@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "4.0.0";
+const PANEL_VERSION = "4.1.0";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
   ["G12",[["low","Tania"],["high","Droga"]]],
@@ -553,6 +553,25 @@ class DeyeEMSPanel extends HTMLElement {
     return '<span class="ems-message-row" data-message-row="'+name+'"><span class="ems-message-label">'+label+
       '</span><span class="ems-message-body">'+body+'</span></span>';
   }
+  adaptationHtml(a){
+    if(!a)return "";
+    // Each number opens the Recorder history for this exact series. An
+    // incomplete day has no value and must never render as 0 kWh.
+    const metric=(key,label,unit="")=>{
+      const value=a[key], signed=["shift","trend_percent","forward_percent"].includes(key);
+      const text=Number.isFinite(value)?(signed&&value>0?"+":"")+value.toLocaleString("pl-PL",{maximumFractionDigits:1})+unit:
+        (["nominal","effective","evaluated"].includes(key)&&typeof value==="string"?value:"—");
+      return '<div><span class="label">'+label+'</span><strong>'+this.historyValue("season_"+key,esc(text),label)+'</strong></div>';
+    };
+    const status=typeof a.status==="string"&&!a.status.includes("_")?a.status:"Oczekiwanie na dzienną analizę PV.";
+    return '<h3>Termin według lokalnej produkcji PV</h3><div class="season-data">'+
+      metric("nominal","Termin bazowy")+metric("effective","Termin po korekcie")+metric("shift","Przesunięcie"," dni")+metric("evaluated","Dzień analizy")+
+      metric("previous_kwh","Poprzednie 7 dni · średnia"," kWh")+metric("recent_kwh","Ostatnie 7 dni · średnia"," kWh")+
+      metric("trend_percent","Zmiana względem poziomu PV","%")+metric("complete_days","Pełne dni pomiarów z 42")+
+      metric("reference_kwh","Poziom odniesienia PV"," kWh")+metric("forecast_kwh","Prognoza · średnia dzienna"," kWh")+
+      metric("forecast_days","Pełne dni prognozy")+metric("forward_percent","Trend w prognozie","%")+'</div>'+
+      '<div class="ems-current-message ems-message-body">'+this.historyValue("season_status",this.runtimeNoticeHtml("info",status),"Historia oceny terminu")+'</div>';
+  }
   seasonSettingsHtml(){
     const calendar=this.payload?.season_calendar;
     const heading='<section id="ems-seasons" tabindex="-1" aria-label="Kalendarz okresów EMS"><h2>Kalendarz okresów EMS</h2>';
@@ -570,7 +589,8 @@ class DeyeEMSPanel extends HTMLElement {
         options(months.map((name,index)=>[String(index+1).padStart(2,"0"),name]),month)+'</select></label></div></fieldset>';
     }).join("");
     return heading+
-      '<div class="ems-current-message ems-message-body">'+this.runtimeNoticeHtml("info","Daty początku zimy i wiosny wyznaczają okres zimowy. Poza nim EMS zachowuje dotychczasowe sterowanie, w tym reguły zimowe od października do marca. Udział tych reguł zmienia się płynnie przez 7 dni przed zmianą i 7 dni po niej. Przy krótkich okresach przejście trwa krócej. Godziny taryfy pozostają bez zmian.")+'</div>'+
+      '<div class="ems-current-message ems-message-body">'+this.runtimeNoticeHtml("info","Daty początku zimy i wiosny wyznaczają zimę. Reguły zimowe obejmują też okres od października do marca. Historia i prognoza PV mogą przesunąć termin do 21 dni w obie strony. Przejście trwa zwykle po 7 dni z każdej strony. Godziny taryfy pozostają bez zmian.")+'</div>'+
+      this.adaptationHtml(calendar.adaptation)+
       '<div class="season-dates">'+controls+'</div><button class="secondary" id="season-dates-save" '+(this.busy||!Object.keys(draft).length?'disabled':'')+'>Zapisz daty okresów</button>'+
       (this.seasonSaved?'<div id="season-dates-saved" class="ems-current-message ems-message-body">'+this.runtimeNoticeHtml("info","Zapisano daty okresów.")+'</div>':'')+'</section>';
   }
@@ -2689,7 +2709,7 @@ class DeyeEMSPanel extends HTMLElement {
       ":host([dashboard-embedded]){min-height:0}:host([dashboard-embedded]) main{padding-top:14px}"+
       "@media(max-width:760px){main{padding:24px 14px}.grid,.stats,.fields{grid-template-columns:repeat(2,minmax(0,1fr))}header{align-items:flex-start}h1{font-size:24px}header,article,section{padding:16px}strong{font-size:27px}}@media(max-width:600px){header{flex-direction:column;gap:10px}.mode-controls{width:100%;justify-content:space-between}}@media(max-width:420px){.fields{grid-template-columns:1fr}.pill{font-size:12px;padding:8px}header{gap:8px}.sub{font-size:11px}}"+
       TECHNICAL_PANEL_CSS+sectionStyles+
-      ".ems-engine-overview{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:12px}.ems-engine-overview section{margin-bottom:0!important}.ems-engine-overview .panel-info-list{margin-bottom:0}.season-dates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px;margin:12px 0}.season-dates fieldset{margin:0;padding:8px 10px 12px;border:1px solid var(--divider-color);border-radius:6px;min-width:0}.season-dates legend{font-size:13px;font-weight:650;padding-inline:4px}.season-date{display:grid;grid-template-columns:minmax(60px,.7fr) minmax(0,1.3fr);gap:8px}.season-date select{padding:7px}.season-date label{min-width:0}.ems-section-content{display:contents}.ems-message-row{display:flex;align-items:flex-start;gap:8px;margin-block:4px}.ems-message-label{flex:0 0 125px;padding:5px 2px;font-size:13px;font-weight:600}.ems-message-body{flex:1;min-width:0}.ems-message-body .notice{min-height:27px}:is(.notice,.ems-message)[data-severity=info]{--ems-tone:#43b963;--ems-tint:#43b96326}:is(.notice,.ems-message)[data-severity=warning]{--ems-tone:#f49735;--ems-tint:#f4973530}:is(.notice,.ems-message):is([data-severity=error],[data-severity=blocking]){--ems-tone:#ef5350;--ems-tint:#ef535032}.ems-severity-label{font-size:.875em;margin-inline-end:.4em}@media(max-width:580px){.ems-message-row{display:block}.ems-message-label{display:block;padding:2px}.ems-message-body{display:block}}" +
+      ".ems-engine-overview{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:12px}.ems-engine-overview section{margin-bottom:0!important}.ems-engine-overview .panel-info-list{margin-bottom:0}.season-data{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 18px;margin:12px 0 16px}.season-data>div{border-left:2px solid var(--primary-color);padding-left:10px;overflow-wrap:anywhere}.season-data strong{display:block;font-size:1.04em;margin-top:3px}#ems-seasons .ems-message-body>.history-value{display:block;width:100%;text-align:left}@media(max-width:850px){.season-data{grid-template-columns:repeat(2,minmax(0,1fr))}}.season-dates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px;margin:12px 0}.season-dates fieldset{margin:0;padding:8px 10px 12px;border:1px solid var(--divider-color);border-radius:6px;min-width:0}.season-dates legend{font-size:13px;font-weight:650;padding-inline:4px}.season-date{display:grid;grid-template-columns:minmax(60px,.7fr) minmax(0,1.3fr);gap:8px}.season-date select{padding:7px}.season-date label{min-width:0}.ems-section-content{display:contents}.ems-message-row{display:flex;align-items:flex-start;gap:8px;margin-block:4px}.ems-message-label{flex:0 0 125px;padding:5px 2px;font-size:13px;font-weight:600}.ems-message-body{flex:1;min-width:0}.ems-message-body .notice{min-height:27px}:is(.notice,.ems-message)[data-severity=info]{--ems-tone:#43b963;--ems-tint:#43b96326}:is(.notice,.ems-message)[data-severity=warning]{--ems-tone:#f49735;--ems-tint:#f4973530}:is(.notice,.ems-message):is([data-severity=error],[data-severity=blocking]){--ems-tone:#ef5350;--ems-tint:#ef535032}.ems-severity-label{font-size:.875em;margin-inline-end:.4em}@media(max-width:580px){.ems-message-row{display:block}.ems-message-label{display:block;padding:2px}.ems-message-body{display:block}}" +
       '.notice.pv-observation[data-severity=info]{--ems-tone:#5aa7e6;--ems-tint:#5aa7e622}.notice.pv-observation[data-severity=warning]{--ems-tone:#e6c75c;--ems-tint:#f6d95d35}'+
       '.pv-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}.pv-metrics.pv-energy{grid-template-columns:repeat(2,minmax(0,1fr))}.pv-metrics div{--pv-accent:#d9e3ff;--pv-border:#8caaff;--pv-start:#3559aa;--pv-end:#263c74;min-width:0;padding:8px 10px 6px;border:1px solid var(--pv-border);border-radius:5px;background:linear-gradient(135deg,var(--pv-start),var(--pv-end));box-shadow:inset 0 2px var(--pv-border)}.pv-metrics:not(.pv-energy) div:first-child{--pv-accent:#bcffe9;--pv-border:#6de3c0;--pv-start:#176a59;--pv-end:#204b5a}.pv-metrics dt{font-size:12px;font-weight:650;color:var(--pv-accent);line-height:1.25}.pv-metrics dd{margin:2px 0 0;font-weight:750;font-size:clamp(15px,2.1vw,21px);font-variant-numeric:tabular-nums}.pv-metrics .history-value{display:inline}.pv-metrics small{font-size:.77em}.ems-controls .pv-metrics{margin-bottom:0}@media(max-width:540px){.solcast-panel .solcast-forecast-grid{grid-template-columns:1fr}}@media(max-width:420px){.pv-metrics div{padding:6px 5px 5px}.pv-metrics dt{font-size:11px}.grid.stats strong{font-size:clamp(19px,5.6vw,23px)!important}}'+
       '.charge-stop-list{display:grid;gap:12px}.charge-stop-list summary{cursor:pointer;padding:6px 0}.charge-stop-list table td:first-child{white-space:normal;overflow-wrap:anywhere}'+

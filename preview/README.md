@@ -1,6 +1,6 @@
 # Podgląd panelu Deye EMS
 
-[Sezony w połowie przejścia](index.html?styl=techniczny&sezony=przejscie) · [zrzut 4.0.0](screenshots/4.0.0/technical/sezony.png). Symulacja kalendarza dla 1 kwietnia pokazuje 50% udziału reguł zimowych. Pozostałe wartości są syntetyczne. Dokładne obliczenia czasu i zapasu wykonuje silnik w HA.
+[Adaptacja terminu](index.html?styl=techniczny&sezony=adaptacja#ems-seasons) · [zrzut 4.1.0](screenshots/4.1.0/technical/sezony.png). Dane syntetyczne pokazują przesunięcie o 14 dni na 18 marca i udział zimowy 50%. [Wariant bez korekty](index.html?styl=techniczny&sezony=przejscie#ems-seasons) pokazuje połowę przejścia 1 kwietnia. Dokładne obliczenia czasu i zapasu wykonuje silnik w HA.
 
 Kreator taryfy rozdziela bieżący wybór i zapisaną taryfę na danych syntetycznych. [Zrzut sekcji Taryfa energii](screenshots/2.12.8/technical/taryfa.png).
 
@@ -10,13 +10,13 @@ Menu boczne EMS zawiera odnośniki do sekcji. Na telefonie jest dostępne pod pr
 
 Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID, a w trybie Zero Export To CT także przyłącza. Odczyty faz są na tych samych kafelkach. Zielony oznacza poprawny stan, czerwony błąd, żółty informację, a niebieski grupuje odczyty odbiorów.
 
-Podgląd dokumentuje wydanie **4.0.0** i ładuje panel z bieżącego drzewa kodu. Wyśrodkowane zakładki mają zielono-turkusowy gradient i jasną ramkę aktywnej sekcji. Nagłówek korzysta z motywu Home Assistanta. Na wąskim ekranie strzałki przewijają zakładki w obie strony. Kliknięcie zakładki przełącza zawartość panelu.
+Podgląd dokumentuje wydanie **4.1.0** i ładuje panel z bieżącego drzewa kodu. Wyśrodkowane zakładki mają zielono-turkusowy gradient i jasną ramkę aktywnej sekcji. Nagłówek korzysta z motywu Home Assistanta. Na wąskim ekranie strzałki przewijają zakładki w obie strony. Kliknięcie zakładki przełącza zawartość panelu.
 
 Podgląd dobiera identyfikator i wersję z załadowanego komponentu panelu, więc pokazuje interfejs z bieżącego drzewa kodu.
 
-[Nieprawidłowe godziny TOU](index.html?styl=techniczny&diagnostyka=tou-invalid) · [komunikat o przyczynie wstrzymania](screenshots/4.0.0/technical/tou-invalid.png).
+[Nieprawidłowe godziny TOU](index.html?styl=techniczny&diagnostyka=tou-invalid) · [komunikat o przyczynie wstrzymania](screenshots/4.1.0/technical/tou-invalid.png).
 
-[Przykład ostrzeżenia startowego TOU](screenshots/4.0.0/technical/start-tou.png) pokazuje syntetyczny odczyt 07:05 przy wymaganej 07:00. Ostrzeżenie o godzinie startu slotu TOU znika po zgodnym odczycie z HA, także po przerwie w komunikacji. Każdy slot jest sprawdzany oddzielnie. Porównaj [stan przed korektą](index.html?styl=techniczny&diagnostyka=tou) i [stan po korekcie](index.html?styl=techniczny&diagnostyka=tou-ok).
+[Przykład ostrzeżenia startowego TOU](screenshots/4.1.0/technical/start-tou.png) pokazuje syntetyczny odczyt 07:05 przy wymaganej 07:00. Ostrzeżenie o godzinie startu slotu TOU znika po zgodnym odczycie z HA, także po przerwie w komunikacji. Każdy slot jest sprawdzany oddzielnie. Porównaj [stan przed korektą](index.html?styl=techniczny&diagnostyka=tou) i [stan po korekcie](index.html?styl=techniczny&diagnostyka=tou-ok).
 
 [Podgląd zatrzymania doładowania po osiągnięciu maksymalnego SoC](index.html?styl=techniczny&diagnostyka=zatrzymanie) · [zrzut z czasami pomiarów](screenshots/3.4.0/technical/zatrzymanie-doladowania.png).
 
@@ -108,4 +108,4 @@ Syntetyczne cele w tanich slotach pokazują zrzuty [G12](screenshots/3.1.1/techn
 
 [Porównanie kosztów taryf](screenshots/3.2.7/technical/koszty-taryf.png) używa danych syntetycznych. Porównanie stosuje stawki za energię pobraną po wyczerpaniu wirtualnego magazynu w systemie opustów. Zrzut pokazuje ponowne przeliczenie po odświeżeniu, ze zwiniętymi stawkami.
 
-[Po rozruchu](index.html?styl=techniczny&diagnostyka=po-starcie#ems-diagnostics) · [diagnostyka 4.0.0](screenshots/4.0.0/technical/po-starcie.png). Przykład przedstawia osiągnięty cel planu, wcześniejszy pomiar PV i poprawne źródła po rozruchu.
+[Po rozruchu](index.html?styl=techniczny&diagnostyka=po-starcie#ems-diagnostics) · [diagnostyka 4.1.0](screenshots/4.1.0/technical/po-starcie.png). Przykład przedstawia osiągnięty cel planu, wcześniejszy pomiar PV i poprawne źródła po rozruchu.

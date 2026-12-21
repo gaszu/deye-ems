@@ -94,6 +94,22 @@ class Harness:
 
 
 class SolcastTests(unittest.IsolatedAsyncioTestCase):
+    async def test_long_season_forecast_is_separate_and_retains_only_current_vintage(self):
+        h = Harness()
+        h.responses = [dict(status=200, headers={}, data=forecast(count=336))]
+        result = await h.client.async_forecast(config(), NOW)
+        self.assertEqual((len(result["periods"]), len(result["season_periods"])), (144, 336))
+        self.assertEqual(len(h.requests), 1)
+        restarted = Harness(h.history[-1])
+        cached = await restarted.client.async_forecast(config(), NOW)
+        self.assertEqual(cached["season_periods"], result["season_periods"])
+        self.assertFalse(restarted.requests)
+        later = NOW + timedelta(hours=4)
+        restarted.responses = [dict(status=200, headers={}, data=forecast(later, count=52))]
+        revised = await restarted.client.async_forecast(config(), later, force=True)
+        self.assertEqual(len(revised["season_periods"]), 52)
+        self.assertEqual(len(revised["periods"]), 144)
+
     async def test_documented_forecast_route_header_and_local_72h_window(self):
         h = Harness()
         result = await h.client.async_forecast(config(), NOW)

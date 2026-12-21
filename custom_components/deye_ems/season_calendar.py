@@ -38,7 +38,7 @@ def _winter_day(day, start, end):
 
 
 @lru_cache(maxsize=32)
-def _windows(year, start, end):
+def _windows(year, start, end, shifts=()):
     # Merge the two winter intervals BEFORE smoothing. A boundary inside a
     # continuous winter must not produce an artificial reduction in reserve.
     edges = []
@@ -47,7 +47,10 @@ def _windows(year, start, end):
             day = date.fromisoformat(f"{y:04d}-{md}")
             after = _winter_day(day, start, end)
             if after != _winter_day(day - timedelta(days=1), start, end):
-                edges.append((datetime(day.year, day.month, day.day, tzinfo=WARSAW), after))
+                # Shift only real edges of the merged policy. A moved
+                # label inside winter must not create another reserve ramp.
+                moved = day + timedelta(days=dict(shifts).get(day.isoformat(), 0))
+                edges.append((datetime(moved.year, moved.month, moved.day, tzinfo=WARSAW), after))
     windows = []
     for (prev, _), (at, rising), (following, _) in zip(edges, edges[1:], edges[2:]):
         # A short user-defined period must still reach its full value. Adjacent
@@ -57,12 +60,14 @@ def _windows(year, start, end):
     return windows
 
 
-def winter_share(value, now):
+def winter_share(value, now, shifts=()):
     """Weight for the optional reserve only. Never change tariff or BMS limits."""
     local = now.astimezone(WARSAW)
     start, end = value["winter"], value["spring"]
     stamp = local.timestamp()
-    for left, middle, right, rising in _windows(local.year, start, end):
+    for left, middle, right, rising in _windows(local.year, start, end, shifts):
+        if stamp < left:
+            return float(not rising)
         if left <= stamp <= right:
             # Use elapsed seconds on each side so the centre remains at local
             # midnight even across a 23/25-hour day. Smoothstep has flat ends.
@@ -73,10 +78,13 @@ def winter_share(value, now):
     return float(_winter_day(local, start, end))
 
 
-def season_calendar(value, now):
+def season_calendar(value, now, shifts=()):
     """Expose the editable period separately from the weight used by planning."""
-    day = now.astimezone(WARSAW).strftime("%m-%d")
-    ordered = sorted(value, key=value.get)
-    current = next((season for season in reversed(ordered) if value[season] <= day), ordered[-1])
+    day = now.astimezone(WARSAW).date()
+    delta = dict(shifts)
+    events = [(d + timedelta(days=delta.get(d.isoformat(), 0)), season)
+              for y in range(day.year - 2, day.year + 2) for season, md in value.items()
+              for d in (date.fromisoformat(f"{y}-{md}"),)]
+    current = max(event for event in events if event[0] <= day)[1]
     return {"dates": dict(value), "period": current, "control_enabled": True,
-            "winter_percent": round(winter_share(value, now) * 100, 1)}
+            "winter_percent": round(winter_share(value, now, shifts) * 100, 1)}

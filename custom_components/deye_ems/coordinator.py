@@ -45,6 +45,7 @@ from .telemetry_diagnostics import describe_telemetry, activation_diagnostics, P
 from .runtime_messages import (
     ConfigurationIssue, SOLAR_SELL_OFF_MESSAGE, charge_stop_reason, runtime_activity, runtime_message, runtime_notice,
 )
+from . import season_adaptation as seasonal
 from .season_calendar import DEFAULT_SEASON_DATES, season_calendar, validate_season_dates, winter_share
 from .post_save import cancel_post_save, get_post_save_status, configuration_requires_reload
 
@@ -115,6 +116,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         # must neither reload the config entry nor wait on the control lock.
         self._season_store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.season_calendar")
         self._season_dates = DEFAULT_SEASON_DATES.copy()
+        self._adaptive_shifts = ()
+        self._season_forecast = {}
+        self._season_retry = 0
         self._planner = planner or plan_energy
         self._controller = controller or calculate_grid_charge
         self._statistics_provider = statistics_provider or self._recorder_statistics
@@ -135,7 +139,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                         "solcast_cache": {}, "solcast_context": {}, "solcast_seed": {}, "pv_shortfall": {},
                         "grid_dispatch": {}, "current_policy": {}, "initial_charge_window": {},
                         "metering_context": {}, "soc_floor_guard": {}, "reserve_write_guard": {},
-                        "tariff_slot_history": {}, "season_context": {},
+                        "tariff_slot_history": {}, "season_context": {}, "season_adaptation": {},
                         "top_balance": {}, "top_balance_result": {}, "top_balance_modules": {}, "applied_tou_defaults": {},
                         "solar_sell_notice": {}, "hardware_reconciliation": {},
                         "runtime_error_history": {"events": []}, "charge_stop_history": {"events": []}}
@@ -442,9 +446,127 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
 
     @property
     def season_calendar(self):
-        return season_calendar(self._season_dates, self._now())
+        now = self._now()
+        view = season_calendar(self._season_dates, now, self._adaptive_shifts)
+        view["adaptation"] = seasonal.describe(self._memory["season_adaptation"], self._season_dates,
+                                               now.astimezone(_TZ).date(), self._adaptive_shifts)
+        return view
+
+    def _winter_share(self, now):
+        return winter_share(self._season_dates, now, self._adaptive_shifts)
+
+    def _season_source(self):
+        # Fingerprint only PV inputs. A battery replacement or a different
+        # storage capacity must not change the season or its evidence.
+        source = [self._pv_measurement_context(), self._forecast_context(),
+                  [self._sources.get(k) for k in ("pv_today", "pv_tomorrow", "pv_day3")]]
+        return sha256(json.dumps(source, sort_keys=True, default=str).encode()).hexdigest()
+
+    def _restore_adaptation(self):
+        previous = self._memory["season_adaptation"]
+        now = self._now()
+        today = now.astimezone(_TZ).date()
+        if previous and (previous.get("context") != self._season_source()
+                         or previous.get("dates") != self._season_dates):
+            # Neither votes nor forecast calibration transfer to another site.
+            old = seasonal.offsets(previous, self._season_dates, today) or self._adaptive_shifts
+            self._memory["season_adaptation"] = previous = {}
+            self._season_forecast = {}
+            self._planning_revision += 1
+            self._plan_due = 0
+            if winter_share(self._season_dates, now, old) != winter_share(self._season_dates, now):
+                for key in ("plan", "target_cache", "safety_raise"):
+                    self._memory[key] = {}
+        self._adaptive_shifts = seasonal.offsets(previous, self._season_dates, today)
+
+    def _capture_season_forecast(self, rows, now, issued):
+        installed = _number(self._options.get("pv_peak_kwp"))
+        specific = self._options.get("pv_forecast_mode") == "specific_profile"
+        reference = _number(self._pv_reference_capacity()) if specific else installed
+        version = seasonal.forecast_version(rows, now, issued, installed, reference)
+        if version:
+            version["context"] = self._season_source()
+            # Preserve the first observation of an unchanged version. Re-reading
+            # the same forecast every five minutes is not another data point.
+            if all(self._season_forecast.get(k) == version[k] for k in ("issued_at", "context", "daily_kwh")):
+                return
+        self._season_forecast = version
+
+    @property
+    def season_forecast(self):
+        return self._season_forecast
+
+    @property
+    def tomorrow_pv(self):
+        tomorrow = self._now().astimezone(_TZ).date() + timedelta(days=1)
+        return self._season_forecast.get("daily_kwh", {}).get(tomorrow.isoformat())
+
+    async def _read_season_history(self, midnight, source):
+        from homeassistant.components.recorder import get_instance
+        from homeassistant.components.recorder.statistics import statistics_during_period
+        job = partial(statistics_during_period, self.hass,
+                      start_time=(midnight-timedelta(days=42)).astimezone(_UTC),
+                      end_time=midnight.astimezone(_UTC), statistic_ids={source},
+                      period="hour", units={"power": "W"}, types={"mean"})
+        recorder = get_instance(self.hass)
+        result = await asyncio.wait_for(recorder.async_add_executor_job(job), 10)
+        rows = result.get("statistics", result).get(source, [])
+        # Forecast snapshots are optional. Excluding their sensor from Recorder
+        # disables bias correction without discarding valid production history.
+        versions = []
+        try:
+            from homeassistant.components.recorder.history import get_significant_states
+            from homeassistant.helpers import entity_registry as er
+            entity = er.async_get(self.hass).async_get_entity_id(
+                "sensor", DOMAIN, f"{self.entry.entry_id}_season_forecast")
+            if entity:
+                job = partial(get_significant_states, self.hass, (midnight-timedelta(days=10)).astimezone(_UTC),
+                              midnight.astimezone(_UTC), entity_ids=[entity],
+                              include_start_time_state=False, significant_changes_only=False)
+                states = await asyncio.wait_for(recorder.async_add_executor_job(job), 10)
+                versions = [s.attributes.get("version") for s in states.get(entity, [])
+                            if not s.attributes.get("restored")]
+        except Exception:
+            _LOGGER.debug("Brak historii wersji prognozy sezonowej.")
+        return rows, versions
+
+    async def _refresh_adaptation(self, now):
+        local = now.astimezone(_TZ)
+        today = local.date()
+        previous = self._memory["season_adaptation"]
+        if (local.hour < 4 or previous.get("day") == today.isoformat()
+                or now.timestamp() < self._season_retry):
+            return
+        context, dates = self._season_source(), self._season_dates.copy()
+        source = self._sources.get("pv_power")
+        # No network fetches, no waiting for Recorder under the dispatch lock.
+        self._season_retry = now.timestamp() + 3600
+        rows, versions = await self._read_season_history(
+            local.replace(hour=0, minute=0, second=0, microsecond=0), source) if source else ([], [])
+        days = seasonal.production_days(rows, today, _number(self._options.get("pv_peak_kwp")))
+        forecast = self._season_forecast
+        issued = _stamp(forecast.get("issued_at"))
+        if issued is None or not 0 <= now.timestamp() - issued <= 86400:
+            forecast = {}
+        sample = seasonal.evidence(days, forecast, versions, today, context)
+        updated = seasonal.decide(previous, dates, today, sample, context)
+        async with self._lock:
+            if (self._stopped or self._season_dates != dates or self._season_source() != context
+                    or self._now().astimezone(_TZ).date() != today
+                    or self._memory["season_adaptation"] is not previous):
+                return
+            shifts = seasonal.offsets(updated, dates, today)
+            self._memory["season_adaptation"] = updated
+            if shifts != self._adaptive_shifts:
+                # A confirmed decision changes a future ramp only. Retain the
+                # current target while requesting a new plan for the next cycle.
+                self._adaptive_shifts = shifts
+                self._planning_revision += 1
+                self._plan_due = 0
+            await self._save()
 
     def _sync_season_context(self):
+        self._restore_adaptation()
         # The calendar and controller have separate durable stores. A restart
         # between writes must not revive targets from a different calendar.
         # The continuous weight itself is NOT the key: a plan must remain valid
@@ -555,6 +677,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             if key != "update_seconds":
                 self._memory["plan"] = {}
             self._sources = self._metering_sources()
+            self._restore_adaptation()
             if key in ("min_soc_percent", "reserve_margin_soc_percent", "sources", "extra_loads",
                        "pv_peak_kwp", "pv_forecast_reference_kwp", "pv_forecast_mode"):
                 self._memory["target_cache"] = {}
@@ -1454,6 +1577,12 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         try:
             await self._make_plan(now, inputs)
             await self._refresh_soc_history(now)
+            try:
+                await self._refresh_adaptation(now)
+            except Exception:
+                # Retain the last confirmed schedule on a Recorder outage.
+                # This optional analysis cannot mark the normal plan failed.
+                _LOGGER.debug("Nie udało się odczytać danych sezonowych PV.")
         except asyncio.CancelledError:
             raise
         except Exception as error:
@@ -3216,7 +3345,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
     def _window(self, now):
         # Only the first flag governs seasonal demand. Always derive clock
         # times and tariff eligibility from the original operator rules.
-        weight = winter_share(self._season_dates, now)
+        weight = self._winter_share(now)
         winter_policy = weight > 0
         # At a flat end of the ramp the first positive fraction is tiny.
         # Keep a fresh, accepted plan until its normal replacement, otherwise
@@ -3760,6 +3889,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             return []
         self._solcast_status = self._redact({key: result[key] for key in
             ("status", "reason", "quota", "sites", "source", "forecast_summary") if key in result})
+        summary = result.get("forecast_summary") or {}
+        self._capture_season_forecast(result.get("season_periods", []), now, summary.get("source_updated_at"))
         return result.get("periods", [])
 
     async def _load_profile(self, now):
@@ -3893,16 +4024,28 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         live, bad = {}, False
         groups = []
         if self._solcast_configured():
+            identity = self._season_source()
             groups.append(await self._direct_solar_periods(now))
+            if identity != self._season_source():
+                self._season_forecast = {}
             if requested_context != self._forecast_context() or self._stopped:
                 self._solcast_status = {"status": "unavailable", "reason": "configuration_changed"}
                 return {}
         else:
             self._solcast_status = {"status": "ha_entities", "configured": False}
+            daily, stamps = [], []
             for key in ("pv_today", "pv_tomorrow", "pv_day3"):
                 state = self._state(key)
                 if state is not None:
-                    groups.append(state.attributes.get("detailedForecast", []))
+                    rows = state.attributes.get("detailedForecast", [])
+                    groups.append(rows)
+                    stamp = _stamp(getattr(state, "last_updated", None))
+                    if (key != "pv_today" and stamp and 0 <= now.timestamp()-stamp <= 86400
+                            and state.state not in ("unknown", "unavailable")
+                            and not state.attributes.get("restored") and isinstance(rows, list) and rows):
+                        daily.extend(rows)
+                        stamps.append(stamp)
+            self._capture_season_forecast(daily, now, min(stamps, default=None))
         if not self._solcast_configured():
             self._solcast_status["forecast_summary"] = forecast_summary([row for group in groups if isinstance(group, list) for row in group], now)
         for periods in groups:
@@ -4033,7 +4176,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
 
     async def _make_plan(self, now, inputs):
         revision = self._planning_revision
-        share = winter_share(self._season_dates, now)
+        share = self._winter_share(now)
         options = deepcopy(self._options)
         sources = dict(self._sources)
         profiles = await self._load_profile(now)
@@ -4100,7 +4243,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             plan["pv_shortfall"] = True
         async with self._lock:
             if (self._stopped or revision != self._planning_revision or options != self._options or sources != self._sources
-                    or (share > 0) != (winter_share(self._season_dates, self._now()) > 0)):
+                    or (share > 0) != (self._winter_share(self._now()) > 0)):
                 self._plan_due = 0
                 self._last_error = "stale_planning_snapshot"
                 return plan
@@ -4186,14 +4329,14 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 value >= seasonal_cache_floor(saved, winter, floor, minimum_target) and
                 deadline == self._deadlines(now)[key] and 0 <= now.timestamp() - accepted <= 86400
                 and accepted < deadline and self._deadlines(generated)[key] == deadline
-                and (winter_share(self._season_dates, generated) > 0) == winter
+                and (self._winter_share(generated) > 0) == winter
                 and saved.get("season") == ("winter" if winter else "summer")
                 and saved.get("source") == "own_deterministic_planner" and saved.get("unreachable") is False
                 and self._pv_metadata_matches(saved)
                 and isinstance(saved.get("emergency"), bool) and isinstance(saved.get("grid_charge_allowed"), bool)
                 and (winter or saved["emergency"] is (not summer_normal)))
         # TOU now stores the hard charge ceiling, not the planned SoC target.
-        fallback = seasonal_fallback(winter_share(self._season_dates, now),
+        fallback = seasonal_fallback(self._winter_share(now),
             self._options["grid_max_soc_percent"], self._options["winter_weather_soc_percent"], minimum_target)
         selected, emergency, source = (value, saved.get("emergency") is True, "dated_cache") if valid_cache else (
             fallback, not winter, "winter_fallback" if winter else "summer_emergency_fallback")
@@ -4259,7 +4402,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                  and isinstance(cache.get("emergency"), bool) and isinstance(cache.get("grid_charge_allowed"), bool)
                  and self._pv_metadata_matches(cache) and self._tariff_metadata_matches(cache, now))
         live = self._live_record(self._memory.get("plan", {}), key, now) if key is not None else None
-        fallback = seasonal_fallback(winter_share(self._season_dates, now),
+        fallback = seasonal_fallback(self._winter_share(now),
             self._options["grid_max_soc_percent"], self._options["winter_weather_soc_percent"], minimum)
         # A live record at the same deadline does not prove it supplied the cached target.
         live_accepted = (live is not None and live.get("unreachable") is False

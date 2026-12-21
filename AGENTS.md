@@ -1,10 +1,10 @@
 # Deye EMS — development guidance
 
-Current Deye EMS release: **4.0.0**.
+Current Deye EMS release: **4.1.0**.
 
 - Maintain an independently installable Home Assistant custom integration with a local engine. Runtime must not depend on EMHASS, auxiliary helpers or user automations.
 - Preserve the engine contract documented in SPECIFICATION.md. Treat source mappings, safety settings, capacity and power ratings as private configuration. Do not change live settings as part of interface work.
-- Start new installations in observation mode. Source changes require observation; resuming control must be explicit and require current valid inputs and a current plan. Never automatically disable another controller.
+- New installations start in observation while the wizard checks current measurements, plan and safeguards. Enable automatic control after a successful new installation only when all checks pass. Preserve existing modes on upgrades and respect a manual stop. Source changes require observation and explicit resumption after validation. Never automatically disable another controller.
 - Preserve ownership checks, BMS restrictions, actual grid limits, telemetry freshness and fail-closed behavior. Distinguish a calculation, a service attempt, register readback and physical response.
 - Use total LOAD once. Optional receiver channels model the SoC forecast; do not add their energy or power a second time to total demand.
 - Keep slow forecast and history requests outside the immediate control path. Preserve durable request accounting across restarts and configuration changes.

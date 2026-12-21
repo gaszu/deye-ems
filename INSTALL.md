@@ -1,6 +1,10 @@
 # Instalacja i obsługa Deye EMS
 
-Po aktualizacji otwórz **Sezony** i sprawdź daty. Domyślna zima zaczyna się 15 listopada, a 15 lutego rozpoczyna się wiosna. Udział reguł zimowych może wynosić 100% także poza zimą kalendarzową. Kliknięcie okresu, udziału lub nazwy daty otwiera historię właściwej encji HA. Wartość udziału nie jest odczytem SoC.
+Po aktualizacji otwórz **Sezony** i sprawdź terminy bazowe oraz datę po korekcie. Domyślny początek zimy to 15 listopada, a wiosny 15 lutego. Udział reguł zimowych może wynosić 100% także poza zimą kalendarzową. Wybierz wartość w panelu, aby otworzyć historię jej encji.
+
+Sprawdź przypisanie mocy PV w W lub kW i moc instalacji w kWp. Recorder powinien gromadzić godzinowe średnie mocy PV. Do oceny potrzeba przynajmniej 21 pełnych dni z ostatnich 42. Po 04:00 czasu polskiego sprawdź datę analizy i liczbę pełnych dni. Kreska oznacza brak wyniku. Nie wykluczaj z Recorder encji **Sezony · prognoza PV na jutro**, jeśli chcesz porównywać wcześniejsze prognozy z pomiarami. Historia prognoz zaczyna się po instalacji tej wersji. Brak historii nie blokuje startu silnika.
+
+Po ukończeniu kreatora nowej instalacji EMS automatycznie włącza sterowanie po sprawdzeniu pomiarów, planu i zabezpieczeń. Ręczne zatrzymanie pozostaje w mocy. Aktualizacja zachowuje tryb istniejącej instalacji.
 
 Menu boczne EMS zawiera odnośniki do sekcji. Na telefonie jest dostępne pod przyciskiem „Sekcje”.
 
@@ -8,7 +12,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 4.0.0](https://github.com/gaszu/deye-ems/releases/tag/v4.0.0).
+Instrukcja dla wydania [Deye EMS 4.1.0](https://github.com/gaszu/deye-ems/releases/tag/v4.1.0).
 
 Pomocnicze encje tabel i wykresów nie zajmują listy głównego urządzenia Deye EMS i są domyślnie ukryte. Główne pomiary, liczniki i nastawy pozostają widoczne. Historia wartości jest dostępna po kliknięciu ich w panelu. Widoczność pojedynczej encji możesz przywrócić w jej ustawieniach w HA.
 

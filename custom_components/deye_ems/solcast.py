@@ -4,7 +4,8 @@ Primary API contract: https://docs.solcast.com.au/docs/authentication and
 https://docs.solcast.com.au/docs/section/rooftop-sites-hobbyist . Forecasts use
 the documented HTTPS /rooftop_sites/{resource_id}/forecasts?format=json route.
 The current hobbyist reference does not specify an hours query parameter, so
-we retain the first72h locally instead of guessing one. Legacy site discovery
+we keep a 72 h planner horizon and capture up to seven full future local days
+for seasonal analysis from the same responses. Legacy site discovery
 uses GET /rooftop_sites; explicitly supplied resource IDs need no discovery.
 
 The provider's default10-call limit is per UTC day. The Warsaw calendar-day
@@ -152,7 +153,10 @@ def _clean_state(raw):
             if not _number(at) or at < 0:
                 continue
             rows = _periods(item.get("periods"))
-            state["per_site"][rid] = {"fetched_at": at, "periods": list(rows.values())}
+            slots = item.get("fresh_slots")
+            state["per_site"][rid] = {"fetched_at": at, "periods": list(rows.values()),
+                                      "fresh_slots": [t for t in slots if _number(t) and t in rows]
+                                      if isinstance(slots, list) else []}
         except (ValueError, TypeError):
             continue
     for site in raw.get("sites", []) if isinstance(raw.get("sites"), list) else []:
@@ -319,12 +323,16 @@ class SolcastClient:
     def _aggregate(self, cfg, now, ids, reason, downloaded):
         start = int(now.timestamp()//1800)*1800
         per_site = []
+        fresh = []
         for rid in ids:
             cache = self._state["per_site"].get(rid, {})
             try:
                 if not _number(cache.get("fetched_at")) or cache["fetched_at"] > now.timestamp():
                     raise ValueError
                 per_site.append(_periods(cache.get("periods")))
+                # An older cache lacks provenance. Keep it for the planner,
+                # never label merged old slots as a newly issued forecast.
+                fresh.append(set(cache.get("fresh_slots", [])))
             except (TypeError, ValueError):
                 return {"status": "unavailable", "reason": reason if reason not in ("ok", "poll_interval") else "site_cache_missing",
                         "coverage_reason": "site_cache_missing", "periods": [], "sites": [], "quota": self._quota(cfg, now)}
@@ -345,6 +353,9 @@ class SolcastClient:
                 pv_estimate=sum(row["pv_estimate"]*site_factor for row, site_factor in corrected)*factor,
                 pv_estimate10=sum(row["pv_estimate10"]*site_factor for row, site_factor in corrected)*factor))
         periods = [row for row in display_rows if start <= datetime.fromisoformat(row["period_start"]).timestamp() < start+72*3600]
+        common_fresh = set.intersection(*fresh)
+        seasonal = [row for row in display_rows
+                    if datetime.fromisoformat(row["period_start"]).timestamp() in common_fresh]
         summary = forecast_summary(display_rows, now, datetime.fromtimestamp(min(self._state["per_site"][rid]["fetched_at"] for rid in ids), _UTC).isoformat())
         if not coverage_valid:
             return {"status": "unavailable", "reason": reason if reason not in ("ok", "poll_interval") else "forecast_coverage_incomplete",
@@ -352,7 +363,7 @@ class SolcastClient:
                     "quota": self._quota(cfg, now), "forecast_summary": summary}
         known = {site["resource_id"]: site for site in self._state["sites"]}
         return {"status": "ok" if downloaded else "cached", "reason": reason,
-                "source": "solcast_api" if downloaded else "solcast_dated_cache", "periods": periods,
+                "source": "solcast_api" if downloaded else "solcast_dated_cache", "periods": periods, "season_periods": seasonal,
                 "sites": [deepcopy(known.get(rid, {"resource_id": rid})) for rid in ids],
                 "quota": self._quota(cfg, now), "dampening_factor": cfg["factor"], "forecast_summary": summary}
 
@@ -386,12 +397,16 @@ class SolcastClient:
                 try:
                     rows = _periods(body.get("forecasts"), endpoint=True)
                     old = _periods(cached["periods"]) if cached else {}
-                    rows = {**old, **rows}
-                    rows = [row for at, row in sorted(rows.items()) if start <= at < start+72*3600]
+                    # Keep up to seven full future local days (allow DST).
+                    # The normal planner still sees only its original 72 h.
+                    fresh_slots = sorted(at for at in rows if start <= at < start+193*3600)
+                    rows = {**{at: v for at, v in old.items() if at < start+72*3600}, **rows}
+                    rows = [row for at, row in sorted(rows.items()) if start <= at < start+193*3600]
                     if not rows:
                         raise ValueError
                     candidate = deepcopy(self._state)
-                    candidate["per_site"][rid] = {"fetched_at": now.timestamp(), "periods": rows}
+                    candidate["per_site"][rid] = {"fetched_at": now.timestamp(), "periods": rows,
+                                                    "fresh_slots": fresh_slots}
                     await self._commit(candidate)
                     downloaded = True
                 except (ValueError, TypeError):

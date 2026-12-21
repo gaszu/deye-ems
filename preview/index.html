@@ -24,6 +24,15 @@
   // The synthetic calendar uses local calendar days. Live weights always
   // come from the backend, including the precise DST offset at each edge.
   const calendarFor=dates=>{
+    // One complete synthetic transition. Editing the dates returns the
+    // preview to its local calendar, without inventing production history.
+    if(globalThis.location?.search?.includes("sezony=adaptacja")&&dates===previewDates){
+      return {dates,period:"summer",control_enabled:true,winter_percent:50,adaptation:{
+        nominal:"Lato · 01.04.2027",effective:"18.03.2027",shift:-14,evaluated:"2027-03-18",
+        previous_kwh:12.4,recent_kwh:19.6,reference_kwh:20,trend_percent:36,complete_days:41,
+        forecast_kwh:20.1,forecast_days:6,forward_percent:8,
+        status:"Historia produkcji i prognoza PV. Termin zablokowany na czas przejścia."}};
+    }
     const todayISO=globalThis.location?.search?.includes("sezony=przejscie")?"2026-04-01":forecastDate;
     const today=todayISO.slice(5), year=Number(todayISO.slice(0,4)), day=86400000;
     const ordered=Object.keys(dates).sort((a,b)=>dates[a].localeCompare(dates[b]));
@@ -48,7 +57,7 @@
     }
     return {dates,period,control_enabled:true,winter_percent:Math.round(1000*weight)/10};
   };
-  const example={season_calendar:calendarFor(previewDates),entry_id:"preview-entry",backend_version:PANEL_VERSION,top_balance_modules:[],updates:{status:"not_checked",latest_version:null,checked_at:null,retry_at:null,reason:null,release_url:null,marketplace_url:"/marketplace"},mode:"shadow",loads_revision:"demo-1",effective_loads:[{id:"demo-pump",name:"Pompa ciepła (przykład)",energy_entity:"sensor.demo_pump_energy",power_entity:"",included_in_load:true}],options:{min_soc_percent:50,min_soc_lower_bound:40,min_soc_bound_valid:true,min_soc_inverter_threshold:35,min_soc_write_min:5,min_soc_write_max:90,min_soc_write_step:1,effective_min_soc_percent:50,capacity_kwh:66,
+  const example={season_calendar:calendarFor(previewDates),entry_id:"preview-entry",backend_version:PANEL_VERSION,top_balance_modules:[],updates:{status:"not_checked",latest_version:null,checked_at:null,retry_at:null,reason:null,release_url:null,marketplace_url:"/marketplace"},mode:"shadow",loads_revision:"demo-1",effective_loads:[{id:"demo-pump",name:"Pompa ciepła (przykład)",energy_entity:"sensor.demo_pump_energy",power_entity:"",included_in_load:true}],options:{min_soc_percent:50,min_soc_lower_bound:40,min_soc_bound_valid:true,min_soc_inverter_threshold:35,min_soc_write_min:5,min_soc_write_max:90,min_soc_write_step:1,effective_min_soc_percent:50,capacity_kwh:globalThis.location?.search?.includes("sezony=adaptacja")?24:66,
     grid_import_limit_kw:12,grid_phase_limit_kw:5,inverter_max_power_kw:12,reserve_margin_soc_percent:5,
     winter_weather_soc_percent:75,topology:"load_only",
     discharge_max_kw:10,grid_max_soc_percent:95,
