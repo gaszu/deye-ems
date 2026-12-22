@@ -1,6 +1,6 @@
 # Podgląd panelu Deye EMS
 
-W [Źródłach danych](index.html?styl=techniczny#ems-settings) wybierz **Zmień przypisania → YamBMS**. Podgląd prezentuje cztery czujniki przykładowego magazynu nr 2. Zapisz, wybierz źródło ręczne i zmień napięcie. Odświeżenie strony przywraca przykład.
+W [podglądzie panelu](index.html?styl=techniczny) otwórz **Konfiguracja → Źródła danych → Zmień przypisania**. W polu **Źródło danych baterii** wybierz **YamBMS** i kliknij **Pokaż przypisania dla prefiksu**. Porównaj [cztery encje przykładowego magazynu nr 2 w wersji 4.2.4](screenshots/4.2.4/technical/kreator-yambms.png). Zapisz, wybierz źródło ręczne i zmień napięcie. Odświeżenie strony przywraca przykład.
 
 [Plan do 07:00](index.html?styl=techniczny&plan=noc#ems-tariff) · [komputer](screenshots/4.2.3/technical/plan.png) · [telefon](screenshots/4.2.3/technical/plan-telefon.png). Przykładowa noc używa zegara przeglądarki przed 07:00 czasu polskiego. Zrzuty przedstawiają godzinę 02:15 w stylu Technicznym i motywie ios-dark-mode-blue-red.
 

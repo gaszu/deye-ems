@@ -67,7 +67,7 @@ Zakładka **Konfiguracja** od razu pokazuje ustawienia i szczegóły w środkowe
 
 W **Konfiguracja → Pomiar i sterowanie** można przełączyć Deye między **Zero Export To Load** i **Zero Export To CT**. Zapis działa w obserwacji. EMS zapisuje układ pomiarowy po zgodnym odczycie encji trybu falownika w Home Assistant.
 
-W **Źródłach danych** wybierz grupę, np. **Bateria**. Zobaczysz nazwy i odczyty. [Pokaż encje](preview/screenshots/4.2.2/technical/zrodla-encje.png) rozwija identyfikatory. Wynik i identyfikator otwierają historię pomiaru. Kłódka oznacza przypisanie z kreatora. Ręczne przypisania nadal można zmienić. [Komunikaty przy pomiarach](preview/screenshots/4.2.2/technical/zrodla-komunikaty.png) odróżniają chwilowy brak odczytu od brakującej encji z dostępnym odpowiednikiem jednofazowym. [Widok na telefonie](preview/screenshots/4.2.2/technical/zrodla-telefon.png).
+W **Źródłach danych** wybierz grupę, np. **Bateria**. Zobaczysz nazwy i odczyty. [Pokaż encje](preview/screenshots/4.2.2/technical/zrodla-encje.png) rozwija identyfikatory. Wynik i identyfikator otwierają historię pomiaru. Kłódka oznacza przypisanie z kreatora. Ręczne przypisania nadal można zmienić. [Jak przypisać cztery encje YamBMS](#bateria-bms-i-yambms) · [Komunikaty przy pomiarach](preview/screenshots/4.2.2/technical/zrodla-komunikaty.png) odróżniają chwilowy brak odczytu od brakującej encji z dostępnym odpowiednikiem jednofazowym. [Widok na telefonie](preview/screenshots/4.2.2/technical/zrodla-telefon.png).
 
 Przy [bezpośrednim połączeniu z Solcast](preview/screenshots/4.2.2/technical/zrodla-pv.png) panel pokazuje Solcast jako źródło prognozy. Przy korzystaniu z HA wybierz własne encje prognozy. Lista odbiorników zawiera tylko zapisane pozycje. EMS nie dodaje już automatycznie pompy ciepła.
 
@@ -272,6 +272,12 @@ EMS wykrywa starsze automatyzacje sterowania magazynem według wzorców nazw w l
 - **YamBMS** wybierz jako źródło danych baterii w kreatorze instalacji lub w sekcji **Źródła danych**. Profil proponuje encje zbiorczego SoC, napięcia, maksymalnego prądu ładowania (CCL) i blokady ładowania. W **Zmień przypisania** zobaczysz cztery pola baterii, także wcześniej zapisane. Przy kilku magazynach bez wcześniejszego wyboru wskaż cztery encje tego samego zestawu. EMS respektuje limit i blokadę YamBMS, a nastawę ładowania wysyła do falownika Deye. [Projekt YamBMS](https://github.com/Sleeper85/esphome-yambms) · [Przypisania i wymagania](INSTALL.md#pierwsza-konfiguracja)
 - **Ręczne przypisanie** pozwala wskazać encje z własnej integracji BMS. Wskaż SoC, napięcie, limit prądu w amperach i liczbową blokadę ładowania. Alarm i błąd Deye są tu tylko informacyjne. Jeżeli HA odrzuci pole, popraw je bez przepisywania reszty formularza.
 
+W trybie **Obserwacja** otwórz **Konfiguracja → Źródła danych → Zmień przypisania**. W polu **Źródło danych baterii** wybierz **YamBMS** i kliknij **Pokaż przypisania dla prefiksu**.
+
+[![Kreator YamBMS w Deye EMS 4.2.4 z czterema polami magazynu nr 2 i wynikiem 4/4](preview/screenshots/4.2.4/technical/kreator-yambms.png)](preview/screenshots/4.2.4/technical/kreator-yambms.png)
+
+*Deye EMS 4.2.4 · Dane syntetyczne magazynu nr 2.* Wynik **4/4** oznacza, że HA znalazł wszystkie cztery encje. Przed kliknięciem **Zapisz prefiks i przypisania** sprawdź, czy odczyty są aktualne i dotyczą tego samego magazynu. Dla limitu prądu wybierz czujnik podający wartość w amperach, a dla blokady czujnik podający liczbę BMS blokujących ładowanie.
+
 Sekcja **Ładowanie akumulatora z sieci**, zaraz pod pomiarami instalacji, pokazuje cztery wartości. Są to „Limit ustawiony na DEYE -5%”, limit baterii, dostępny prąd i aktualny prąd ładowania baterii. Kafelek odczytuje prąd bezpośrednio z encji Deye i obejmuje ładowanie zarówno z PV, jak i z sieci. Sekcja **Wyrównywanie ogniw** pokazuje także aktualne napięcie z Deye.
 
 ![Limit ładowania podany przez YamBMS obok limitu Deye i pomiaru baterii](preview/screenshots/3.0.6/technical/bateria-yambms.png)
@@ -309,7 +315,7 @@ The **Configuration** tab immediately shows the settings and details in the main
 
 Use **Configuration → Metering and control** in observation mode to switch Deye between **Zero Export To Load** and **Zero Export To CT**. EMS saves the metering layout when the inverter mode entity in Home Assistant reports the requested value.
 
-In **Data sources**, select a group such as **Battery** to see names and current readings. [Show entities](preview/screenshots/4.2.2/technical/zrodla-encje.png) reveals IDs. Select a reading or ID for its history. A padlock marks a wizard assignment. Manual mappings remain editable. [Notices beside readings](preview/screenshots/4.2.2/technical/zrodla-komunikaty.png) distinguish a temporary outage from a missing entity with a single-phase alternative. [Phone view](preview/screenshots/4.2.2/technical/zrodla-telefon.png).
+In **Data sources**, select a group such as **Battery** to see names and current readings. [Show entities](preview/screenshots/4.2.2/technical/zrodla-encje.png) reveals IDs. Select a reading or ID for its history. A padlock marks a wizard assignment. Manual mappings remain editable. [How to map the four YamBMS entities](#battery-bms-and-yambms) · [Notices beside readings](preview/screenshots/4.2.2/technical/zrodla-komunikaty.png) distinguish a temporary outage from a missing entity with a single-phase alternative. [Phone view](preview/screenshots/4.2.2/technical/zrodla-telefon.png).
 
 With [direct Solcast](preview/screenshots/4.2.2/technical/zrodla-pv.png), the panel shows Solcast as the forecast source. For HA forecasts, choose your own entities. Only saved loads appear. EMS no longer adds a heat pump automatically.
 
@@ -515,6 +521,12 @@ EMS recognizes earlier battery controllers by their naming patterns in the local
 - **Deye** is the default battery data source. EMS reads the SoC, voltage, current charge limit, alarms and faults that the inverter exposes from its BMS link.
 - Select **YamBMS** as the battery data source in the setup wizard or under **Data sources**. The profile suggests entities for aggregated SoC, voltage, charge current limit (CCL) and charge blocking. Open **Change mappings** to review all four battery inputs, including saved selections. With multiple banks and no previous choice, select all four sensors from one bank. EMS respects the YamBMS limit and charge block and sends charging setpoints to the Deye inverter. [YamBMS project](https://github.com/Sleeper85/esphome-yambms) · [Mappings and requirements](INSTALL.md#pierwsza-konfiguracja)
 - **Manual mapping** allows entities from a separate BMS integration. Select SoC, voltage, charge limit in amperes and a numeric charge block. Deye alarm and fault readings are informational in this profile. If HA rejects a field, you can correct it without re-entering the other values.
+
+In **Observation** mode, open **Configuration → Data sources → Change mappings**. Set **Battery data source** to **YamBMS**, then select **Show mappings for the prefix**.
+
+[![Deye EMS 4.2.4 YamBMS wizard showing four fields for battery bank 2 and a 4/4 result](preview/screenshots/4.2.4/technical/kreator-yambms.png)](preview/screenshots/4.2.4/technical/kreator-yambms.png)
+
+*Deye EMS 4.2.4 · Simulated data for battery bank 2.* **4/4** means HA found all four entities. Before selecting **Save prefix and mappings**, check that the readings are current and belong to the same bank. Use the charge current limit in amperes and the number of BMS units blocking charging.
 
 The **Grid battery charging** section, just below the installation readings, shows four values. These are the Deye limit reduced by 5%, the battery limit, the available current and the current battery charging rate. The tile reads current directly from the Deye entity, including charging from both PV and grid. The **Cell balancing** section also shows live battery voltage from Deye.
 

@@ -1,6 +1,6 @@
 # Instalacja i obsługa Deye EMS
 
-W **Konfiguracja → Źródła danych → Zmień przypisania** wybierz **YamBMS** lub przypisanie ręczne w trybie obserwacji. Sprawdź cztery pola z jednego magazynu. W YamBMS są to czujniki z końcówkami `battery_soc` (%), `total_voltage` (V), `max_charge_current` (A) i `bms_blocking_charge` (liczba blokujących BMS). Prąd żądany i nastawa maksymalna falownika to inne wartości.
+W **Konfiguracja → Źródła danych → Zmień przypisania** wybierz **YamBMS** lub przypisanie ręczne w trybie obserwacji. Sprawdź [cztery przypisania dla jednego magazynu](preview/screenshots/4.2.4/technical/kreator-yambms.png). W YamBMS są to czujniki z końcówkami `battery_soc` (%), `total_voltage` (V), `max_charge_current` (A) i `bms_blocking_charge` (liczba blokujących BMS). Prąd żądany i nastawa maksymalna falownika to inne wartości.
 
 Licznik znalezionych encji potwierdza ich obecność w HA. Sprawdź też jednostki i aktualność. W **Pozostałych źródłach** są inne edytowalne przypisania. Zapis następuje po **Zapisz prefiks i przypisania**. Gdy HA wskaże błędne pole, popraw jego identyfikator. Przy braku potwierdzenia najpierw sprawdź zapisany stan. Porównaj wersję uruchomionego EMS i panelu z wersją pobraną przez HACS.
 
