@@ -1,5 +1,7 @@
 # Podgląd panelu Deye EMS
 
+[Plan do 07:00](index.html?styl=techniczny&plan=noc#ems-tariff) · [komputer](screenshots/4.2.3/technical/plan.png) · [telefon](screenshots/4.2.3/technical/plan-telefon.png). Przykładowa noc używa zegara przeglądarki przed 07:00 czasu polskiego. Zrzuty przedstawiają godzinę 02:15 w stylu Technicznym i motywie ios-dark-mode-blue-red.
+
 W [konfiguracji](index.html?styl=techniczny#ems-settings) sprawdź [zapisany model](screenshots/4.2.1/technical/falownik.png), [przypisania i odczyty](screenshots/4.2.2/technical/zrodla.png), [połączenie Solcast](screenshots/4.2.1/technical/solcast.png) i [oba cele 100%](screenshots/4.2.2/technical/limit-soc.png). Domyślnie zimowy cel wynosi 75%, a maksymalny cel z sieci 95%. Zobacz [komunikaty dla falownika jednofazowego](screenshots/4.2.2/technical/zrodla-komunikaty.png). Porównaj z [widokiem na telefonie](screenshots/4.2.2/technical/zrodla-telefon.png) i [źródłem prognozy PV](screenshots/4.2.2/technical/zrodla-pv.png).
 
 [Wykres przepływów](screenshots/4.2.0/technical/przeplywy.png) · [Automatyczne porównanie G13](index.html?styl=techniczny&koszt=auto#ems-tariff). Wybierz odpowiednią sekcję w górnym menu. Dane są syntetyczne.
@@ -16,7 +18,7 @@ Menu boczne EMS zawiera odnośniki do sekcji. Na telefonie jest dostępne pod pr
 
 Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID, a w trybie Zero Export To CT także przyłącza. Odczyty faz są na tych samych kafelkach. Zielony oznacza poprawny stan, czerwony błąd, żółty informację, a niebieski grupuje odczyty odbiorów.
 
-Podgląd dokumentuje wydanie **4.2.2** i ładuje panel z bieżącego drzewa kodu. Wyśrodkowane zakładki mają zielono-turkusowy gradient i jasną ramkę aktywnej sekcji. Nagłówek korzysta z motywu Home Assistanta. Na wąskim ekranie strzałki przewijają zakładki w obie strony. Kliknięcie zakładki przełącza zawartość panelu.
+Podgląd dokumentuje wydanie **4.2.3** i ładuje panel z bieżącego drzewa kodu. Wyśrodkowane zakładki mają zielono-turkusowy gradient i jasną ramkę aktywnej sekcji. Nagłówek korzysta z motywu Home Assistanta. Na wąskim ekranie strzałki przewijają zakładki w obie strony. Kliknięcie zakładki przełącza zawartość panelu.
 
 Podgląd dobiera identyfikator i wersję z załadowanego komponentu panelu, więc pokazuje interfejs z bieżącego drzewa kodu.
 

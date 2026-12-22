@@ -348,6 +348,10 @@ def describe_calendar(now, profile_id="legacy_g13", clock_basis="local"):
     supported = profile["supported"]
     today = _day_rows(local.date(), profile_id, clock_tz) if supported else []
     tomorrow = _day_rows(local.date() + timedelta(days=1), profile_id, clock_tz) if supported else []
+    # The panel needs actual previous-date tariff rules after midnight,
+    # including holidays, season changes and fixed-CET metering.
+    yesterday = (_day_rows(local.date() - timedelta(days=1), profile_id, clock_tz)
+                 if supported and local.hour < 7 else [])
     current = next((row for row in today if row["start_ts"] <= now.timestamp() < row["end_ts"]), None)
     valid = _within_validity(now.astimezone(clock_tz).date(), profile)
     return {"profile_id": profile_id, **deepcopy(profile), "clock_basis": clock_basis,
@@ -355,7 +359,7 @@ def describe_calendar(now, profile_id="legacy_g13", clock_basis="local"):
             "runtime_allowed": bool(profile["runtime_allowed"] and valid),
             "timezone": "Europe/Warsaw", "local_date": local.date().isoformat(),
             "within_validity": valid, "holiday_source_url": HOLIDAYS_SOURCE,
-            "today": today, "tomorrow": tomorrow, "current_interval": current,
+            "yesterday": yesterday, "today": today, "tomorrow": tomorrow, "current_interval": current,
             "day_summary": {"today": _day_summary(local.date(), today),
                             "tomorrow": _day_summary(local.date() + timedelta(days=1), tomorrow)},
             "current_zone": current["zone"] if current else None,

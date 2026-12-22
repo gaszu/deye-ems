@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 4.2.2](https://github.com/gaszu/deye-ems/releases/tag/v4.2.2)
+**Aktualne wydanie / Current release:** [Deye EMS 4.2.3](https://github.com/gaszu/deye-ems/releases/tag/v4.2.3)
 
 W **Prognozie modelu** wybierz godzinę na wykresie przepływów, aby odczytać moc PV, domu i poboru z sieci w kW oraz SoC w procentach. Wartości nad wykresem otwierają historię własnych encji.
 
@@ -101,7 +101,7 @@ Podsumowanie w osobnym panelu i karcie Lovelace pokazuje stan silnika i zabezpie
 
 [Podsumowanie w osadzonej karcie Lovelace](preview/screenshots/3.0.6/technical/summary-lovelace.png)
 
-![Zakładka Taryfa w symulacji Home Assistanta](preview/screenshots/3.0.1/technical/menu.png)
+![Plan na noc w Taryfie o 02:15 na danych przykładowych](preview/screenshots/4.2.3/technical/plan.png)
 
 Silnik odróżnia zamknięte okno taryfy od wstrzymania doładowania przez warunki sterowania.
 
@@ -260,9 +260,13 @@ Sekcja **Taryfa energii** pokazuje ostatnią zapisaną taryfę odczytaną z Home
 
 Do nowej konfiguracji można wybrać **TAURON Dystrybucja G11, G12, G12w i G13**. Kalendarz stosuje reguły danego profilu, w tym sezonowość, dni tygodnia i święta tam, gdzie przewiduje je taryfa. Przy zapisie trzeba potwierdzić zgodność profilu z umową oraz wybrać sposób pracy zegara licznika. Katalog zawiera też profile informacyjne innych operatorów i zachowuje wcześniej zapisane profile zgodnie z ich regułami. Zakres dostępny dla nowej konfiguracji określa selektor taryf. [Katalog taryf](custom_components/deye_ems/tariff_profiles.json) · [Reguły wyboru](custom_components/deye_ems/tariff_settings.py)
 
-Plan pokazuje dzisiejsze strefy i noc do 07:00 czasu lokalnego. Krótkie karty wskazują bieżący przedział i możliwość doładowania. Ustawienia pomiaru można edytować po potwierdzeniu trybu obserwacji przez EMS.
+**Taryfa → Plan do 07:00** pokazuje, co robi magazyn, z jaką mocą pracuje i ile energii ma zostać rano. Linia ciągła przedstawia pomiary, a przerywana prognozę. Po północy nadal widać poprzedni wieczór. Pod wykresem znajdziesz **Co było** i **Co dalej**. Rozwiń **Strefy taryfy i szczegóły wyliczeń**, aby sprawdzić cele, rezerwę i godziny. [Widok na telefonie](preview/screenshots/4.2.3/technical/plan-telefon.png).
+
+Sam wzrost poziomu naładowania nie mówi, skąd pochodziła energia. Gdy źródło jest niepewne, panel pokazuje ładowanie bez przypisywania go sieci. Ustawienia pomiaru można edytować po potwierdzeniu trybu obserwacji przez EMS.
 
 ### Bateria, BMS i YamBMS
+
+EMS wykrywa starsze automatyzacje sterowania magazynem według wzorców nazw w lokalnej instalacji HA. Nie wyłącza ich samoczynnie.
 
 - **Deye** jest domyślnym źródłem danych. EMS odczytuje z encji falownika SoC, napięcie, bieżący limit prądu ładowania oraz alarmy i błędy baterii dostępne z komunikacji falownika z BMS.
 - **YamBMS** wybierz jako źródło danych baterii w kreatorze instalacji lub w sekcji **Źródła danych**. Profil proponuje encje zbiorczego SoC, napięcia, maksymalnego prądu ładowania (CCL) i blokady ładowania. Sprawdź przypisania, zwłaszcza gdy encje mają inny prefiks. EMS respektuje limit i blokadę YamBMS, a nastawę ładowania wysyła do falownika Deye. [Projekt YamBMS](https://github.com/Sleeper85/esphome-yambms) · [Przypisania i wymagania](INSTALL.md#pierwsza-konfiguracja)
@@ -339,7 +343,7 @@ The Overview in both the standalone panel and the Lovelace card shows the engine
 
 [Overview in the embedded Lovelace card](preview/screenshots/3.0.6/technical/summary-lovelace.png)
 
-![Tariff tab in a simulated Home Assistant layout](preview/screenshots/3.0.1/technical/menu.png)
+![Overnight tariff plan at 02:15 with synthetic data](preview/screenshots/4.2.3/technical/plan.png)
 
 The controller distinguishes a closed tariff window from a charging hold caused by control conditions.
 
@@ -500,9 +504,13 @@ The **Energy tariff** section shows the last saved tariff read from Home Assista
 
 New configurations can select **TAURON Dystrybucja G11, G12, G12w and G13**. The calendar applies each profile’s rules, including seasons, weekdays and public holidays where relevant. Setup asks the operator to confirm that the tariff matches their contract and to select the meter’s clock basis. The catalogue also contains reference profiles for other operators. Existing saved profiles are retained according to their own rules. The tariff selector determines which profiles are available for new configurations. [Tariff catalogue](custom_components/deye_ems/tariff_profiles.json) · [Selection rules](custom_components/deye_ems/tariff_settings.py)
 
-The plan covers today and the overnight period through 07:00 local time. Compact cards mark the current interval and show whether grid charging is allowed. EMS must confirm observation mode before measurement settings can be edited.
+**Tariff → Plan until 07:00** shows current battery power and the expected morning charge. The solid line shows measurements and the dashed line shows the forecast. After midnight the previous evening stays on screen. **What happened** and **What comes next** appear below the chart. Expand tariff details to check targets, the reserve and hours. [Phone view](preview/screenshots/4.2.3/technical/plan-telefon.png).
+
+A rising state of charge alone cannot identify the energy source. When the source is uncertain the panel reports charging without attributing it to the grid. EMS must confirm observation mode before measurement settings can be edited.
 
 ### Battery, BMS and YamBMS
+
+EMS recognizes earlier battery controllers by their naming patterns in the local HA installation. It never turns them off automatically.
 
 - **Deye** is the default battery data source. EMS reads the SoC, voltage, current charge limit, alarms and faults that the inverter exposes from its BMS link.
 - Select **YamBMS** as the battery data source in the setup wizard or under **Data sources**. The profile suggests entities for aggregated SoC, voltage, charge current limit (CCL) and charge blocking. Verify the mappings if your entities use a different prefix. EMS respects the YamBMS limit and charge block and sends charging setpoints to the Deye inverter. [YamBMS project](https://github.com/Sleeper85/esphome-yambms) · [Mappings and requirements](INSTALL.md#pierwsza-konfiguracja)
@@ -526,13 +534,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **4.2.2**. The layout below describes release **4.2.2**.
+Poniższy przewodnik opisuje wydanie **4.2.3**. The layout below describes release **4.2.3**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **4.2.2** |
-| [tests](tests) | Testy offline / Offline tests · **4.2.2** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **4.2.2** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **4.2.2** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **4.2.3** |
+| [tests](tests) | Testy offline / Offline tests · **4.2.3** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **4.2.3** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **4.2.3** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

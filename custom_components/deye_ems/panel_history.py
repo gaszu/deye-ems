@@ -193,7 +193,7 @@ def register_variable_history_entities(coordinator, entry, async_add_entities):
         snapshot = coordinator.data or {}
         calendar = snapshot.get("tariff_calendar", {})
         new = []
-        for day, label in (("today", "Dziś"), ("tomorrow", "Jutro")):
+        for day, label in (("yesterday", "Wczoraj"), ("today", "Dziś"), ("tomorrow", "Jutro")):
             for index, _ in enumerate(calendar.get(day, [])[:48]):
                 position = (day, index)
                 if position in registered:

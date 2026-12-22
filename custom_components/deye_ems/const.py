@@ -1,6 +1,6 @@
 """User-editable defaults for the independent Deye EMS engine."""
 DOMAIN = "deye_ems"
-VERSION = "4.2.2"
+VERSION = "4.2.3"
 CONFIG_ENTRY_MINOR_VERSION = 2
 PANEL_TAG = "deye-ems-panel-standalone"
 PANEL_MODULE_PATH = "/deye_ems_static/deye-ems-panel.js"
@@ -166,18 +166,3 @@ def battery_source_profile(data, options):
         return profile
     saved = {**data.get("sources", {}), **options.get("sources", {})}
     return "manual" if any(saved.get(key) for key in BATTERY_SOURCE_KEYS) else "deye"
-
-
-OWNER_ENTITIES = (
-    "automation.ems_sterowanie_popoludniowe_magazynu_66kwh_g13_zima",
-    "automation.ems_sterowanie_ladowaniem_nocnym_magazynu_66kwh_g13_zima",
-    "automation.ems_sterowanie_tou_deye_66kwh_g13_lato",
-    "automation.ems_sterowanie_tou_deye_66kwh_g13_zima",
-    "automation.ems_sterowanie_ladowaniem_magazynu_66kwh_g13",
-    "automation.ems_sterowanie_popoludniowe_magazynu_66kwh_g13",
-    "automation.ems_sterowanie_popoludniowe_magazynu_66kwh_g13_zima_old",
-    "automation.ems_emhass_sterowanie_produkcyjne",
-    "automation.ems_emhass_ochrona_wlasciciela",
-    "automation.ems_emhass_plan_shadow_co_5_minut",
-)
-LEGACY_OWNERS = OWNER_ENTITIES

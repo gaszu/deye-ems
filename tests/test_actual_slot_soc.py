@@ -66,3 +66,51 @@ class RecorderBoundaryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(before, h.co._memory)
         self.assertIsNone(h.co._last_error)
         self.assertEqual(h.calls, [])
+
+
+class EveningTraceTests(unittest.TestCase):
+    def test_gap_between_quarter_hours_and_repeated_local_hour(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        zone = ZoneInfo("Europe/Warsaw")
+        start = datetime(2026, 10, 25, 1, 45, tzinfo=zone)
+        finish = datetime(2026, 10, 25, 2, 15, fold=1, tzinfo=zone)
+        trace = module.timeline_samples(start, finish, [
+            (start.isoformat(), 70), ("2026-10-25T01:57:00+02:00", None),
+            ("2026-10-25T01:59:00+02:00", 68), ("2026-10-25T02:00:00+01:00", 61)])
+        self.assertEqual(len(trace), 7)
+        self.assertTrue(trace[1]["gap_before"])
+        self.assertEqual((trace[1]["soc"], trace[5]["soc"]), (68, 61))
+        self.assertEqual(trace[-1]["at"], finish.isoformat())
+
+    def test_unknown_before_first_report_and_short_last_bucket(self):
+        from datetime import datetime, timezone, timedelta
+        start = datetime(2026, 12, 21, 15, tzinfo=timezone.utc)
+        now = start + timedelta(minutes=19)
+        trace = module.timeline_samples(start, now, [(now.isoformat(), 0)])
+        self.assertEqual([r["soc"] for r in trace], [None, None, 0])
+
+
+class PreviousEveningTests(unittest.IsolatedAsyncioTestCase):
+    async def test_recorder_request_includes_evening_before_seven(self):
+        from datetime import datetime, timezone
+        h = Harness()
+        recorder = ModuleType("homeassistant.components.recorder")
+        history = ModuleType("homeassistant.components.recorder.history")
+        starts = []
+
+        async def execute(job):
+            return job()
+
+        def records(hass, start, end, **kwargs):
+            starts.append(start)
+            return {}
+
+        recorder.get_instance = lambda hass: SimpleNamespace(async_add_executor_job=execute)
+        history.get_significant_states = records
+        with patch.dict("sys.modules", {recorder.__name__: recorder, history.__name__: history}):
+            for hour in (1, 6):
+                await h.co._refresh_soc_history(datetime(2026, 12, 22, hour, tzinfo=timezone.utc))
+        self.assertEqual(starts, [datetime(2026, 12, 21, 15, tzinfo=timezone.utc),
+                                  datetime(2026, 12, 21, 23, tzinfo=timezone.utc)])
+        self.assertEqual(h.calls, [])

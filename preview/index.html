@@ -262,6 +262,45 @@
     });
     example.data.plan.quality=quality==="forecast"?"valid":"invalid";
     example.data.plan.rows=quality==="forecast"?example.data.plan.rows:[];
+    example.options.tariff_calendar.yesterday=operatorDay(-1);
+    // Standalone fixture only. Piecewise data describes a 02:15 winter
+    // example without reading a household, its capacity or any credentials.
+    if(globalThis.location?.search?.includes("plan=noc")&&kind==="g13"&&quality==="forecast"){
+      const now=Date.now(),begin=wallTime(-1,16).getTime(),finish=wallTime(0,7).getTime();
+      if(now<finish){
+        const minutes=t=>(t-begin)/60000,at=m=>new Date(begin+m*60000).toISOString();
+        const knots=[[0,85],[30,82],[60,77],[105,71],[144,67],[180,61],[222,54],[270,46],[300,42],
+          [330,46],[390,55],[450,64],[480,68],[510,70],[555,74],[585,76],[615,79],[665,85],[960,85]];
+        const level=m=>{
+          for(let i=1;i<knots.length;i++){
+            const [a,v]=knots[i-1],[b,w]=knots[i];
+            if(m<=b)return Math.round((v+(w-v)*(m-a)/(b-a))*10)/10;
+          }
+          return 85;
+        };
+        const cur=minutes(now),charging=cur<665;
+        example.data.plan.soc_trace=[];
+        for(let m=0;m<cur;m+=15)example.data.plan.soc_trace.push({at:at(m),soc:level(m)});
+        Object.assign(example.data.inputs,{soc:level(cur),soc_valid:true,telemetry_valid:true,battery_power:charging?-4800:0,
+          grid_port_power:charging?6700:1900,grid_power:charging?6700:1900,current_a:charging?95:0});
+        Object.assign(example.data.control,{grid_charge_enabled:true,target_soc:85,read_setting_a:charging?95:0});
+        example.data.pv_observation={actual_kw:0,expected_kw:0,night:true};
+        const projection=[];
+        for(let m=cur;m<minutes(finish);){
+          const n=Math.min(m+30,minutes(finish),m<665?665:Infinity);
+          projection.push({timestamp:at(m),end:at(n),duration_h:(n-m)/60,soc_percent:level(n),pv_kw:0,load_kw:1.9,
+            grid_import_kw:m<665?6.7:1.9,grid_charge_kw:m<665?4.8:0,pv_charge_kw:0,battery_discharge_kw:0});
+          m=n;
+        }
+        example.data.plan.rows=projection;
+        for(const row of example.data.plan.tariff_slot_targets){
+          if(Date.parse(row.end)>finish)continue;
+          row.projected_soc_start_percent=level(Math.max(cur,minutes(Date.parse(row.start))));
+          row.projected_soc_end_percent=level(minutes(Date.parse(row.end)));
+          if(row.grid_charge_allowed)row.charge_target_soc_percent=85;
+        }
+      }
+    }
     if(refresh)previewPanel.refresh();
   }
   example.post_save_activation={status:"idle",reason:null,issues:[],updated_at:null};

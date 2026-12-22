@@ -71,7 +71,13 @@ FORECAST_SOURCES = {k: "sensor.synthetic_" + k for k in ("pv_today", "pv_tomorro
 SOURCES = {**runtime.DEFAULT_SOURCES, **BMS_SOURCES, **PC_SOURCES, **FORECAST_SOURCES}
 PUMP_ROW = {"id": "configured_heatpump", "name": "Pompa ciepła",
             "energy_entity": PC_SOURCES["pc_energy_total"], "included_in_load": True}
-OWNERS = runtime.OWNER_ENTITIES
+# Fictitious capacities and tariffs exercise the old controller families.
+OWNERS = ("automation.ems_sterowanie_tou_deye_24kwh_g12w_lato",
+          "automation.ems_sterowanie_ladowaniem_nocnym_magazynu_17kwh_g11_zima",
+          "automation.ems_sterowanie_popoludniowe_magazynu_48kwh_g12_zima_old",
+          "automation.ems_sterowanie_ladowaniem_magazynu_20kwh_g12",
+          "automation.ems_emhass_plan_demo", "automation.ems_emhass_ochrona_demo",
+          "automation.ems_emhass_sterowanie_demo")
 
 
 class Store:
@@ -100,7 +106,8 @@ class Harness:
         self.calls = []
         self.fail_service = False
         self.store = Store()
-        self.hass = SimpleNamespace(states=SimpleNamespace(get=self.states.get),
+        self.hass = SimpleNamespace(states=SimpleNamespace(get=self.states.get,
+                                    async_entity_ids=lambda domain: [e for e in self.states if e.startswith(domain+".")]),
                                     services=SimpleNamespace(async_call=self.call),
                                     config_entries=SimpleNamespace(async_update_entry=self.update_entry))
         defaults = {"pv_peak_kwp": 20., "pv_forecast_reference_kwp": None,
@@ -382,6 +389,21 @@ class RuntimeSafety(unittest.IsolatedAsyncioTestCase):
             del h.states[entity]
         await h.co.async_set_mode("active")
         self.assertEqual(h.co.mode, "active")
+
+    async def test_legacy_controllers_are_discovered_without_site_names(self):
+        h = Harness()
+        h.set_entity("automation.ems_powiadomienie", "on")
+        h.set_entity("automation.ems_emhass_raport", "on")
+        self.assertEqual(h.co._legacy_controllers(), set(OWNERS))
+        for entity in OWNERS:
+            h.set_entity(entity, "on")
+            self.assertEqual(h.co._owner_conflicts(), [entity])
+            h.set_entity(entity, "off")
+        self.assertEqual(h.co._owner_conflicts(), [])
+        h.co._memory["observed_owners"] = {"automation.previous_controller": True}
+        self.assertEqual(h.co._owner_conflicts(), ["automation.previous_controller"])
+        self.assertEqual(h.co._owner_conflicts(ignore_missing=True), [])
+        self.assertEqual(h.calls, [])
 
     async def test_existing_owner_on_or_unavailable_blocks_activation(self):
         for state in ("on", "unavailable", "unknown"):

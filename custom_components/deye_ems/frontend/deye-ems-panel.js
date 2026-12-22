@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "4.2.2";
+const PANEL_VERSION = "4.2.3";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
   ["G12",[["low","Tania"],["high","Droga"]]],
@@ -1870,19 +1870,176 @@ class DeyeEMSPanel extends HTMLElement {
     return Object.hasOwn(labels,value)?labels[value]:typeof value==="string"&&value.startsWith("holiday:")?"Święto":"Reguła operatora / profilu";
   }
   tariffPermission(value){return value===true?"Dozwolone według polityki EMS":value===false?"Zablokowane":"Niepotwierdzone";}
-  slotGaugeHtml(value,label,tone="neutral",historyKey){
-    const n=numeric(value),known=n!==null&&n>=0&&n<=100;
-    return '<div class="slot-gauge '+tone+'"><svg viewBox="0 0 120 120" role="img" aria-label="'+esc(label+': '+(known?num(n)+'%':'brak danych'))+'"><circle class="gauge-track" cx="60" cy="60" r="50"/>'+
-      (known?'<circle class="gauge-value" cx="60" cy="60" r="50" pathLength="100" stroke-dasharray="'+n+' 100"/>':'')+'</svg><div class="gauge-reading"><b>'+this.historyValue(historyKey,num(known?n:null),label)+'</b>'+(known?'<span>%</span>':'')+'</div></div>';
+  slotNumberHtml(value,label,tone="neutral",historyKey){
+    const n=soc(value),known=n!==null;
+    return '<div class="slot-number '+tone+'" aria-label="'+esc(label+': '+(known?num(n)+'%':'brak danych'))+'"><b>'+this.historyValue(historyKey,num(n),label)+'</b>'+(known?'%':'')+'</div>';
   }
   slotDateKey(value){return new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Warsaw",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(value));}
   tariffPlanWindow(now=Date.now()){
-    // Civil dates and the 07:00 cutoff use Warsaw time, including DST changes.
-    const today=this.slotDateKey(now);
-    const next=new Date(Date.parse(today+"T12:00:00Z")+86400000).toISOString().slice(0,10);
-    const utc=Date.parse(next+"T07:00:00Z");
-    const localHour=Number(new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Warsaw",hour:"numeric",hourCycle:"h23"}).format(utc));
-    return {today,end:utc-(localHour-7)*3600000};
+    // Civil boundaries are unambiguous in Warsaw at 07:00 and 16:00.
+    // Recompute the offset per boundary; adding 24 hours breaks DST nights.
+    const today=this.slotDateKey(now),midday=Date.parse(today+"T12:00:00Z");
+    const hour=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Warsaw",hour:"numeric",hourCycle:"h23"});
+    const wall=(d,h)=>{const t=midday+86400000*d+(h-12)*3600000;
+      return t-(Number(hour.format(t))-h)*3600000;};
+    const early=now<wall(0,7);
+    return {today,start:early?wall(-1,16):now>=wall(0,16)?wall(0,16):wall(0,7),end:wall(early?0:1,7)};
+  }
+  tariffTimelineHtml(calendar,window){
+    const {start,end}=window, now=Date.now(),data=this.payload?.data??{},plan=data.plan??{};
+    const clock=new Intl.DateTimeFormat("pl-PL",{timeZone:"Europe/Warsaw",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+    const fmt=t=>clock.format(t), source=this.payload?.sources??{},fresh=this.snapshotFresh();
+    const level=soc(this.measurement("soc")),power=this.kw("battery_power");
+    const visible=t=>Number.isFinite(t)&&t>=start&&t<=end;
+    const history=(Array.isArray(plan.soc_trace)?plan.soc_trace:[]).slice(-130)
+      .map(row=>({at:updateTimestamp(row?.at),v:soc(row?.soc),gap:row?.gap_before===true}))
+      .filter(p=>visible(p.at)&&p.at<now).sort((a,b)=>a.at-b.at);
+    const actual=[...history,{at:now,v:level}];
+    const byTime=new Map(actual.map(p=>[p.at,p]));
+    const forecast=[],flow=[],series=Array.isArray(plan.rows)?plan.rows:[];
+    const key=i=>i%2?"chart_"+i+"_soc_percent":"forecast_"+(i/2)+"_soc_percent";
+    const generated=updateTimestamp(plan.generated_at);
+    // Each simulated value belongs at its true end. Missing or truncated
+    // intervals must never become a fabricated 07:00 reading or a target.
+    if(fresh&&plan.quality==="valid"&&generated!==null&&generated<=now&&now-generated<=300000){
+      for(const [i,row] of series.slice(0,96).entries()){
+        const begin=updateTimestamp(row?.timestamp),duration=numeric(row?.duration_h);
+        // A legacy first row may retain the original bucket timestamp even
+        // when only the remaining duration from generation was simulated.
+        const until=row?.end!=null?updateTimestamp(row.end):(begin!==null&&duration>0?
+          Math.max(begin,generated)+Math.round(duration*3600000):null);
+        if(begin===null||until===null||until<=now||until>end||until<=begin||until-begin>3600000)continue;
+        const prior=forecast.at(-1),a=Math.max(now,begin),v=soc(row.soc_percent);
+        if(prior&&prior.at>a)continue;
+        const gap=(prior?.at??now)!==a;
+        const point={at:until,v,i,gap};
+        forecast.push(point);
+        const from=gap?null:(prior??actual.at(-1));
+        const grid=numeric(row.grid_charge_kw),pv=numeric(row.pv_charge_kw),out=numeric(row.battery_discharge_kw);
+        let action="Brak prognozy",dir=0;
+        if(v!==null&&from?.v!=null){
+          if(out>0.01){action="Dom korzysta z magazynu";dir=-1;}
+          else if(grid>0.01||pv>0.01){
+            action=grid>0.01&&pv>0.01?"Ładowanie z sieci i paneli":grid>0.01?"Ładowanie z sieci":"Ładowanie z paneli";dir=1;
+          }else if(v>from.v+.1){action="Ładowanie";dir=1;}
+          else if(v<from.v-.1){action="Rozładowanie";dir=-1;}
+          else action=grid===0&&pv===0&&out===0?"Magazyn odpoczywa":"Poziom bez zmian";
+        }
+        const last=flow.at(-1);
+        if(last&&last.to.at===a&&last.action===action&&!gap)last.to=point;
+        else flow.push({a,from,to:point,action,dir});
+      }
+    }
+    const final=forecast.find(p=>p.at===end);
+    const percent=(p,big=false)=>{
+      if(p?.v==null)return "—";
+      const val=num(p.v,big?0:1)+(big?"<small>%</small>":"%");
+      const label=(p.i==null?"Pomiar":"Prognoza")+" o "+fmt(p.at)+", "+num(p.v)+"%";
+      return p.i==null?this.entityHistoryValue(source.soc,val,label):this.historyValue(key(p.i),val,label);
+    };
+    const bands=[];
+    for(const day of ["yesterday","today","tomorrow"]){
+      const list=calendar[day];
+      if(!Array.isArray(list))continue;
+      for(const [i,row] of list.slice(0,48).entries()){
+        const a=updateTimestamp(row?.start),b=updateTimestamp(row?.end);
+        if(a===null||b===null||a>=end||b<=start||b<=a)continue;
+        const zone=this.tariffZone(row);
+        const cheap=row.tier===0||["off_peak","low","night","cheap"].includes(row.zone);
+        const peak=row.tier>0||["afternoon_peak","morning_peak","peak","high"].includes(row.zone);
+        const name=row.zone==="flat"?"Cała doba":cheap?"Poza szczytem":peak?"Szczyt":zone;
+        const previous=bands.at(-1);
+        if(previous&&previous.b===a&&previous.name===name)previous.b=Math.min(end,b);
+        else bands.push({a:Math.max(start,a),b:Math.min(end,b),name,tone:row.zone==="flat"?"":cheap?"low":peak?"high":"",id:"calendar_"+day+"_"+i+"_zone"});
+      }
+    }
+    const events=[];
+    // SoC changes alone do not prove which source supplied the battery.
+    // Split at tariff changes, midnight and reversals. Keep holes visible.
+    const cuts=new Set(bands.flatMap(b=>[b.a,b.b]));
+    let prev=null;
+    for(const p of actual){
+      const interval=prev?p.at-prev.at:0;
+      if(prev&&prev.v!==null&&p.v!==null&&!p.gap&&interval>0&&interval<=1800000){
+        const d=Math.sign(p.v-prev.v),last=events.at(-1);
+        if(last&&last.to===prev&&!cuts.has(prev.at)&&fmt(prev.at)!=="00:00"&&(!d||!last.dir||last.dir===d)){
+          last.to=p;last.dir=d||last.dir;
+        }else events.push({a:prev.at,from:prev,to:p,dir:d});
+      }
+      prev=p;
+    }
+    const readable=e=>e.dir>0?"Ładowanie":e.dir<0?"Rozładowanie":"Poziom bez zmian";
+    const event=e=>{
+      const hours=this.tariffSlotHours({start:new Date(e.a).toISOString(),end:new Date(e.to.at).toISOString()}).replace("–24:00","–00:00");
+      const label=e.action??readable(e),arrow=e.dir>0?"↑":e.dir<0?"↓":"–";
+      return '<div class="tn-row"><time>'+esc(hours)+'</time><span><b class="'+(e.dir>0?'plus':e.dir<0?'minus':'')+'">'+arrow+'</b>'+label+'</span><strong>'+
+        (e.from?.v!=null&&e.from.v!==e.to.v?percent(e.from)+' → ':'')+percent(e.to)+'</strong></div>';
+    };
+    const historyGap=events.length&&(events[0].a>start||events.at(-1).to.at<now||events.some((e,i)=>i>0&&events[i-1].to.at!==e.a));
+    const list=(items,missing)=>{
+      const shown=items===events?items.slice(-4):items.slice(0,4),other=items===events?items.slice(0,-4):items.slice(4);
+      const visible=shown.map(event).join("");
+      return (visible||'<p class="legend">'+missing+'</p>')+(items.length>4?'<details><summary>Pokaż pozostałe okresy ('+(items.length-4)+')</summary>'+other.map(event).join("")+'</details>':'');
+    };
+    const ctrl=data.control??{},gridOn=ctrl.grid_charge_enabled===true&&this.measurement("current_a")>0;
+    const gridIn=this.kw("grid_port_power")??this.kw("grid_power"),pv=numeric(data.pv_observation?.actual_kw);
+    const charging=power!==null&&power<0,discharging=power!==null&&power>0;
+    const viaGrid=charging&&gridOn&&gridIn>0&&pv===0&&data.inputs?.telemetry_valid===true;
+    const title=power===null?"Brak pomiaru mocy magazynu":charging?(viaGrid?"Ładowanie z sieci":"Magazyn się ładuje"):discharging?"Magazyn się rozładowuje":"Magazyn odpoczywa";
+    const watts=power===null||power===0?"":" · "+this.entityHistoryValue(source.battery_power,num(Math.abs(power),2)+" kW","Moc magazynu");
+    const first=flow[0],target=soc(ctrl.target_soc);
+    let note=!fresh?"Czekam na aktualne pomiary.":final?.v==null?"Brak prognozy na 07:00.":"O 07:00 magazyn powinien mieć "+percent(final)+".";
+    if(charging&&first?.a===now&&first.dir>0&&first.to.at<end&&flow[1]?.a===first.to.at&&flow[1].dir<=0&&flow[1].from?.v!=null&&flow[1].to.v!==null)
+      note="Według planu ładowanie potrwa do "+fmt(first.to.at)+". Wtedy magazyn osiągnie "+percent(first.to)+".";
+    else if(level!==null&&target!==null&&level>=target&&power===0)
+      note="Cel ładowania został osiągnięty. "+note;
+    const x=t=>100*(t-start)/(end-start),y=v=>100-v;
+    const path=(points,kind)=>{
+      let last=null,line="";
+      for(const p of points){
+        if(p.v===null){last=null;continue;}
+        const join=last&&!p.gap&&p.at-last.at<=(kind==="measured"?1800000:3600000);
+        line+=(join?"L":"M")+x(p.at).toFixed(4)+" "+y(p.v).toFixed(2)+" ";
+        last=p;
+      }
+      return line?'<path class="'+kind+'" vector-effect="non-scaling-stroke" d="'+line+'"/>':"";
+    };
+    const current=x(now),tick=(p,tone,align)=>'<div class="tn-point '+tone+' '+align+'" style="left:'+x(p.at)+'%;top:'+y(p.v)+'%">'+percent(p)+'</div>';
+    const marked=[current,0,100];
+    let labels="";
+    for(const p of [byTime.get(start),...events.map(e=>e.to),flow[0]?.to,final]){
+      if(p?.v==null)continue;
+      const pos=x(p.at),edge=pos===0||pos===100;
+      if(Math.abs(pos-current)<6||(!edge&&marked.some(m=>Math.abs(pos-m)<8)))continue;
+      marked.push(pos);
+      labels+=tick(p,(p.i==null?"":"pred ")+(p.v>=92?"under ":p.v>=20&&p.v<50?"trough ":"")+(edge?"":"secondary "),pos===0?"left":pos===100?"right":"");
+    }
+    const bandHtml=bands.map(b=>{
+      const width=x(b.b)-x(b.a);
+      return '<div class="tn-band '+b.tone+'" style="left:'+x(b.a)+'%;width:'+width+'%">'+(width>11?'<span>'+this.historyValue(b.id,esc(b.name),"Strefa taryfy")+'</span>':"")+'</div>';
+    }).join("");
+    const ticks=[start,end,...bands.map(b=>b.a),...actual.filter(p=>fmt(p.at)==="00:00").map(p=>p.at)];
+    for(let t=start+7200000;t<end;t+=7200000)ticks.push(t);
+    const placed=[],axis=[];
+    for(const t of ticks){
+      const pos=x(t);
+      if(placed.some(p=>Math.abs(p-pos)<6))continue;
+      placed.push(pos);
+      axis.push('<time class="'+(pos===0?'left':pos===100?'right':placed.length>4?'secondary':'')+'" style="left:'+pos+'%">'+fmt(t)+'</time>');
+    }
+    const date=t=>new Intl.DateTimeFormat("pl-PL",{timeZone:"Europe/Warsaw",day:"numeric",month:"short"}).format(t);
+    const glyph=charging?"M34 7 21 24H29L26 35 40 18H32Z":discharging?"M30 10v21m-8-8 8 8 8-8":"M21 21h18";
+    const battery='<svg class="tn-battery" viewBox="0 0 68 42" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><rect x="2" y="3" width="57" height="36" rx="7"/><path d="M65 16v10"/><rect x="6" y="8" width="'+(level??0)*.49+'" height="26" fill="currentColor" opacity=".22" stroke="none" rx="3"/><path d="'+glyph+'" fill="'+(charging?'currentColor':'none')+'"/></svg>';
+    return '<div class="tn-wrap"><div class="tn-head '+(discharging?'out':'')+'">'+battery+
+      '<div class="tn-status"><span>● &nbsp;Teraz · '+fmt(now)+'</span><h3>'+title+watts+'</h3><div>'+note+'</div></div>'+
+      '<div class="tn-nums"><span>Teraz<strong>'+percent(actual.at(-1),true)+'</strong></span><i>→</i><span>Prognoza na 07:00<strong>'+percent(final,true)+'</strong></span></div></div>'+
+      '<div class="tn-chart"><div class="tn-key"><h3>Poziom naładowania</h3><div><span>Pomiar</span><span>Prognoza</span></div></div>'+
+      '<div class="tn-plot">'+bandHtml+[0,25,50,75,100].map(v=>'<div class="tn-grid" style="top:'+y(v)+'%"><span>'+v+'%</span></div>').join("")+
+      '<svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Poziom naładowania od '+date(start)+' do '+date(end)+'">'+path(actual,"measured")+(forecast.length?path([actual.at(-1),...forecast],"predicted"):"")+'</svg>'+
+      axis.join("")+labels+'<div class="tn-now" style="left:'+current+'%"></div><span class="tn-clock" style="--at:'+current+'%">Teraz · '+fmt(now)+'</span>'+
+      (level!==null?tick(actual.at(-1),"live "+(level>13?"under":""),current<8?"left":current>92?"right":""):"")+'</div></div>'+
+      '<div class="tn-story"><div><h3>Co było</h3>'+list(events,"Brak historii naładowania dla tego okresu.")+(historyGap?'<p class="legend">Część pomiarów jest niedostępna.</p>':'')+
+      '</div><div><h3>Co dalej</h3>'+list(flow,"Brak aktualnej prognozy pracy magazynu.")+'</div></div></div>';
   }
   tariffPlanRows(rows,window){
     return rows.filter(row=>{
@@ -2087,14 +2244,14 @@ class DeyeEMSPanel extends HTMLElement {
       const completeProjection=projection&&projectedStart!==null&&projectedEnd!==null;
       const calculatedValue=projectedEnd!==null?projectedEnd:target;
       const calculatedLabel=projectedEnd!==null||target===null?'Wyliczony SoC':'Wyliczony cel SoC';
-      const calculatedGauge='<div>'+this.slotGaugeHtml(calculatedValue,calculatedLabel,'charge',historyKey(projectedEnd!==null?'projected_soc_end_percent':'charge_target_soc_percent'))+'<p class="slot-role">'+calculatedLabel+'</p><p class="slot-explanation">'+(projectedEnd!==null?'Prognoza SoC na '+value('end',esc(time(row.end)),'Koniec przedziału'):target!==null?'Cel planu'+(historical?' zapisany wcześniej':'')+'; brak projekcji końca okna':'Brak zapisanych wyliczeń')+'</p></div>';
+      const calculatedNumber='<div>'+this.slotNumberHtml(calculatedValue,calculatedLabel,'charge',historyKey(projectedEnd!==null?'projected_soc_end_percent':'charge_target_soc_percent'))+'<p class="slot-role">'+calculatedLabel+'</p><p class="slot-explanation">'+(projectedEnd!==null?'Prognoza SoC na '+value('end',esc(time(row.end)),'Koniec przedziału'):target!==null?'Cel planu'+(historical?' zapisany wcześniej':'')+'; brak projekcji końca okna':'Brak zapisanych wyliczeń')+'</p></div>';
       const current=!past&&start<=now&&now<end;
       const dynamicReserve=cheap&&DYNAMIC_RESERVE_PROFILES.has(this.payload?.options?.tariff_profile);
       const ringLabel=past&&!historical?'Przedział miniony':protectedSlot?'Minimalny zapas':dynamicReserve?'Rezerwa na szczyt':'Cel ładowania';
-      const gaugeValue=past&&!historical?null:protectedSlot?reserve:target;
+      const slotValue=past&&!historical?null:protectedSlot?reserve:target;
       const permission=cheap?'Możliwe doładowanie z sieci':protectedSlot?'Bez doładowania z sieci':'Zgoda na doładowanie niepotwierdzona';
       const deadline=known&&updateTimestamp(row.deadline)!==null&&updateTimestamp(row.deadline)<=window.end?time(row.deadline):null;
-      return '<article class="slot-card '+(past?'is-past':current?'is-current':'')+'" data-tariff-slot="true"'+(current?' aria-current="time"':'')+'><div class="slot-card-top"><span class="slot-zone">'+value('zone',esc(this.tariffZone(row)),'Strefa przedziału')+'</span>'+(current?'<span class="slot-badge current">Teraz</span>':past?'<span class="slot-badge">Zakończony</span>':'')+'</div><h4 title="'+esc(this.tariffInterval(row))+'">'+value('interval',esc(this.tariffSlotHours(endsInWindow?row:{...row,end:new Date(window.end).toISOString()})),'Przedział taryfy')+'</h4><p class="slot-permission '+(cheap?'charge-allowed':'charge-protected')+'">'+value('grid_charge_allowed',permission,'Zgoda na ładowanie')+'</p>'+(past?'<div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap">'+calculatedGauge+'<div>'+this.slotGaugeHtml(soc(row.actual_soc_end_percent),'Rzeczywisty SoC','reserve',historyKey('actual_soc_end_percent'))+'<p class="slot-role">Rzeczywisty SoC</p></div></div>':'<div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap"><div>'+this.slotGaugeHtml(gaugeValue,ringLabel,cheap?'charge':'reserve',historyKey(protectedSlot?'reserve_soc_percent':'charge_target_soc_percent'))+'<p class="slot-role">'+ringLabel+'</p></div>'+calculatedGauge+'</div>')+
+      return '<article class="slot-card '+(past?'is-past':current?'is-current':'')+'" data-tariff-slot="true"'+(current?' aria-current="time"':'')+'><div class="slot-card-top"><span class="slot-zone">'+value('zone',esc(this.tariffZone(row)),'Strefa przedziału')+'</span>'+(current?'<span class="slot-badge current">Teraz</span>':past?'<span class="slot-badge">Zakończony</span>':'')+'</div><h4 title="'+esc(this.tariffInterval(row))+'">'+value('interval',esc(this.tariffSlotHours(endsInWindow?row:{...row,end:new Date(window.end).toISOString()})),'Przedział taryfy')+'</h4><p class="slot-permission '+(cheap?'charge-allowed':'charge-protected')+'">'+value('grid_charge_allowed',permission,'Zgoda na ładowanie')+'</p>'+(past?'<div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap">'+calculatedNumber+'<div>'+this.slotNumberHtml(soc(row.actual_soc_end_percent),'Rzeczywisty SoC','reserve',historyKey('actual_soc_end_percent'))+'<p class="slot-role">Rzeczywisty SoC</p></div></div>':'<div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap"><div>'+this.slotNumberHtml(slotValue,ringLabel,cheap?'charge':'reserve',historyKey(protectedSlot?'reserve_soc_percent':'charge_target_soc_percent'))+'<p class="slot-role">'+ringLabel+'</p></div>'+calculatedNumber+'</div>')+
         (past?'<p class="slot-explanation">'+(historical?'Zapisany cel'+(deadline?' na '+value('deadline',esc(deadline),'Termin celu'):'')+'.':'Przedział miniony — brak zapisanych wyliczeń.')+'</p>':protectedSlot?'<p class="slot-explanation">'+(reserve!==null?'Dom może korzystać z baterii do tego poziomu.':'Brak potwierdzonego minimalnego zapasu.')+'</p>':target!==null?'<p class="slot-explanation">'+(dynamicReserve?'Dom może korzystać z baterii powyżej tej rezerwy.'+(deadline?' Termin celu '+value('deadline',esc(deadline),'Termin celu')+'.':''):deadline?'Cel ładowania na '+value('deadline',esc(deadline),'Termin celu'):'Cel wybranego planu')+'</p>':'<p class="slot-explanation">Brak celu SoC</p>')+
         (fallback&&target!==null?'<p class="slot-badge fallback">Cel zachowawczy</p>':'')+
         ((!past||historical)&&cheap?'<p class="slot-reserve">Rezerwa: '+value('reserve_soc_percent',num(reserve)+(reserve!==null?'%':''),'Rezerwa SoC')+'</p>':'')+
@@ -2211,7 +2368,7 @@ class DeyeEMSPanel extends HTMLElement {
   tariffCalendarHtml(){
     const calendar=this.payload?.options?.tariff_calendar;
     const heading='<section aria-label="Harmonogram taryfy"><h2'+
-      (this.dashboardEmbedded?'':' id="ems-tariff" tabindex="-1"')+'>Plan do 07:00 rano</h2>';
+      (this.dashboardEmbedded?'':' id="ems-tariff" tabindex="-1"')+'>Plan do 07:00</h2>';
     if(!calendar||typeof calendar!=="object"||Array.isArray(calendar))return heading+'<p>Oczekiwanie na zapisany kalendarz silnika.</p></section>'+this.tariffCostsHtml();
     const operator=calendar.operator_label||this.tariffCatalog?.operators?.find(row=>row.operator_id===(calendar.operator_id||calendar.operator))?.label||calendar.operator||"Dotychczasowy profil własny";
     const window=this.tariffPlanWindow();
@@ -2232,10 +2389,15 @@ class DeyeEMSPanel extends HTMLElement {
       ["source","Aktualna strefa",esc(this.snapshotFresh()?this.tariffZone({zone:calendar.current_zone,zone_label:calendar.current_interval?.zone_label}):"Brak bieżącego odczytu")],
       ["read","Następna zmiana",esc(time(this.snapshotFresh()?calendar.next_change:null))]
     ]);
-    return heading+tariffSummary+
+    const opened=this.shadowRoot?.querySelector?.("details.tn-details")?.open;
+    const dayLabel=t=>new Intl.DateTimeFormat("pl-PL",{timeZone:"Europe/Warsaw",day:"numeric",month:"short"}).format(t);
+    const dates=dayLabel(window.start)+" – "+dayLabel(window.end);
+    return heading.replace("</h2>",'<small class="tn-dates">'+esc(dates)+'</small></h2>')+
       (calendar.valid===false||calendar.preview_only===true||calendar.runtime_allowed===false||calendar.within_validity===false?'<p class="notice warning" data-severity="warning">'+this.noticeSeverityLabel("warning")+esc(warning)+' Ten podgląd nie potwierdza zgody na sterowanie.</p>':'')+
       (calendar.profile_id==="legacy_g13"?'<p class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+'Zachowany własny harmonogram G13 z wcześniejszej wersji. Reguły operatora zaczną obowiązywać po wyborze i potwierdzeniu taryfy.</p>':'')+
-      (targetTable||tables)+'<p class="legend">'+esc(this.tariffClock(calendar.clock_basis))+'. Godziny: Europe/Warsaw. Wersja reguł: '+esc(calendar.version||"niepotwierdzona")+'.'+(source?' <a href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Dokument taryfowy</a>.':'')+'</p>'+notes+'</section>'+this.tariffCostsHtml();
+      this.tariffTimelineHtml(calendar,window)+
+      '<details class="tn-details"'+(opened?' open':'')+'><summary>Strefy taryfy i szczegóły wyliczeń</summary>'+tariffSummary+
+      (targetTable||tables)+'<p class="legend">'+esc(this.tariffClock(calendar.clock_basis))+'. Godziny: Europe/Warsaw. Wersja reguł: '+esc(calendar.version||"niepotwierdzona")+'.'+(source?' <a href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Dokument taryfowy</a>.':'')+'</p>'+notes+'</details></section>'+this.tariffCostsHtml();
   }
   solcastForecastHtml(){
     const solcast=this.payload?.data?.solcast||{},summary=solcast.forecast_summary||{};
@@ -3169,7 +3331,7 @@ class DeyeEMSPanel extends HTMLElement {
       "button,.button-link{font:inherit;display:inline-flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;line-height:normal;cursor:pointer;border:1px solid transparent;border-radius:var(--ha-button-border-radius,var(--ha-border-radius-pill,20px));padding:11px 16px;background:var(--ems-button-background,var(--ha-color-fill-primary-normal-resting,var(--secondary-background-color)));color:var(--ems-button-text,var(--ha-color-on-primary-normal,var(--primary-color)));font-weight:var(--ha-font-weight-medium,600);box-shadow:var(--ha-button-box-shadow,none)}button.secondary,.button-link.secondary{background:transparent;color:var(--primary-color);border-color:var(--divider-color)}button:hover:not(:disabled),.button-link:hover{background:var(--ems-button-hover,var(--ha-color-fill-primary-normal-hover,var(--secondary-background-color)))}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--ha-color-focus,var(--primary-color));outline-offset:3px}button:disabled,input:disabled,select:disabled{opacity:1;color:var(--input-disabled-ink-color,var(--secondary-text-color));background:var(--input-disabled-fill-color,var(--secondary-background-color));border-color:var(--divider-color);cursor:not-allowed} input:is([data-key=inverter_max_power_kw],[data-key=inverter_phase_max_power_kw]):disabled{color:var(--primary-text-color);-webkit-text-fill-color:var(--primary-text-color)} .mode-controls{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;width:100%}.mode-controls button{white-space:normal}svg{width:100%;height:230px;display:block}svg polyline{stroke:var(--primary-color)}svg line{stroke:var(--warning-color,var(--secondary-text-color))}.legend{font-size:12px;color:var(--secondary-text-color)}.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}label{display:block;font-size:13px;color:var(--input-label-ink-color,var(--secondary-text-color))}input,select{margin-top:7px;width:100%;border:1px solid var(--input-idle-line-color,var(--divider-color));border-radius:var(--ha-border-radius-md,8px);background:var(--input-fill-color,var(--ha-color-form-background,var(--secondary-background-color)));color:var(--input-ink-color,var(--primary-text-color));padding:10px;font:inherit;caret-color:var(--primary-color);accent-color:var(--primary-color)}select option,optgroup{background:var(--primary-background-color,Canvas);color:var(--primary-text-color,CanvasText)}select option:disabled{color:var(--secondary-text-color,GrayText)}label button{margin-top:8px;padding:7px 10px;font-size:12px}.table{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px}#telemetry-diagnostics-table td:last-child{white-space:normal;min-width:12ch}th,td{text-align:right;white-space:nowrap;padding:9px 12px;border-bottom:1px solid var(--divider-color)}th:first-child,td:first-child{text-align:left}footer{color:var(--secondary-text-color);font-size:12px;line-height:1.7;margin-top:24px}a{color:var(--primary-color);text-underline-offset:3px}summary{cursor:pointer;padding:18px 2px;font-weight:650}.reserve label{max-width:320px}.loads{display:grid;gap:12px;list-style:none;padding:0}.load-row{display:grid;gap:12px;min-width:0}.load-title{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.load-title h3{margin:0}.load-readings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:8px}.load-reading{display:grid;gap:4px;padding:10px 12px;border-radius:10px;background:var(--secondary-background-color);overflow-wrap:anywhere}.load-reading b{font-size:1.2em}.load-reading small,.load-reading span{color:var(--secondary-text-color)}.load-row .actions{margin:0}.load-switch{display:flex;align-items:center;gap:7px;min-width:65px}.load-switch input{width:20px;height:20px;margin:0}code{overflow-wrap:anywhere}fieldset{border:0;padding:0;margin:0}.check{display:flex;align-items:center;gap:10px;margin-top:20px}.check input{width:auto;margin:0}form,.solcast-editor{border-top:1px solid var(--divider-color);margin-top:18px;padding-top:6px}.solcast-note{white-space:pre-line}"+
       ".top-balance{margin-bottom:24px}.top-balance h2 small{display:inline-block;margin-left:8px;font-size:.65em;font-weight:500;color:var(--secondary-text-color)}.top-balance .actions{display:flex;align-items:flex-end;gap:14px;margin:14px 0 0}.top-balance .actions label{display:grid;gap:4px}.top-balance input{max-width:120px}.top-balance #top-balance-modules{width:42ch;max-width:100%}.balance-modules ul{list-style:none;padding:0;display:grid;gap:6px}.balance-modules li{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.balance-modules li span{flex:1;overflow-wrap:anywhere}.balance-modules h3{margin:12px 0 6px}.top-balance .panel-info-list b{text-align:start}"+
       // Keep each day on one track. Scroll the row when the cards reach their readable minimum.
-      ".slot-plan-heading{margin-top:24px}.slot-plan-heading h3{font-size:21px;margin-bottom:6px}.slot-plan-heading p,.slot-plan-note{line-height:1.6;color:var(--secondary-text-color);font-size:13px;max-width:760px}.slot-day{margin-top:22px}.slot-day>h3{font-size:16px;margin:0 0 12px}.slot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}.slot-card{border-top:3px solid var(--divider-color)}.slot-card:has(.charge-allowed){border-top-color:var(--success-color,#4caf85)}.slot-card:has(.charge-protected){border-top-color:var(--info-color,#64a6e8)}.slot-card .charge-allowed{color:var(--success-color,#4caf85)}.slot-card .charge-protected{color:var(--info-color,#64a6e8)}.slot-card{padding:18px 14px;text-align:center;min-width:0;box-shadow:none;border-radius:16px}.slot-card.is-current{border-color:var(--primary-color);background:var(--ha-color-fill-primary-quiet-resting,var(--ha-card-background,var(--card-background-color,#fff)))}.slot-card.is-past{background:var(--secondary-background-color);color:var(--secondary-text-color)}.slot-card-top{display:flex;justify-content:space-between;align-items:center;gap:6px;text-align:left;min-height:26px}.slot-zone{font-size:12px;font-weight:650;color:var(--secondary-text-color)}.slot-card h4{font-size:15px;line-height:1.5;margin:10px 0 6px}.slot-permission{font-size:12px;min-height:36px;line-height:1.5;margin:0 0 10px;color:var(--secondary-text-color)}.slot-badge{display:inline-block;font-size:10px;line-height:1.5;font-weight:650;padding:3px 7px;border-radius:20px;background:var(--secondary-background-color);color:var(--secondary-text-color)}.slot-badge.current{background:var(--ha-color-primary-90,var(--secondary-background-color));color:var(--primary-text-color)}.slot-badge.fallback{background:var(--ha-color-warning-90,var(--secondary-background-color));color:var(--primary-text-color);margin:6px 0}.slot-gauge{position:relative;width:min(100%,112px);height:112px;margin:0 auto;color:var(--primary-color)}.slot-gauge.reserve{color:var(--secondary-text-color)}.slot-gauge svg{width:112px;height:112px;transform:rotate(-90deg);overflow:visible}.slot-gauge circle{fill:none;stroke-width:8}.gauge-track{stroke:var(--divider-color)}.gauge-value{stroke:currentColor;stroke-linecap:round}.gauge-reading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:2px;color:var(--primary-text-color)}.gauge-reading b{font-size:29px;font-weight:650;letter-spacing:-1px}.gauge-reading span{font-size:13px;color:var(--secondary-text-color)}.slot-role{font-size:13px;font-weight:650;margin:10px 0 4px}.slot-explanation{font-size:11px;line-height:1.5;color:var(--secondary-text-color);min-height:33px;margin:0}.slot-reserve{font-size:11px;color:var(--secondary-text-color);margin:7px 0}.slot-projection{margin-top:14px;padding-top:12px;border-top:1px solid var(--divider-color)}.slot-projection span,.slot-projection small{display:block;color:var(--secondary-text-color);font-size:11px;line-height:1.5}.slot-projection b{display:block;font-size:15px;line-height:1.7;font-weight:600}.slot-plan-note{margin-bottom:0}.stats article{padding:18px}.stats strong{font-size:28px;overflow-wrap:anywhere}.stats .sub{line-height:1.5}.slot-grid article strong{font-size:28px}details>summary{font-size:17px;line-height:1.5}details{border-top:1px solid var(--divider-color);margin-top:24px}details[open]>summary{margin-bottom:4px}@media(max-width:480px){.slot-card{padding:14px 9px}.slot-card h4{font-size:13px}.slot-zone{font-size:10px}.slot-card-top{align-items:flex-start;flex-direction:column}.slot-gauge,.slot-gauge svg{width:100px;height:100px}.slot-explanation{min-height:48px}.stats strong{font-size:24px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}.slot-card .slot-gauge,.slot-card .slot-gauge svg{width:68px;height:68px}.slot-card .slot-gauge .gauge-reading b{font-size:21px}.slot-card .slot-permission,.slot-card .slot-explanation,.slot-card .slot-card-top{min-height:0}.slot-card .slot-projection{margin-top:8px;padding-top:7px}.slot-card .slot-role{margin-top:5px}.slot-badge.current{background:var(--primary-color);color:var(--text-primary-color,#111)}"+
+      ".slot-plan-heading{margin-top:24px}.slot-plan-heading h3{font-size:21px;margin-bottom:6px}.slot-plan-heading p,.slot-plan-note{line-height:1.6;color:var(--secondary-text-color);font-size:13px;max-width:760px}.slot-day{margin-top:22px}.slot-day>h3{font-size:16px;margin:0 0 12px}.slot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}.slot-card{border-top:3px solid var(--divider-color)}.slot-card:has(.charge-allowed){border-top-color:var(--success-color,#4caf85)}.slot-card:has(.charge-protected){border-top-color:var(--info-color,#64a6e8)}.slot-card .charge-allowed{color:var(--success-color,#4caf85)}.slot-card .charge-protected{color:var(--info-color,#64a6e8)}.slot-card{padding:18px 14px;text-align:center;min-width:0;box-shadow:none;border-radius:16px}.slot-card.is-current{border-color:var(--primary-color);background:var(--ha-color-fill-primary-quiet-resting,var(--ha-card-background,var(--card-background-color,#fff)))}.slot-card.is-past{background:var(--secondary-background-color);color:var(--secondary-text-color)}.slot-card-top{display:flex;justify-content:space-between;align-items:center;gap:6px;text-align:left;min-height:26px}.slot-zone{font-size:12px;font-weight:650;color:var(--secondary-text-color)}.slot-card h4{font-size:15px;line-height:1.5;margin:10px 0 6px}.slot-permission{font-size:12px;min-height:36px;line-height:1.5;margin:0 0 10px;color:var(--secondary-text-color)}.slot-badge{display:inline-block;font-size:10px;line-height:1.5;font-weight:650;padding:3px 7px;border-radius:20px;background:var(--secondary-background-color);color:var(--secondary-text-color)}.slot-badge.current{background:var(--ha-color-primary-90,var(--secondary-background-color));color:var(--primary-text-color)}.slot-badge.fallback{background:var(--ha-color-warning-90,var(--secondary-background-color));color:var(--primary-text-color);margin:6px 0}.slot-number{font-size:23px;font-weight:650}.slot-role{font-size:13px;font-weight:650;margin:10px 0 4px}.slot-explanation{font-size:11px;line-height:1.5;color:var(--secondary-text-color);min-height:33px;margin:0}.slot-reserve{font-size:11px;color:var(--secondary-text-color);margin:7px 0}.slot-projection{margin-top:14px;padding-top:12px;border-top:1px solid var(--divider-color)}.slot-projection span,.slot-projection small{display:block;color:var(--secondary-text-color);font-size:11px;line-height:1.5}.slot-projection b{display:block;font-size:15px;line-height:1.7;font-weight:600}.slot-plan-note{margin-bottom:0}.stats article{padding:18px}.stats strong{font-size:28px;overflow-wrap:anywhere}.stats .sub{line-height:1.5}.slot-grid article strong{font-size:28px}details>summary{font-size:17px;line-height:1.5}details{border-top:1px solid var(--divider-color);margin-top:24px}details[open]>summary{margin-bottom:4px}@media(max-width:480px){.slot-card{padding:14px 9px}.slot-card h4{font-size:13px}.slot-zone{font-size:10px}.slot-card-top{align-items:flex-start;flex-direction:column}.slot-explanation{min-height:48px}.stats strong{font-size:24px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}.slot-card .slot-permission,.slot-card .slot-explanation,.slot-card .slot-card-top{min-height:0}.slot-card .slot-projection{margin-top:8px;padding-top:7px}.slot-card .slot-role{margin-top:5px}.slot-badge.current{background:var(--primary-color);color:var(--text-primary-color,#111)}"+
       // Use the HA theme surface and its switch/slider accents. Keep explicit semantic labels and iOS status fallbacks.
       ":host{--ems-ok:var(--switch-checked-track-color,#30d158);--ems-bad:var(--error-color,#ff453a);--ems-info:#ffd60a;--ems-load:var(--paper-slider-active-color,#0984ff);--ems-surface:var(--ha-card-background,var(--card-background-color,#fff))}.notice{--ems-tone:var(--ems-info);--ems-tint:#ffd60a20;border-inline-start:4px solid var(--ems-tone);background:linear-gradient(var(--ems-tint),var(--ems-tint)),var(--ems-surface)}.ems-message,.notice.ems-message{--ems-tone:#e6c75c;--ems-tint:#f6d95d35;background:linear-gradient(var(--ems-tint),var(--ems-tint)),var(--ems-surface)}.ems-message,.notice.ems-message,.notice[data-severity]{display:block;padding:14px 18px;border-inline-start:4px solid var(--ems-tone);border-radius:var(--ha-card-border-radius,12px);font-size:15px;line-height:1.6;white-space:normal;text-align:start}.ems-message p{margin:3px 0}.ems-message small{color:var(--secondary-text-color)}.runtime-history-toggle,.runtime-history-toggle:hover:not(:disabled){display:block;width:100%;padding:0;border:0;background:none;color:inherit;box-shadow:none;font:inherit;text-align:start}.runtime-history-toggle .notice{display:block}.history-value,.history-value:hover:not(:disabled){padding:0;border:0;background:none;color:inherit;box-shadow:none;font:inherit;text-align:start;text-decoration:none}.setting-history,.setting-history:hover:not(:disabled){margin-inline-start:12px;color:var(--primary-color)}.notice.runtime-idle{--ems-tone:#5aa7e6;--ems-tint:#5aa7e622}.notice.error{--ems-tone:var(--ems-bad);--ems-tint:#ff453a33}.notice.success{--ems-tone:var(--ems-ok);--ems-tint:#30d15824}.pill.status-good,.pill.status-info{border-color:var(--ems-tone);background:linear-gradient(var(--ems-tint),var(--ems-tint)),var(--ems-surface)}.pill.status-good{--ems-tone:var(--ems-ok);--ems-tint:#30d15824}.pill.status-info{--ems-tone:var(--ems-info);--ems-tint:#ffd60a24}"+
       // Only the opaque HA toolbar is sticky. Keeping the EMS header in normal
@@ -3183,6 +3345,8 @@ class DeyeEMSPanel extends HTMLElement {
       ":host([dashboard-embedded]){min-height:0}:host([dashboard-embedded]) main{padding-top:14px}"+
       "@media(max-width:760px){main{padding:24px 14px}.grid,.stats,.fields{grid-template-columns:repeat(2,minmax(0,1fr))}header{align-items:flex-start}h1{font-size:24px}header,article,section{padding:16px}strong{font-size:27px}}@media(max-width:600px){header{flex-direction:column;gap:10px}.mode-controls{width:100%;justify-content:space-between}}@media(max-width:420px){.fields{grid-template-columns:1fr}.pill{font-size:12px;padding:8px}header{gap:8px}.sub{font-size:11px}}"+
       TECHNICAL_PANEL_CSS+sectionStyles+
+      ".tn-head .tn-battery{height:auto!important;aspect-ratio:68 / 42}.tn-wrap .tn-row strong{font-size:1em!important;font-weight:650;line-height:1.35}.tn-wrap .tn-row span{font-size:1em!important}.tn-wrap .tn-point .history-value,.tn-wrap .tn-band .history-value{padding:0!important;min-height:0!important}.tn-wrap .tn-story h3{margin-bottom:5px!important}.tn-wrap .tn-status>div{font-size:15px}.tn-plot .tn-point.trough{margin-top:calc(1.4em + 17px)}.tn-plot .tn-point.trough:after{top:-14px}.tn-dates{font-weight:500;display:inline-block;font-size:15px;opacity:.88;margin-left:12px}.tn-wrap .tn-band.low{background-color:color-mix(in srgb,var(--tn-good) 6%,transparent)}@container(max-width:500px){.tn-wrap .tn-status>div{font-size:14px}.tn-chart .tn-plot .tn-band span{font-size:11px}.tn-wrap .tn-row time{font-size:12px}}"+
+      ".tn-wrap{--tn-good:light-dark(#00604f,#68f0ce);--tn-proj:light-dark(#245593,#b8d5ff);--tn-bad:light-dark(#942c3d,#ffb5b6);--tn-line:color-mix(in srgb,currentColor 18%,transparent);--tn-now:light-dark(#925400,#ffda8c);container-type:inline-size;margin:12px 0 18px;font-size:15px;line-height:1.4;border:1px solid var(--tn-line);border-radius:13px;background:color-mix(in srgb,var(--ems-surface) 86%,#1b4577 14%);font-variant-numeric:tabular-nums}\n.tn-wrap h3{margin:0!important;font-size:18px!important;letter-spacing:normal;text-align:left}\n.tn-head,.tn-nums,.tn-key,.tn-key>div,.tn-story{display:flex;align-items:center;gap:21px}\n.tn-head{padding:21px 26px;background:linear-gradient(95deg,#17d8ab1e,transparent 68%)}\n.tn-battery{width:63px;color:var(--tn-good);flex-shrink:0}\n.tn-status{flex:1}\n.tn-status>span,.tn-nums>span:first-child strong{color:var(--tn-good);font-weight:650}\n.tn-status>span{font-size:14px}\n.tn-status h3{font-size:clamp(20px,2.4cqw,26px)!important;margin:3px 0!important;line-height:1.26}\n.tn-nums{gap:26px;font-size:14px;flex-shrink:0}\n.tn-nums strong{display:block;font-size:clamp(34px,4cqw,48px);letter-spacing:-1px;line-height:1.14;margin-top:3px}\n.tn-nums i{font-size:32px;font-style:normal;opacity:.72}\n.tn-nums small{font-size:.65em}\n.tn-wrap .history-value{font:inherit!important;color:inherit!important;text-decoration:none!important;letter-spacing:inherit}\n.tn-head.out .tn-battery,.tn-head.out .tn-nums>span:first-child strong{color:var(--tn-bad)}\n.tn-chart{padding:18px 26px;border-block:1px solid var(--tn-line)}\n.tn-key{justify-content:space-between;font-size:14px}\n.tn-key>div span:before{content:\"\";display:inline-block;width:25px;border-top:3px solid var(--tn-good);vertical-align:middle;margin-right:7px}\n.tn-key>div span+span:before{border-top:3px dashed var(--tn-proj)}\n.tn-plot{position:relative;margin:56px 10px 33px 46px;height:clamp(175px,18cqw,230px);font-size:13px}\n.tn-plot>svg,.tn-band,.tn-now,.tn-grid,.tn-plot time,.tn-grid span,.tn-clock,.tn-point{position:absolute}\n.tn-plot>svg{inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}\n.tn-plot path{stroke:var(--tn-good);fill:none;stroke-width:3.3;stroke-linecap:round;stroke-linejoin:round}\n.tn-plot path.predicted{stroke:var(--tn-proj);stroke-dasharray:7 7}\n.tn-grid{left:0;right:0;border-top:1px solid var(--tn-line);pointer-events:none}\n.tn-grid span{right:calc(100% + 6px);transform:translateY(-55%)}\n.tn-band{top:0;bottom:0;background:color-mix(in srgb,currentColor 6%,transparent);border-bottom:4px solid currentColor;box-shadow:inset 1px 0 var(--tn-line);display:flex;align-items:flex-end;justify-content:center;padding-bottom:7px;box-sizing:border-box}\n.tn-band span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:96%;font-weight:600}\n.tn-band.low{color:var(--tn-good)}.tn-band.high{color:var(--tn-bad)}\n.tn-now{top:-13px;bottom:30px;border-left:1.6px dashed var(--tn-now);pointer-events:none}\n.tn-clock,.tn-plot time{transform:translateX(-50%);white-space:nowrap}\n.tn-clock{top:-44px;color:#152239;background:#ffda8c;padding:4px 11px;font-weight:700;border-radius:6px;left:clamp(52px,var(--at),100% - 52px)}\n.tn-plot time{top:calc(100% + 9px)}\n.tn-point{color:var(--tn-good);font-size:14px;font-weight:700;transform:translate(-50%,calc(-100% - 7px));white-space:nowrap}\n.tn-point:after{content:\"\";position:absolute;left:50%;bottom:-12px;width:9px;height:9px;transform:translateX(-50%);border-radius:50%;background:currentColor;box-shadow:0 0 0 2px var(--ems-surface)}\n.tn-point.pred{color:var(--tn-proj)}\n.tn-point.live{color:var(--tn-now);z-index:1}\n.tn-point.live:after{box-shadow:0 0 0 2px var(--ems-surface),0 0 0 6px #ffda8c47}\n.tn-point.under{margin-top:calc(1.4em + 17px)}.tn-point.under:after{top:-14px}\n.tn-plot .left{translate:50% 0}.tn-plot .right{translate:-50% 0}\n.tn-point.left:after{left:0}.tn-point.right:after{left:100%}\n.tn-story{align-items:stretch;padding:19px 26px;gap:26px}\n.tn-story>div{flex:1;min-width:0}.tn-story>div+div{border-left:1px solid var(--tn-line);padding-left:26px}\n.tn-row{display:grid;grid-template-columns:110px 1fr max-content;gap:8px;align-items:center;font-size:15px;padding:11px 0;border-bottom:1px solid var(--tn-line)}\n.tn-row:last-child{border-bottom:none}.tn-row time{font-size:14px}\n.tn-row span{display:flex;align-items:center;gap:9px}.tn-row span b{font-size:18px}\n.tn-row .plus{color:var(--tn-good)}.tn-row .minus{color:var(--tn-bad)}.tn-row strong{white-space:nowrap}\n.tn-story details,.tn-details{padding:8px 0}.tn-story summary,.tn-details>summary{cursor:pointer;font-weight:600}\n.tn-wrap :focus-visible,.tn-details>summary:focus-visible{outline:2px solid currentColor;outline-offset:3px}\n@container(max-width:1040px){.tn-row{grid-template-columns:1fr max-content;gap:3px 6px}.tn-row time{grid-column:1/-1}.tn-nums{gap:14px}.tn-head{gap:14px}.tn-battery{width:48px}}\n@container(max-width:760px){.tn-head{display:grid;grid-template-columns:1fr auto;padding:15px;gap:8px}.tn-status{display:contents}.tn-status h3,.tn-status>div,.tn-nums{grid-column:1/-1}.tn-battery{grid-column:2;grid-row:1;width:40px}.tn-nums{justify-content:space-between;border-top:1px solid var(--tn-line);padding-top:10px;font-size:13px}.tn-nums>span+ i+span{text-align:right}.tn-nums i{font-size:23px}\n.tn-chart,.tn-story{padding:14px}.tn-story{display:block}.tn-story>div+div{border:none;border-top:1px solid var(--tn-line);padding:14px 0 0;margin-top:7px}.tn-row,.tn-status>div{font-size:14px}.tn-row time{font-size:13px}.tn-plot{margin:54px 4px 30px 32px;font-size:11px}.tn-key{flex-direction:column;align-items:flex-start;gap:7px;font-size:13px}.tn-plot .secondary{display:none}.tn-point{font-size:12px}.tn-band span{font-size:10px}.tn-clock{padding:4px 8px}.tn-nums strong{font-size:32px}}\n@container(max-width:400px){.tn-row{font-size:13px}.tn-row span{gap:4px}.tn-nums{gap:3px}.tn-nums strong{font-size:29px}.tn-nums i{font-size:19px}.tn-head,.tn-story,.tn-chart{padding:12px}.tn-nums{font-size:12px}}"+
       ".ems-engine-overview{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:12px}.ems-engine-overview section{margin-bottom:0!important}.ems-engine-overview .panel-info-list{margin-bottom:0}#tariff-cost-form>button{margin:4px 8px 4px 0}.flow-values:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:10px;margin:12px 0}.flow-values strong{display:block;font-size:1.13em;margin-top:3px}.flow-values i{display:inline-block;width:19px;border-width:2px 0 0;vertical-align:middle;margin-right:6px}.flow-scroll{overflow:auto}.flow-grid{display:grid;grid-template-columns:60px 1fr 54px;min-width:716px;margin:18px 0 35px;gap:6px}.flow-scale{display:flex;flex-direction:column;justify-content:space-between;font-size:12px;line-height:0;text-align:right}.flow-scale:last-child{text-align:left}.flow-plot{height:240px;position:relative}.flow-plot svg,.flow-hours{width:100%;height:100%;position:absolute;inset:0;overflow:visible}.flow-hours{display:flex}.flow-hours .flow-hour{flex:1;min-width:0;padding:0;border:0;border-radius:0;box-shadow:none;background:transparent;color:inherit;position:relative}.flow-hours .flow-hour:hover,.flow-hours .flow-hour[aria-pressed=true]{background:rgba(78,187,230,.16);box-shadow:inset 0 -3px #38c7ed}.flow-hour:focus-visible{outline:2px solid currentColor;outline-offset:-2px}.flow-hour span{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);font:12px sans-serif}.season-data{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 18px;margin:12px 0 16px}.season-data>div{border-left:2px solid var(--primary-color);padding-left:10px;overflow-wrap:anywhere}.season-data strong{display:block;font-size:1.04em;margin-top:3px}#ems-seasons .ems-message-body>.history-value{display:block;width:100%;text-align:left}@media(max-width:850px){.season-data{grid-template-columns:repeat(2,minmax(0,1fr))}}.season-dates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px;margin:12px 0}.season-dates fieldset{margin:0;padding:8px 10px 12px;border:1px solid var(--divider-color);border-radius:6px;min-width:0}.season-dates legend{font-size:13px;font-weight:650;padding-inline:4px}.season-date{display:grid;grid-template-columns:minmax(60px,.7fr) minmax(0,1.3fr);gap:8px}.season-date select{padding:7px}.season-date label{min-width:0}.ems-section-content{display:contents}.ems-message-row{display:flex;align-items:flex-start;gap:8px;margin-block:4px}.ems-message-label{flex:0 0 125px;padding:5px 2px;font-size:13px;font-weight:600}.ems-message-body{flex:1;min-width:0}.ems-message-body .notice{min-height:27px}:is(.notice,.ems-message)[data-severity=info]{--ems-tone:#43b963;--ems-tint:#43b96326}:is(.notice,.ems-message)[data-severity=warning]{--ems-tone:#f49735;--ems-tint:#f4973530}:is(.notice,.ems-message):is([data-severity=error],[data-severity=blocking]){--ems-tone:#ef5350;--ems-tint:#ef535032}.ems-severity-label{font-size:.875em;margin-inline-end:.4em}@media(max-width:580px){.ems-message-row{display:block}.ems-message-label{display:block;padding:2px}.ems-message-body{display:block}}" +
       '.notice.pv-observation[data-severity=info]{--ems-tone:#5aa7e6;--ems-tint:#5aa7e622}.notice.pv-observation[data-severity=warning]{--ems-tone:#e6c75c;--ems-tint:#f6d95d35}'+
       '.pv-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}.pv-metrics.pv-energy{grid-template-columns:repeat(2,minmax(0,1fr))}.pv-metrics div{--pv-accent:#d9e3ff;--pv-border:#8caaff;--pv-start:#3559aa;--pv-end:#263c74;min-width:0;padding:8px 10px 6px;border:1px solid var(--pv-border);border-radius:5px;background:linear-gradient(135deg,var(--pv-start),var(--pv-end));box-shadow:inset 0 2px var(--pv-border)}.pv-metrics:not(.pv-energy) div:first-child{--pv-accent:#bcffe9;--pv-border:#6de3c0;--pv-start:#176a59;--pv-end:#204b5a}.pv-metrics dt{font-size:12px;font-weight:650;color:var(--pv-accent);line-height:1.25}.pv-metrics dd{margin:2px 0 0;font-weight:750;font-size:clamp(15px,2.1vw,21px);font-variant-numeric:tabular-nums}.pv-metrics .history-value{display:inline}.pv-metrics small{font-size:.77em}.ems-controls .pv-metrics{margin-bottom:0}@media(max-width:540px){.solcast-panel .solcast-forecast-grid{grid-template-columns:1fr}}@media(max-width:420px){.pv-metrics div{padding:6px 5px 5px}.pv-metrics dt{font-size:11px}.grid.stats strong{font-size:clamp(19px,5.6vw,23px)!important}}'+

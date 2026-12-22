@@ -23,7 +23,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
-from .const import (DEFAULT_OPTIONS, DEFAULT_SOURCES, DOMAIN, OWNER_ENTITIES,
+from .const import (DEFAULT_OPTIONS, DEFAULT_SOURCES, DOMAIN,
                     OPTION_RANGES, battery_source_profile, wizard_sources)
 from .grid_control import (calculate_grid_charge_cap, calculate_grid_charge_increase_cap,
                            calculate_grid_charge as calculate_grid_charge_demand, charge_at_available_power)
@@ -35,7 +35,7 @@ from .planner import (BATTERY_VOLTAGE_MAX_AGE_SECONDS, plan_energy, tariff_conte
                       seasonal_fallback)
 from .solcast import forecast_summary
 from .slot_meter import update_slot_measurements
-from .slot_history import add_actual_soc
+from .slot_history import add_actual_soc, timeline_samples
 from .topology import CTBalanceError, ct_load_balance
 from .soc_policy import reserve_lower_bound, writable_reserves
 from .inverter_models import hardware_profile, applied_limits
@@ -81,6 +81,15 @@ def _stamp(value):
     result = _number(value)
     result = result / 1000 if result is not None and result > 10**11 else result
     return result if result is not None and 0 <= result < 253402214400 else None
+
+
+# Match only the historical controller roles, never generic EMS sensors or
+# notifications. Unknown states are treated as conflicts by the coordinator.
+_LEGACY_CONTROLLER = re.compile(
+    r"automation\.ems_(?:sterowanie_(?:popoludniowe_magazynu|ladowaniem_(?:nocnym_)?magazynu|tou_deye)"
+    r"_[0-9]+kwh_g[0-9][a-z0-9]*(?:_(?:zima|lato))?(?:_old)?"
+    r"|emhass_(?:sterowanie|ochrona|plan)_[a-z0-9_]+)"
+)
 
 
 class DeyeEMSCoordinator(DataUpdateCoordinator):
@@ -965,8 +974,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 self._preflight(retake=True)
                 if not permitted():
                     raise ValueError("activation_cancelled")
-                self._memory["observed_owners"] = {entity: True for entity in OWNER_ENTITIES
-                                                    if self.hass.states.get(entity) is not None}
+                # Only a successful explicit takeover may forget a removed
+                # controller. Preserve the observed set during ordinary reloads.
+                self._memory["observed_owners"] = dict.fromkeys(self._legacy_controllers(), True)
                 if self.mode != "active" and self._memory["initial_charge_window"] == {}:
                     now = self._now()
                     inputs = self._read_inputs(now)
@@ -2091,10 +2101,21 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         """Only enabled meters are observed or separately modelled."""
         return [channel for channel in self._configured_channels() if channel["enabled"]]
 
+    def _legacy_controllers(self):
+        """Recognize the legacy EMS naming families locally, without site IDs."""
+        # Limit the lookup to HA's automation index. Capacity, tariff and
+        # season identify an installation, so they are read only at runtime.
+        return {entity for entity in self.hass.states.async_entity_ids("automation")
+                if _LEGACY_CONTROLLER.fullmatch(entity)}
+
     def _owner_conflicts(self, *, ignore_missing=False):
-        return [entity_id for entity_id in OWNER_ENTITIES
-                if ((state := self.hass.states.get(entity_id)) is not None and state.state != "off")
-                or (not ignore_missing and state is None and entity_id in self._memory["observed_owners"])]
+        # A previously confirmed controller can disappear before this scan.
+        # Its absence still blocks writes until explicit preflight succeeds.
+        owners = self._legacy_controllers()
+        if not ignore_missing:
+            owners.update(self._memory["observed_owners"])
+        return [entity for entity in sorted(owners)
+                if (state := self.hass.states.get(entity)) is None or state.state != "off"]
 
     def _update_solar_sell_notice(self):
         # Missing, unavailable and restored readings must not clear an observed
@@ -3789,6 +3810,10 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             from homeassistant.components.recorder import get_instance
             from homeassistant.components.recorder.history import get_significant_states
             start = now.astimezone(_TZ).replace(hour=0, minute=0, second=0, microsecond=0)
+            # Until 07:00 the evening belongs to the same chart. Keep the
+            # midnight boundary as well for the separate tariff detail rows.
+            if now.astimezone(_TZ).hour < 7:
+                start -= timedelta(hours=8)
             job = partial(get_significant_states, self.hass, start.astimezone(_UTC),
                           now.astimezone(_UTC), entity_ids=[source],
                           include_start_time_state=True, significant_changes_only=False)
@@ -3801,7 +3826,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                          not state.attributes.get("restored"))
                 samples.append((state.last_updated.isoformat(), round(value, 1) if valid else None))
             if not self._stopped and source == self._sources.get("soc"):
-                self._soc_history = {"source": source, "through": now.isoformat(), "samples": samples}
+                self._soc_history = {"source": source, "through": now.isoformat(), "samples": samples,
+                                     "trace": timeline_samples(start, now, samples)}
         except Exception:
             # Missing/excluded Recorder history must never affect charging.
             pass
@@ -4621,6 +4647,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     inputs["soc"] if inputs["soc_valid"] else None, floor),
                 self._memory["tariff_slot_history"])
             history = self._soc_history if self._soc_history.get("source") == self._sources.get("soc") else {}
+            # The trace is display-only, never a fallback for live telemetry.
+            public_plan["soc_trace"] = history.get("trace", [])
             public_plan["tariff_slot_targets"] = add_actual_soc(public_plan["tariff_slot_targets"], history)
             self._observe_charge_stop(self._now(), observe_external=True)
             if self._update_solar_sell_notice() or self._charge_stop_dirty or now.timestamp()-self._last_save_ts >= 60:
