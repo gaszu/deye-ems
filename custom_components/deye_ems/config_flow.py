@@ -168,8 +168,8 @@ def _schema(values, keys):
 def _errors(values):
     floor = values.get("min_soc_percent", 40)
     ceiling = values.get("grid_max_soc_percent", 95)
-    margin = values.get("reserve_margin_soc_percent", 5)
-    if floor + margin > ceiling:
+    # Saved forecast margins from earlier entries no longer constrain the reserve.
+    if floor > ceiling:
         return {"base": "invalid_soc_limits"}
     if (values.get("pv_forecast_mode") == "specific_profile"
             and not (values.get("pv_forecast_reference_kwp") or values.get("pv_peak_kwp"))):

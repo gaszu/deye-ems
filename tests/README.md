@@ -1,4 +1,6 @@
-# Testy Deye EMS 4.1.0
+# Testy Deye EMS 4.2.0
+
+W 4.2.0 [testy rezerwy](test_dynamic_soc.py) sprawdzają przypisanie Battery Low SOC w stosunku 1:1, zachowanie starej rezerwy do czasu potwierdzenia, migrację i granice nastawy. Testy panelu obejmują wykres, koszt G13, sezon TOU i zachowanie historii zatrzymań.
 
 [Testy adaptacji](test_season_adaptation.py) sprawdzają godzinowe pomiary, pełne dni prognozy, zmianę czasu, zgodność kierunku, krótkie zachmurzenie, potwierdzanie i blokadę terminu, restart oraz niezależność od pojemności baterii. [Testy Solcast](test_solcast.py) oddzielają horyzont sezonowy od 72 godzin planisty. [Testy panelu](test_frontend.cjs) sprawdzają encje historii i brakujące wartości.
 

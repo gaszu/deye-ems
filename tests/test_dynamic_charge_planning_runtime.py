@@ -130,7 +130,7 @@ class DynamicChargePlanningRuntime(unittest.IsolatedAsyncioTestCase):
                 captures.append(settings)
                 self.assertEqual(settings["capacity_kwh"], 80)
                 self.assertEqual(settings["minimum_soc_percent"], 55)
-                self.assertEqual(settings["margin_soc_percent"], 7)
+                self.assertNotIn("margin_soc_percent", settings)
                 self.assertEqual(h.entry.options, before)
                 self.assertEqual(h.co.mode, "shadow")
                 self.assertNotIn("charge_max_kw", settings)

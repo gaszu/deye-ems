@@ -32,12 +32,12 @@ from .scheduled_current import (calculate_grid_charge, update_policy, dispatch_r
                                 QUANTUM_A, MAX_STEP_A)
 from .planner import (BATTERY_VOLTAGE_MAX_AGE_SECONDS, plan_energy, tariff_context, tariff_identity, tariff_target_items,
                       physical_tariff_tou, tariff_slot_targets, remember_tariff_slot_targets,
-                      seasonal_cache_floor, seasonal_fallback)
+                      seasonal_fallback)
 from .solcast import forecast_summary
 from .slot_meter import update_slot_measurements
 from .slot_history import add_actual_soc
 from .topology import CTBalanceError, ct_load_balance
-from .soc_policy import RESERVE_MARGIN, reserve_lower_bound, writable_reserves
+from .soc_policy import reserve_lower_bound, writable_reserves
 from .inverter_models import hardware_profile, applied_limits
 from .tariff_calendar import describe_calendar
 from .tariff_settings import DYNAMIC_RESERVE_PROFILES
@@ -92,6 +92,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         self.entry = entry
         initial = dict(getattr(entry, "data", {}))
         self._options = {**DEFAULT_OPTIONS, **initial, **dict(entry.options)}
+        # Retain retired entry data for rollback only. It has no option,
+        # number entity or planning effect in this version.
         self._tariff_clock_explicit = "tariff_clock_basis" in initial or "tariff_clock_basis" in dict(entry.options)
         self._options["battery_source_profile"] = battery_source_profile(initial, dict(entry.options))
         self._options["sources"] = {**DEFAULT_SOURCES, **initial.get("sources", {}),
@@ -119,6 +121,10 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         self._adaptive_shifts = ()
         self._season_forecast = {}
         self._season_retry = 0
+        # The tariff calculator is read-only. Keep completed results outside
+        # the controller store and never feed them into charge decisions.
+        self.tariff_cost_history = {}
+        self.tariff_cost_request = 0
         self._planner = planner or plan_energy
         self._controller = controller or calculate_grid_charge
         self._statistics_provider = statistics_provider or self._recorder_statistics
@@ -253,7 +259,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         return self._redact(public)
 
     def _inverter_soc_threshold(self):
-        return self._measurement("battery_low_soc", self._now(), unit="%", low=0, high=85)
+        return self._measurement("battery_low_soc", self._now(), unit="%", low=0, high=90)
 
     def _soc_lower_bound(self):
         low = self._inverter_soc_threshold()
@@ -355,6 +361,14 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     self._memory[key] = {"invalid": True}
                 elif isinstance(saved.get(key), dict):
                     self._memory[key] = saved[key]
+        # Do not reuse targets calculated with the former forecast margin.
+        # Keep the entry, manual mode, schedule, command journal and history.
+        if (isinstance(saved, dict) and saved.get("reserve_policy") != {"direct": True}
+                and (saved.get("soc_floor_guard") or saved.get("season_context"))):
+            for key in ("plan", "target_cache", "safety_raise"):
+                self._memory[key] = {}
+            self._plan_due = 0
+        self._memory["reserve_policy"] = {"direct": True}
         self._sync_season_context()
         # Older releases stored module IDs only for a running session. Carry
         # that list forward once, while preserving intentionally empty lists.
@@ -656,8 +670,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             saved = dict(self.entry.options)
             candidate = {**self._options, **(saved if from_number_entity else {}), key: value}
             floor = value if key == "min_soc_percent" else self._effective_min_soc(candidate["min_soc_percent"])
-            if floor + candidate["reserve_margin_soc_percent"] > candidate["grid_max_soc_percent"]:
-                raise ConfigurationIssue("reserve_limit", "Minimum SoC plus reserve must not exceed the grid target ceiling")
+            if floor > candidate["grid_max_soc_percent"]:
+                raise ConfigurationIssue("reserve_limit", "Rezerwa SoC przekracza maksymalny cel ładowania z sieci.")
             if key == "min_soc_percent":
                 await self._sync_reserve_locked(value)
             if from_number_entity:
@@ -678,7 +692,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 self._memory["plan"] = {}
             self._sources = self._metering_sources()
             self._restore_adaptation()
-            if key in ("min_soc_percent", "reserve_margin_soc_percent", "sources", "extra_loads",
+            if key in ("min_soc_percent", "sources", "extra_loads",
                        "pv_peak_kwp", "pv_forecast_reference_kwp", "pv_forecast_mode"):
                 self._memory["target_cache"] = {}
                 self._memory["safety_raise"] = {}
@@ -694,7 +708,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         async with self._lock:
             options = {**self._options, **self.entry.options, **changes}
             target = options["min_soc_percent"]
-            if target + options["reserve_margin_soc_percent"] > options["grid_max_soc_percent"]:
+            if target > options["grid_max_soc_percent"]:
                 raise ConfigurationIssue("reserve_limit")
             await self._sync_reserve_locked(target)
 
@@ -707,7 +721,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             raise ConfigurationIssue("reserve_source")
         if reserve not in choices:
             raise ConfigurationIssue("reserve_option")
-        low = reserve - RESERVE_MARGIN
+        # Write the chosen percentage unchanged. Keep the old floor in force
+        # until both the fresh HA readback and options commit agree.
+        low = reserve
         current = self._inverter_soc_threshold()
         previous = self._memory["reserve_write_guard"]
         if current == low and (not previous or previous.get("confirmed") is True
@@ -1927,7 +1943,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         inputs["grid_charge_balanced"] = self._grid_charge_balanced(inputs, now)
         bound = self._soc_lower_bound()
         inputs.update(min_soc_lower_bound=bound, effective_min_soc_percent=self._effective_min_soc())
-        if bound is None or self._effective_min_soc() + self._options["reserve_margin_soc_percent"] > self._options["grid_max_soc_percent"]:
+        if bound is None or self._effective_min_soc() > self._options["grid_max_soc_percent"]:
             inputs["telemetry_valid"] = False
             inputs["grid_charge_balanced"] = None
         # A solar/local charging credit must compare the same physical instant.
@@ -1954,7 +1970,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             checks["bms_charge_current"] = dict(unit="A", low=0, high=1000)
         checks.update(grid_current_number=dict(unit="A", low=0, high=1000),
                       max_charge_current_number=dict(unit="A", low=0, high=1000),
-                      battery_low_soc=dict(unit="%", low=0, high=85),
+                      battery_low_soc=dict(unit="%", low=0, high=90),
                       soc=dict(unit="%", age=None if soc_anchored else 1200, low=0, high=100))
         if not native_battery:
             checks["bms_blocking_charge"] = dict(low=0, high=1000)
@@ -1984,7 +2000,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             issues.append(dict(source="charge_power", reason="time_skew"))
         if inputs["topology_error"]:
             issues.append(dict(source="ct_balance", reason="invalid", ct_detail=ct_fault))
-        if bound is None or self._effective_min_soc()+self._options["reserve_margin_soc_percent"] > self._options["grid_max_soc_percent"]:
+        if bound is None or self._effective_min_soc() > self._options["grid_max_soc_percent"]:
             issues.append(dict(source="reserve", reason="invalid"))
         if not hardware_valid:
             issues.append(dict(source="inverter_model", reason="invalid_or_unsupported"))
@@ -2090,7 +2106,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         # A legacy entry without an explicit reserve still follows the physical
         # limit. A saved setup value authorizes restoring Battery Low SOC.
         if "min_soc_percent" in self.entry.options or "min_soc_percent" in self.entry.data:
-            expected["battery_low_soc"] = self._options["min_soc_percent"] - RESERVE_MARGIN
+            expected["battery_low_soc"] = self._options["min_soc_percent"]
         return expected
 
     def _setting_observation(self, key, now):
@@ -2114,8 +2130,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         if actual is None or actual == wanted or sum(e == entity for e in self._sources.values()) != 1:
             return False
         if key == "battery_low_soc":
-            return (wanted + RESERVE_MARGIN in self.reserve_write_choices()
-                    and self._options["min_soc_percent"] + self._options["reserve_margin_soc_percent"]
+            return (wanted in self.reserve_write_choices()
+                    and self._options["min_soc_percent"]
                     <= self._options["grid_max_soc_percent"])
         if key == "tou_enabled":
             return entity.startswith("switch.") and actual == "off"
@@ -2339,9 +2355,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             raise ConfigurationIssue("topology", "Unknown metering topology")
         now = self._now()
         reserve = self._expected_hardware_settings().get("battery_low_soc")
-        if (self._effective_min_soc() + self._options["reserve_margin_soc_percent"] > self._options["grid_max_soc_percent"]
+        if (self._effective_min_soc() > self._options["grid_max_soc_percent"]
                 and not (reconcile and reserve is not None and self._setting_is_writable("battery_low_soc", reserve, now))):
-            raise ConfigurationIssue("reserve_limit", "Rezerwa Battery low SOC + 5 p.p. wraz z buforem przekracza maksymalny cel ładowania.")
+            raise ConfigurationIssue("reserve_limit", "Rezerwa SoC przekracza maksymalny cel ładowania z sieci.")
         if self._owner_conflicts(ignore_missing=retake):
             raise ConfigurationIssue("owner", "Existing previous controllers must be OFF and observed controllers available")
         now = self._now()
@@ -2770,7 +2786,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             guard = self._memory["reserve_write_guard"]
             if (self._stopped or self._memory["top_balance"] or self._owner_conflicts()
                     or guard.get("confirmed") is not False or value is None
-                    or guard.get("target") != value + RESERVE_MARGIN
+                    or guard.get("target") != value
                     or guard.get("target") not in self.reserve_write_choices()):
                 return False
             return await self._send_service(entity_id, action, value)
@@ -4227,7 +4243,6 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         config.update({"minimum_soc_percent": self._effective_min_soc(),
                 "grid_max_soc_percent": self._options["grid_max_soc_percent"],
                   "minimum_soc_lower_bound": self._soc_lower_bound() if self._soc_lower_bound() is not None else 40,
-                  "margin_soc_percent": self._options["reserve_margin_soc_percent"],
                   "grid_import_max_kw": self._options["grid_import_limit_kw"],
                   "inverter_max_kw": rated, "grid_export_max_kw": min(9, rated)})
         soc_inputs = inputs if inputs["soc_valid"] else charging_inputs
@@ -4322,11 +4337,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         value = _number(saved.get("soc_percent"))
         deadline, accepted = _stamp(saved.get("deadline")), _stamp(saved.get("generated_at"))
         floor = self._effective_min_soc()
-        minimum_target = min(95, floor + self._options["reserve_margin_soc_percent"])
         generated = datetime.fromtimestamp(accepted, _TZ) if accepted is not None else None
         summer_normal = not winter and value == floor and saved.get("emergency") is False
         valid_cache = (None not in (value, deadline, accepted) and floor <= value <= 95 and
-                value >= seasonal_cache_floor(saved, winter, floor, minimum_target) and
                 deadline == self._deadlines(now)[key] and 0 <= now.timestamp() - accepted <= 86400
                 and accepted < deadline and self._deadlines(generated)[key] == deadline
                 and (self._winter_share(generated) > 0) == winter
@@ -4337,7 +4350,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 and (winter or saved["emergency"] is (not summer_normal)))
         # TOU now stores the hard charge ceiling, not the planned SoC target.
         fallback = seasonal_fallback(self._winter_share(now),
-            self._options["grid_max_soc_percent"], self._options["winter_weather_soc_percent"], minimum_target)
+            self._options["grid_max_soc_percent"], self._options["winter_weather_soc_percent"], floor)
         selected, emergency, source = (value, saved.get("emergency") is True, "dated_cache") if valid_cache else (
             fallback, not winter, "winter_fallback" if winter else "summer_emergency_fallback")
         plan = self._memory.get("plan", {})
@@ -4392,9 +4405,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         winter = self._window(now)[0]
         cache = self._memory["target_cache"].get(key, {})
         value, created, deadline = _number(cache.get("soc_percent")), _stamp(cache.get("generated_at")), _stamp(cache.get("deadline"))
-        minimum = min(self._options["grid_max_soc_percent"], floor + self._options["reserve_margin_soc_percent"])
         valid = (key is not None and value is not None and floor <= value <= self._options["grid_max_soc_percent"]
-                 and value >= seasonal_cache_floor(cache, winter, floor, minimum)
                  and created is not None and 0 <= now.timestamp()-created <= 86400
                  and deadline == self._deadlines(now)[key] and created < deadline
                  and cache.get("source") == "own_deterministic_planner" and cache.get("unreachable") is False
@@ -4403,7 +4414,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                  and self._pv_metadata_matches(cache) and self._tariff_metadata_matches(cache, now))
         live = self._live_record(self._memory.get("plan", {}), key, now) if key is not None else None
         fallback = seasonal_fallback(self._winter_share(now),
-            self._options["grid_max_soc_percent"], self._options["winter_weather_soc_percent"], minimum)
+            self._options["grid_max_soc_percent"], self._options["winter_weather_soc_percent"], floor)
         # A live record at the same deadline does not prove it supplied the cached target.
         live_accepted = (live is not None and live.get("unreachable") is False
                          and created == _stamp(self._memory["plan"].get("generated_at"))

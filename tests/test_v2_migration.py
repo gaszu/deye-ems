@@ -43,7 +43,11 @@ class V2Migration(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(h.co._sources, mappings)
                 self.assertEqual(h.co.options["battery_source_profile"], "manual")
                 for key, value in LEGACY_OPTIONS.items():
-                    self.assertEqual(h.co.options[key], value, key)
+                    if key=="reserve_margin_soc_percent":
+                        # Only the original HA entry retains this obsolete option for rollback.
+                        self.assertNotIn(key, h.co.options)
+                    else:
+                        self.assertEqual(h.co.options[key], value, key)
                 self.assertEqual(h.co._memory["target_cache"]["synthetic"]["soc_percent"], 77)
                 self.assertIsNone(h.co._memory["current_policy"]["observed_at"])
                 self.assertEqual(h.calls, [])

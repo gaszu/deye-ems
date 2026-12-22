@@ -214,7 +214,9 @@ def batch_window(g, cap):
     eta = g.get("charge_storage_efficiency", .95)
     if not _finite(eta) or not .5 <= eta <= 1 or not 0 < hours <= 24 or voltage <= 0:
         return False, hours
-    if soc <= reserve + 5:
+    # Defer only while measured discharge leaves the actual reserve intact.
+    # The independent restart hysteresis belongs to the charge controller.
+    if soc <= reserve:
         return False, hours
     gap = max(target-soc, 0) * capacity / 100
     rate = cap * voltage * eta / 1000
@@ -223,7 +225,7 @@ def batch_window(g, cap):
     # Include observed battery depletion during a possible wait. Demand at
     # LOAD is not added again: it is already constrained by the cap model.
     lead = max(1., (gap + discharge * hours) * 1.5 / rate + .25)
-    reserve_energy = max(soc-reserve-5, 0) * capacity / 100
+    reserve_energy = max(soc-reserve, 0) * capacity / 100
     reserve_urgent = discharge > 0 and reserve_energy <= discharge * max(hours-lead, 0)
     return hours > lead and not reserve_urgent, min(hours, max(1., lead))
 

@@ -1,6 +1,8 @@
 # Podgląd panelu Deye EMS
 
-[Adaptacja terminu](index.html?styl=techniczny&sezony=adaptacja#ems-seasons) · [zrzut 4.1.0](screenshots/4.1.0/technical/sezony.png). Dane syntetyczne pokazują przesunięcie o 14 dni na 18 marca i udział zimowy 50%. [Wariant bez korekty](index.html?styl=techniczny&sezony=przejscie#ems-seasons) pokazuje połowę przejścia 1 kwietnia. Dokładne obliczenia czasu i zapasu wykonuje silnik w HA.
+[Wykres przepływów](screenshots/4.2.0/technical/przeplywy.png) · [Automatyczne porównanie G13](index.html?styl=techniczny&koszt=auto#ems-tariff). Wybierz odpowiednią sekcję w górnym menu. Dane są syntetyczne.
+
+[Adaptacja terminu](index.html?styl=techniczny&sezony=adaptacja#ems-seasons) · [zrzut 4.2.0](screenshots/4.2.0/technical/sezony.png). Dane syntetyczne pokazują przesunięcie o 14 dni na 18 marca i udział zimowy 50%. [Wariant bez korekty](index.html?styl=techniczny&sezony=przejscie#ems-seasons) pokazuje połowę przejścia 1 kwietnia. Dokładne obliczenia czasu i zapasu wykonuje silnik w HA.
 
 Kreator taryfy rozdziela bieżący wybór i zapisaną taryfę na danych syntetycznych. [Zrzut sekcji Taryfa energii](screenshots/2.12.8/technical/taryfa.png).
 
@@ -10,15 +12,15 @@ Menu boczne EMS zawiera odnośniki do sekcji. Na telefonie jest dostępne pod pr
 
 Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID, a w trybie Zero Export To CT także przyłącza. Odczyty faz są na tych samych kafelkach. Zielony oznacza poprawny stan, czerwony błąd, żółty informację, a niebieski grupuje odczyty odbiorów.
 
-Podgląd dokumentuje wydanie **4.1.0** i ładuje panel z bieżącego drzewa kodu. Wyśrodkowane zakładki mają zielono-turkusowy gradient i jasną ramkę aktywnej sekcji. Nagłówek korzysta z motywu Home Assistanta. Na wąskim ekranie strzałki przewijają zakładki w obie strony. Kliknięcie zakładki przełącza zawartość panelu.
+Podgląd dokumentuje wydanie **4.2.0** i ładuje panel z bieżącego drzewa kodu. Wyśrodkowane zakładki mają zielono-turkusowy gradient i jasną ramkę aktywnej sekcji. Nagłówek korzysta z motywu Home Assistanta. Na wąskim ekranie strzałki przewijają zakładki w obie strony. Kliknięcie zakładki przełącza zawartość panelu.
 
 Podgląd dobiera identyfikator i wersję z załadowanego komponentu panelu, więc pokazuje interfejs z bieżącego drzewa kodu.
 
-[Nieprawidłowe godziny TOU](index.html?styl=techniczny&diagnostyka=tou-invalid) · [komunikat o przyczynie wstrzymania](screenshots/4.1.0/technical/tou-invalid.png).
+[Nieprawidłowe godziny TOU](index.html?styl=techniczny&diagnostyka=tou-invalid) · [komunikat o przyczynie wstrzymania](screenshots/4.2.0/technical/tou-invalid.png).
 
-[Przykład ostrzeżenia startowego TOU](screenshots/4.1.0/technical/start-tou.png) pokazuje syntetyczny odczyt 07:05 przy wymaganej 07:00. Ostrzeżenie o godzinie startu slotu TOU znika po zgodnym odczycie z HA, także po przerwie w komunikacji. Każdy slot jest sprawdzany oddzielnie. Porównaj [stan przed korektą](index.html?styl=techniczny&diagnostyka=tou) i [stan po korekcie](index.html?styl=techniczny&diagnostyka=tou-ok).
+[Przykład ostrzeżenia startowego TOU](screenshots/4.2.0/technical/start-tou.png) pokazuje syntetyczny odczyt 07:05 przy wymaganej 07:00. Ostrzeżenie o godzinie startu slotu TOU znika po zgodnym odczycie z HA, także po przerwie w komunikacji. Każdy slot jest sprawdzany oddzielnie. Porównaj [stan przed korektą](index.html?styl=techniczny&diagnostyka=tou) i [stan po korekcie](index.html?styl=techniczny&diagnostyka=tou-ok).
 
-[Podgląd zatrzymania doładowania po osiągnięciu maksymalnego SoC](index.html?styl=techniczny&diagnostyka=zatrzymanie) · [zrzut z czasami pomiarów](screenshots/3.4.0/technical/zatrzymanie-doladowania.png).
+[Podgląd zatrzymania doładowania po osiągnięciu maksymalnego SoC](index.html?styl=techniczny&diagnostyka=zatrzymanie) · [ostatnie zdarzenie i dostęp do historii](screenshots/4.2.0/technical/zatrzymanie-doladowania.png).
 
 [Podgląd komunikatu o uzgodnieniu nastaw w aktywnym EMS](index.html?styl=techniczny&diagnostyka=uzgodnienie) · [zrzut z przyciskiem zamknięcia](screenshots/3.5.0/technical/uzgadnianie-ustawien.png).
 
@@ -83,7 +85,7 @@ W polu **Jakość planu** wybierz **Trwały niedobór PV** lub **Noc po niedobor
 
 W podglądzie TOP BALANCE można dodawać, edytować i usuwać syntetyczne encje modułów.
 
-[Podgląd ręcznej zmiany Grid Charge](index.html?styl=techniczny&tou=rozbieznosc) · [zrzut](screenshots/2.14.01/technical/tou.png).
+[Podgląd ręcznej zmiany Grid Charge](index.html?styl=techniczny&tou=rozbieznosc) · [plan godzin zimowych](screenshots/4.2.0/technical/tou.png).
 
 [Bilans portu GRID i wyjścia LOAD](screenshots/2.14.2/technical/grid-load.png).
 [Bilans z zewnętrznym CT](screenshots/2.14.2/technical/grid-ct.png).
@@ -98,7 +100,7 @@ W podglądzie TOP BALANCE można dodawać, edytować i usuwać syntetyczne encje
 
 [Podsumowanie w osadzonej karcie Lovelace](screenshots/3.0.6/technical/summary-lovelace.png) korzysta z tych samych kart stanu silnika.
 
-[Ustawienia magazynu w zakładce Konfiguracja](screenshots/3.3.0/technical/konfiguracja.png) pokazują zapis rezerwy EMS i progu Battery Low SOC. Podgląd symuluje zgodny odczyt encji.
+[Ustawienia magazynu w zakładce Konfiguracja](screenshots/4.2.0/technical/konfiguracja.png) pokazują zapis rezerwy EMS i progu Battery Low SOC. Podgląd symuluje zgodny odczyt encji.
 
 W obserwacji przycisk zapisu zmienia syntetyczne wartości trybu falownika i układu pomiarowego.
 
@@ -106,6 +108,6 @@ W obserwacji przycisk zapisu zmienia syntetyczne wartości trybu falownika i uk�
 
 Syntetyczne cele w tanich slotach pokazują zrzuty [G12](screenshots/3.1.1/technical/rezerwa-g12.png), [G12w](screenshots/3.1.1/technical/rezerwa-g12w.png) i [G13](screenshots/3.1.0/technical/rezerwa-g13.png).
 
-[Porównanie kosztów taryf](screenshots/3.2.7/technical/koszty-taryf.png) używa danych syntetycznych. Porównanie stosuje stawki za energię pobraną po wyczerpaniu wirtualnego magazynu w systemie opustów. Zrzut pokazuje ponowne przeliczenie po odświeżeniu, ze zwiniętymi stawkami.
+[Porównanie kosztów taryf](screenshots/4.2.0/technical/koszty-taryf.png) używa danych syntetycznych. Porównanie stosuje stawki za energię pobraną po wyczerpaniu wirtualnego magazynu w systemie opustów. Zrzut pokazuje ponowne przeliczenie po odświeżeniu, ze zwiniętymi stawkami.
 
-[Po rozruchu](index.html?styl=techniczny&diagnostyka=po-starcie#ems-diagnostics) · [diagnostyka 4.1.0](screenshots/4.1.0/technical/po-starcie.png). Przykład przedstawia osiągnięty cel planu, wcześniejszy pomiar PV i poprawne źródła po rozruchu.
+[Po rozruchu](index.html?styl=techniczny&diagnostyka=po-starcie#ems-diagnostics) · [diagnostyka 4.2.0](screenshots/4.2.0/technical/po-starcie.png). Przykład przedstawia osiągnięty cel planu, wcześniejszy pomiar PV i poprawne źródła po rozruchu.

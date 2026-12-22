@@ -219,7 +219,7 @@ class RuntimeSafety(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(h.states[SOURCES["work_mode"]].state, "Zero Export To CT")
         self.assertEqual(h.states[SOURCES["energy_priority"]].state, "Load First")
         self.assertEqual(h.states[SOURCES["tou_enabled"]].state, "on")
-        self.assertEqual(h.states[SOURCES["battery_low_soc"]].state, "35")
+        self.assertEqual(h.states[SOURCES["battery_low_soc"]].state, "40")
         self.assertEqual(len(h.co.hardware_notices), 4)
         mode = next(row for row in h.co.hardware_notices if row["entity"] == SOURCES["work_mode"])
         self.assertIn("Home Assistant zgłosił zgodną nastawę.", mode["message"])
@@ -560,7 +560,7 @@ class RuntimeSafety(unittest.IsolatedAsyncioTestCase):
 
     async def test_minimum_is_configurable_and_protected_slots_restore_before_cache(self):
         h = Harness(options={"min_soc_percent": 50})
-        h.set("battery_low_soc", 45, "%")
+        h.set("battery_low_soc", 50, "%")
         h.set("tou_soc_3", 80, "%")
         h.set("tou_gc_3", "on")
         h.active()
@@ -920,7 +920,7 @@ class ProfilesAndCache(unittest.IsolatedAsyncioTestCase):
         h.co._memory["plan"] = fresh
         self.assertEqual(h.co._target(h.now)[0], 45)
 
-    async def test_minimum_and_reserve_combination_rejected_without_mutation(self):
+    async def test_minimum_above_inverter_range_rejected_without_mutation(self):
         h = Harness(options={"reserve_margin_soc_percent": 10})
         with self.assertRaises(ValueError):
             await h.co.async_set_option("min_soc_percent", 90)

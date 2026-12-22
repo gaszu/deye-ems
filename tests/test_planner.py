@@ -34,7 +34,7 @@ class PlannerTests(unittest.TestCase):
 
     def test_winter_strong_solar_lowers_weather_target(self):
         result = plan_energy(fixture(load=.2, pv=1))
-        self.assertEqual(result["targets"]["night"]["soc_percent"], 45)
+        self.assertEqual(result["targets"]["night"]["soc_percent"], 40)
 
     def test_pv_shortfall_replans_as_zero_production_with_original_source_validation(self):
         inputs = fixture(load=.2, pv=3)
@@ -155,7 +155,7 @@ class PlannerTests(unittest.TestCase):
         inputs["config"].update({"minimum_soc_percent": 90})
         result = plan_energy(inputs)
         self.assertEqual(result["quality"], "valid")
-        self.assertEqual(result["targets"]["night"]["soc_percent"], 95)
+        self.assertEqual(result["targets"]["night"]["soc_percent"], 90)
         self.assertGreaterEqual(result["p10"]["minimum_soc_percent"], 90)
 
     def test_summer_normal_target_uses_configured_floor(self):
@@ -171,7 +171,7 @@ class PlannerTests(unittest.TestCase):
         inputs["config"].update({"minimum_soc_percent": 90})
         inputs["forecast"] = []
         result = plan_energy(inputs)
-        self.assertEqual(result["targets"]["night"]["soc_percent"], 95)
+        self.assertEqual(result["targets"]["night"]["soc_percent"], 90)
         self.assertEqual(result["rows"], [])
 
     def test_old_retrieval_cache_is_allowed_with_current_covered_axis(self):
@@ -222,7 +222,7 @@ class PlannerTests(unittest.TestCase):
         inputs["config"].update({"minimum_soc_percent": 90, "eta_charge": 0})
         result = plan_energy(inputs)
         self.assertEqual(result["quality"], "invalid")
-        self.assertEqual(result["targets"]["night"]["soc_percent"], 95)
+        self.assertEqual(result["targets"]["night"]["soc_percent"], 90)
 
     def test_fallback_respects_configured_grid_charge_ceiling(self):
         inputs = fixture()
@@ -238,19 +238,19 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(result["targets"]["night"]["soc_percent"], 85)
         self.assertEqual(result["targets"]["night"]["weather_target_percent"], 85)
 
-    def test_bright_weather_target_is_selected_floor_plus_margin(self):
+    def test_bright_weather_target_is_selected_floor_despite_old_margin(self):
         inputs = fixture(soc=95, load=.2, pv=1)
         inputs["config"].update({"winter_weather_soc_percent": 85,
                                 "minimum_soc_percent": 60, "margin_soc_percent": 5})
         result = plan_energy(inputs)
-        self.assertEqual(result["targets"]["night"]["soc_percent"], 65)
+        self.assertEqual(result["targets"]["night"]["soc_percent"], 60)
 
-    def test_weather_interpolates_between85_and45(self):
+    def test_weather_interpolates_between85_and40(self):
         inputs = fixture(soc=95, load=.5, pv=.390625)
         inputs["config"].update({"winter_weather_soc_percent": 85})
         result = plan_energy(inputs)
-        self.assertAlmostEqual(result["targets"]["night"]["weather_target_percent"], 65)
-        self.assertEqual(result["targets"]["night"]["soc_percent"], 65)
+        self.assertAlmostEqual(result["targets"]["night"]["weather_target_percent"], 62.5)
+        self.assertEqual(result["targets"]["night"]["soc_percent"], 63)
 
     def test_fallback_keeps_configured_weak_weather_target(self):
         inputs = fixture()
@@ -392,17 +392,17 @@ class PlannerTests(unittest.TestCase):
             emergency=False, grid_charge_allowed=True)}
         self.assertEqual(plan_energy(inputs)["targets"]["night"]["soc_percent"], 75)
 
-    def test_valid_winter_cache_must_respect_selected_floor_and_buffer(self):
+    def test_valid_winter_cache_must_respect_selected_floor(self):
         inputs = fixture(soc=95, load=.1, pv=1)
         inputs["config"].update({"minimum_soc_percent": 80})
         valid = plan_energy(inputs)
-        self.assertEqual(valid["targets"]["night"]["soc_percent"], 85)
+        self.assertEqual(valid["targets"]["night"]["soc_percent"], 80)
         inputs["forecast"] = []
         inputs["retained_targets"] = valid["targets"]
         self.assertEqual(plan_energy(inputs)["targets"]["night"]["selection_source"], "validated_cache")
         inputs["config"]["minimum_soc_percent"] = 81
         result = plan_energy(inputs)
-        self.assertEqual(result["targets"]["night"]["soc_percent"], 86)
+        self.assertEqual(result["targets"]["night"]["soc_percent"], 81)
         self.assertEqual(result["targets"]["night"]["selection_source"], "conservative_fallback")
 
     def test_runtime_epoch_cache_preserves_original_generation(self):
@@ -438,7 +438,7 @@ class PlannerTests(unittest.TestCase):
         result = plan_energy(inputs)
         self.assertTrue(all(abs(row["pv_kw"] - .8) < 1e-12 for row in result["rows"]))
         self.assertEqual(result["forecast_normalization"]["factor"], 2)
-        self.assertEqual(result["targets"]["night"]["soc_percent"], 45)
+        self.assertEqual(result["targets"]["night"]["soc_percent"], 40)
         inputs["config"]["pv_peak_kwp"] = 5
         reduced = plan_energy(inputs)
         self.assertTrue(all(abs(row["pv_kw"] - .2) < 1e-12 for row in reduced["rows"]))

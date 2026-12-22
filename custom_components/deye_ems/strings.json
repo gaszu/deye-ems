@@ -52,9 +52,9 @@
       }
     },
     "error": {
-      "invalid_soc_limits": "The SoC reserve plus its margin exceeds the maximum target.",
+      "invalid_soc_limits": "The SoC reserve exceeds the maximum target.",
       "invalid_entity_prefix": "Enter a prefix without a domain using a-z, digits and underscores, for example deye_home_.",
-      "reserve_below_low_soc": "The EMS reserve must be at least Battery low SOC plus 5 percentage points. Do not lower it without a valid reading.",
+      "reserve_below_low_soc": "The EMS reserve must be at least Battery Low SOC. Do not lower it without a valid reading.",
       "battery_low_soc_unavailable": "No valid Battery low SOC reading. Check the mapped entity, its state and percent unit.",
       "invalid_inverter_model": "Choose a listed model or custom settings.",
       "invalid_inverter_phases": "Inverter and home connection must have one or three phases.",
@@ -111,7 +111,7 @@
       },
       "parameters": {
         "title": "Engine parameters",
-        "description": "The SoC reserve applies to every slot. The maximum target must be at least the reserve plus its margin.\n\nChanging the reserve sets Battery Low SOC in Deye 5 percentage points lower. EMS saves the new reserve once the Home Assistant entity reports the requested value.\n\nAfter saving the wizard closes automatically. EMS checks fresh measurements, its plan and safety conditions before enabling control. If conditions are not met, it stays in observation and shows the reason.",
+        "description": "The SoC reserve applies to every slot. The maximum target must be at least the reserve.\n\nAfter saving the wizard closes automatically. EMS checks fresh measurements, its plan and safety conditions before enabling control. If conditions are not met, it stays in observation and shows the reason.",
         "data": {
           "combined_output_limit_kw": "Combined model limit for LOAD and consumers before GRID",
           "min_soc_percent": "Minimum safe SoC",
@@ -122,7 +122,6 @@
           "grid_phase_limit_kw": "Grid import limit per phase",
           "inverter_max_power_kw": "Total inverter power",
           "inverter_phase_max_power_kw": "Inverter power per phase",
-          "reserve_margin_soc_percent": "Additional forecast reserve",
           "winter_weather_soc_percent": "Winter target with poor PV forecast",
           "discharge_max_kw": "Model battery discharge limit",
           "grid_max_soc_percent": "Maximum grid charging target",
@@ -298,14 +297,14 @@
       }
     },
     "error": {
-      "invalid_soc_limits": "The SoC reserve plus its margin exceeds the maximum target.",
+      "invalid_soc_limits": "The SoC reserve exceeds the maximum target.",
       "duplicate_load": "This energy meter has already been added.",
       "pv_reference_required": "Enter the forecast reference capacity before enabling scaling.",
       "invalid_solcast": "Check the key, site IDs, limits and multipliers. Provide exactly 24 hourly multipliers, each between 0 and 2.",
       "import_calibration_required": "Review the imported corrections and confirm that previous self-learning will not continue.",
       "sidebar_save_failed": "Could not save or refresh the panel. Try again.",
       "invalid_entity_prefix": "Enter a prefix without a domain using a-z, digits and underscores, for example deye_home_.",
-      "reserve_below_low_soc": "The EMS reserve must be at least Battery low SOC plus 5 percentage points. Do not lower it without a valid reading.",
+      "reserve_below_low_soc": "The EMS reserve must be at least Battery Low SOC. Do not lower it without a valid reading.",
       "battery_low_soc_unavailable": "No valid Battery low SOC reading. Check the mapped entity, its state and percent unit.",
       "invalid_inverter_model": "Choose a listed model or custom settings.",
       "invalid_inverter_phases": "Inverter and home connection must have one or three phases.",
@@ -323,13 +322,13 @@
       "tariff_outside_validity": "The profile document does not cover this date. Update the catalog.",
       "confirm_tariff": "Review the schedule and check confirmation before saving.",
       "tariff_selection_restricted": "Only TAURON G11, G13, G12w or G12 can currently be selected. The existing configuration is preserved.",
-      "configuration_reserve_option": "The EMS reserve must match the range and step of Battery Low SOC plus 5 percentage points.",
+      "configuration_reserve_option": "The EMS reserve must match the range and step of Battery Low SOC.",
       "configuration_reserve_busy": "The reserve cannot be changed right now. Check TOP BALANCE and other inverter controllers.",
       "configuration_reserve_write": "The Battery Low SOC setting could not be confirmed. EMS keeps the previous reserve.",
       "configuration_reserve_readback": "The Battery Low SOC entity did not report the requested value. EMS keeps the previous reserve.",
       "configuration_reserve_source": "No valid Battery Low SOC reading. Check the mapped entity and its percentage unit.",
-      "configuration_reserve_limit": "The SoC reserve plus its margin exceeds the grid charging target ceiling.",
-      "reserve_outside_inverter_range": "The EMS reserve must match the range and step of Battery Low SOC plus 5 percentage points."
+      "configuration_reserve_limit": "The SoC reserve exceeds the grid charging target ceiling.",
+      "reserve_outside_inverter_range": "The EMS reserve must match the range and step of Battery Low SOC."
     },
     "abort": {
       "no_extra_loads": "No additional consumption channels to remove.",

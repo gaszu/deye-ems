@@ -20,7 +20,7 @@ class Base:
 class CurrentLimitInterface(unittest.IsolatedAsyncioTestCase):
     async def test_legacy_option_cannot_override_automatic_hardware_limit(self):
         h = Harness(options={"grid_current_max_a": 108, "charge_max_kw": 5.3})
-        for key in ("grid_current_max_a", "charge_max_kw"):
+        for key in ("grid_current_max_a", "charge_max_kw", "reserve_margin_soc_percent"):
             with self.subTest(key=key):
                 self.assertNotIn(key, C["DEFAULT_OPTIONS"])
                 self.assertNotIn(key, C["OPTION_RANGES"])
@@ -30,7 +30,7 @@ class CurrentLimitInterface(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(h.calls, [])
 
     async def test_legacy_number_is_retired_without_deleting_history_or_other_entities(self):
-        keys = ("grid_current_max_a", "charge_max_kw")
+        keys = ("grid_current_max_a", "charge_max_kw", "reserve_margin_soc_percent")
         for key in keys:
           for disabled, owner in ((None, "entry"), ("user", "entry"),
                                   ("integration", "entry"), (None, "other")):

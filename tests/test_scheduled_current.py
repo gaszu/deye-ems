@@ -131,6 +131,10 @@ class ScheduledCurrent(unittest.TestCase):
         self.assertGreater(result["next_a"], 0)
         self.assertLessEqual(result["next_a"], result["cap_a"])
         g.update(remaining_h=4.5, minimum_soc_percent=70)
+        self.assertEqual(calculate_grid_charge(g)["reason"], "batch_wait")
+        g["soc"] = 70
+        self.assertNotEqual(calculate_grid_charge(g)["reason"], "batch_wait")
+        g.update(soc=73, battery_power_w=1500)
         self.assertNotEqual(calculate_grid_charge(g)["reason"], "batch_wait")
 
     def test_batch_never_stops_an_existing_charge_or_delays_low_cap(self):

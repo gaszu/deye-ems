@@ -1,5 +1,9 @@
 # Instalacja i obsługa Deye EMS
 
+Po aktualizacji do 4.2.0 sprawdź **Konfiguracja → Magazyn energii**. Aktywne sterowanie może dostosować Battery Low SOC do zachowanej rezerwy. Przykładowo wcześniejsze 25% przy ustawionej rezerwie 30% oznacza nastawę 30%. Przed zmianą zachowaj dane do powrotu zgodnie z [instrukcją migracji](MIGRATION.md).
+
+W **Prognozie modelu** kliknij godzinę na wykresie lub użyj strzałek w lewo i w prawo. Po lewej odczytasz moc w kW, po prawej SoC w procentach. Kreska oznacza brak prognozy. W sekcji **Plan wpisów TOU falownika** sprawdź oznaczenie godzin zimowych lub letnich według programu taryfy.
+
 Po aktualizacji otwórz **Sezony** i sprawdź terminy bazowe oraz datę po korekcie. Domyślny początek zimy to 15 listopada, a wiosny 15 lutego. Udział reguł zimowych może wynosić 100% także poza zimą kalendarzową. Wybierz wartość w panelu, aby otworzyć historię jej encji.
 
 Sprawdź przypisanie mocy PV w W lub kW i moc instalacji w kWp. Recorder powinien gromadzić godzinowe średnie mocy PV. Do oceny potrzeba przynajmniej 21 pełnych dni z ostatnich 42. Po 04:00 czasu polskiego sprawdź datę analizy i liczbę pełnych dni. Kreska oznacza brak wyniku. Nie wykluczaj z Recorder encji **Sezony · prognoza PV na jutro**, jeśli chcesz porównywać wcześniejsze prognozy z pomiarami. Historia prognoz zaczyna się po instalacji tej wersji. Brak historii nie blokuje startu silnika.
@@ -12,7 +16,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 4.1.0](https://github.com/gaszu/deye-ems/releases/tag/v4.1.0).
+Instrukcja dla wydania [Deye EMS 4.2.0](https://github.com/gaszu/deye-ems/releases/tag/v4.2.0).
 
 Pomocnicze encje tabel i wykresów nie zajmują listy głównego urządzenia Deye EMS i są domyślnie ukryte. Główne pomiary, liczniki i nastawy pozostają widoczne. Historia wartości jest dostępna po kliknięciu ich w panelu. Widoczność pojedynczej encji możesz przywrócić w jej ustawieniach w HA.
 
@@ -143,7 +147,7 @@ Panel jest dostępny tylko administratorom. Bezpośredni adres to `/deye-ems` na
 
 ## Blokada włączenia sterowania: tryby falownika
 
-W zakładce **Taryfa → Oszczędność na G13** wskaż narastający licznik poboru z sieci zapisany przez Recorder. Wpisz sumę ceny energii i opłat zmiennych brutto w każdej strefie, a następnie wybierz **Przelicz koszt**. Wyniki w złotych i procentach pojawią się po prawej stronie formularza, a na wąskim ekranie pod nim. Po udanym przeliczeniu przeglądarka zapamiętuje licznik dla tej instancji HA i zwija pole wyboru. Użyj przycisku **Zmień encję**, aby wskazać inny licznik. Po przeliczeniu panel zwija też stawki. Przycisk **Zmień stawki** otwiera edycję z osobnym wierszem dla każdej taryfy. Po odświeżeniu strony pola nadal są zwinięte, a przeglądarka pamięta ostatnie użyte stawki dla danego roku. Porównanie stosuje stawki za energię pobraną po wyczerpaniu wirtualnego magazynu w systemie opustów.
+W zakładce **Taryfa → Oszczędność na G13** wskaż narastający licznik poboru z sieci zapisany przez Recorder. Wpisz sumę ceny energii i opłat zmiennych brutto w każdej strefie, a koszt przeliczy się automatycznie. Przy kolejnym otwarciu zakładki i po każdej pełnej godzinie panel korzysta z zapisanego licznika i stawek dla bieżącego roku. Przycisk **Odśwież wynik** pozwala powtórzyć odczyt. Wyniki w złotych i procentach pojawią się po prawej stronie formularza, a na wąskim ekranie pod nim. Po udanym przeliczeniu przeglądarka zapamiętuje licznik dla tej instancji HA i zwija pole wyboru. Użyj przycisku **Zmień encję**, aby wskazać inny licznik. Po przeliczeniu panel zwija też stawki. Przycisk **Zmień stawki** otwiera edycję z osobnym wierszem dla każdej taryfy. Po odświeżeniu strony pola nadal są zwinięte, a przeglądarka pamięta ostatnie użyte stawki dla danego roku. Porównanie stosuje stawki za energię pobraną po wyczerpaniu wirtualnego magazynu w systemie opustów.
 
 W TAURON G12, G12w lub G13 otwórz zakładkę **Taryfa**. Kafelek **Rezerwa na szczyt** pokazuje planowany próg SoC w tanim slocie. Do zapisu progu EMS używa przypisanych, zapisywalnych encji SoC sześciu slotów TOU.
 
@@ -222,17 +226,17 @@ Redukcja ochronna nie zwiększa wcześniejszego niższego żądania w reakcji na
 
 W osobnym panelu otwórz **Diagnostyka → Zapisy do falownika**. Sekcja tylko do odczytu pokazuje czas od uruchomienia, liczniki oraz pięć najnowszych prób; nie dodaje przycisków sterujących ani osobnych żądań przy renderowaniu.
 
-W **Diagnostyce → Zatrzymania doładowania** zobaczysz pięć ostatnich zdarzeń zapisanych także po restarcie. Rozwiń **Czasy pomiarów przy zdarzeniu**, aby odczytać znaczniki źródeł. Przyjęcie polecenia przez HA oraz późniejszy odczyt nastawy mają własne pola. Jeśli EMS wyłączył Grid Charge, wpis pokazuje działanie na przełączniku.
+W **Diagnostyce → Zatrzymania doładowania** zobaczysz ostatnie zdarzenie. Wybierz **Historia zatrzymań**, aby otworzyć historię w HA. Pięć ostatnich zdarzeń pozostaje też w zapisie EMS po restarcie. Rozwiń **Czasy pomiarów przy zdarzeniu**, aby odczytać znaczniki źródeł. Przyjęcie polecenia przez HA oraz późniejszy odczyt nastawy mają własne pola. Jeśli EMS wyłączył Grid Charge, wpis pokazuje działanie na przełączniku.
 
 Pobrana diagnostyka udostępnia `data.command_diagnostics`: ostatnie 20 prób zmiany limitu prądu ładowania z sieci, liczniki wyników oraz oddzielne pominięcia i ostatni odczyt. Ten prywatny ślad jest przechowywany w RAM od bieżącego uruchomienia; po restarcie zaczyna się od nowa. Nie jest pełną ani odtworzoną wstecz historią instalacji. `accepted` oznacza przyjęcie wywołania usługi HA, a nie potwierdzenie nastawy przez urządzenie lub fizyczne ładowanie. Odczyt nastawy i pomiary mocy należy sprawdzać oddzielnie. Sam wykres encji HA może przedstawiać echo integracji źródłowej i nie dowodzi wykonania tylu zapisów Modbus. Nie publikuj eksportu diagnostyki zawierającego dane swojej instalacji.
 
 ## Rezerwa SoC i Battery Low SOC
 
-Zmień rezerwę w panelu **Konfiguracja → Magazyn energii**, w parametrach integracji Home Assistanta lub w encji liczbowej rezerwy EMS. Dla rezerwy **30%** EMS ustawia w Deye **Battery Low SOC na 25%**. Dopuszczalne wartości uwzględniają zakres i krok encji falownika oraz maksymalną rezerwę EMS 90%. Domyślna rezerwa wynosi 40%. Formularz pierwszej instalacji korzysta z bieżącego odczytu progu.
+Zmień rezerwę w panelu **Konfiguracja → Magazyn energii**, w parametrach integracji Home Assistanta lub w encji liczbowej rezerwy EMS. Dla rezerwy **30%** EMS ustawia w Deye **Battery Low SOC na 30%**. Dopuszczalne wartości uwzględniają zakres i krok encji falownika oraz maksymalną rezerwę EMS 90%. Domyślna rezerwa wynosi 40%. Formularz pierwszej instalacji korzysta z bieżącego odczytu progu.
 
-W **Pomiar i sterowanie** przypisz encję zapisu progu, np. `number.deye_inverter_battery_low_soc`. EMS zapisuje nową rezerwę po zgodnym odczycie stanu encji w Home Assistant. Błąd usługi lub brak zgodnego odczytu zachowuje dotychczasową rezerwę. Zmiana jest wstrzymana podczas TOP BALANCE i przy konflikcie sterowników. Suma rezerwy i bufora musi się mieścić w maksymalnym celu ładowania. Aby potwierdzić przyjęcie wartości przez urządzenie, sprawdź próg także na samym falowniku.
+W **Pomiar i sterowanie** przypisz encję zapisu progu, np. `number.deye_inverter_battery_low_soc`. EMS zapisuje nową rezerwę po zgodnym odczycie stanu encji w Home Assistant. Błąd usługi lub brak zgodnego odczytu zachowuje dotychczasową rezerwę. Zmiana jest wstrzymana podczas TOP BALANCE i przy konflikcie sterowników. Rezerwa nie może przekraczać maksymalnego celu ładowania. Aby potwierdzić przyjęcie wartości przez urządzenie, sprawdź próg także na samym falowniku.
 
-Bieżący próg Deye powiększony o 5 p.p. nadal wyznacza dolną granicę używaną w obliczeniach i TOU. Jeśli wynik ma część ułamkową, EMS zaokrągla go w górę do pełnego procenta. Utrata poprawnego odczytu blokuje zmianę rezerwy i aktywację. W trakcie pracy EMS utrzymuje poprzednią granicę, zeruje ładowanie z sieci i wyłącza zgodę na ładowanie z sieci w TOU.
+Bieżący próg Deye wyznacza dolną granicę używaną w obliczeniach i TOU. Jeśli wynik ma część ułamkową, EMS zaokrągla go w górę do pełnego procenta. Utrata poprawnego odczytu blokuje zmianę rezerwy i aktywację. W trakcie pracy EMS utrzymuje poprzednią granicę, zeruje ładowanie z sieci i wyłącza zgodę na ładowanie z sieci w TOU.
 
 Wybór trybu Zero Export To Load lub Zero Export To CT jest dostępny bezpośrednio w panelu w sekcji **Pomiar i sterowanie**. Selektor konfiguruje model EMS, a odczyt fizycznego trybu falownika jest pokazany oddzielnie. Zapis wymaga obserwacji i nie zmienia sam nastawy fizycznego trybu falownika. Zmienione opcje uruchamiają sprawdzanie warunków wznowienia; niezgodny tryb sprzętowy blokuje aktywację.
 

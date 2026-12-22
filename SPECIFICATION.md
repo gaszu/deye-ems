@@ -4,11 +4,17 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów.
 
-Specyfikacja wydania [Deye EMS 4.1.0](https://github.com/gaszu/deye-ems/releases/tag/v4.1.0). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
+Specyfikacja wydania [Deye EMS 4.2.0](https://github.com/gaszu/deye-ems/releases/tag/v4.2.0). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
 
 Ręczny zapis trybu w obserwacji używa `select.select_option` na przypisanej encji **System Work Mode**. EMS zapisuje układ po odczycie zgodnego stanu encji. Gdy stan już odpowiada żądanemu trybowi, polecenie jest zbędne. Potwierdzeniem jest stan encji w HA. Fizyczny tryb można dodatkowo sprawdzić w odczycie rejestru falownika.
 
-## Sterowanie sezonowe w 4.1.0
+## Rezerwa i prezentacja planu w 4.2.0
+
+Dla rezerwy 30% silnik żąda Battery Low SOC 30%. Zakres rezerwy EMS to 5–90%, ograniczony dodatkowo przez zakres i krok encji oraz maksymalny cel. Dolna granica 5% jest absolutna. Do odczytu nie dodajemy punktów procentowych. W czasie niepotwierdzonego zapisu zachowujemy wcześniejszą granicę. Nowe cele P10, korekty pogodowe, cele awaryjne i obliczenia energii wystarczającej do odłożenia ładowania pomijają dawny bufor. Stara wartość opcji pozostaje bez wpływu. Po zmianie polityki odrzucamy wcześniejsze cele. Histereza restartu i ograniczenia prądu działają niezależnie.
+
+Wykres przepływów zachowuje dotychczasowe próbki godzinowe z pierwszych 24 godzin planu. Braki przerywają linię. Okres godzin TOU pochodzi z szablonu taryfy. Historia HA przechowuje okres TOU oraz ostatnie udane porównania kosztów miesięcznych i rocznych. Odczyty kosztów są oddzielone od regulatora. Panel pokazuje tylko ostatni poprawny wpis zatrzymania, a encja historii zachowuje kolejne zdarzenia w zakresie retencji Recorder.
+
+## Sterowanie sezonowe w 4.2.0
 
 W zakładce **Sezony** ustaw początek zimy i wiosny. Domyślnie zima trwa od 15 listopada do 14 lutego włącznie. Poza nią EMS zachowuje wcześniejsze sterowanie, które od października do marca również stosuje reguły zimowe. Przy ustawieniach domyślnych bez korekt PV udział tych reguł zmienia się wokół 1 kwietnia i 1 października. Przejście trwa 7 dni przed zmianą i 7 dni po niej. Krótsze okresy mogą skrócić przejście. Wskaźnik udziału reguł zimowych w górnym pasku pokazuje wpływ na planowany zapas energii. Harmonogram taryfy i minimalny SoC pozostają niezależne.
 
@@ -16,7 +22,7 @@ Przedziały są lewostronnie domknięte, w strefie Europe/Warsaw. Obliczenia ł�
 
 Dla każdej rzeczywistej granicy połowa okna to najmniejsza z trzech długości — 7 dni, połowa odstępu do poprzedniej granicy oraz połowa odstępu do następnej granicy. Udział rośnie według wzoru `w = x²(3 − 2x)` lub maleje jako `1 − w`. Środek przypada o północy czasu lokalnego, kiedy udział wynosi 50%. Każda połowa ma własną skalę sekund, również przy zmianie czasu. Obliczenia używają jednej wagi dla całego przebiegu planowania. Panel zaokrągla ją do 0,1 punktu procentowego.
 
-Dla każdego terminu planista liczy zapotrzebowanie z P10 wraz z rezerwą i marginesem. Jeśli symulacja bez doładowania przewiduje import w chronionym okresie lub naruszenie marginesu, zapotrzebowanie stanowi dolną granicę celu. W pozostałych przypadkach bazą jest minimalny SoC. Cel zimowy uwzględnia większą z wartości zapotrzebowania i zapasu pogodowego. EMS liczy `baza + w × (cel zimowy − baza)`, zaokrągla w górę i ogranicza do maksimum doładowania. Niewykonalny cel nadal zgłasza niedobór. Bez prognozy pierwszeństwo ma prawidłowy zapis dla tego samego terminu. W przeciwnym razie waga łączy dotychczasowe cele awaryjne. Nie stosuje się tej wagi do prądu, limitów BMS ani godzin TOU.
+Dla każdego terminu planista liczy zapotrzebowanie z P10 wraz z rezerwą. Jeśli symulacja bez doładowania przewiduje import w chronionym okresie lub naruszenie rezerwy, zapotrzebowanie stanowi dolną granicę celu. W pozostałych przypadkach bazą jest minimalny SoC. Cel zimowy uwzględnia większą z wartości zapotrzebowania i zapasu pogodowego. EMS liczy `baza + w × (cel zimowy − baza)`, zaokrągla w górę i ogranicza do maksimum doładowania. Niewykonalny cel nadal zgłasza niedobór. Bez prognozy pierwszeństwo ma prawidłowy zapis dla tego samego terminu. W przeciwnym razie waga łączy dotychczasowe cele awaryjne. Nie stosuje się tej wagi do prądu, limitów BMS ani godzin TOU.
 
 Po zmianie dat zimy lub wiosny EMS odrzuca spóźniony wynik planowania i zleca przeliczenie w kolejnym cyklu. Zmieniona waga unieważnia stary plan, cele oraz podwyższony zapas. Przy zgodnej wadze dotychczasowy cel może pozostać do przeliczenia. Zapis dat sam nie wysyła poleceń. Przy końcu przejścia ważny plan może zachować klasyfikację do 300 sekund, by zmiana samej etykiety nie wymusiła celu awaryjnego.
 
@@ -36,7 +42,7 @@ Recorder przechowuje kolejne wersje w atrybutach encji **Sezony · prognoza PV n
 
 ### Decyzja o terminie
 
-Poniższe progi są ustawieniami algorytmu 4.1.0, bez kalibracji dla konkretnego domu. L oznacza średnią energię z ostatniego tygodnia podzieloną przez R, a T zmianę tygodniową jako ułamek R. Dodatni wynik oznacza wcześniejszy termin, ujemny późniejszy.
+Poniższe progi są ustawieniami algorytmu 4.2.0, bez kalibracji dla konkretnego domu. L oznacza średnią energię z ostatniego tygodnia podzieloną przez R, a T zmianę tygodniową jako ułamek R. Dodatni wynik oznacza wcześniejszy termin, ujemny późniejszy.
 
 | Początek | Sygnał |
 | --- | --- |
@@ -62,8 +68,8 @@ Po potwierdzeniu wszystkich pomiarów, SoC i BMS panel ukrywa zakończone ostrze
 - W **Zero Export To Load** dom jest mierzony na wyjściu LOAD. Mierniki portu GRID opisują wymianę falownika z siecią.
 - W **Zero Export To CT** wymianę przyłącza mierzy CT. Port GRID oznacza port falownika. Oba pomiary mają znak dodatni dla importu do odpowiednio instalacji i falownika. Obciążenie pomiędzy portem GRID a CT wynika z bilansu CT minus GRID, a zapotrzebowanie domu pochodzi bezpośrednio z Deye Load Power. Fizyczne wyjście LOAD jest szacowane po odjęciu odbiorów między licznikami.
 - Konwerter falownika ma wspólny budżet mocy. Silnik sprawdza sumy i spójność pomiarów faz oraz osobne limity falownika i przyłącza. W układzie trójfazowym ocena możliwości zwiększenia prądu może uwzględnić bilansowanie potwierdzone pomiarami natywnego portu GRID. W układzie jednofazowym używa przypisanej fazy falownika.
-- Ochrona sprawdza aktualność i spójność odczytów, BMS, konfigurację i zgodność trybów pracy. Skuteczna rezerwa uwzględnia aktualne Battery low SOC falownika powiększone o 5 p.p.
-- Zmiana rezerwy sprawdza zakres i krok przypisanej encji Battery Low SOC oraz własność sterowania. EMS utrwala polecenie przed zapisem progu o 5 p.p. niższego od nowej rezerwy. Zapis konfiguracji następuje po zgodnym raporcie encji Home Assistanta. Trwały zapis poprzedniej granicy chroni ją po przerwanym zapisie lub restarcie między potwierdzeniem raportu i zmianą konfiguracji. Mostek może zgłosić stan encji przed niezależnym odczytem rejestru.
+- Ochrona sprawdza aktualność i spójność odczytów, BMS, konfigurację i zgodność trybów pracy. Skuteczna rezerwa uwzględnia aktualny próg Battery Low SOC i zapisaną rezerwę. Obowiązuje wyższa wartość.
+- Zmiana rezerwy sprawdza zakres i krok przypisanej encji Battery Low SOC oraz własność sterowania. EMS utrwala polecenie przed zapisem progu równego nowej rezerwie. Zapis konfiguracji następuje po zgodnym raporcie encji Home Assistanta. Trwały zapis poprzedniej granicy chroni ją po przerwanym zapisie lub restarcie między potwierdzeniem raportu i zmianą konfiguracji. Mostek może zgłosić stan encji przed niezależnym odczytem rejestru.
 
 [Katalog falowników](custom_components/deye_ems/inverter_models.py) · [Limity i bilans mocy](custom_components/deye_ems/grid_control.py)
 
@@ -159,7 +165,7 @@ Przeładowanie ustawień utrzymuje program TOU i bieżący limit prądu. Po prze
 
 Odczyt Solar Sell służy do informowania o ustawieniu eksportu nadwyżek PV. Nie jest warunkiem aktywacji ani wysyłania nastaw ładowania.
 
-Aktywne sterowanie uzgadnia jawnie zarządzane rejestry Deye. Tryb pracy wynika z ustawionej topologii, EMS wymaga włączonego TOU i priorytetu Load First, a Battery Low SOC wynika z zapisanej rezerwy pomniejszonej o 5 p.p. Zapis podstawowych nastaw i godzin TOU wymaga poprawnych odczytów, wyłączonego Grid Charge we wszystkich slotach i potwierdzonej nastawy 0 A. EMS ponownie sprawdza te warunki po trwałym zapisaniu próby. Podczas TOP BALANCE utrwala przerwę sesji przed zerowaniem prądu i odrzuca wcześniejsze potwierdzenie ładowania. Po zgodnym raporcie trybu i godzin zezwala na ponowne rozpoczęcie ładowania w tej samej sesji. Próg końcowy jest ponownie sprawdzany po pomiarowym potwierdzeniu ładowania. Obserwacja służy wyłącznie do odczytu rozbieżności. Solar Sell i asymetria faz pozostają nastawami falownika. Ostrzeżenia o godzinach TOU są automatycznie usuwane po powrocie zgodności. Zgodny raport HA potwierdza stan encji.
+Aktywne sterowanie uzgadnia jawnie zarządzane rejestry Deye. Tryb pracy wynika z ustawionej topologii, EMS wymaga włączonego TOU i priorytetu Load First, a Battery Low SOC odpowiada zapisanej rezerwie. Zapis podstawowych nastaw i godzin TOU wymaga poprawnych odczytów, wyłączonego Grid Charge we wszystkich slotach i potwierdzonej nastawy 0 A. EMS ponownie sprawdza te warunki po trwałym zapisaniu próby. Podczas TOP BALANCE utrwala przerwę sesji przed zerowaniem prądu i odrzuca wcześniejsze potwierdzenie ładowania. Po zgodnym raporcie trybu i godzin zezwala na ponowne rozpoczęcie ładowania w tej samej sesji. Próg końcowy jest ponownie sprawdzany po pomiarowym potwierdzeniu ładowania. Obserwacja służy wyłącznie do odczytu rozbieżności. Solar Sell i asymetria faz pozostają nastawami falownika. Ostrzeżenia o godzinach TOU są automatycznie usuwane po powrocie zgodności. Zgodny raport HA potwierdza stan encji.
 
 Komunikat o oczekiwaniu na okno występuje tylko przy potwierdzonym zamknięciu okna. Blokada falownika i harmonogramu TOU oraz wstrzymanie sterowania mają osobne komunikaty.
 

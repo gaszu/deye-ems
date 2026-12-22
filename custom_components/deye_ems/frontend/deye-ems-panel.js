@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "4.1.0";
+const PANEL_VERSION = "4.2.0";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
   ["G12",[["low","Tania"],["high","Droga"]]],
@@ -74,7 +74,7 @@ const configurationMessages={
   "configuration_tariff": "Sprawdź profil taryfy, potwierdzenie umowy i zegar licznika.",
   "configuration_hardware": "Sprawdź model falownika, liczbę faz i limity sprzętu.",
   "configuration_reserve_source": "Brak prawidłowego odczytu Battery Low SOC. Sprawdź przypisaną encję i jednostkę procentową.",
-  "configuration_reserve_limit": "Rezerwa SoC wraz z buforem przekracza maksymalny cel ładowania z sieci.",
+  "configuration_reserve_limit": "Rezerwa SoC przekracza maksymalny cel ładowania z sieci.",
   "configuration_topology": "Zapisany układ pomiarowy jest nieprawidłowy. Sprawdź wybór w konfiguracji.",
   "configuration_owner": "Wykryto inny aktywny lub niedostępny sterownik. Sprawdź poprzednie automatyzacje EMS.",
   "configuration_pv_capacity": "Uzupełnij moc paneli PV w konfiguracji EMS.",
@@ -86,7 +86,7 @@ const configurationMessages={
   "configuration_work_mode": "Tryb pracy odczytany z falownika nie odpowiada ustawieniom EMS. Sprawdź Zero Export To Load lub Zero Export To CT.",
   "configuration_writable_sources": "Sprawdź przypisania zapisu: limit prądu oraz godziny, cele SoC i flagi Grid Charge programów TOU. Każda encja musi być dostępna i przypisana tylko raz.",
   "configuration_option_range": "Wartość ustawienia znajduje się poza dopuszczalnym zakresem.",
-  "configuration_reserve_option": "Wybrana rezerwa EMS nie odpowiada zakresowi lub krokowi nastawy Battery Low SOC powiększonej o 5 p.p.",
+  "configuration_reserve_option": "Wybrana rezerwa EMS nie odpowiada zakresowi lub krokowi nastawy Battery Low SOC.",
   "configuration_reserve_busy": "Zmiana rezerwy jest chwilowo niedostępna. Sprawdź TOP BALANCE i inne sterowniki falownika.",
   "configuration_reserve_write": "Nie udało się potwierdzić przyjęcia nastawy Battery Low SOC. EMS zachowuje dotychczasową rezerwę.",
   "configuration_reserve_readback": "Brak zgodnego odczytu Battery Low SOC po zapisie. EMS zachowuje dotychczasową rezerwę."
@@ -100,7 +100,6 @@ const labels = {
   grid_phase_limit_kw: "Limit przyłącza na fazę (kW)",
   inverter_max_power_kw: "Moc falownika łącznie (kW)",
   inverter_phase_max_power_kw: "Dopuszczalna moc na fazę (kW)",
-  reserve_margin_soc_percent: "Bufor prognozy (p.p.)",
   winter_weather_soc_percent: "Zimowy cel przy słabym PV (%)",
   discharge_max_kw: "Modelowy limit rozładowania (kW)",
   grid_max_soc_percent: "Maksymalny cel ładowania z sieci (%)"
@@ -110,7 +109,7 @@ const ranges = {
   pv_peak_kwp:[.1,1000,.1],pv_forecast_reference_kwp:[.1,1000,.1],
   grid_import_limit_kw:[1,30,.1],grid_phase_limit_kw:[.5,15,.1],
   inverter_max_power_kw:[.1,1000,.1],inverter_phase_max_power_kw:[.1,500,.1],
-  reserve_margin_soc_percent:[0,10,1],winter_weather_soc_percent:[45,95,1],
+  winter_weather_soc_percent:[45,95,1],
   discharge_max_kw:[.1,12,.1],grid_max_soc_percent:[45,95,1]
 };
 const reasons = {
@@ -248,7 +247,7 @@ class DeyeEMSPanel extends HTMLElement {
   constructor(){super();this.attachShadow({mode:"open"});this.busy=false;this.error="";this.payload=null;this.drafts={};this.requestSequence=0;this.loadDraft=null;this.loadDelete=null;this.loadError="";this.solcastOpen=false;this.solcastBusy=false;this.solcastCommitting=false;this.solcastFlow=null;this.solcastDraft={};this.solcastSecret="";this.solcastError="";this.solcastNotice="";this.solcastSequence=0;this.solcastConfirmDisable=false;this.solcastRefreshTimer=null;this.solcastSavedAt=0;this.updatesBusy=false;this.updatesError="";this.updatesSequence=0;this.sourceOpen=false;this.sourceBusy=false;this.sourceCommitting=false;this.sourceFlow=null;this.sourceDraft={};this.sourceError="";this.sourceNotice="";this.sourceSequence=0;}
   set hass(value){this._hass=value;if(this.isConnected){this.syncDashboardBackground();if(!this.started){this.started=true;this.refresh();this.timer=setInterval(()=>this.refresh(),10000);}}}
   connectedCallback(){void this.applyPanelAppearance();this.syncDashboardBackground();if(this._hass&&!this.started){this.started=true;this.refresh();this.timer=setInterval(()=>this.refresh(),10000);}else this.render();}
-  disconnectedCallback(){this.dashboardBackgroundRequest=null;this.dashboardTabsObserver?.disconnect();this.panelScrollListeners?.abort();this.panelScrollListeners=null;++this.updatesSequence;this.updatesBusy=false;this.cancelStoreSync();clearInterval(this.timer);this.started=false;void this.cancelSolcast(false,true);void this.cancelSources(false,true);void this.cancelHardware(false,true);void this.cancelTariff(false,true);}
+  disconnectedCallback(){this.costSeq=(this.costSeq??0)+1;this.costSignature=null;this.tariffCostBusy=false;this.dashboardBackgroundRequest=null;this.dashboardTabsObserver?.disconnect();this.panelScrollListeners?.abort();this.panelScrollListeners=null;++this.updatesSequence;this.updatesBusy=false;this.cancelStoreSync();clearInterval(this.timer);this.started=false;void this.cancelSolcast(false,true);void this.cancelSources(false,true);void this.cancelHardware(false,true);void this.cancelTariff(false,true);}
   syncDashboardBackground(){
     if(this.dashboardEmbedded)return;
     const hass=this._hass, themes=hass?.themes;
@@ -371,6 +370,76 @@ class DeyeEMSPanel extends HTMLElement {
       return at!==null&&at<=cutoff;
     });
     return covered.length>=2&&covered.length<points.length?{points:covered,limited:true}:{points,limited:false};
+  }
+  flowChartHtml(rows){
+    const title='<section class="flow-chart"><h2>Prognozowane przepływy</h2>';
+    // Keep the hourly identities of the previous view. Missing samples break
+    // the line, so a Recorder gap never looks like zero production or import.
+    const data=(Array.isArray(rows)?rows:[]).slice(0,48).filter((_,i)=>i%2===0);
+    const series=[["pv_kw","PV","#f0b52c"],["load_kw","Dom","#38c7ed"],
+      ["grid_import_kw","Pobór z sieci","#ee779e"],["soc_percent","SoC","#40ce91"]];
+    const value=(r,key)=>{
+      if(updateTimestamp(r?.timestamp)===null)return null;
+      const v=key==="soc_percent"?soc(r[key]):numeric(r[key]);
+      return v!==null&&v>=0?v:null;
+    };
+    if(!data.some(r=>series.some(([k])=>value(r,k)!==null)))return title+this.unavailablePlanHtml()+'</section>';
+    const peak=Math.max(1,...data.flatMap(r=>series.slice(0,3).map(([k])=>value(r,k)??0)));
+    const ceiling=Math.ceil(peak/(peak>8?4:2))*(peak>8?4:2);
+    const n=data.length,x=i=>(i+.5)*960/n;
+    const active=Math.min(this.flowIndex??0,n-1);
+    const grid=[0,1,2,3,4].map(i=>'<line x1="0" x2="960" y1="'+i*60+'" y2="'+i*60+'" stroke="currentColor" opacity=".18"/>').join("");
+    const plots=series.map(([key,label,color],s)=>{
+      let path="",dots="",last=null;
+      data.forEach((r,i)=>{
+        const v=value(r,key),stamp=updateTimestamp(r?.timestamp);
+        if(v===null){last=null;return;}
+        const y=240*(1-v/(s===3?100:ceiling));
+        path+=(last!==null&&stamp-last===3600000?"L":"M")+x(i)+","+y.toFixed(2);
+        last=stamp;
+        dots+='<circle cx="'+x(i)+'" cy="'+y.toFixed(2)+'" r="3" fill="'+color+'"/>';
+      });
+      return '<path d="'+path+'" stroke="'+color+'" stroke-width="2.7" fill="none" vector-effect="non-scaling-stroke"'+
+        (s===3?' stroke-dasharray="7 4"':'')+'/>'+dots;
+    }).join("");
+    const scale=(unit,max)=>'<div class="flow-scale">'+[4,3,2,1,0].map(i=>'<span>'+num(max*i/4,1)+(i===4?unit:"")+'</span>').join("")+'</div>';
+    const columns=data.map((r,i)=>{
+      const stamp=updateTimestamp(r?.timestamp),label=stamp===null?"Brak terminu":time(r.timestamp);
+      return '<button type="button" class="flow-hour" data-flow-hour="'+i+'" aria-pressed="'+(i===active)+
+        '" aria-label="Pokaż godzinę '+esc(label)+'" title="'+esc(label)+'">'+
+        (i%3===0?'<span>'+esc(label.slice(-5))+'</span>':"")+'</button>';
+    }).join("");
+    const details=data.map((r,i)=>{
+      const history=(key,v,l)=>this.historyValue("forecast_"+i+"_"+key,esc(v),l);
+      return '<div class="flow-values" data-flow-values="'+i+'"'+(i===active?"":" hidden")+'><div><span class="label">Termin</span><strong>'+
+        history("timestamp",updateTimestamp(r?.timestamp)===null?"—":time(r.timestamp),"Termin prognozy")+'</strong></div>'+
+        series.map(([key,label,color],s)=>{
+          const v=value(r,key);
+          return '<div><span class="label"><i style="border-color:'+color+';border-style:'+(s===3?"dashed":"solid")+'"></i>'+label+
+            '</span><strong>'+history(key,v===null?"—":num(v,1)+(s===3?"%":" kW"),"Prognoza · "+label)+'</strong></div>';
+        }).join("")+'</div>';
+    }).join("");
+    return title+'<div aria-live="polite">'+details+'</div><div class="flow-scroll"><div class="flow-grid">'+scale(" kW",ceiling)+
+      '<div class="flow-plot"><svg viewBox="0 0 960 240" preserveAspectRatio="none" role="img" aria-label="Moc PV, domu i poboru z sieci w kW oraz SoC w procentach">'+grid+plots+'</svg>'+
+      '<div class="flow-hours">'+columns+'</div></div>'+scale("%",100)+'</div></div>'+
+      '<p class="legend">Wybierz godzinę na wykresie. Kliknij wartość, aby otworzyć jej historię. Czas lokalny w Polsce.</p></section>';
+  }
+  bindFlowChart(){
+    const hours=[...this.shadowRoot.querySelectorAll("[data-flow-hour]")];
+    const select=index=>{
+      this.flowIndex=index;
+      hours.forEach((el,i)=>el.setAttribute("aria-pressed",String(index===i)));
+      this.shadowRoot.querySelectorAll("[data-flow-values]").forEach((el,i)=>{el.hidden=i!==index;});
+    };
+    hours.forEach((el,i)=>{
+      el.addEventListener("click",()=>select(i));
+      el.addEventListener("keydown",event=>{
+        if(!["ArrowLeft","ArrowRight"].includes(event.key))return;
+        event.preventDefault();
+        const next=Math.max(0,Math.min(hours.length-1,i+(event.key==="ArrowRight"?1:-1)));
+        select(next);hours[next].focus();
+      });
+    });
   }
   modelChartHtml(rows,floor,limited=false){
     if(!rows.length)return this.unavailablePlanHtml();
@@ -979,7 +1048,9 @@ class DeyeEMSPanel extends HTMLElement {
     const quantity=(value,unit,precision)=>typeof value==="number"&&Number.isFinite(value)?num(value,precision)+" "+unit:"—";
     const outcomes={accepted:"HA przyjął polecenie",uncertain:"Brak potwierdzenia przyjęcia",not_sent:"Polecenie nie zostało wysłane",observed:"Odczyt zmiany w HA"};
     const issues={missing:"brak odczytu",stale:"odczyt starszy od limitu",time_skew:"odczyty z różnych chwil",restored:"odczyt przywrócony po uruchomieniu",invalid:"nieprawidłowy odczyt",wrong_unit:"nieprawidłowa jednostka",future:"czas odczytu w przyszłości",alias:"wspólne przypisanie encji"};
-    const cards=events.slice(-5).reverse().filter(row=>row&&updateTimestamp(row.at)!==null).map(row=>{
+    // Only the latest complete record is expanded. The journal and the
+    // Recorder entity still receive all successive stop events.
+    const cards=events.filter(row=>row&&updateTimestamp(row.at)!==null).slice(-1).map(row=>{
       const event=(value,label)=>this.historyValue("charge_stop_event",esc(value),label);
       const setting=(value,label)=>this.entityHistoryValue(row.setpoint_entity,esc(value),label);
       const slot=Number.isInteger(row.slot)&&row.slot>=1&&row.slot<=6?
@@ -1017,7 +1088,7 @@ class DeyeEMSPanel extends HTMLElement {
           reports+'</tbody></table></div></details>':"")+'</article>';
     }).join("");
     return section+(!this.snapshotFresh()?'<p>Ostatni zapisany odczyt historii.</p>':"")+
-      '<div class="charge-stop-list">'+cards+'</div></section>';
+      '<div class="charge-stop-list">'+cards+'</div>'+this.historyValue("charge_stop_event","Historia zatrzymań","Historia zatrzymań doładowania")+'</section>';
   }
   commandDiagnosticsHtml(){
     const heading='<section aria-label="Zapisy do falownika"><h2>Zapisy do falownika</h2>';
@@ -1467,6 +1538,7 @@ class DeyeEMSPanel extends HTMLElement {
       // Keep selection across telemetry refreshes. The route and sidebar
       // selection belong to the standalone EMS panel throughout the jump.
       this.activePanelSection=link.dataset.panelSection;
+      if(this.activePanelSection==="ems-tariff")void this.calculateTariffCost(this.costInputs);
       const main=this.shadowRoot.querySelector("main[data-ems-section]");
       if(main)main.dataset.emsSection=this.activePanelSection;
       this.shadowRoot.querySelectorAll("[data-panel-section]").forEach(item=>{
@@ -1637,12 +1709,19 @@ class DeyeEMSPanel extends HTMLElement {
       "G12w:low":[.413,.0630],"G12w:high":[.622,.4057],
       "G13:low":[.421,.0482],"G13:morning":[.4668,.2710],"G13:evening":[.778,.4795]
     };
-    const year=tariffCostYear();
+    const year=tariffCostYear(), scope=JSON.stringify([this.payload?.entry_id,year]);
+    if(this.payload?.entry_id&&this.costScope&&scope!==this.costScope){
+      this.costSeq=(this.costSeq??0)+1;this.costSignature=null;this.tariffCostBusy=false;
+      this.tariffCostDraft=this.tariffCostResult=this.tariffCostEntity=this.tariffCostRatesCollapsed=undefined;
+      this.tariffCostEditing=false;this.tariffCostError="";
+    }
+    if(this.payload?.entry_id)this.costScope=scope;
     const preset=year==="2026"?Object.fromEntries(Object.entries(published).map(([key,[sale,network]])=>
       [key,((sale+.005)*1.23+network+.0407+.0090+.0037).toFixed(5)])):{};
     const savedEntity=this.tariffCostEntity??this.savedTariffCostEntity();
     const savedRates=this.savedTariffCostRates();
     const draft=this.tariffCostDraft??{...(savedRates??preset),entity:savedEntity}, result=this.tariffCostResult;
+    this.costInputs=draft;
     const ratesCollapsed=this.tariffCostRatesCollapsed??Boolean(savedRates);
     const entityLocked=Boolean(savedEntity)&&savedEntity===draft.entity&&!this.tariffCostEditing;
     const entityValue=esc(draft.entity??"");
@@ -1651,11 +1730,12 @@ class DeyeEMSPanel extends HTMLElement {
       : '<label>Encja licznika energii pobranej z sieci<input name="entity" required value="'+entityValue+'" placeholder="sensor.…"></label>';
     const money=new Intl.NumberFormat("pl-PL",{style:"currency",currency:"PLN"});
     const percent=new Intl.NumberFormat("pl-PL",{style:"percent",maximumFractionDigits:1});
-    const report=(title,row)=>{
+    const report=(title,row,period)=>{
+      const link=(key,text)=>this.historyValue("tariff_cost_"+period+"_"+key,text,title+" · historia wartości");
       if(!row?.hours)return '<h4>'+title+'</h4><p>Brak godzinowych danych importu w tym okresie.</p>';
-      return '<h4>'+title+'</h4><p>'+num(row.kwh,1)+' kWh · dane z '+row.hours+' z '+row.expected_hours+' godz.</p>'+
+      return '<h4>'+title+'</h4><p>'+link('kwh',num(row.kwh,1)+' kWh')+' · dane z '+link('hours',row.hours)+' z '+link('expected_hours',row.expected_hours)+' godz.</p>'+
         (row.hours<row.expected_hours?'<p class="legend">Historia niepełna. Kwoty obejmują dostępne godziny.</p>':'')+
-        '<ul class="panel-info-list"><li class="info-source"><span>Koszt G13</span><b>'+money.format(row.costs.G13)+'</b></li>'+
+        '<ul class="panel-info-list"><li class="info-source"><span>Koszt G13</span><b>'+link('cost_G13',money.format(row.costs.G13))+'</b></li>'+
         ["G11","G12","G12w"].map(t=>{
           const difference=row.savings[t];
           // Each alternative is the baseline. A zero baseline has no relative difference.
@@ -1664,7 +1744,8 @@ class DeyeEMSPanel extends HTMLElement {
             :'<span title="Koszt taryfy porównawczej wynosi 0 zł">—</span>';
           const label=difference>=0?"Oszczędność na G13 względem ":"Dopłata na G13 względem ";
           return '<li class="info-'+(difference>=0?'source':'warning')+'"><span>'+label+t+
-            ' · koszt '+t+' '+money.format(row.costs[t])+'</span><b>'+money.format(Math.abs(difference))+' · '+percentLabel+'</b></li>';
+            ' · koszt '+t+' '+link('cost_'+t,money.format(row.costs[t]))+'</span><b>'+
+            link("diff_"+t,money.format(Math.abs(difference)))+' · '+link("pct_"+t,percentLabel)+'</b></li>';
         }).join('')+'</ul>';
     };
     return '<section aria-label="Oszczędność na G13"><h2>Oszczędność na G13</h2>'+
@@ -1681,11 +1762,12 @@ class DeyeEMSPanel extends HTMLElement {
               return '<label style="min-width:0">'+label+'<input name="'+id+
                 '" type="number" step="any" min="0" max="100" required value="'+esc(draft[id]??"")+'"></label>';
             }).join('')+'</div></fieldset>').join(''))+
-      '<button type="submit" '+(this.tariffCostBusy?'disabled':'')+'>'+(this.tariffCostBusy?'Odczytuję historię…':'Przelicz koszt')+'</button></form>'+
+      '<button type="submit" '+(this.tariffCostBusy?'disabled':'')+'>'+(this.tariffCostBusy?'Odczytuję historię…':'Odśwież wynik')+'</button>'+
+      '<p class="legend">Po wybraniu licznika i stawek koszt aktualizuje się automatycznie po zmianie danych i po każdej pełnej godzinie w otwartej zakładce.</p></form>'+
       '<div aria-label="Wyniki porównania"><p class="legend">Porównanie stosuje stawki za energię pobraną po wyczerpaniu wirtualnego magazynu w systemie opustów. Wszystkie taryfy są liczone dla tych samych zakończonych godzin poboru. Kwoty nie obejmują opłat stałych ani rozliczenia energii oddanej do sieci.</p>'+
-      (this.tariffCostError?'<p role="alert">'+esc(this.tariffCostError)+'</p>':'')+
-      (result?report("Od początku miesiąca",result.month)+report("Od początku roku",result.year):
-        '<p>Wyniki pojawią się po przeliczeniu kosztu.</p>')+'</div></div></section>';
+      '<div id="tariff-cost-result" aria-live="polite">'+(this.tariffCostError?this.runtimeNoticeHtml("warning",this.tariffCostError):'')+
+      (result?report("Od początku miesiąca",result.month,"month")+report("Od początku roku",result.year,"year"):
+        (this.tariffCostBusy?'<p>Odczytuję historię…</p>':this.tariffCostError?'':'<p>Wybierz licznik importu i uzupełnij stawki. Koszt przeliczy się automatycznie.</p>'))+'</div></div></div></section>';
   }
   savedTariffCostEntity(entity){
     const entryId=this.payload?.entry_id;
@@ -1718,6 +1800,47 @@ class DeyeEMSPanel extends HTMLElement {
       return null;
     }
   }
+  async calculateTariffCost(draft,force=false){
+    // A selected import meter and all rates must be present. Never substitute
+    // instantaneous power or an unrelated meter when the assignment is empty.
+    if(!this._hass||!draft||(!force&&!this.dashboardEmbedded&&this.activePanelSection!=="ems-tariff"))return;
+    const entity=draft.entity?.trim(),rates={},fields={},year=tariffCostYear();
+    if(!/^sensor\.[a-z0-9_]+$/.test(entity??""))return;
+    for(const key of TARIFF_RATE_KEYS){
+      const v=draft[key];
+      if(typeof v!=="string"||!v.trim()||!Number.isFinite(Number(v))||Number(v)<0||Number(v)>100)return;
+      const [tariff,zone]=key.split(":");
+      (rates[tariff]??={})[zone]=Number(v);
+      fields[key]=v;
+    }
+    const entry=this.payload?.entry_id, basis=this.payload?.options?.tariff_clock_basis;
+    // Match the backend's completed hours. The UTC hour number distinguishes
+    // the two local 02:00 readings at the autumn clock change.
+    const signature=JSON.stringify([entry,entity,basis,rates,Math.floor(Date.now()/3600000)]);
+    if(this.tariffCostBusy||(!force&&this.costSignature===signature&&
+        (!this.tariffCostError||Date.now()<this.costRetry)))return;
+    const seq=this.costSeq=(this.costSeq??0)+1;
+    this.costSignature=signature;this.tariffCostBusy=true;this.tariffCostError="";this.tariffCostResult=null;
+    try{
+      const result=await this._hass.callWS({type:"deye_ems/tariff_costs",entity,rates});
+      if(seq!==this.costSeq||entry!==this.payload?.entry_id||year!==tariffCostYear())return;
+      this.tariffCostResult=result;
+      this.tariffCostEntity=entity;
+      this.savedTariffCostEntity(entity);
+      this.savedTariffCostRates(fields);
+      if(force||!this.shadowRoot.activeElement?.closest?.("#tariff-cost-form")){
+        this.tariffCostEditing=false;
+        this.tariffCostRatesCollapsed=true;
+      }
+    }catch(error){
+      if(seq===this.costSeq){
+        this.costRetry=Date.now()+300000;
+        this.tariffCostError="Nie udało się przeliczyć kosztów. Sprawdź licznik importu, historię godzinową i stawki.";
+      }
+    }finally{
+      if(seq===this.costSeq){this.tariffCostBusy=false;this.render();}
+    }
+  }
   bindTariffCosts(){
     const form=this.shadowRoot.getElementById("tariff-cost-form");
     if(!form)return;
@@ -1734,31 +1857,19 @@ class DeyeEMSPanel extends HTMLElement {
       this.render();
       this.shadowRoot.querySelector('#tariff-cost-form input[name="G11:flat"]')?.focus();
     });
-    form.addEventListener("input",()=>{this.tariffCostDraft=read();this.tariffCostResult=null;});
+    form.addEventListener("input",()=>{
+      this.costSeq=(this.costSeq??0)+1;this.costSignature=null;this.tariffCostBusy=false;
+      this.costInputs=this.tariffCostDraft=read();this.tariffCostResult=null;this.tariffCostError="";
+      this.tariffCostEditing=true;
+      const output=this.shadowRoot.getElementById("tariff-cost-result");
+      if(output)output.textContent="Oczekiwanie na kompletne dane.";
+    });
+    form.addEventListener("change",()=>{void this.calculateTariffCost(read());});
     form.addEventListener("submit",async event=>{
       event.preventDefault();
-      if(this.tariffCostBusy||!this._hass)return;
-      const {entity:rawEntity,...fields}=read(), entity=rawEntity.trim(), rates={};
-      this.tariffCostDraft={...fields,entity};
-      for(const [key,value] of Object.entries(fields)){
-        const [tariff,zone]=key.split(":");
-        (rates[tariff]??={})[zone]=Number(value);
-      }
-      this.tariffCostBusy=true;this.tariffCostError="";this.tariffCostResult=null;this.render();
-      try{
-        this.tariffCostResult=await this._hass.callWS({type:"deye_ems/tariff_costs",entity,rates});
-        // Keep editing available if Home Assistant rejects the entity or the rates.
-        this.tariffCostEntity=entity;
-        this.savedTariffCostEntity(entity);
-        this.savedTariffCostRates(fields);
-        this.tariffCostEditing=false;
-        this.tariffCostRatesCollapsed=true;
-      }catch(error){
-        this.tariffCostError=error?.message||"Nie udało się przeliczyć kosztów.";
-      }finally{
-        this.tariffCostBusy=false;this.render();
-      }
+      await this.calculateTariffCost(read(),true);
     });
+    void this.calculateTariffCost(this.costInputs);
   }
   tariffSlotTargetsHtml(window=this.tariffPlanWindow()){
     const now=Date.now();
@@ -1820,7 +1931,10 @@ class DeyeEMSPanel extends HTMLElement {
     const rows=(Array.isArray(program.rows)?program.rows:[]).slice(0,7);
     const valid=program.valid===true&&rows.length===6&&rows.every(row=>row&&Number.isInteger(row.slot)&&row.slot>=1&&row.slot<=6&&typeof row.time==="string"&&/^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(row.time)&&typeof row.grid_charge_allowed==="boolean")&&new Set(rows.map(row=>row.slot)).size===6&&new Set(rows.map(row=>row.time)).size===6;
     if(!valid)return title+'<p class="notice warning" data-severity="warning">'+this.noticeSeverityLabel("warning")+'Brak kompletnego, poprawnego planu sześciu wpisów TOU. Sprawdź kalendarz i diagnostykę przed sterowaniem.</p></section>';
-    const description=program.clock_template==="stable_tauron"?'<p>Stałe godziny TOU. Strefy operatora są pokazane osobno.</p>':'<p>Sześć wpisów TOU przygotowanych dla zapisanej taryfy.</p>';
+    // The operator calendar supplies the actual TOU template. Neither
+    // today's weather nor the browser month is a tariff clock.
+    const period=program.template_season==="winter"?"Godziny zimowe":program.template_season==="summer"?"Godziny letnie":"";
+    const description=period?'<p>'+this.historyValue("tou_period",period,"Historia okresu godzin TOU")+'</p>':"";
     return title+description+'<div class="table"><table><thead><tr><th>Wpis TOU</th><th>Godzina TOU</th><th>Strefa tego dnia</th><th>Sieć → bateria</th></tr></thead><tbody>'+[...rows].sort((a,b)=>a.slot-b.slot).map(row=>{
       const cell=(key,value,label)=>'<td>'+this.historyValue("tou_"+row.slot+"_"+key,value,label)+'</td>';
       return '<tr>'+cell("slot",row.slot,"Wpis TOU")+cell("time",esc(row.time),"Godzina TOU")+cell("zone",esc(this.tariffZone(row)),"Strefa TOU")+cell("grid_charge_allowed",this.tariffPermission(row.grid_charge_allowed),"Ładowanie w slocie TOU")+'</tr>';
@@ -2709,7 +2823,7 @@ class DeyeEMSPanel extends HTMLElement {
       ":host([dashboard-embedded]){min-height:0}:host([dashboard-embedded]) main{padding-top:14px}"+
       "@media(max-width:760px){main{padding:24px 14px}.grid,.stats,.fields{grid-template-columns:repeat(2,minmax(0,1fr))}header{align-items:flex-start}h1{font-size:24px}header,article,section{padding:16px}strong{font-size:27px}}@media(max-width:600px){header{flex-direction:column;gap:10px}.mode-controls{width:100%;justify-content:space-between}}@media(max-width:420px){.fields{grid-template-columns:1fr}.pill{font-size:12px;padding:8px}header{gap:8px}.sub{font-size:11px}}"+
       TECHNICAL_PANEL_CSS+sectionStyles+
-      ".ems-engine-overview{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:12px}.ems-engine-overview section{margin-bottom:0!important}.ems-engine-overview .panel-info-list{margin-bottom:0}.season-data{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 18px;margin:12px 0 16px}.season-data>div{border-left:2px solid var(--primary-color);padding-left:10px;overflow-wrap:anywhere}.season-data strong{display:block;font-size:1.04em;margin-top:3px}#ems-seasons .ems-message-body>.history-value{display:block;width:100%;text-align:left}@media(max-width:850px){.season-data{grid-template-columns:repeat(2,minmax(0,1fr))}}.season-dates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px;margin:12px 0}.season-dates fieldset{margin:0;padding:8px 10px 12px;border:1px solid var(--divider-color);border-radius:6px;min-width:0}.season-dates legend{font-size:13px;font-weight:650;padding-inline:4px}.season-date{display:grid;grid-template-columns:minmax(60px,.7fr) minmax(0,1.3fr);gap:8px}.season-date select{padding:7px}.season-date label{min-width:0}.ems-section-content{display:contents}.ems-message-row{display:flex;align-items:flex-start;gap:8px;margin-block:4px}.ems-message-label{flex:0 0 125px;padding:5px 2px;font-size:13px;font-weight:600}.ems-message-body{flex:1;min-width:0}.ems-message-body .notice{min-height:27px}:is(.notice,.ems-message)[data-severity=info]{--ems-tone:#43b963;--ems-tint:#43b96326}:is(.notice,.ems-message)[data-severity=warning]{--ems-tone:#f49735;--ems-tint:#f4973530}:is(.notice,.ems-message):is([data-severity=error],[data-severity=blocking]){--ems-tone:#ef5350;--ems-tint:#ef535032}.ems-severity-label{font-size:.875em;margin-inline-end:.4em}@media(max-width:580px){.ems-message-row{display:block}.ems-message-label{display:block;padding:2px}.ems-message-body{display:block}}" +
+      ".ems-engine-overview{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:12px}.ems-engine-overview section{margin-bottom:0!important}.ems-engine-overview .panel-info-list{margin-bottom:0}#tariff-cost-form>button{margin:4px 8px 4px 0}.flow-values:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:10px;margin:12px 0}.flow-values strong{display:block;font-size:1.13em;margin-top:3px}.flow-values i{display:inline-block;width:19px;border-width:2px 0 0;vertical-align:middle;margin-right:6px}.flow-scroll{overflow:auto}.flow-grid{display:grid;grid-template-columns:60px 1fr 54px;min-width:716px;margin:18px 0 35px;gap:6px}.flow-scale{display:flex;flex-direction:column;justify-content:space-between;font-size:12px;line-height:0;text-align:right}.flow-scale:last-child{text-align:left}.flow-plot{height:240px;position:relative}.flow-plot svg,.flow-hours{width:100%;height:100%;position:absolute;inset:0;overflow:visible}.flow-hours{display:flex}.flow-hours .flow-hour{flex:1;min-width:0;padding:0;border:0;border-radius:0;box-shadow:none;background:transparent;color:inherit;position:relative}.flow-hours .flow-hour:hover,.flow-hours .flow-hour[aria-pressed=true]{background:rgba(78,187,230,.16);box-shadow:inset 0 -3px #38c7ed}.flow-hour:focus-visible{outline:2px solid currentColor;outline-offset:-2px}.flow-hour span{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);font:12px sans-serif}.season-data{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 18px;margin:12px 0 16px}.season-data>div{border-left:2px solid var(--primary-color);padding-left:10px;overflow-wrap:anywhere}.season-data strong{display:block;font-size:1.04em;margin-top:3px}#ems-seasons .ems-message-body>.history-value{display:block;width:100%;text-align:left}@media(max-width:850px){.season-data{grid-template-columns:repeat(2,minmax(0,1fr))}}.season-dates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px;margin:12px 0}.season-dates fieldset{margin:0;padding:8px 10px 12px;border:1px solid var(--divider-color);border-radius:6px;min-width:0}.season-dates legend{font-size:13px;font-weight:650;padding-inline:4px}.season-date{display:grid;grid-template-columns:minmax(60px,.7fr) minmax(0,1.3fr);gap:8px}.season-date select{padding:7px}.season-date label{min-width:0}.ems-section-content{display:contents}.ems-message-row{display:flex;align-items:flex-start;gap:8px;margin-block:4px}.ems-message-label{flex:0 0 125px;padding:5px 2px;font-size:13px;font-weight:600}.ems-message-body{flex:1;min-width:0}.ems-message-body .notice{min-height:27px}:is(.notice,.ems-message)[data-severity=info]{--ems-tone:#43b963;--ems-tint:#43b96326}:is(.notice,.ems-message)[data-severity=warning]{--ems-tone:#f49735;--ems-tint:#f4973530}:is(.notice,.ems-message):is([data-severity=error],[data-severity=blocking]){--ems-tone:#ef5350;--ems-tint:#ef535032}.ems-severity-label{font-size:.875em;margin-inline-end:.4em}@media(max-width:580px){.ems-message-row{display:block}.ems-message-label{display:block;padding:2px}.ems-message-body{display:block}}" +
       '.notice.pv-observation[data-severity=info]{--ems-tone:#5aa7e6;--ems-tint:#5aa7e622}.notice.pv-observation[data-severity=warning]{--ems-tone:#e6c75c;--ems-tint:#f6d95d35}'+
       '.pv-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}.pv-metrics.pv-energy{grid-template-columns:repeat(2,minmax(0,1fr))}.pv-metrics div{--pv-accent:#d9e3ff;--pv-border:#8caaff;--pv-start:#3559aa;--pv-end:#263c74;min-width:0;padding:8px 10px 6px;border:1px solid var(--pv-border);border-radius:5px;background:linear-gradient(135deg,var(--pv-start),var(--pv-end));box-shadow:inset 0 2px var(--pv-border)}.pv-metrics:not(.pv-energy) div:first-child{--pv-accent:#bcffe9;--pv-border:#6de3c0;--pv-start:#176a59;--pv-end:#204b5a}.pv-metrics dt{font-size:12px;font-weight:650;color:var(--pv-accent);line-height:1.25}.pv-metrics dd{margin:2px 0 0;font-weight:750;font-size:clamp(15px,2.1vw,21px);font-variant-numeric:tabular-nums}.pv-metrics .history-value{display:inline}.pv-metrics small{font-size:.77em}.ems-controls .pv-metrics{margin-bottom:0}@media(max-width:540px){.solcast-panel .solcast-forecast-grid{grid-template-columns:1fr}}@media(max-width:420px){.pv-metrics div{padding:6px 5px 5px}.pv-metrics dt{font-size:11px}.grid.stats strong{font-size:clamp(19px,5.6vw,23px)!important}}'+
       '.charge-stop-list{display:grid;gap:12px}.charge-stop-list summary{cursor:pointer;padding:6px 0}.charge-stop-list table td:first-child{white-space:normal;overflow-wrap:anywhere}'+
@@ -2741,7 +2855,7 @@ class DeyeEMSPanel extends HTMLElement {
       view('ems-settings',this.hardwareHtml()+this.updatesHtml()+
       this.meteringSettingsHtml()+
       this.sourcesHtml()+
-      '<section class="reserve"><h2>Magazyn energii</h2><div class="fields" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">'+basicField("min_soc_percent","Zapisz rezerwę w EMS i Deye")+basicField("capacity_kwh","Zapisz pojemność")+'</div><p class="legend">Zapis ustawia Battery Low SOC w Deye o 5 p.p. niżej od wybranej rezerwy. EMS zapisuje nową rezerwę po zgodnym odczycie nastawy.</p>'+this.infoListHtml("Rezerwa baterii",[
+      '<section class="reserve"><h2>Magazyn energii</h2><div class="fields" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">'+basicField("min_soc_percent","Zapisz rezerwę w EMS i Deye")+basicField("capacity_kwh","Zapisz pojemność")+'</div>'+this.infoListHtml("Rezerwa baterii",[
         ["read","Battery Low SOC z Deye",boundValid&&inverterThreshold!==null?this.entityHistoryValue(p.sources?.battery_low_soc,num(inverterThreshold,2)+"%","Battery Low SOC z Deye"):"—"],
         [reserveWritable?"forecast":"warning","Minimum obliczone z bieżącego progu Deye",boundValid?this.historyValue("minimum_soc_bound",num(lowerBound)+"%","Minimum obliczone z bieżącego progu Deye"):"Brak poprawnego odczytu Battery Low SOC"],
         ["source","Skuteczna rezerwa",this.historyValue("min_soc_percent",num(floor)+"%","Skuteczna rezerwa")]
@@ -2773,12 +2887,7 @@ class DeyeEMSPanel extends HTMLElement {
         ["forecast","Moc baterii",this.historyValue("measurement_battery_power",num(this.kw("battery_power"))+" kW","Moc baterii")],
         ["read","Tryb bilansowania",esc(phaseModel)]
       ])+'<p class="legend">'+this.gridPhaseReadoutHtml()+'</p><p class="legend">Zwykła korekta: do 10 A co 10 min. Termin kolejnej próby nie gwarantuje wysłania polecenia. Redukcje ochronne i zakończenie ładowania działają od razu. <a href="https://github.com/gaszu/deye-ems/blob/main/SPECIFICATION.md" target="_blank" rel="noopener noreferrer">Reguły ładowania</a>.</p></section>')+
-      view('ems-forecast','<section><h2>Prognozowane przepływy</h2><div class="table"><table><thead><tr><th>Termin</th><th>PV kW</th><th>Dom kW</th><th>SoC %</th><th>Sieć kW</th></tr></thead><tbody>'+
-      rows.filter((_,i)=>i%2===0).map((r,index)=>{
-        const cell=(key,value,label)=>'<td>'+this.historyValue("forecast_"+index+"_"+key,value,label)+'</td>';
-        return '<tr>'+cell("timestamp",esc(time(r.timestamp)),"Termin prognozy")+cell("pv_kw",num(r.pv_kw),"Prognoza mocy PV")+cell("load_kw",num(r.load_kw),"Prognoza mocy domu")+cell("soc_percent",num(r.soc_percent),"Prognoza SoC")+cell("grid_import_kw",num(r.grid_import_kw),"Prognoza poboru z sieci")+'</tr>';
-      }).join("")+
-      '</tbody></table></div></section>')+(this.dashboardEmbedded?'</details>':'</div>')+'<footer>Własny silnik Deye EMS · Plan '+esc(time(plan.generated_at))+
+      view('ems-forecast',this.flowChartHtml(rows))+(this.dashboardEmbedded?'</details>':'</div>')+'<footer>Własny silnik Deye EMS · Plan '+esc(time(plan.generated_at))+
       ' · Wersja '+PANEL_VERSION+'.</footer></div></div></main>';
     const details=this.dashboardEmbedded
       ? this.shadowRoot.getElementById("settings-toggle")?.parentElement??this.shadowRoot.querySelector("details")
@@ -2814,6 +2923,7 @@ class DeyeEMSPanel extends HTMLElement {
     this.bindUpdates();
     this.bindTelemetryDiagnostics();
     // Bubble through both shadow roots to Home Assistant's native entity dialog.
+    this.bindFlowChart();
     this.bindTariffCosts();
     this.shadowRoot.querySelectorAll("[data-history-entity]").forEach(button=>button.addEventListener("click",()=>{
       this.openEntityHistory(button.dataset.historyEntity);

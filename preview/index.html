@@ -57,7 +57,7 @@
     }
     return {dates,period,control_enabled:true,winter_percent:Math.round(1000*weight)/10};
   };
-  const example={season_calendar:calendarFor(previewDates),entry_id:"preview-entry",backend_version:PANEL_VERSION,top_balance_modules:[],updates:{status:"not_checked",latest_version:null,checked_at:null,retry_at:null,reason:null,release_url:null,marketplace_url:"/marketplace"},mode:"shadow",loads_revision:"demo-1",effective_loads:[{id:"demo-pump",name:"Pompa ciepła (przykład)",energy_entity:"sensor.demo_pump_energy",power_entity:"",included_in_load:true}],options:{min_soc_percent:50,min_soc_lower_bound:40,min_soc_bound_valid:true,min_soc_inverter_threshold:35,min_soc_write_min:5,min_soc_write_max:90,min_soc_write_step:1,effective_min_soc_percent:50,capacity_kwh:globalThis.location?.search?.includes("sezony=adaptacja")?24:66,
+  const example={season_calendar:calendarFor(previewDates),entry_id:"preview-entry",backend_version:PANEL_VERSION,top_balance_modules:[],updates:{status:"not_checked",latest_version:null,checked_at:null,retry_at:null,reason:null,release_url:null,marketplace_url:"/marketplace"},mode:"shadow",loads_revision:"demo-1",effective_loads:[{id:"demo-pump",name:"Pompa ciepła (przykład)",energy_entity:"sensor.demo_pump_energy",power_entity:"",included_in_load:true}],options:{min_soc_percent:50,min_soc_lower_bound:50,min_soc_bound_valid:true,min_soc_inverter_threshold:50,min_soc_write_min:5,min_soc_write_max:90,min_soc_write_step:1,effective_min_soc_percent:50,capacity_kwh:24,
     grid_import_limit_kw:12,grid_phase_limit_kw:5,inverter_max_power_kw:12,reserve_margin_soc_percent:5,
     winter_weather_soc_percent:75,topology:"load_only",
     discharge_max_kw:10,grid_max_soc_percent:95,
@@ -101,6 +101,7 @@
   }
   const stopDiagnostics=globalThis.location?.search?.includes("diagnostyka=zatrzymanie");
   if(stopDiagnostics){
+    example.history_entities.charge_stop_event="sensor.demo_charge_stop";
     const iso=seconds=>new Date(Date.now()-seconds*1000).toISOString();
     example.mode="active";
     example.data.runtime_activity="Osiągnięto maksymalny SoC ładowania z sieci.";
@@ -443,9 +444,9 @@
         selector.value=message.value;
         selector.dispatchEvent(new Event("change"));
       }else if(message.key==="min_soc_percent"){
-        // Simulate a matching entity report with the same five-point margin as EMS.
+        // Simulate the exact Battery Low SOC readback for the selected EMS reserve.
         Object.assign(example.options,{min_soc_percent:message.value,min_soc_lower_bound:message.value,
-          min_soc_inverter_threshold:message.value-5,effective_min_soc_percent:message.value});
+          min_soc_inverter_threshold:message.value,effective_min_soc_percent:message.value});
       }else example.options[message.key]=message.value;
     }
     example.data.updated_at=new Date().toISOString();
@@ -453,7 +454,15 @@
     return structuredClone(example);
   }};
   // Use the loaded panel’s registration so the demo follows future version bumps.
+  // These synthetic values are local to the offline preview only.
   const previewPanel=document.createElement(PANEL_TAG);
+  if(globalThis.location?.search?.includes("koszt=auto")){
+    previewPanel.tariffCostEntity="sensor.demo_import";
+    previewPanel.tariffCostRatesCollapsed=true;
+    previewPanel.tariffCostDraft={entity:"sensor.demo_import","G11:flat":"1.0","G12:low":"0.64",
+      "G12:high":"1.1","G12w:low":"0.68","G12w:high":"1.16","G13:low":"0.62",
+      "G13:morning":"0.92","G13:evening":"1.29"};
+  }
   document.getElementById("preview").append(previewPanel);
   if(gridDiagnostics||stopDiagnostics)previewPanel.pendingDashboardSection="ems-diagnostics";
   if(globalThis.location?.search?.includes("top-balance=zakonczony"))previewPanel.pendingDashboardSection="ems-balance";

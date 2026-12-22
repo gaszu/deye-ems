@@ -52,7 +52,7 @@ descriptions = {
     "topology": ("Topologia i moc falownika", "Wybierz miejsce pomiaru wymiany z siecią. Dla CWU między GRID a CT wybierz Zero Export To CT i w Źródłach przypisz osobno CT oraz port GRID (sumy i fazy). Oba kierunki dodatnie oznaczają pobór z sieci/do falownika. LOAD musi mierzyć samo wyjście LOAD/UPS. Moc znamionowa dotyczy całego falownika, łącznie domu i CWU. Wspólny limit jest limitem modelu; nie zapisuje ustawień mocy urządzenia. Brak zgodnych pomiarów blokuje sterowanie. Zmiana wymaga obserwacji, a wznowienie jest ręczne."),
     "entity_prefix": ("Prefiks encji Deye", "Wpisz część nazwy bez domeny, np. deye_inverter_ lub deye_dom_. Przykład: deye_dom_ tworzy sensor.deye_dom_load_power i number.deye_dom_maximum_battery_grid_charge_current. Następny ekran pokaże przypisania oraz znalezione i brakujące encje. Zapis następuje dopiero po zatwierdzeniu tego ekranu. Profil Deye korzysta z odczytów baterii falownika. YamBMS jest opcją; profil własny zachowuje ręczne przypisania. Prefiks nie zmienia Solcast ani dodatkowych odbiorników."),
     "user": ("Panel w lewym menu Home Assistant", "**Po instalacji panel Deye EMS znajdziesz w lewym menu Home Assistant.**\n\nPanel jest dostępny dla administratorów. Jeśli nie widzisz wpisu, odśwież stronę lub sprawdź ustawienie „Panel boczny” w opcjach integracji oraz edycję paska bocznego HA. Bezpośredni adres panelu: `/deye-ems`.\n\nLokalny EMS bez EMHASS, helperów i automatyzacji. Minimalny bezpieczny SoC jest stałą rezerwą; cele pogodowe są osobne. Po dodaniu integracja tylko obserwuje. Encje i pozostałe parametry można uzupełnić później."),
-    "parameters": ("Parametry silnika", "Rezerwa SoC obowiązuje we wszystkich slotach. Maksymalny cel musi być nie mniejszy niż rezerwa plus bufor."),
+    "parameters": ("Parametry silnika", "Rezerwa SoC obowiązuje we wszystkich slotach. Maksymalny cel musi być nie mniejszy niż rezerwa."),
     "sources": ("Pomiary i sterowanie", "Wskaż istniejące encje Deye albo opcjonalnego YamBMS oraz prognoz PV. W trybie Zero Export To Load pomiar na wyjściu LOAD obejmuje modelowane zużycie domu. W trybie Zero Export To CT Deye Load Power obejmuje odbiory na wyjściu falownika i między GRID a zewnętrznym licznikiem CT. Kanałów odbiorników nie doliczamy ponownie. Nie są wymagane helpery ani automatyzacje EMS. Zmiany przypisań wykonuj w trybie obserwacji."),
     "add_load": ("Dodatkowe zużycia", "Dodaj pompę ciepła, CWU, klimatyzację lub inny odbiornik do modelowania prognozy SoC. Główny LOAD obejmuje całe zużycie domu; kanałów nie doliczamy ponownie. Licznik energii powinien podawać Wh lub kWh; pomiar mocy jest opcjonalny. Przełączniki ON/OFF i edycja są dostępne w panelu Deye EMS."),
     "remove_load": ("Usuń dodatkowe zużycie", "Usunięcie kanału nie usuwa encji źródłowej ani jej historii."),
@@ -74,10 +74,10 @@ steps = {key: {"title": title, "description": description, "data": {k: data_pl[k
 steps["sources"]["description"] += "\n\n{prefix_preview}"
 doc = {"title": "Deye EMS",
     "config": {"step": {"user": steps["user"]},
-        "error": {"invalid_soc_limits": "Rezerwa SoC plus bufor przekracza maksymalny cel."},
+        "error": {"invalid_soc_limits": "Rezerwa SoC przekracza maksymalny cel."},
         "abort": {"already_configured": "Integracja Deye EMS jest już skonfigurowana."}},
     "options": {"step": {key: steps[key] for key in descriptions if key != "user"},
-        "error": {"invalid_soc_limits": "Rezerwa SoC plus bufor przekracza maksymalny cel.",
+        "error": {"invalid_soc_limits": "Rezerwa SoC przekracza maksymalny cel.",
                   "duplicate_load": "Ten licznik energii jest już dodany.",
                   "pv_reference_required": "Wpisz moc referencyjną profilu przed włączeniem skalowania.",
                   "invalid_solcast": "Sprawdź klucz, identyfikatory oraz limity i mnożniki. Mnożników godzinowych musi być dokładnie 24, każdy od 0 do 2.",
@@ -93,7 +93,7 @@ doc["options"]["abort"].update({"sidebar_saved": "Zapisano widoczność panelu. 
 doc["options"]["error"]["sidebar_save_failed"] = "Nie udało się zapisać lub odświeżyć panelu. Spróbuj ponownie."
 for section in ("config", "options"):
     doc[section]["error"]["invalid_entity_prefix"] = "Wpisz prefiks bez domeny, używając liter a–z, cyfr i podkreśleń, np. deye_dom_."
-    doc[section]["error"]["reserve_below_low_soc"] = "Rezerwa EMS musi wynosić co najmniej Battery low SOC + 5 p.p. Bez poprawnego odczytu nie obniżaj rezerwy."
+    doc[section]["error"]["reserve_below_low_soc"] = "Rezerwa EMS musi wynosić co najmniej Battery Low SOC. Bez poprawnego odczytu nie obniżaj rezerwy."
     doc[section]["error"]["battery_low_soc_unavailable"] = "Brak poprawnego odczytu Battery low SOC. Sprawdź przypisanie encji, stan i jednostkę %."
 doc["options"]["step"]["init"] = {"title": "Deye EMS",
     "menu_options": {"parameters": "Parametry i bezpieczny SoC", "sources": "Encje pomiarowe i sterujące",
@@ -120,7 +120,7 @@ labels_en.update({
     "pv_peak_kwp": "Installed PV capacity", "pv_forecast_reference_kwp": "Forecast reference PV capacity",
     "grid_import_limit_kw": "Maximum grid import", "grid_phase_limit_kw": "Grid import limit per phase",
     "inverter_max_power_kw": "Total inverter power", "inverter_phase_max_power_kw": "Inverter power per phase",
-    "reserve_margin_soc_percent": "Additional forecast reserve", "winter_weather_soc_percent": "Winter target with poor PV forecast",
+    "winter_weather_soc_percent": "Winter target with poor PV forecast",
     "discharge_max_kw": "Model battery discharge limit", "grid_max_soc_percent": "Maximum grid charging target",
     "battery_source_profile": "Battery data source — Deye / optional YamBMS / manual",
     "entity_prefix": "Deye entity prefix", "topology": "Installation topology",
@@ -145,7 +145,7 @@ descriptions_en = {
     "topology": ("Topology and inverter power", "Choose where grid exchange is measured. For hot water consumers between GRID and CT, choose Zero Export To CT and map CT and GRID separately, including totals and phases. Positive power means import into the home or inverter. LOAD must measure only the LOAD/UPS output. Rated power covers the entire inverter, home and hot water. The combined limit is a model limit; it does not write device power settings. Inconsistent measurements block control. Changes require observation; resume control explicitly."),
     "entity_prefix": ("Deye entity prefix", "Enter the entity name prefix without a domain, for example deye_inverter_ or deye_home_. The next screen previews mapped, found and missing entities. Nothing is saved until you confirm that screen. Deye uses battery readings from the inverter. YamBMS is optional; manual mode keeps custom mappings. The prefix does not affect Solcast or additional consumers."),
     "user": ("Panel in the Home Assistant left menu", "**After installation, find the Deye EMS panel in the Home Assistant left menu.**\n\nThe panel is available to administrators. If it is missing, refresh the page and check Sidebar in the integration options and your Home Assistant sidebar settings. Direct panel path: `/deye-ems`.\n\nA local EMS without EMHASS, helpers or automations. Minimum safe SoC is a fixed reserve; weather targets are separate. The integration starts in observation. You can configure entities and other parameters later."),
-    "parameters": ("Engine parameters", "The SoC reserve applies to every slot. The maximum target must be at least the reserve plus its margin."),
+    "parameters": ("Engine parameters", "The SoC reserve applies to every slot. The maximum target must be at least the reserve."),
     "sources": ("Measurements and control", "Select existing Deye or optional YamBMS entities and PV forecast entities. In Zero Export To Load, the LOAD reading covers modeled household demand. In Zero Export To CT, Deye Load Power includes demand on the inverter backup output and between GRID and the external CT. Do not add consumer channels to the total again. No EMS helpers or automations are required. Change mappings in observation mode.\n\n{prefix_preview}"),
     "add_load": ("Additional consumption", "Add a heat pump, hot water, air conditioning or other consumer to the SoC forecast model. Main LOAD already includes home consumption; channels are not added to it again. Energy meters must report Wh or kWh; power measurement is optional. Enable, disable and edit channels in the Deye EMS panel."),
     "remove_load": ("Remove additional consumption", "Removing a channel does not delete its source entity or history."),
@@ -171,14 +171,14 @@ for step_id in ("init", "solcast"):
     step["title"] = "Deye EMS" if step_id == "init" else "Solcast inside EMS"
     step["menu_options"] = {key: menu_en[key] for key in step["menu_options"]}
 errors_en = {
-    "invalid_soc_limits": "The SoC reserve plus its margin exceeds the maximum target.",
+    "invalid_soc_limits": "The SoC reserve exceeds the maximum target.",
     "duplicate_load": "This energy meter has already been added.",
     "pv_reference_required": "Enter the forecast reference capacity before enabling scaling.",
     "invalid_solcast": "Check the key, site IDs, limits and multipliers. Provide exactly 24 hourly multipliers, each between 0 and 2.",
     "import_calibration_required": "Review the imported corrections and confirm that previous self-learning will not continue.",
     "sidebar_save_failed": "Could not save or refresh the panel. Try again.",
     "invalid_entity_prefix": "Enter a prefix without a domain using a-z, digits and underscores, for example deye_home_.",
-    "reserve_below_low_soc": "The EMS reserve must be at least Battery low SOC plus 5 percentage points. Do not lower it without a valid reading.",
+    "reserve_below_low_soc": "The EMS reserve must be at least Battery Low SOC. Do not lower it without a valid reading.",
     "battery_low_soc_unavailable": "No valid Battery low SOC reading. Check the mapped entity, its state and percent unit.",
 }
 aborts_en = {
@@ -277,8 +277,8 @@ for language, translation in (("pl", doc), ("en", doc_en)):
             if pl else "Configuration changed after the preview. Open tariff selection again.")
     translation["options"]["step"]["init"]["menu_options"]["tariff"] = tariff_title
     reserve_messages = {
-        "configuration_reserve_option": ("Wybrana rezerwa EMS nie odpowiada zakresowi lub krokowi nastawy Battery Low SOC powiększonej o 5 p.p.",
-            "The EMS reserve must match the range and step of Battery Low SOC plus 5 percentage points."),
+        "configuration_reserve_option": ("Wybrana rezerwa EMS nie odpowiada zakresowi lub krokowi nastawy Battery Low SOC.",
+            "The EMS reserve must match the range and step of Battery Low SOC."),
         "configuration_reserve_busy": ("Zmiana rezerwy jest chwilowo niedostępna. Sprawdź TOP BALANCE i inne sterowniki falownika.",
             "The reserve cannot be changed right now. Check TOP BALANCE and other inverter controllers."),
         "configuration_reserve_write": ("Nie udało się potwierdzić przyjęcia nastawy Battery Low SOC. EMS zachowuje dotychczasową rezerwę.",
@@ -287,14 +287,11 @@ for language, translation in (("pl", doc), ("en", doc_en)):
             "The Battery Low SOC entity did not report the requested value. EMS keeps the previous reserve."),
         "configuration_reserve_source": ("Brak prawidłowego odczytu Battery Low SOC. Sprawdź przypisaną encję i jednostkę procentową.",
             "No valid Battery Low SOC reading. Check the mapped entity and its percentage unit."),
-        "configuration_reserve_limit": ("Rezerwa SoC wraz z buforem przekracza maksymalny cel ładowania z sieci.",
-            "The SoC reserve plus its margin exceeds the grid charging target ceiling."),
+        "configuration_reserve_limit": ("Rezerwa SoC przekracza maksymalny cel ładowania z sieci.",
+            "The SoC reserve exceeds the grid charging target ceiling."),
     }
     reserve_messages["reserve_outside_inverter_range"] = reserve_messages["configuration_reserve_option"]
     translation["options"]["error"].update({key: pair[0 if pl else 1] for key, pair in reserve_messages.items()})
-    translation["options"]["step"]["parameters"]["description"] += "\n\n" + (
-        "Zmiana rezerwy ustawia w Deye Battery Low SOC o 5 p.p. niżej. EMS zapisze nową rezerwę po zgodnym odczycie encji w Home Assistant."
-        if pl else "Changing the reserve sets Battery Low SOC in Deye 5 percentage points lower. EMS saves the new reserve once the Home Assistant entity reports the requested value.")
     completion = ("Po zapisie kreator zamknie się automatycznie. EMS sprawdzi świeże pomiary, plan i zabezpieczenia przed automatycznym włączeniem sterowania. Jeśli warunki nie są spełnione, pozostanie w obserwacji i pokaże przyczynę."
         if pl else "After saving the wizard closes automatically. EMS checks fresh measurements, its plan and safety conditions before enabling control. If conditions are not met, it stays in observation and shows the reason.")
     for section in ("config", "options"):

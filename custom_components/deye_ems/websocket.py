@@ -99,6 +99,10 @@ async def tariff_costs(hass, connection, msg):
         basis = coordinator.options.get("tariff_clock_basis", "local")
         now = datetime.now(timezone.utc)
         compare_import([], msg["rates"], now, basis)
+        # Another tab may submit a different meter or rates while Recorder
+        # is busy. Older replies must not replace the latest history series.
+        coordinator.tariff_cost_request = getattr(coordinator, "tariff_cost_request", 0) + 1
+        request = coordinator.tariff_cost_request
         _, start, end = periods(now, basis)
         from homeassistant.components.recorder import get_instance
         from homeassistant.components.recorder.statistics import statistics_during_period
@@ -106,6 +110,8 @@ async def tariff_costs(hass, connection, msg):
                       {entity}, "hour", {"energy": "kWh"}, {"sum"})
         stats = await asyncio.wait_for(get_instance(hass).async_add_executor_job(job), 20)
         result = compare_import(stats.get(entity, []), msg["rates"], now, basis)
+        if request == coordinator.tariff_cost_request:
+            coordinator.tariff_cost_history = result
     except ValueError as err:
         connection.send_error(msg["id"], "invalid_request", str(err))
         return

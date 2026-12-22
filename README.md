@@ -2,7 +2,13 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 4.1.0](https://github.com/gaszu/deye-ems/releases/tag/v4.1.0)
+**Aktualne wydanie / Current release:** [Deye EMS 4.2.0](https://github.com/gaszu/deye-ems/releases/tag/v4.2.0)
+
+W **Prognozie modelu** wybierz godzinę na wykresie przepływów, aby odczytać moc PV, domu i poboru z sieci w kW oraz SoC w procentach. Wartości nad wykresem otwierają historię własnych encji.
+
+In **Model forecast**, select an hour on the flow chart to read PV, household demand and grid imports in kW alongside battery SoC in percent. Each displayed value opens its own entity history.
+
+![Prognozowane przepływy w okresie 24 godzin / Hourly energy flow forecast](preview/screenshots/4.2.0/technical/przeplywy.png)
 
 W zakładce **Sezony** ustaw daty bazowe dla swojej instalacji. Domyślne terminy to 15 lutego, 1 kwietnia, 1 października i 15 listopada. EMS sprawdza lokalną historię produkcji i prognozę PV. Może skorygować termin o maksymalnie 21 dni w każdą stronę. W panelu zobaczysz obie daty i dane użyte do oceny. Pojemność magazynu nie wpływa na wybór terminu.
 
@@ -12,9 +18,9 @@ Use **Seasons** to set the base dates for your installation. The defaults are 15
 
 The winter reserve changes gradually over 14 days around an effective boundary, with shorter transitions for closely spaced dates. Minimum SoC, safeguards and tariff hours stay in force. Existing control continues outside winter while three separate seasonal strategies remain under development.
 
-![Sezony 4.1.0, termin przesunięty z 1 kwietnia na 18 marca / Seasons 4.1.0, 1 April moved to 18 March](preview/screenshots/4.1.0/technical/sezony.png)
+![Sezony 4.2.0, termin przesunięty z 1 kwietnia na 18 marca / Seasons 4.2.0, 1 April moved to 18 March](preview/screenshots/4.2.0/technical/sezony.png)
 
-![Diagnostyka po rozruchu, osiągnięty cel planu i ostatni pomiar PV / Diagnostics after startup, plan target reached and last PV reading](preview/screenshots/4.1.0/technical/po-starcie.png)
+![Diagnostyka po rozruchu, osiągnięty cel planu i ostatni pomiar PV / Diagnostics after startup, plan target reached and last PV reading](preview/screenshots/4.2.0/technical/po-starcie.png)
 
 Zakładki Deye EMS są wyśrodkowane w panelu niezależnie od szerokości ekranu. Mają intensywniejsze zielono-turkusowe gradienty, a wybraną zakładkę wyróżnia jasna ramka. Na wąskim ekranie strzałki przewijają zakładki w obie strony. / The Deye EMS tabs stay centered in the panel at every screen width. They use richer green and teal gradients, with a bright outline around the active tab. On narrow screens, arrows scroll the tabs in both directions.
 
@@ -26,9 +32,9 @@ Ostrzeżenie o godzinie startu slotu TOU znika po zgodnym odczycie z HA, także 
 
 EMS sprawdza wszystkie sześć godzin TOU przed korektą i po niej. Brak odczytu, czas raportu z przyszłości lub nieprawidłowa kolejność godzin blokują doładowanie. Gdy stan encji „Komunikat silnika” przekroczyłby 255 znaków, EMS pokazuje skrót i zapisuje pełne teksty w atrybucie `komunikaty`. / EMS checks all six TOU start times before and after each correction. Missing readings, future report timestamps or out-of-order times block grid charging. If the engine message would exceed 255 characters, the state shows a summary and the `komunikaty` attribute keeps the full messages.
 
-![Nieprawidłowy odczyt godzin TOU / Invalid TOU clock readings](preview/screenshots/4.1.0/technical/tou-invalid.png)
+![Nieprawidłowy odczyt godzin TOU / Invalid TOU clock readings](preview/screenshots/4.2.0/technical/tou-invalid.png)
 
-![Slot TOU 3 przed powrotem prawidłowej godziny / TOU slot 3 before recovery](preview/screenshots/4.1.0/technical/start-tou.png)
+![Slot TOU 3 przed powrotem prawidłowej godziny / TOU slot 3 before recovery](preview/screenshots/4.2.0/technical/start-tou.png)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -59,9 +65,9 @@ Zakładka **Konfiguracja** od razu pokazuje ustawienia i szczegóły w środkowe
 
 W **Konfiguracja → Pomiar i sterowanie** można przełączyć Deye między **Zero Export To Load** i **Zero Export To CT**. Zapis działa w obserwacji. EMS zapisuje układ pomiarowy po zgodnym odczycie encji trybu falownika w Home Assistant.
 
-![Otwarta zakładka Konfiguracja](preview/screenshots/3.3.0/technical/konfiguracja.png)
+![Otwarta zakładka Konfiguracja](preview/screenshots/4.2.0/technical/konfiguracja.png)
 
-Zapis rezerwy SoC ustawia także **Battery Low SOC** w Deye o 5 p.p. niżej. Przykładowo rezerwa EMS 30% ustawia próg Deye na 25%. EMS przyjmuje nową rezerwę po zgodnym odczycie encji w Home Assistant.
+Ustawienie rezerwy 30% w EMS oznacza 30% dla **Battery Low SOC** w Deye. Po aktualizacji aktywny silnik może wyrównać wcześniejszy, niższy próg do zapisanej rezerwy. Planista i mechanizm odkładania ładowania korzystają z tej rezerwy bez dodatkowego bufora. Histereza ponownego startu nadal wynosi 5 p.p. EMS przyjmuje nową rezerwę po zgodnym odczycie encji w Home Assistant.
 
 ![Bilans w trybie Zero Export To CT](preview/screenshots/3.0.8/technical/bilans-zero-export-to-ct.png)
 
@@ -93,7 +99,7 @@ Silnik odróżnia zamknięte okno taryfy od wstrzymania doładowania przez warun
 
 Przy zatrzymaniu EMS przekazuje nastawę 90% limitu prądu baterii. W aktywnym sterowaniu EMS synchronizuje godziny TOU i Grid Charge z zapisaną taryfą. W obserwacji panel pokazuje odczytane rozbieżności.
 
-![Ręczna zmiana Grid Charge w planie wpisów TOU](preview/screenshots/2.14.01/technical/tou.png)
+![Plan TOU z oznaczeniem godzin zimowych](preview/screenshots/4.2.0/technical/tou.png)
 
 W obu układach trójfazowych limit portu GRID jest sumaryczny, a katalogowa moc wyjściowa na fazę jest osobnym parametrem. Dotyczy to SG04LP3-EU i SG05LP3-EU-SM2. W Zero Export To CT zewnętrzny licznik osobno mierzy całe przyłącze.
 
@@ -111,7 +117,7 @@ Zasób modułu karty zapisany w Lovelace jest odświeżany po zmianie wersji EMS
 
 Pole komunikatów pozostaje widoczne podczas przechodzenia między sekcjami. Solcast i diagnostyka pomiarów używają krótkich, kolorowych podsumowań. Każda z pięciu ostatnich prób zapisu do falownika ma kartę z prądem, powodem i wynikiem.
 
-W **Diagnostyce → Zatrzymania doładowania** znajdziesz powód decyzji EMS, aktywny slot TOU, SoC, czasy raportów, żądaną nastawę i odczyty nastawy w HA przed decyzją i po niej, jeśli są dostępne. Gdy stan zegarów Deye jest niepotwierdzony, wpis oznacza slot jako wybrany według EMS. Pięć ostatnich zdarzeń zachowuje się po restarcie.
+W **Diagnostyce → Zatrzymania doładowania** widać ostatnie zdarzenie. Wybierz **Historia zatrzymań**, aby otworzyć historię HA. Wpis zawiera powód decyzji EMS, aktywny slot TOU, SoC, czasy raportów, żądaną nastawę i odczyty nastawy w HA przed decyzją i po niej, jeśli są dostępne. Gdy stan zegarów Deye jest niepotwierdzony, wpis oznacza slot jako wybrany według EMS. Pięć ostatnich zdarzeń zachowuje się po restarcie.
 
 W aktywnym sterowaniu EMS przywraca ustawienia Deye wynikające z konfiguracji, w tym tryb Zero Export To Load lub Zero Export To CT, priorytet zasilania domu i harmonogram TOU. U góry panelu pokazuje wartość odczytaną, oczekiwaną i wynik potwierdzenia w HA. Ostrzeżenie o godzinie startu slotu TOU znika po zgodnym odczycie z HA, także po przerwie w komunikacji. Każdy slot jest sprawdzany oddzielnie. Przyciskiem **×** można ukryć bieżące ostrzeżenie.
 
@@ -125,7 +131,7 @@ Gdy ładowanie w dozwolonym oknie już trwa i PV nie pokrywa potrzeby planu, EMS
 
 ![Komunikat o przywróceniu trybu Zero Export To CT w aktywnym EMS](preview/screenshots/3.5.0/technical/uzgadnianie-ustawien.png)
 
-![Wpis diagnostyczny po osiągnięciu maksymalnego SoC](preview/screenshots/3.4.0/technical/zatrzymanie-doladowania.png)
+![Wpis diagnostyczny po osiągnięciu maksymalnego SoC](preview/screenshots/4.2.0/technical/zatrzymanie-doladowania.png)
 
 Po potwierdzeniu wszystkich pomiarów, SoC i BMS panel ukrywa zakończone ostrzeżenie rozruchowe. Problemy wykryte w trakcie pracy pozostają widoczne w diagnostyce. EMS odróżnia osiągnięcie celu planu od dojścia do maksymalnego SoC ładowania z sieci. Poprawny odczyt PV starszy niż 90 sekund pojawia się z datą i godziną jako ostatni pomiar. Nie zastępuje świeżego odczytu w obliczeniach.
 
@@ -222,9 +228,11 @@ Kafelki dodatkowych odbiorników pokazują energię, bieżącą moc i status udz
 
 ### Taryfy
 
+Po otwarciu zakładki **Taryfa** koszt przelicza się automatycznie, jeśli są dostępne licznik i stawki. Panel ponawia obliczenia po zmianie danych i po każdej pełnej godzinie. Oznaczenie godzin zimowych lub letnich w planie TOU pochodzi z programu taryfowego, niezależnie od korekt PV.
+
 Zakładka **Taryfa** porównuje koszt tego samego importu w G13, G11, G12 i G12w. Wskaż licznik importu i wpisz łączne stawki zmienne brutto, aby w prawej kolumnie zobaczyć oszczędność lub dopłatę w złotych i procentach od początku miesiąca i roku. Po udanym przeliczeniu przeglądarka zapamiętuje licznik dla tej instancji HA i zwija pole wyboru. Użyj przycisku **Zmień encję**, aby wskazać inny licznik. Po przeliczeniu panel zwija też stawki. Przycisk **Zmień stawki** otwiera edycję z osobnym wierszem dla każdej taryfy. Po odświeżeniu strony pola nadal są zwinięte, a przeglądarka pamięta ostatnie użyte stawki dla danego roku. Porównanie stosuje stawki za energię pobraną po wyczerpaniu wirtualnego magazynu w systemie opustów.
 
-![Porównanie kosztów taryf TAURON](preview/screenshots/3.2.7/technical/koszty-taryf.png)
+![Porównanie kosztów taryf TAURON](preview/screenshots/4.2.0/technical/koszty-taryf.png)
 
 W **TAURON G12, G12w i G13** EMS zapisuje w tanich slotach TOU dynamiczną rezerwę na najbliższy szczyt. Dom może korzystać z energii powyżej tej rezerwy. EMS doładowuje magazyn według prognozowanego deficytu i sprawdza odczyt nowej nastawy przed zwiększeniem prądu.
 
@@ -283,9 +291,9 @@ The **Configuration** tab immediately shows the settings and details in the main
 
 Use **Configuration → Metering and control** in observation mode to switch Deye between **Zero Export To Load** and **Zero Export To CT**. EMS saves the metering layout when the inverter mode entity in Home Assistant reports the requested value.
 
-![Open Configuration tab](preview/screenshots/3.3.0/technical/konfiguracja.png)
+![Open Configuration tab](preview/screenshots/4.2.0/technical/konfiguracja.png)
 
-Saving the SoC reserve also sets Deye **Battery Low SOC** 5 percentage points lower. An EMS reserve of 30% sets the Deye threshold to 25%. EMS applies the new reserve once the Home Assistant entity reports the requested value.
+A 30% EMS reserve means 30% **Battery Low SOC** on Deye. After an upgrade, active control can align an older, lower threshold with the saved reserve. Planning and charge deferral use the reserve directly. Restart hysteresis remains five percentage points. EMS applies the new reserve once the Home Assistant entity reports the requested value.
 
 ![Metering in Zero Export To CT](preview/screenshots/3.0.8/technical/bilans-zero-export-to-ct.png)
 
@@ -317,7 +325,7 @@ The controller distinguishes a closed tariff window from a charging hold caused 
 
 A manual stop sets the grid charge limit to 90% of the observed battery limit. During active control EMS synchronizes TOU clocks and Grid Charge with the selected tariff. In observation mode the panel reports discrepancies.
 
-![A manual Grid Charge override in the TOU table](preview/screenshots/2.14.01/technical/tou.png)
+![TOU plan showing winter hours](preview/screenshots/4.2.0/technical/tou.png)
 
 In both three-phase layouts, the GRID port limit applies to total power, while the catalog phase output rating is a separate parameter. This covers SG04LP3-EU and SG05LP3-EU-SM2. In Zero Export To CT the external meter independently measures the service connection.
 
@@ -335,7 +343,7 @@ The stored Lovelace card module follows the installed EMS version. The engine me
 
 The message area remains visible when navigating between sections. Solcast and measurement diagnostics use short, color-coded summaries. The five most recent inverter write attempts have cards with the requested current, reason, and result.
 
-**Diagnostics → Charging stops** shows the reason for the EMS decision, active TOU slot, battery SoC, measurement report times, requested current and available Home Assistant readbacks before and after the decision. If the Deye clock settings are unconfirmed, the entry labels the slot as selected by EMS. The five latest entries survive a restart.
+**Diagnostics → Charging stops** shows only the latest stop. Select the history link to open earlier events in Home Assistant. Each record includes the reason for the EMS decision, active TOU slot, battery SoC, measurement report times, requested current and available Home Assistant readbacks before and after the decision. If the Deye clock settings are unconfirmed, the entry labels the slot as selected by EMS. The five latest entries survive a restart.
 
 During active control EMS restores Deye settings defined by setup, including Zero Export To Load or Zero Export To CT, Load First and the TOU schedule. The banner shows the observed and expected values and whether Home Assistant reported a match. Each TOU start-time warning clears independently when Home Assistant reports the expected time, including after a connection loss. Use **×** to dismiss the current notice.
 
@@ -349,7 +357,7 @@ Once charging is underway in an allowed window and PV leaves remaining demand, E
 
 ![Persistent notice after restoring Zero Export To CT during active control](preview/screenshots/3.5.0/technical/uzgadnianie-ustawien.png)
 
-![Charging stop diagnostic after reaching the maximum SoC](preview/screenshots/3.4.0/technical/zatrzymanie-doladowania.png)
+![Charging stop diagnostic after reaching the maximum SoC](preview/screenshots/4.2.0/technical/zatrzymanie-doladowania.png)
 
 Diagnostics validate the freshness of measurements published by HA entities and show the latest fault, its first detection time, severity and current impact on control.
 
@@ -448,9 +456,11 @@ Extra load cards show energy, current power, and whether each load contributes t
 
 ### Tariffs
 
+Opening **Tariff** automatically recalculates costs with a configured meter and rates. A change to the inputs or a new completed hour triggers another comparison. Winter or summer hours in the TOU plan follow the tariff template independently of PV adjustments.
+
 The **Tariff** tab compares the same metered imports under G13, G11, G12 and G12w. Enter the grid-import meter and variable rates including VAT to see month-to-date and year-to-date savings or additional cost in PLN and percentages in the results column. After a successful calculation, the browser remembers the import sensor for this HA instance. Use **Zmień encję** to edit it. Rates also collapse after calculation. Use **Zmień stawki** to edit them in separate rows for each tariff. The browser keeps the last calculated rates and the collapsed view after a page refresh during the same year. The comparison uses the rates charged for imported energy after the virtual energy bank is depleted under the Polish net-metering scheme.
 
-![TAURON tariff cost comparison](preview/screenshots/3.2.7/technical/koszty-taryf.png)
+![TAURON tariff cost comparison](preview/screenshots/4.2.0/technical/koszty-taryf.png)
 
 In **TAURON G12, G12w and G13**, EMS writes the forecast reserve for the next peak to off-peak TOU slots. The home can use stored energy above that reserve. EMS charges to cover a forecast shortfall and checks the new setting before increasing charging current.
 
@@ -490,13 +500,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **4.1.0**. The layout below describes release **4.1.0**.
+Poniższy przewodnik opisuje wydanie **4.2.0**. The layout below describes release **4.2.0**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **4.1.0** |
-| [tests](tests) | Testy offline / Offline tests · **4.1.0** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **4.1.0** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **4.1.0** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **4.2.0** |
+| [tests](tests) | Testy offline / Offline tests · **4.2.0** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **4.2.0** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **4.2.0** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

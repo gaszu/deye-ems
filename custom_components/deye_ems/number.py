@@ -10,7 +10,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
     # Keep obsolete parameters' registry/history records for rollback. Retire
     # only our own enabled entries; preserve explicit user disable decisions.
     registry = er.async_get(hass)
-    for key in ("grid_current_max_a", "charge_max_kw"):
+    for key in ("grid_current_max_a", "charge_max_kw", "reserve_margin_soc_percent"):
         legacy_id = registry.async_get_entity_id("number", DOMAIN, f"{entry.entry_id}_{key}")
         legacy = registry.async_get(legacy_id) if legacy_id else None
         if legacy is not None and legacy.config_entry_id == entry.entry_id and legacy.disabled_by is None:

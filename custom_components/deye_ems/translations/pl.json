@@ -52,9 +52,9 @@
       }
     },
     "error": {
-      "invalid_soc_limits": "Rezerwa SoC plus bufor przekracza maksymalny cel.",
+      "invalid_soc_limits": "Rezerwa SoC przekracza maksymalny cel.",
       "invalid_entity_prefix": "Wpisz prefiks bez domeny, używając liter a–z, cyfr i podkreśleń, np. deye_dom_.",
-      "reserve_below_low_soc": "Rezerwa EMS musi wynosić co najmniej Battery low SOC + 5 p.p. Bez poprawnego odczytu nie obniżaj rezerwy.",
+      "reserve_below_low_soc": "Rezerwa EMS musi wynosić co najmniej Battery Low SOC. Bez poprawnego odczytu nie obniżaj rezerwy.",
       "battery_low_soc_unavailable": "Brak poprawnego odczytu Battery low SOC. Sprawdź przypisanie encji, stan i jednostkę %.",
       "invalid_inverter_model": "Wybierz model z listy albo konfigurację własną.",
       "invalid_inverter_phases": "Falownik i przyłącze mogą mieć jedną albo trzy fazy.",
@@ -111,7 +111,7 @@
       },
       "parameters": {
         "title": "Parametry silnika",
-        "description": "Rezerwa SoC obowiązuje we wszystkich slotach. Maksymalny cel musi być nie mniejszy niż rezerwa plus bufor.\n\nZmiana rezerwy ustawia w Deye Battery Low SOC o 5 p.p. niżej. EMS zapisze nową rezerwę po zgodnym odczycie encji w Home Assistant.\n\nPo zapisie kreator zamknie się automatycznie. EMS sprawdzi świeże pomiary, plan i zabezpieczenia przed automatycznym włączeniem sterowania. Jeśli warunki nie są spełnione, pozostanie w obserwacji i pokaże przyczynę.",
+        "description": "Rezerwa SoC obowiązuje we wszystkich slotach. Maksymalny cel musi być nie mniejszy niż rezerwa.\n\nPo zapisie kreator zamknie się automatycznie. EMS sprawdzi świeże pomiary, plan i zabezpieczenia przed automatycznym włączeniem sterowania. Jeśli warunki nie są spełnione, pozostanie w obserwacji i pokaże przyczynę.",
         "data": {
           "combined_output_limit_kw": "Wspólny limit modelowy LOAD i odbiorów przed GRID",
           "min_soc_percent": "Minimalny bezpieczny SoC",
@@ -122,7 +122,6 @@
           "grid_phase_limit_kw": "Limit importu przyłącza — na fazę",
           "inverter_max_power_kw": "Moc falownika — łącznie",
           "inverter_phase_max_power_kw": "Dopuszczalna moc falownika na fazę",
-          "reserve_margin_soc_percent": "Dodatkowy bufor prognozy",
           "winter_weather_soc_percent": "Zimowy cel przy słabej prognozie PV",
           "discharge_max_kw": "Modelowy limit rozładowania baterii",
           "grid_max_soc_percent": "Maksymalny cel doładowania z sieci",
@@ -298,14 +297,14 @@
       }
     },
     "error": {
-      "invalid_soc_limits": "Rezerwa SoC plus bufor przekracza maksymalny cel.",
+      "invalid_soc_limits": "Rezerwa SoC przekracza maksymalny cel.",
       "duplicate_load": "Ten licznik energii jest już dodany.",
       "pv_reference_required": "Wpisz moc referencyjną profilu przed włączeniem skalowania.",
       "invalid_solcast": "Sprawdź klucz, identyfikatory oraz limity i mnożniki. Mnożników godzinowych musi być dokładnie 24, każdy od 0 do 2.",
       "import_calibration_required": "Sprawdź zaimportowany stan korekt i potwierdź brak przeniesienia poprzedniego mechanizmu samouczenia.",
       "sidebar_save_failed": "Nie udało się zapisać lub odświeżyć panelu. Spróbuj ponownie.",
       "invalid_entity_prefix": "Wpisz prefiks bez domeny, używając liter a–z, cyfr i podkreśleń, np. deye_dom_.",
-      "reserve_below_low_soc": "Rezerwa EMS musi wynosić co najmniej Battery low SOC + 5 p.p. Bez poprawnego odczytu nie obniżaj rezerwy.",
+      "reserve_below_low_soc": "Rezerwa EMS musi wynosić co najmniej Battery Low SOC. Bez poprawnego odczytu nie obniżaj rezerwy.",
       "battery_low_soc_unavailable": "Brak poprawnego odczytu Battery low SOC. Sprawdź przypisanie encji, stan i jednostkę %.",
       "invalid_inverter_model": "Wybierz model z listy albo konfigurację własną.",
       "invalid_inverter_phases": "Falownik i przyłącze mogą mieć jedną albo trzy fazy.",
@@ -323,13 +322,13 @@
       "tariff_outside_validity": "Dokument tego profilu nie obejmuje wybranej daty. Wymagana jest aktualizacja katalogu.",
       "confirm_tariff": "Sprawdź harmonogram i zaznacz potwierdzenie przed zapisem.",
       "tariff_selection_restricted": "Obecnie można wybrać tylko TAURON: G11, G13, G12w albo G12. Dotychczasowa konfiguracja pozostaje zachowana.",
-      "configuration_reserve_option": "Wybrana rezerwa EMS nie odpowiada zakresowi lub krokowi nastawy Battery Low SOC powiększonej o 5 p.p.",
+      "configuration_reserve_option": "Wybrana rezerwa EMS nie odpowiada zakresowi lub krokowi nastawy Battery Low SOC.",
       "configuration_reserve_busy": "Zmiana rezerwy jest chwilowo niedostępna. Sprawdź TOP BALANCE i inne sterowniki falownika.",
       "configuration_reserve_write": "Nie udało się potwierdzić przyjęcia nastawy Battery Low SOC. EMS zachowuje dotychczasową rezerwę.",
       "configuration_reserve_readback": "Brak zgodnego odczytu Battery Low SOC po zapisie. EMS zachowuje dotychczasową rezerwę.",
       "configuration_reserve_source": "Brak prawidłowego odczytu Battery Low SOC. Sprawdź przypisaną encję i jednostkę procentową.",
-      "configuration_reserve_limit": "Rezerwa SoC wraz z buforem przekracza maksymalny cel ładowania z sieci.",
-      "reserve_outside_inverter_range": "Wybrana rezerwa EMS nie odpowiada zakresowi lub krokowi nastawy Battery Low SOC powiększonej o 5 p.p."
+      "configuration_reserve_limit": "Rezerwa SoC przekracza maksymalny cel ładowania z sieci.",
+      "reserve_outside_inverter_range": "Wybrana rezerwa EMS nie odpowiada zakresowi lub krokowi nastawy Battery Low SOC."
     },
     "abort": {
       "no_extra_loads": "Brak dodatkowych odbiorników do usunięcia.",

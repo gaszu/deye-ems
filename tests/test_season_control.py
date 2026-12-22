@@ -20,7 +20,7 @@ def scenario(now, share, *, real=True, soc=85, load=.5):
     args = {"now": now.isoformat(), "soc": soc, "load": load, "pv": 0}
     value = request(profile=PROFILE, **args) if real else fixture(**args)
     value["config"].update(capacity_kwh=48, minimum_soc_percent=35, minimum_soc_lower_bound=15,
-                           margin_soc_percent=5, grid_max_soc_percent=85, winter_weather_soc_percent=75,
+                           grid_max_soc_percent=85, winter_weather_soc_percent=75,
                            winter_share=share)
     return value
 

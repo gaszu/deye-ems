@@ -1,12 +1,12 @@
 # Taryfy i harmonogram sterowania Deye EMS
 
-W 4.1.0 pogoda i historia produkcji mogą przesunąć granice sezonowego zapasu energii do 21 dni w obie strony. Nie przesuwają stref G13, zegara, godzin TOU ani przyspieszonego ładowania przed godziną 16. Bez korekty przy domyślnych datach udział zimowy 1 kwietnia o północy wynosi 50%. Przy korekcie o −14 dni ta sama wartość wypada 18 marca, a harmonogram taryfowy nadal wynika z kalendarza operatora.
+W 4.2.0 pogoda i historia produkcji mogą przesunąć granice sezonowego zapasu energii do 21 dni w obie strony. Nie przesuwają stref G13, zegara, godzin TOU ani przyspieszonego ładowania przed godziną 16. Bez korekty przy domyślnych datach udział zimowy 1 kwietnia o północy wynosi 50%. Przy korekcie o −14 dni ta sama wartość wypada 18 marca, a harmonogram taryfowy nadal wynika z kalendarza operatora.
 
 Sekcja **Taryfa energii** pokazuje ostatnią zapisaną taryfę odczytaną z Home Assistanta oraz bieżący wybór w kreatorze. Zapisana wartość odświeża się po odczycie konfiguracji z HA.
 
 Panel pokazuje dzisiejszy plan i noc do 07:00 czasu Europe/Warsaw. Zakres dotyczy prezentacji planu.
 
-Opis dotyczy wydania [Deye EMS 4.1.0](https://github.com/gaszu/deye-ems/releases/tag/v4.1.0). Nową konfigurację można zapisać dla **TAURON Dystrybucja G11, G12, G12w lub G13**. Wybierz profil zgodny z umową i potwierdź zegar licznika. EMS używa profilu do planowania i sterowania ładowaniem. Rozliczenie energii odbywa się zgodnie z umową z dostawcą. [Dostępne profile](custom_components/deye_ems/tariff_settings.py)
+Opis dotyczy wydania [Deye EMS 4.2.0](https://github.com/gaszu/deye-ems/releases/tag/v4.2.0). Nową konfigurację można zapisać dla **TAURON Dystrybucja G11, G12, G12w lub G13**. Wybierz profil zgodny z umową i potwierdź zegar licznika. EMS używa profilu do planowania i sterowania ładowaniem. Rozliczenie energii odbywa się zgodnie z umową z dostawcą. [Dostępne profile](custom_components/deye_ems/tariff_settings.py)
 
 Podczas zmiany programu TOU wszystkie sześć godzin musi tworzyć ściśle rosnący ciąg. EMS nie przyjmuje raportu z przyszłości, nawet gdy podana w nim godzina pasuje do taryfy.
 
@@ -35,6 +35,10 @@ Godziny w tabeli odnoszą się do wybranego zegara taryfowego. Profile TAURON w 
 W sekcji **Plan na dziś i jutro** panel oznacza dzień roboczy, weekend albo święto ustawowe według daty lokalnej. Komunikat **Tania strefa przez całą dobę** pojawia się, gdy niska strefa potwierdzonego harmonogramu faktycznie pokrywa całą dobę widoczną w panelu. Dzień wolny udzielony indywidualnie przez pracodawcę nie jest świętem ustawowym w kalendarzu EMS.
 
 ## Wpływ taryfy na plan i falownik
+
+Plan TOU podpisuje godziny według programu taryfowego. Dla G13 w szablonie zimowym dwa ostatnie wpisy zaczynają się o 16:00 i 21:00, a w letnim o 19:00 i 22:00 przy zegarze lokalnym. Dodatkowe podziały do sześciu slotów nie oznaczają zmiany ceny. Okres obliczeń PV nie zmienia tych godzin.
+
+Przy kompletnych stawkach i liczniku panel automatycznie odczytuje zakończone godziny po otwarciu zakładki, po zmianie danych oraz w nowej godzinie. Odświeżenia telemetrii w tej samej godzinie nie powtarzają udanego zapytania. Po błędzie panel może ponowić próbę po pięciu minutach. Ręczne odświeżenie pozostaje dostępne. W nowym roku trzeba sprawdzić i uzupełnić stawki.
 
 Porównanie kosztów liczy różnicę **koszt wariantu − koszt G13**. Kwota dodatnia oznacza oszczędność na G13. W prawej kolumnie panel podaje kwotę oraz procent liczony względem kosztu taryfy porównawczej. Przy koszcie porównawczym 0 zł procent jest niedostępny. Domyślne stawki brutto pochodzą z [taryfy TAURON Sprzedaż](https://bip.ure.gov.pl/download/3/20340/TauronSprzedaz.pdf#page=9) oraz [taryfy TAURON Dystrybucja](https://www.tauron.pl/-/media/offer-documents/produkty/tarcza/2022_02_01_TS-GZE_InfCenyBruttoWycTarTD_G_BAZA.ashx#page=1) na 2026 rok i dotyczą taryfy sprzedawcy poza obszarem gliwickim. Uwzględniają akcyzę, VAT, zmienną stawkę sieciową, opłatę jakościową, OZE i kogeneracyjną. Zmienione stawki dotyczą całego porównywanego okresu. Wynik obejmuje koszt zmienny importu, bez opłat stałych i rozliczenia eksportu. G13 i G12w stosują do rozliczeń niską strefę w weekendy i święta. Po udanym przeliczeniu przeglądarka zapamiętuje licznik dla tej instancji HA i zwija pole wyboru. Użyj przycisku **Zmień encję**, aby wskazać inny licznik. Po przeliczeniu panel zwija też stawki. Przycisk **Zmień stawki** otwiera edycję z osobnym wierszem dla każdej taryfy. Po odświeżeniu strony pola nadal są zwinięte, a przeglądarka pamięta ostatnie użyte stawki dla danego roku. Porównanie stosuje stawki za energię pobraną po wyczerpaniu wirtualnego magazynu w systemie opustów.
 

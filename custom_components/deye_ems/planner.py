@@ -53,7 +53,7 @@ BATTERY_VOLTAGE_MAX_AGE_SECONDS = 240
 
 DEFAULTS = {
     "timezone": "Europe/Warsaw", "capacity_kwh": 66.0,
-    "minimum_soc_percent": 40.0, "margin_soc_percent": 5.0,
+    "minimum_soc_percent": 40.0,
     "minimum_soc_lower_bound": 40.0,
     "winter_weather_soc_percent": 75.0,
     "grid_max_soc_percent": 95.0,
@@ -90,6 +90,7 @@ def _time(value, zone):
 def _settings(raw, *, target_only=False):
     if not isinstance(raw, dict):
         raise ValueError("invalid_config")
+    # Legacy margin_soc_percent is intentionally outside the allowlist.
     cfg = dict(DEFAULTS, **{k: v for k, v in raw.items() if k in DEFAULTS})
     try:
         cfg["zone"] = _ZONES[cfg["timezone"]]
@@ -110,8 +111,7 @@ def _settings(raw, *, target_only=False):
         raise ValueError("invalid_pv_forecast_mode")
     if not (1 <= cfg["capacity_kwh"] <= 1000
             and 5 <= cfg["minimum_soc_lower_bound"] <= cfg["minimum_soc_percent"] <= 90
-            and cfg["minimum_soc_percent"] < cfg["grid_max_soc_percent"] <= 95
-            and 0 <= cfg["margin_soc_percent"] <= 20
+            and cfg["minimum_soc_percent"] <= cfg["grid_max_soc_percent"] <= 95
             and 45 <= cfg["winter_weather_soc_percent"] <= 95
             and (target_only and cfg["battery_charge_max_a"] is None
                  or cfg["battery_charge_max_a"] is not None and 0 <= cfg["battery_charge_max_a"] <= 1000)
@@ -167,17 +167,6 @@ def seasonal_fallback(share, maximum, weather, minimum):
     if share == 0:
         return maximum
     return min(maximum, math.ceil(maximum + share * (winter - maximum) - 1e-7))
-
-
-def seasonal_cache_floor(record, winter, floor, minimum):
-    """Only a non-emergency blended target may sit between floor and margin."""
-    share = record.get("winter_share")
-    if record.get("emergency") is False:
-        if not winter:
-            return floor if record.get("soc_percent") == floor else minimum
-        if type(share) in (float, int) and 0 < share < 1 and record.get("grid_charge_allowed") is True:
-            return floor
-    return minimum
 
 
 def _protected(dt):
@@ -252,7 +241,7 @@ def _weather(rows, item, cfg):
     end = item["end"].timestamp()
     if item.get("virtual_checkpoint"):
         end = min(end, horizon_end)
-    clear = cfg["minimum_soc_percent"] + cfg["margin_soc_percent"]
+    clear = cfg["minimum_soc_percent"]
     weak = max(cfg["winter_weather_soc_percent"], clear)
     if end <= begin or end > horizon_end:
         return weak, None, "tail_conservative_weather"
@@ -271,7 +260,9 @@ def _seasonal_target(rows, item, cfg, energy, observation, *, operator):
     share = _share(item["at"], cfg)
     floor = cfg["minimum_soc_percent"]
     imported = observation["protected_import_kwh"] > TOLERANCE_KWH
-    risk = imported or observation["minimum_soc_percent"] < floor + cfg["margin_soc_percent"] - 1e-7
+    # Only an actual projected deficit calls for reserve recovery.
+    # The configured floor already includes the user’s entire reserve.
+    risk = imported or observation["minimum_soc_percent"] < floor - 1e-7
     # A predicted deficit must be covered in full even on the first transition
     # day. Only the extra winter reserve is weighted, before rounding once.
     base = energy if risk else floor
@@ -396,9 +387,6 @@ def _cached_target(record, item, now, cfg):
                 return None
         percent = _value(record.get("soc_percent"), "cached_soc_percent",
                          cfg["minimum_soc_percent"], cfg["grid_max_soc_percent"])
-        if percent < seasonal_cache_floor(record, _winter_policy(now, cfg), cfg["minimum_soc_percent"],
-                                           cfg["minimum_soc_percent"] + cfg["margin_soc_percent"]):
-            return None
         deadline = _cache_time(record.get("deadline"), cfg["zone"])
         created = _cache_time(record.get("generated_at"), cfg["zone"])
         if (deadline.timestamp() != item["at"].timestamp()
@@ -443,7 +431,7 @@ def _fallback(now, cfg, inputs, reason):
         if isinstance(prior, bool) or not isinstance(prior, (int, float)) or not math.isfinite(prior):
             prior = 0
         percent = seasonal_fallback(_share(now, cfg), cfg["grid_max_soc_percent"],
-            max(cfg["winter_weather_soc_percent"], prior), cfg["minimum_soc_percent"] + cfg["margin_soc_percent"])
+            max(cfg["winter_weather_soc_percent"], prior), cfg["minimum_soc_percent"])
         targets[key] = dict(soc_percent=percent, deadline=item["at"].isoformat(),
                             protected_until=item["end"].isoformat(), emergency=not winter,
                             grid_charge_allowed=True, unreachable=True,
@@ -490,7 +478,6 @@ def plan_energy(inputs: dict) -> dict:
                                      ("minimum_soc_lower_bound", 5, 90),
                                      ("winter_weather_soc_percent", 45, 95),
                                      ("grid_max_soc_percent", 45, 95),
-                                     ("margin_soc_percent", 0, 20),
                                      ("pv_peak_kwp", .1, 1000),
                                      ("pv_forecast_reference_kwp", .1, 1000)):
                     value = raw_config.get(name)
@@ -532,7 +519,7 @@ def plan_energy(inputs: dict) -> dict:
         targets = []
         for item in all_items:
             need = _prefix_need(rows, item, cfg)
-            energy_target = cfg["minimum_soc_percent"] + cfg["margin_soc_percent"] + need / cfg["capacity_kwh"] * 100
+            energy_target = cfg["minimum_soc_percent"] + need / cfg["capacity_kwh"] * 100
             observation = observed[item["at"].isoformat()]
             required, emergency, allowed, weather, coverage, reason, share = _seasonal_target(
                 rows, item, cfg, energy_target, observation, operator=False)
@@ -734,9 +721,7 @@ def _tariff_cache(record, item, now, cfg, identity):
                 or record.get("pv_forecast_mode") != cfg["pv_forecast_mode"]
                 or any(record.get(key) != cfg[key] for key in ("pv_peak_kwp", "pv_forecast_reference_kwp"))
                 or not isinstance(record.get("emergency"), bool)
-                or not isinstance(record.get("grid_charge_allowed"), bool)
-                or value < seasonal_cache_floor(record, _winter_policy(now, cfg), cfg["minimum_soc_percent"],
-                                                 cfg["minimum_soc_percent"] + cfg["margin_soc_percent"])):
+                or not isinstance(record.get("grid_charge_allowed"), bool)):
             return None
         return {**record, "selection_source": "validated_cache"}
     except (ValueError, TypeError, KeyError):
@@ -847,7 +832,7 @@ def _plan_tariff(inputs):
                 cached = _tariff_cache(inputs.get("retained_targets", {}).get(item["key"]), item, now, cfg, identity)
                 targets[item["key"]] = cached or dict(soc_percent=seasonal_fallback(_share(now, cfg),
                     cfg["grid_max_soc_percent"], cfg["winter_weather_soc_percent"],
-                    cfg["minimum_soc_percent"] + cfg["margin_soc_percent"]), deadline=item["at"].isoformat(),
+                    cfg["minimum_soc_percent"]), deadline=item["at"].isoformat(),
                     protected_until=item["end"].isoformat(), virtual_checkpoint=item["virtual_checkpoint"],
                     emergency=not _winter_policy(now, cfg), grid_charge_allowed=True, unreachable=True,
                     source="own_conservative_fallback", reason="unverified_fallback", generated_at=now.isoformat(),
@@ -883,7 +868,7 @@ def _plan_tariff(inputs):
         targets = []
         for item in items:
             need = _prefix_need(rows, item, cfg)
-            energy = cfg["minimum_soc_percent"] + cfg["margin_soc_percent"] + need/cfg["capacity_kwh"]*100
+            energy = cfg["minimum_soc_percent"] + need/cfg["capacity_kwh"]*100
             observation = observed[item["at"].isoformat()]
             required, emergency, allowed, weather, coverage, reason, share = _seasonal_target(
                 rows, item, cfg, energy, observation, operator=True)

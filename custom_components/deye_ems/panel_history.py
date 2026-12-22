@@ -135,6 +135,21 @@ def build_history_entities(coordinator, entry):
                         ("not_sent", "Niewysłane zapisy"), ("suppressed", "Pominięte zapisy")))
     result.extend(PanelHistorySensor(coordinator, entry, key, label, unit, ("scalar", *source))
                   for key, label, unit, source in SCALAR_VALUES)
+    # Recorder keeps each period and metric distinct. Never mix monetary
+    # differences with percentage savings or substitute zero for missing data.
+    for period, name in (("month", "miesiąc"), ("year", "rok")):
+        fields = [("kwh", "Import", "kWh"), ("hours", "Dostępne godziny", "h"),
+                  ("expected_hours", "Oczekiwane godziny", "h")]
+        for tariff in ("G13", "G11", "G12", "G12w"):
+            fields.append(("cost_"+tariff, "Koszt "+tariff, "PLN"))
+            if tariff != "G13":
+                fields.extend((("diff_"+tariff, "Różnica wobec "+tariff, "PLN"),
+                               ("pct_"+tariff, "Zmiana wobec "+tariff, "%")))
+        result.extend(PanelHistorySensor(coordinator, entry, f"tariff_cost_{period}_{key}",
+                      f"G13 · {name} · {label}", unit, ("tariff_cost", period, key))
+                      for key, label, unit in fields)
+    result.append(PanelHistorySensor(coordinator, entry, "tou_period",
+                                    "Okres godzin TOU", None, ("tou_period", 0)))
     result.append(PanelHistorySensor(coordinator, entry, "charge_stop_event",
                                     "Zatrzymanie doładowania", None, ("charge_stop", 0, "timestamp")))
     return result
@@ -230,7 +245,7 @@ SUMMARY_TIMESTAMPS = {"updated_at", "generated_at", "next_change", "next_current
 def _is_table_history_sensor(key):
     """Identify generated table cells without including summary sensors."""
     if key.startswith(("forecast_", "chart_", "tou_", "calendar_", "diagnostic_", "charge_stop_",
-                       "target_", "tariff_slot_", "load_profile_")):
+                       "target_", "tariff_slot_", "tariff_cost_", "load_profile_")):
         return True
     # The command rows have a numeric index. Keep command counters and
     # readback summaries visible.
@@ -272,7 +287,7 @@ class PanelHistorySensor(DeyeEMSEntity, SensorEntity):
             # wrong. Use the displayed unit for history without relabeling it.
             unit = next((row.get("unit") for row in self.snapshot.get("inputs", {}).get("telemetry_details", [])
                          if row["source"] == self.source[1]), None)
-        return 2 if unit in ("A", "V") else 1
+        return 2 if unit in ("A", "V", "PLN") else 1
 
     @property
     def suggested_display_precision(self):
@@ -299,6 +314,25 @@ class PanelHistorySensor(DeyeEMSEntity, SensorEntity):
 
     def _history_value(self):
         kind, location, *fields = self.source
+        if kind == "tariff_cost":
+            row = getattr(self.coordinator, "tariff_cost_history", {}).get(location, {})
+            if not row.get("hours"):
+                return None
+            key = fields[0]
+            if key in ("kwh", "hours", "expected_hours"):
+                return row.get(key)
+            metric, tariff = key.split("_")
+            cost = row["costs"][tariff]
+            if metric == "cost":
+                return cost
+            delta = row["savings"][tariff]
+            if metric == "diff":
+                return delta
+            return 100 * delta / cost if cost > 0 else None
+        if kind == "tou_period":
+            program = self.snapshot.get("physical_tou", {})
+            return ({"winter": "Godziny zimowe", "summer": "Godziny letnie"}.get(program.get("template_season"))
+                    if program.get("valid") is True else None)
         if kind == "charge_stop":
             events = self.snapshot.get("charge_stop_events", [])
             return _timestamp(events[-1].get("at")) if events else None

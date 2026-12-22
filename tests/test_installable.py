@@ -195,8 +195,8 @@ class Installation(unittest.IsolatedAsyncioTestCase):
 
     async def test_inconsistent_soc_settings_are_rejected(self):
         errors = self.flow()["_errors"]
-        self.assertTrue(errors(dict(min_soc_percent=90,reserve_margin_soc_percent=10,grid_max_soc_percent=95)))
-        self.assertFalse(errors(dict(min_soc_percent=90,reserve_margin_soc_percent=5,grid_max_soc_percent=95)))
+        self.assertTrue(errors(dict(min_soc_percent=90,reserve_margin_soc_percent=10,grid_max_soc_percent=89)))
+        self.assertFalse(errors(dict(min_soc_percent=90,reserve_margin_soc_percent=5,grid_max_soc_percent=90)))
 
     async def test_reload_registers_panel_again_but_static_path_only_once(self):
         static,panel = AsyncMock(),AsyncMock()

@@ -21,6 +21,21 @@ MODULE = load("panel_history.py", {"DeyeEMSEntity": Entity, "SensorEntity": obje
 
 
 class PanelHistoryTests(unittest.TestCase):
+    def test_automatic_tariff_costs_and_tou_hours_have_separate_histories(self):
+        co = SimpleNamespace(data={"physical_tou": {"valid": True, "template_season": "winter"}},
+                             tariff_cost_history={"month": {"kwh": 30, "hours": 3, "expected_hours": 7,
+                                "costs": {"G13": 25.56, "G11": 40, "G12": 0},
+                                "savings": {"G11": 14.44, "G12": -25.56}}})
+        sensors = {s.key: s for s in MODULE["build_history_entities"](co, object())}
+        self.assertEqual(sensors["tou_period"].native_value, "Godziny zimowe")
+        co.data["physical_tou"]["template_season"] = "summer"
+        self.assertEqual(sensors["tou_period"].native_value, "Godziny letnie")
+        self.assertEqual(sensors["tariff_cost_month_cost_G13"].native_value, 25.56)
+        self.assertEqual(sensors["tariff_cost_month_diff_G11"].native_value, 14.44)
+        self.assertEqual(sensors["tariff_cost_month_pct_G11"].native_value, 36.1)
+        self.assertIsNone(sensors["tariff_cost_month_pct_G12"].native_value)
+        self.assertIsNone(sensors["tariff_cost_year_kwh"].native_value)
+
     def test_forecast_cells_use_distinct_columns_and_the_visible_row_order(self):
         now = datetime(2026, 11, 28, 15, tzinfo=timezone.utc)
         coordinator = SimpleNamespace(data={"plan": {"rows": [
