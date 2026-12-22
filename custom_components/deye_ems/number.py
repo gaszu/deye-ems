@@ -7,10 +7,16 @@ from .entity import DeyeEMSEntity
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    # Keep obsolete parameters' registry/history records for rollback. Retire
-    # only our own enabled entries; preserve explicit user disable decisions.
     registry = er.async_get(hass)
-    for key in ("grid_current_max_a", "charge_max_kw", "reserve_margin_soc_percent"):
+    # The forecast margin no longer has a control or a sensor. Resolve it by
+    # platform and stable unique ID, including renamed or already disabled rows.
+    # Never remove a similarly named helper or a record owned by another entry.
+    margin_id = registry.async_get_entity_id("number", DOMAIN, f"{entry.entry_id}_reserve_margin_soc_percent")
+    margin = registry.async_get(margin_id) if margin_id else None
+    if margin is not None and margin.config_entry_id == entry.entry_id:
+        registry.async_remove(margin_id)
+    # Retain the unrelated retired power limits for rollback as before.
+    for key in ("grid_current_max_a", "charge_max_kw"):
         legacy_id = registry.async_get_entity_id("number", DOMAIN, f"{entry.entry_id}_{key}")
         legacy = registry.async_get(legacy_id) if legacy_id else None
         if legacy is not None and legacy.config_entry_id == entry.entry_id and legacy.disabled_by is None:

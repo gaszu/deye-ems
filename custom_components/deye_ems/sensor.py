@@ -10,6 +10,8 @@ DESCRIPTIONS = (
     ("status", "Stan silnika", None),
     ("runtime_message", "Komunikat silnika", None),
     ("season_period", "Okres EMS", None),
+    ("season_next_period", "Sezony · następny okres EMS", None),
+    ("season_next_date", "Sezony · początek następnego okresu", None),
     ("season_forecast", "Sezony · prognoza PV na jutro", "kWh"),
     ("season_nominal", "Sezony · termin bazowy", None),
     ("season_effective", "Sezony · termin po korekcie", None),
@@ -114,9 +116,12 @@ class DeyeEMSSensor(DeyeEMSEntity, SensorEntity):
         # separately: the latter is a policy weight, never a battery SoC.
         if self.key == "winter_percent":
             return self.coordinator.season_calendar["winter_percent"]
-        if self.key == "season_period":
+        if self.key in ("season_period", "season_next_period"):
+            period = self.coordinator.season_calendar.get(self.key.removeprefix("season_"))
             return {"winter": "Zima", "autumn": "Jesień", "spring": "Wiosna",
-                    "summer": "Lato"}.get(self.coordinator.season_calendar["period"])
+                    "summer": "Lato"}.get(period)
+        if self.key == "season_next_date":
+            return self.coordinator.season_calendar.get("next_date")
         if self.key.startswith("season_start_"):
             md = self.coordinator.season_calendar["dates"][self.key.removeprefix("season_start_")]
             return f"{md[3:]}.{md[:2]}"

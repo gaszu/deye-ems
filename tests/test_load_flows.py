@@ -24,15 +24,13 @@ def choices(result):
 
 
 class NativeLoadFlows(unittest.IsolatedAsyncioTestCase):
-    def test_default_pump_is_materialized_with_its_canonical_id(self):
-        item = flow()._loads()
-        self.assertEqual(item, [{"id": "configured_heatpump", "name": "Pompa ciepła",
-            "energy_entity": PUMP, "power_entity": "", "included_in_load": True, "enabled": True}])
+    def test_old_mapping_does_not_create_a_receiver(self):
+        self.assertEqual(flow()._loads(), [])
 
     def test_source_overrides_and_explicitly_disabled_pump_are_respected(self):
         item = flow(data={"sources": {"pc_energy_total": "sensor.old_pump"}},
             options={"sources": {"pc_energy_total": "sensor.current_pump"}})._loads()
-        self.assertEqual(item[0]["energy_entity"], "sensor.current_pump")
+        self.assertEqual(item, [])
         self.assertEqual(flow(options={"sources": {"pc_energy_total": ""}})._loads(), [])
 
     def test_runtime_effective_list_is_authoritative_and_not_mutated(self):
@@ -78,7 +76,7 @@ class NativeLoadFlows(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([item["id"] for item in first], ["saved-uuid", "sensor.cwu"])
         self.assertEqual(sum(item["energy_entity"] == PUMP for item in first), 1)
 
-    async def test_add_persists_the_implicit_pump_and_existing_ids(self):
+    async def test_add_preserves_existing_ids_without_implicit_pump(self):
         native = flow(options={"min_soc_percent": 55, "extra_loads": [
             {"id": "saved-uuid", "name": "CWU", "energy_entity": "sensor.cwu"}]})
         before = deepcopy(native.config_entry.options)
@@ -89,10 +87,9 @@ class NativeLoadFlows(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(saved["extra_loads_managed"])
         self.assertEqual(saved["min_soc_percent"], 55)
         self.assertEqual([item["energy_entity"] for item in saved["extra_loads"]],
-            ["sensor.cwu", PUMP, "sensor.ev"])
-        self.assertEqual([item["id"] for item in saved["extra_loads"][:2]],
-            ["saved-uuid", "configured_heatpump"])
-        self.assertTrue(saved["extra_loads"][2]["id"])
+            ["sensor.cwu", "sensor.ev"])
+        self.assertEqual(saved["extra_loads"][0]["id"], "saved-uuid")
+        self.assertTrue(saved["extra_loads"][1]["id"])
         self.assertEqual(flow(options=saved)._loads(), saved["extra_loads"])
         self.assertEqual(native.config_entry.options, before)
 
@@ -135,16 +132,17 @@ class NativeLoadFlows(unittest.IsolatedAsyncioTestCase):
         self.assertIs(saved[0]["included_in_load"], True)
         self.assertIs(saved[0]["enabled"], False)
 
-    async def test_add_rejects_a_duplicate_of_the_implicit_pump(self):
-        native = flow()
+    async def test_add_rejects_a_duplicate_of_an_explicit_pump(self):
+        native = flow(options={"extra_loads": [{"name": "Pompa", "energy_entity": PUMP}]})
         result = await native.async_step_add_load({"name": "Duplicate pump",
             "energy_entity": PUMP, "included_in_load": True})
         self.assertEqual(result["type"], "form")
         self.assertEqual(result["errors"], {"base": "duplicate_load"})
-        self.assertEqual(native.config_entry.options, {})
+        self.assertEqual(len(native.config_entry.options["extra_loads"]), 1)
 
-    async def test_remove_default_pump_persists_empty_list_without_resurrection(self):
-        native = flow(options={"min_soc_percent": 60})
+    async def test_remove_saved_pump_persists_empty_list_without_resurrection(self):
+        native = flow(options={"min_soc_percent": 60, "extra_loads": [
+            {"id": "configured_heatpump", "name": "Pompa ciepła", "energy_entity": PUMP}]})
         shown = await native.async_step_remove_load()
         self.assertEqual(choices(shown), [{"value": "configured_heatpump", "label": "Pompa ciepła"}])
         result = await native.async_step_remove_load({"load_id": "configured_heatpump"})

@@ -31,9 +31,8 @@ def build_entities(coordinator, entry):
             ("grid_import_kwh", "Import w bieżącym slocie"),
             ("battery_charge_kwh", "Ładowanie w bieżącym slocie"),
             ("battery_discharge_kwh", "Rozładowanie w bieżącym slocie"))]
-    # The coordinator owns legacy migration and explicit-list semantics. Its
-    # effective list includes the old pump only until the user manages loads;
-    # an intentionally empty list must never recreate that channel here.
+    # Create telemetry only for enabled meters in the saved receiver list.
+    # An empty list must stay empty, even when old source IDs are present.
     for channel in coordinator.effective_loads:
         if channel.get("enabled", True) is not True:
             continue

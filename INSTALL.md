@@ -1,10 +1,14 @@
 # Instalacja i obsługa Deye EMS
 
-W **Konfiguracja → Źródła danych** zobaczysz prefiks, profil baterii i bieżące przypisania. „Nie przypisano” oznacza puste pole. „Niedostępna” oznacza, że encja ma przypisanie, ale HA nie podaje jej stanu. Kliknij identyfikator lub wartość, aby otworzyć historię. Sam podgląd działa również przy aktywnym sterowaniu.
+W **Konfiguracja → Źródła danych** wybierz grupę. **Pokaż encje** rozwija identyfikatory. Kliknij wynik lub identyfikator, aby otworzyć historię. „Nie przypisano” oznacza puste pole. „Niedostępna” oznacza brak dostępu do stanu przypisanej encji.
 
-W **Limity ładowania i parametry falownika** pole **Maksymalny cel ładowania z sieci (%)** pozwala ustawić 45–100%. Domyślnie jest to 95%. Wybierz wartość i kliknij **Zapisz** przy tym polu. EMS dobiera cel do zapotrzebowania i przestrzega ograniczeń falownika i BMS.
+Kłódka oznacza przypisanie powiązane z kreatorem. Chwilowy brak danych pozostawia blokadę. Jeśli brakuje encji, a HA zna jej jednofazowy odpowiednik, komunikat wskaże możliwość potwierdzenia go w kreatorze. Prefiks Deye i profil baterii zmienisz przez **Zmień przypisania** w trybie obserwacji. Ręcznie ustawione, niezależne pola pozostają edytowalne. Aby samodzielnie przypisać czujniki baterii, wybierz profil ręczny. W przypadku Solcast API wystarczy skonfigurować połączenie w **Fotowoltaika i Solcast**. Przy prognozie z HA wskaż własne encje z danymi szczegółowymi. Odbiorniki dodaje się osobno przez **Dodaj odbiornik**.
 
-Po aktualizacji do 4.2.1 sprawdź **Konfiguracja → Magazyn energii**. Aktywne sterowanie może dostosować Battery Low SOC do zachowanej rezerwy. Przykładowo wcześniejsze 25% przy ustawionej rezerwie 30% oznacza nastawę 30%. Przed zmianą zachowaj dane do powrotu zgodnie z [instrukcją migracji](MIGRATION.md).
+W **Sezonach** sprawdź bieżący okres i następny termin. **Zmień daty** otwiera ustawienia bazowe. Rozwiń analizę PV, aby porównać dane i termin po korekcie.
+
+W sekcji **Limity ładowania i parametry falownika** ustaw **Zimowy cel przy słabym PV (%)** i **Maksymalny cel ładowania z sieci (%)**. Zakres obu pól to 45–100%. Domyślne wartości wynoszą odpowiednio 75% i 95%. Kliknij **Zapisz** przy zmienionym polu. EMS respektuje niższy limit z sieci, ograniczenia falownika i BMS.
+
+Po aktualizacji do 4.2.2 sprawdź **Konfiguracja → Magazyn energii**. Aktywne sterowanie może dostosować Battery Low SOC do zachowanej rezerwy. Przykładowo wcześniejsze 25% przy ustawionej rezerwie 30% oznacza nastawę 30%. Przed zmianą zachowaj dane do powrotu zgodnie z [instrukcją migracji](MIGRATION.md).
 
 W **Prognozie modelu** kliknij godzinę na wykresie lub użyj strzałek w lewo i w prawo. Po lewej odczytasz moc w kW, po prawej SoC w procentach. Kreska oznacza brak prognozy. W sekcji **Plan wpisów TOU falownika** sprawdź oznaczenie godzin zimowych lub letnich według programu taryfy.
 
@@ -20,7 +24,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 4.2.1](https://github.com/gaszu/deye-ems/releases/tag/v4.2.1).
+Instrukcja dla wydania [Deye EMS 4.2.2](https://github.com/gaszu/deye-ems/releases/tag/v4.2.2).
 
 Pomocnicze encje tabel i wykresów nie zajmują listy głównego urządzenia Deye EMS i są domyślnie ukryte. Główne pomiary, liczniki i nastawy pozostają widoczne. Historia wartości jest dostępna po kliknięciu ich w panelu. Widoczność pojedynczej encji możesz przywrócić w jej ustawieniach w HA.
 

@@ -29,7 +29,51 @@ class CurrentLimitInterface(unittest.IsolatedAsyncioTestCase):
                     await h.co.async_set_option(key, 500)
         self.assertEqual(h.calls, [])
 
-    async def test_legacy_number_is_retired_without_deleting_history_or_other_entities(self):
+    def test_cleanup_removes_old_pump_fields_and_unresolved_forecast_defaults_only(self):
+        registry = SimpleNamespace(async_get=lambda entity: entity.endswith("_na_jutro") or None)
+        prepare = load("__init__.py", {**C, "__name__": "offline_setup",
+            "er": SimpleNamespace(async_get=lambda _: registry)})["_prepare_entry"]
+        old = {"pv_today": "sensor.solcast_pv_forecast_prognoza_na_dzisiaj",
+               "pv_tomorrow": "sensor.solcast_pv_forecast_prognoza_na_jutro",
+               "pv_day3": "sensor.solcast_pv_forecast_prognoza_na_dzien_3"}
+        receivers = [{"id": "manual", "energy_entity": "sensor.heating"}]
+        saved = {"pc_energy_total": "sensor.heating", "pc_energy_today": "sensor.day",
+                 "pc_energy_yesterday": "sensor.prior", "load_power": "sensor.house", **old}
+        entry = SimpleNamespace(data={"sources": saved}, options={"extra_loads": receivers,
+            "sources": {**saved, "pv_tomorrow": "sensor.custom"}})
+        update = Mock(side_effect=lambda item, **fields: item.__dict__.update(fields))
+        hass = SimpleNamespace(config_entries=SimpleNamespace(async_update_entry=update),
+            states=SimpleNamespace(get=lambda entity: entity == old["pv_day3"] or None))
+        self.assertFalse(prepare(hass, entry))
+        expected = {**old, "pv_today": "", "load_power": "sensor.house"}
+        self.assertEqual(entry.data["sources"], expected)
+        self.assertEqual(entry.options["sources"], {**expected, "pv_tomorrow": "sensor.custom"})
+        self.assertEqual(entry.options["extra_loads"], receivers)
+        self.assertFalse(prepare(hass, entry))
+        self.assertEqual(update.call_count, 1)
+
+    def test_setup_removes_only_the_forecast_margin_and_consumes_install_intent_once(self):
+        prepare = load("__init__.py", {**C, "__name__": "offline_setup"})["_prepare_entry"]
+        key = "reserve_margin_soc_percent"
+        for new in (False, True):
+            for field in ("data", "options", "both"):
+                data = {"sources": {"soc": "sensor.site_soc"}}
+                options = {"min_soc_percent": 37, "winter_weather_soc_percent": 82}
+                entry = SimpleNamespace(data=dict(data), options=dict(options))
+                if new:
+                    entry.data["activate_after_install"] = True
+                if field != "data":
+                    entry.options[key] = 8
+                if field != "options":
+                    entry.data[key] = 5
+                update = Mock(side_effect=lambda item, **fields: item.__dict__.update(fields))
+                hass = SimpleNamespace(config_entries=SimpleNamespace(async_update_entry=update))
+                self.assertIs(prepare(hass, entry), new)
+                self.assertEqual((entry.data, entry.options), (data, options))
+                self.assertFalse(prepare(hass, entry))
+                self.assertEqual(update.call_count, 1)
+
+    async def test_remove_owned_margin_only_and_disable_unrelated_legacy_limits(self):
         keys = ("grid_current_max_a", "charge_max_kw", "reserve_margin_soc_percent")
         for key in keys:
           for disabled, owner in ((None, "entry"), ("user", "entry"),
@@ -38,10 +82,13 @@ class CurrentLimitInterface(unittest.IsolatedAsyncioTestCase):
                 target = f"number.entry_{key}"
                 records = {f"number.entry_{k}": SimpleNamespace(config_entry_id="entry", disabled_by="user")
                            for k in keys}
+                margin_id = "number.entry_reserve_margin_soc_percent"
+                if key != "reserve_margin_soc_percent":
+                    records.pop(margin_id)
                 records[target] = SimpleNamespace(config_entry_id=owner, disabled_by=disabled)
                 registry = SimpleNamespace(async_get_entity_id=Mock(side_effect=lambda domain, platform, uid:f"number.{uid}"),
                     async_get=Mock(side_effect=records.get),
-                    async_update_entity=Mock())
+                    async_remove=Mock(side_effect=records.pop), async_update_entity=Mock())
                 module = load("number.py", {**C, "NumberEntity": type("NumberEntity", (), {}),
                     "NumberMode": SimpleNamespace(BOX="box"), "DeyeEMSEntity": Base,
                     "EntityCategory": SimpleNamespace(CONFIG="config"),
@@ -49,7 +96,12 @@ class CurrentLimitInterface(unittest.IsolatedAsyncioTestCase):
                         RegistryEntryDisabler=SimpleNamespace(INTEGRATION="integration"))})
                 added = Mock()
                 await module["async_setup_entry"](object(), SimpleNamespace(entry_id="entry", runtime_data=object()), added)
-                if owner == "entry" and disabled is None:
+                if owner == "entry" and target == margin_id:
+                    registry.async_remove.assert_called_once_with(margin_id)
+                    self.assertNotIn(margin_id, records)
+                else:
+                    registry.async_remove.assert_not_called()
+                if target != margin_id and owner == "entry" and disabled is None:
                     registry.async_update_entity.assert_called_once_with(target, disabled_by="integration")
                 else:
                     registry.async_update_entity.assert_not_called()
@@ -80,11 +132,13 @@ class CurrentLimitInterface(unittest.IsolatedAsyncioTestCase):
                           previous_kwh=12.4, recent_kwh=19.6, trend_percent=36., reference_kwh=20.,
                           forecast_days=2, forecast_kwh=20.1, complete_days=41, forward_percent=None)
         co = SimpleNamespace(data={}, tomorrow_pv=20.2, season_forecast={"daily_kwh": {"2027-03-11": 20.2}},
-            season_calendar={"period": "spring", "winter_percent": 37.5, "adaptation": adaptation,
+            season_calendar={"period": "spring", "next_period": "summer", "next_date": "2027-03-18",
+                             "winter_percent": 37.5, "adaptation": adaptation,
             "dates": {"winter": "11-15", "spring": "02-15", "autumn": "10-01", "summer": "04-01"}})
         values = {row[0]: module["DeyeEMSSensor"](co, object(), *row).native_value
                   for row in module["DESCRIPTIONS"] if row[0].startswith(("season_", "winter_"))}
         self.assertEqual(values, {"winter_percent": 37.5, "season_period": "Wiosna",
+            "season_next_period": "Lato", "season_next_date": "2027-03-18",
             "season_start_winter": "15.11", "season_start_spring": "15.02",
             "season_start_autumn": "01.10", "season_start_summer": "01.04", "season_forecast": 20.2,
             **{"season_"+k: v for k, v in adaptation.items()}})

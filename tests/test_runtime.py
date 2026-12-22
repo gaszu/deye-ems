@@ -54,7 +54,7 @@ with patch.dict(sys.modules, stubs), patch("zoneinfo.ZoneInfo", return_value=TZ)
     sys.modules[spec.name] = runtime
     spec.loader.exec_module(runtime)
 Coordinator = runtime.DeyeEMSCoordinator
-# Existing-runtime regressions explicitly represent saved BMS and pump mappings.
+# Existing-runtime regressions explicitly represent saved BMS and synthetic forecast mappings.
 # Keep this fixture independent from the deliberately empty installation defaults.
 BMS_SOURCES = {
     "soc": "sensor.fixture_battery_soc",
@@ -63,11 +63,14 @@ BMS_SOURCES = {
     "bms_blocking_charge": "sensor.fixture_bms_blocking_charge",
 }
 PC_SOURCES = {
-    "pc_energy_total": "sensor.pc_faza2_energy_total",
-    "pc_energy_today": "sensor.pc_faza2_energy_today",
-    "pc_energy_yesterday": "sensor.pc_faza2_energy_yesterday",
+    "pc_energy_total": "sensor.fixture_heatpump_energy_total",
+    "pc_energy_today": "sensor.fixture_heatpump_energy_today",
+    "pc_energy_yesterday": "sensor.fixture_heatpump_energy_yesterday",
 }
-SOURCES = {**runtime.DEFAULT_SOURCES, **BMS_SOURCES, **PC_SOURCES}
+FORECAST_SOURCES = {k: "sensor.synthetic_" + k for k in ("pv_today", "pv_tomorrow", "pv_day3")}
+SOURCES = {**runtime.DEFAULT_SOURCES, **BMS_SOURCES, **PC_SOURCES, **FORECAST_SOURCES}
+PUMP_ROW = {"id": "configured_heatpump", "name": "Pompa ciepła",
+            "energy_entity": PC_SOURCES["pc_energy_total"], "included_in_load": True}
 OWNERS = runtime.OWNER_ENTITIES
 
 
@@ -101,7 +104,7 @@ class Harness:
                                     services=SimpleNamespace(async_call=self.call),
                                     config_entries=SimpleNamespace(async_update_entry=self.update_entry))
         defaults = {"pv_peak_kwp": 20., "pv_forecast_reference_kwp": None,
-                    "pv_forecast_mode": "whole_system", "sources": {**BMS_SOURCES, **PC_SOURCES}}
+                    "pv_forecast_mode": "whole_system", "sources": {**BMS_SOURCES, **FORECAST_SOURCES}}
         self.entry = SimpleNamespace(entry_id="offline", data={**defaults, **(initial or {})}, options=options or {})
         self.co = Coordinator(self.hass, self.entry, store=self.store, clock=lambda: self.now,
                               statistics_provider=self.statistics)
@@ -126,7 +129,8 @@ class Harness:
             if key.startswith("tou_soc_"):
                 value, unit = 40, "%"
             if key.startswith("pc_energy_"):
-                value, unit = 10, "kWh"
+                self.set_entity(PC_SOURCES[key], 10, "kWh")
+                continue
             if key in ("battery_alarm", "battery_fault"):
                 value = "off"
             if key.startswith("tou_gc_"):
@@ -178,7 +182,7 @@ class Harness:
         value = data.get("value", data.get("time", data.get("option", "on" if action == "turn_on" else "off")))
         self.set_entity(data["entity_id"], value, attributes=old.attributes)
 
-    async def statistics(self, now, load, pc):
+    async def statistics(self, now, load):
         return {}
 
     def active(self):
@@ -765,27 +769,27 @@ class ProfilesAndCache(unittest.IsolatedAsyncioTestCase):
         self.assertLessEqual(decreased["load_trend_ratio"], .85)
 
     async def test_optional_missing_pc_keeps_whole_load(self):
-        h = Harness()
+        h = Harness(options={"extra_loads": [PUMP_ROW]})
         async def provider(*args):
             return {SOURCES["load_power"]: self.rows(h.now, 2000)}
         h.co._statistics_provider = provider
         result = await h.co._load_profile(h.now)
-        self.assertFalse(result["pc_applied"])
+        self.assertFalse(result["extra_loads"][0]["used"])
         for values in result["profiles"].values():
             self.assertTrue(all(abs(value-2) < 1e-10 for value in values))
 
     async def test_pump_is_replaced_once_not_added_to_whole_load(self):
-        h = Harness()
+        h = Harness(options={"extra_loads": [PUMP_ROW]})
         async def provider(*args):
             return {SOURCES["load_power"]: self.rows(h.now, 3000),
                     SOURCES["pc_energy_total"]: self.rows(h.now, 1000)}
         h.co._statistics_provider = provider
         result = await h.co._load_profile(h.now)
-        self.assertTrue(result["pc_applied"])
+        self.assertTrue(result["extra_loads"][0]["used"])
         for values in result["profiles"].values():
             self.assertTrue(all(abs(value-3) < 1e-10 for value in values))
 
-    async def test_multiple_included_channels_and_duplicate_default_pump_are_counted_once(self):
+    async def test_multiple_included_channels_are_counted_once(self):
         extras = [{"name": "PC", "energy_entity": SOURCES["pc_energy_total"], "included_in_load": True},
                   {"name": "CWU", "energy_entity": "sensor.cwu_energy", "included_in_load": True}]
         h = Harness(options={"extra_loads": extras})
@@ -801,7 +805,7 @@ class ProfilesAndCache(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(all(abs(value-4) < 1e-10 for value in values))
 
     async def test_missing_meter_does_not_block_a_valid_meter_or_inflate_total(self):
-        h = Harness(options={"extra_loads": [{"name": "CWU", "energy_entity": "sensor.cwu_energy", "included_in_load": True}]})
+        h = Harness(options={"extra_loads": [PUMP_ROW, {"name": "CWU", "energy_entity": "sensor.cwu_energy", "included_in_load": True}]})
 
         async def provider(*args):
             return {SOURCES["load_power"]: self.rows(h.now, 3000),
@@ -810,7 +814,7 @@ class ProfilesAndCache(unittest.IsolatedAsyncioTestCase):
         h.co._statistics_provider = provider
         result = await h.co._load_profile(h.now)
         channels = {item["energy_entity"]: item for item in result["extra_loads"]}
-        self.assertTrue(result["pc_applied"])
+        self.assertTrue(channels[SOURCES["pc_energy_total"]]["used"])
         self.assertEqual(channels[SOURCES["pc_energy_total"]]["profile_hours"], 48)
         self.assertEqual(channels["sensor.cwu_energy"]["used_hours"], 0)
         self.assertTrue(all(abs(v-3) < 1e-10 for v in result["profiles"]["False"]))
@@ -841,7 +845,7 @@ class ProfilesAndCache(unittest.IsolatedAsyncioTestCase):
         h.co._statistics_provider = provider
         result = await h.co._load_profile(h.now)
         self.assertTrue(all(abs(v-2) < 1e-10 for v in result["profiles"]["False"]))
-        self.assertFalse(result["pc_applied"])
+        self.assertFalse(result["extra_loads"][0]["used"])
         self.assertTrue(h.co._read_inputs(h.now)["telemetry_valid"])
         await h.co.async_set_mode("active")
         self.assertEqual(h.co.mode, "active")

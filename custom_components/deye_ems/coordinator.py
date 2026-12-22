@@ -24,7 +24,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .const import (DEFAULT_OPTIONS, DEFAULT_SOURCES, DOMAIN, OWNER_ENTITIES,
-                    OPTION_RANGES, battery_source_profile)
+                    OPTION_RANGES, battery_source_profile, wizard_sources)
 from .grid_control import (calculate_grid_charge_cap, calculate_grid_charge_increase_cap,
                            calculate_grid_charge as calculate_grid_charge_demand, charge_at_available_power)
 from .scheduled_current import (calculate_grid_charge, update_policy, dispatch_ready, initial_dispatch_ready,
@@ -92,12 +92,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         self.entry = entry
         initial = dict(getattr(entry, "data", {}))
         self._options = {**DEFAULT_OPTIONS, **initial, **dict(entry.options)}
-        # Retain retired entry data for rollback only. It has no option,
-        # number entity or planning effect in this version.
         self._tariff_clock_explicit = "tariff_clock_basis" in initial or "tariff_clock_basis" in dict(entry.options)
         self._options["battery_source_profile"] = battery_source_profile(initial, dict(entry.options))
-        self._options["sources"] = {**DEFAULT_SOURCES, **initial.get("sources", {}),
-                                    **dict(entry.options).get("sources", {})}
+        # Only supported keys can enter the panel, telemetry and plan context.
+        saved_sources = {**initial.get("sources", {}), **entry.options.get("sources", {})}
+        self._options["sources"] = {k: saved_sources.get(k, v) for k, v in DEFAULT_SOURCES.items()}
         # Older prefixed entries have no PV power field. Match their configured
         # inverter, while preserving any explicit mapping or disabled source.
         prefix = self._options.get("entity_prefix")
@@ -229,6 +228,12 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         public = {key: self._options[key] for key in {*DEFAULT_OPTIONS, "sources", "extra_loads"}
                   if key != "solcast" and key in self._options}
         public["sources"] = dict(self._sources)
+        # Report the very same alternatives the wizard offers. Do not infer
+        # them from a blank reading, which may only mean a brief outage.
+        alternatives = []
+        public["wizard_sources"] = sorted(wizard_sources(
+            self.entry.data, self.entry.options, self.hass.states.get, alternatives=alternatives))
+        public["source_alternatives"] = alternatives
         # Match the options wizard even on old entries with no stored prefix.
         public["entity_prefix"] = self._options.get("entity_prefix", "deye_inverter_")
         config = self._options.get("solcast", {})
@@ -290,7 +295,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
 
     @property
     def effective_loads(self):
-        """The public, effective meters, including any legacy default pump."""
+        """The public meters explicitly saved in the receiver list."""
         return self._redact(self._configured_channels())
 
     @property
@@ -666,6 +671,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     raise ValueError("Przejdź do obserwacji przed zmianą trybu falownika.")
                 raise ValueError("Switch to shadow before changing hardware mappings")
             if key == "sources":
+                # Check inside the lock, so a stale panel cannot bypass the
+                # same read-only assignments enforced by the options wizard.
+                locked = wizard_sources(self.entry.data, self.entry.options, self.hass.states.get)
+                if any(k in locked and v != self._options["sources"][k] for k, v in value.items()):
+                    raise ValueError("To źródło zmienisz w kreatorze.")
                 value = {**self._options["sources"], **value}
             # Merge queued HA saves for related parameters before validating the
             # whole set. The live coordinator keeps the old hardware limits.
@@ -2062,7 +2072,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         return True if inputs["telemetry_valid"] else None
 
     def _configured_channels(self):
-        """Full meter configuration, including OFF rows and the legacy pump."""
+        """Keep disabled rows editable. Only the receiver list defines channels."""
         channels, seen = [], set()
         for raw in self._options.get("extra_loads", []):
             if not isinstance(raw, dict):
@@ -2075,10 +2085,6 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 "name": str(raw.get("name") or entity), "energy_entity": entity,
                 "power_entity": raw.get("power_entity", ""), "included_in_load": True,
                 "enabled": raw.get("enabled", True) is True})
-        pump = self._sources.get("pc_energy_total")
-        if pump and pump not in seen and self._options.get("extra_loads_managed") is not True:
-            channels.append({"id": "configured_heatpump", "name": "Pompa ciepła", "energy_entity": pump,
-                             "power_entity": "", "included_in_load": True, "enabled": True})
         return channels
 
     def _channels(self):
@@ -3807,7 +3813,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                          for i in (1, 2, 3) if self._options["inverter_phase"] != f"L{i}")
         return ()
 
-    async def _recorder_statistics(self, now, load_entity, pc_entity):
+    async def _recorder_statistics(self, now, load_entity):
         """Read recorder in its executor; never run database work on HA's loop."""
         from homeassistant.components.recorder import get_instance
         from homeassistant.components.recorder.statistics import statistics_during_period
@@ -3925,7 +3931,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             signature["off_phase_ct"] = list(off_phase_sources)
         try:
             stats = await asyncio.wait_for(self._statistics_provider(
-                now, self._sources["load_power"], self._sources.get("pc_energy_total")), timeout=15)
+                now, self._sources["load_power"]), timeout=15)
             if isinstance(stats, dict) and isinstance(stats.get("statistics"), dict):
                 stats = stats["statistics"]
 
@@ -4017,11 +4023,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 profiles[str(weekend)] = values
 
             ratios = {entity: sum(items) / len(items) for entity, items in trends.items() if items}
-            pump = self._sources.get("pc_energy_total")
             result = {"profiles": profiles, "through": max(x[1] for x in rows),
                       "signature": signature,
                       "load_trend_ratio": sum(load_trends) / len(load_trends),
-                      "pc_applied": pump in ratios, "pc_ratio": ratios.get(pump, 1.0),
                       "extra_loads": [{k: c[k] for k in ("name", "energy_entity", "included_in_load")}
                           | {"used": c["energy_entity"] in ratios,
                              "trend_ratio": ratios.get(c["energy_entity"], 1.0),

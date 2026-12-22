@@ -67,18 +67,13 @@ class TelemetryLoads(unittest.TestCase):
             del h.states[entity_id]
             self.assertEqual(sensor.native_value, 0)
 
-    def test_legacy_implicit_heatpump_remains_once_with_existing_unique_id(self):
-        h = Harness(options={"extra_loads": []})
-        entities = channel_entities(h)
-        self.assertEqual(len(entities), 1)
-        self.assertEqual(entities[0].channel["energy_entity"], SOURCES["pc_energy_total"])
-        self.assertEqual(entities[0]._attr_unique_id,
-                         "offline_load_configured_heatpump_False")
-        self.assertFalse(entities[0].power)
+    def test_legacy_mapping_does_not_register_an_implicit_heatpump(self):
+        h = Harness(options={"extra_loads": [], "sources": {"pc_energy_total": "sensor.old"}})
+        self.assertEqual(channel_entities(h), [])
 
     def test_managed_empty_list_does_not_resurrect_mapped_heatpump(self):
         h = Harness(options={"extra_loads_managed": True, "extra_loads": []})
-        self.assertTrue(h.co.options["sources"]["pc_energy_total"])
+        self.assertNotIn("pc_energy_total", h.co.options["sources"])
         self.assertEqual(channel_entities(h), [])
         entities = TELEMETRY["build_entities"](h.co, h.entry)
         self.assertEqual(len(entities), len(TELEMETRY["METRICS"]) + 3)

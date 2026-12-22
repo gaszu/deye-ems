@@ -13,7 +13,7 @@ from homeassistant.helpers import entity_registry as er
 from .const import (BATTERY_SOURCE_KEYS, BATTERY_SOURCE_PROFILES,
                     CONFIG_ENTRY_MINOR_VERSION, DEFAULT_OPTIONS,
                     DEFAULT_SOURCES, DOMAIN, OPTION_RANGES, YAMBMS_SOURCES,
-                    battery_source_profile)
+                    battery_source_profile, wizard_sources)
 from .solcast import validate_config
 from .solcast_import import SOLCAST_IMPORT_OPTIONS, import_existing_options
 from .appearance import DATA_APPEARANCE
@@ -86,7 +86,7 @@ def _flow_reserve_bound(flow, sources):
 
 
 def _deye_prefix_sources(prefix):
-    """Build Deye mappings without rewriting YamBMS, forecast or pump IDs."""
+    """Build Deye mappings without rewriting YamBMS, or manual forecast IDs."""
     if not isinstance(prefix, str):
         raise ValueError("invalid_entity_prefix")
     prefix = prefix.strip().lower().rstrip("_")
@@ -619,8 +619,6 @@ class DeyeEMSOptionsFlow(TariffFlowMixin, config_entries.OptionsFlow):
         if effective is not None:
             return [{**dict(channel), "included_in_load": True} for channel in effective]
         values = {**self.config_entry.data, **self.config_entry.options}
-        sources = {**self.config_entry.data.get("sources", {}),
-                   **self.config_entry.options.get("sources", {})}
         loads, seen = [], set()
         for raw in values.get("extra_loads", []):
             if not isinstance(raw, dict):
@@ -634,10 +632,6 @@ class DeyeEMSOptionsFlow(TariffFlowMixin, config_entries.OptionsFlow):
                 "power_entity": raw.get("power_entity", ""),
                 "included_in_load": True,
                 "enabled": raw.get("enabled", True) is True})
-        pump = sources.get("pc_energy_total")
-        if pump and pump not in seen and values.get("extra_loads_managed") is not True:
-            loads.append({"id": "configured_heatpump", "name": "Pompa ciepła",
-                "energy_entity": pump, "power_entity": "", "included_in_load": True, "enabled": True})
         return loads
 
     async def async_step_add_load(self, user_input=None):
@@ -714,23 +708,34 @@ class DeyeEMSOptionsFlow(TariffFlowMixin, config_entries.OptionsFlow):
         values = {**DEFAULT_SOURCES, **self.config_entry.data.get("sources", {}),
                   **self.config_entry.options.get("sources", {}),
                   **getattr(self, "_source_mapping_draft", {})}
+        # Ignore obsolete source IDs even in an options flow opened before reload.
+        values = {key: values[key] for key in DEFAULT_SOURCES}
+        profile = getattr(self, "_battery_profile_draft", self._battery_profile())
+        locked = wizard_sources(self.config_entry.data, self.config_entry.options, self.hass.states.get)
+        if profile == "manual":
+            locked.difference_update(BATTERY_SOURCE_KEYS)
+        # Excluded selectors cannot clear or spoof wizard-owned assignments.
+        # A changed profile/prefix may replace them through its own proposal.
         if user_input is not None:
             # EntitySelector omits an empty optional field instead of accepting
             # an empty entity ID. A source form submits the whole mapping.
-            values = {key: user_input.get(key, "") for key in values}
+            values = {key: (value if key in locked else user_input.get(key, ""))
+                      for key, value in values.items()}
             options = {**dict(self.config_entry.options), "sources": values}
             if hasattr(self, "_source_prefix_draft"):
                 options["entity_prefix"] = self._source_prefix_draft
                 options["battery_source_profile"] = self._battery_profile_draft
             return self.async_create_entry(title="", data=options)
         selected = {**DEFAULT_OPTIONS, **self.config_entry.data, **self.config_entry.options}
-        profile = getattr(self, "_battery_profile_draft", self._battery_profile())
         prefix = getattr(self, "_source_prefix_draft", self._entity_prefix())
         suggestions = _single_phase_source_suggestions(
             values, prefix, selected["inverter_phases"], profile, self.hass.states.get)
+        suggestions = {k: v for k, v in suggestions.items() if k not in locked}
         values.update(suggestions)
         fields = {}
         for key, entity in values.items():
+            if key in locked:
+                continue
             domain = "binary_sensor" if key in ("battery_alarm", "battery_fault") else "number" if key in ("grid_current_number", "max_charge_current_number", "battery_low_soc") or key.startswith("tou_soc_") else "switch" if key.startswith("tou_gc_") or key in ("solar_sell", "tou_enabled", "asymmetric_phase_feeding") else "time" if key.startswith("tou_time_") else "select" if key in ("energy_priority", "work_mode") else "sensor"
             if key in ("battery_alarm", "battery_fault") and selected["inverter_phases"] == 1 and profile == "deye":
                 domain = ["binary_sensor", "sensor"]
@@ -750,8 +755,10 @@ class DeyeEMSOptionsFlow(TariffFlowMixin, config_entries.OptionsFlow):
                    + f" Profil baterii: {profile_label}. " + profile_note
                    + "Sprawdź i popraw przypisania przed zapisaniem. Istnienie encji nie potwierdza zgodności trybu ani pomiarów."
                    if hasattr(self, "_source_prefix_draft") else "Ręczny wybór encji. Prefiks Deye ustawisz w osobnej pozycji menu konfiguracji.")
+        if locked:
+            preview += " Źródła przypisane przez kreator zmienisz w jego ustawieniach. Tutaj edytujesz pozostałe źródła."
         if suggestions:
-            preview += " Propozycje istniejących encji dla falownika jednofazowego: " + ", ".join(suggestions.values()) + ". Zapisz dopiero po sprawdzeniu przypisań."
+            preview += " Brakuje zapisanej encji. HA proponuje poniższe odpowiedniki dla falownika jednofazowego. Potwierdź przypisania przed zapisem. " + ", ".join(suggestions.values()) + "."
         if selected["inverter_phases"] == 1 and profile == "deye":
             missing_ccl = not values.get("bms_charge_current") or self.hass.states.get(values["bms_charge_current"]) is None
             if missing_ccl:

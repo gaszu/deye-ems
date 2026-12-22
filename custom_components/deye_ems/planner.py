@@ -112,7 +112,7 @@ def _settings(raw, *, target_only=False):
     if not (1 <= cfg["capacity_kwh"] <= 1000
             and 5 <= cfg["minimum_soc_lower_bound"] <= cfg["minimum_soc_percent"] <= 90
             and cfg["minimum_soc_percent"] <= cfg["grid_max_soc_percent"] <= 100
-            and 45 <= cfg["winter_weather_soc_percent"] <= 95
+            and 45 <= cfg["winter_weather_soc_percent"] <= 100
             and (target_only and cfg["battery_charge_max_a"] is None
                  or cfg["battery_charge_max_a"] is not None and 0 <= cfg["battery_charge_max_a"] <= 1000)
             and (target_only and cfg["grid_current_max_a"] is None
@@ -242,6 +242,8 @@ def _weather(rows, item, cfg):
     if item.get("virtual_checkpoint"):
         end = min(end, horizon_end)
     clear = cfg["minimum_soc_percent"]
+    # This is the weather preference, not permission to exceed the grid
+    # ceiling. Apply that ceiling to the final target after blending.
     weak = max(cfg["winter_weather_soc_percent"], clear)
     if end <= begin or end > horizon_end:
         return weak, None, "tail_conservative_weather"
@@ -476,7 +478,7 @@ def plan_energy(inputs: dict) -> dict:
             if isinstance(raw_config, dict):
                 for name, lo, hi in (("winter_share", 0, 1), ("minimum_soc_percent", 5, 90),
                                      ("minimum_soc_lower_bound", 5, 90),
-                                     ("winter_weather_soc_percent", 45, 95),
+                                     ("winter_weather_soc_percent", 45, 100),
                                      ("grid_max_soc_percent", 45, 100),
                                      ("pv_peak_kwp", .1, 1000),
                                      ("pv_forecast_reference_kwp", .1, 1000)):

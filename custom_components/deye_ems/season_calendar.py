@@ -83,8 +83,13 @@ def season_calendar(value, now, shifts=()):
     day = now.astimezone(WARSAW).date()
     delta = dict(shifts)
     events = [(d + timedelta(days=delta.get(d.isoformat(), 0)), season)
-              for y in range(day.year - 2, day.year + 2) for season, md in value.items()
+              for y in range(day.year - 2, day.year + 3) for season, md in value.items()
               for d in (date.fromisoformat(f"{y}-{md}"),)]
     current = max(event for event in events if event[0] <= day)[1]
+    # The PV assessment may still describe a boundary that just passed, or
+    # a reserve-only change. The next season is always a future calendar
+    # event. Include a second future year for December dates shifted to January.
+    next_date, next_period = min(event for event in events if event[0] > day)
     return {"dates": dict(value), "period": current, "control_enabled": True,
+            "next_period": next_period, "next_date": next_date.isoformat(),
             "winter_percent": round(winter_share(value, now, shifts) * 100, 1)}

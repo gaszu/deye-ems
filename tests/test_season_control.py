@@ -37,6 +37,21 @@ class CalendarTests(unittest.TestCase):
             info = runtime.season_calendar(DATES, day.astimezone(timezone.utc))
             self.assertEqual((info["period"], info["winter_percent"]), (period, weight))
 
+    def test_next_period_uses_future_shifted_boundaries_only(self):
+        shifts = (("2027-02-15", -7), ("2027-04-01", -14))
+        for now, expected in (
+            (at(12, 22), ("winter", "spring", "2027-02-08")),
+            (at(2, 8, year=2027), ("spring", "summer", "2027-03-18")),
+            (at(3, 18, year=2027), ("summer", "autumn", "2027-10-01")),
+            (at(3, 21, year=2027), ("summer", "autumn", "2027-10-01")),
+        ):
+            info = runtime.season_calendar(DATES, now.astimezone(timezone.utc), shifts)
+            self.assertEqual((info["period"], info["next_period"], info["next_date"]), expected)
+        # A separate October reserve ramp must not replace the user's season.
+        dates = dict(DATES, autumn="10-20")
+        info = runtime.season_calendar(dates, at(9, 28), (("2026-10-01", -7),))
+        self.assertEqual(info["next_date"], "2026-10-20")
+
     def test_two_week_transitions_are_monotonic_and_observe_warsaw_dst(self):
         for center, increasing in ((at(4, 1), False), (at(10, 1), True)):
             start, end = center - timedelta(days=7), center + timedelta(days=7)

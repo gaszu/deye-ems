@@ -43,6 +43,19 @@ class PerDeadlineAcceptance(unittest.TestCase):
                 self.assertIsNone(h.co._live_record(plan, key, h.now))
                 self.assertLessEqual(h.co._target(h.now)[0], 91)
 
+    def test_weak_pv_can_request_full_charge_but_grid_ceiling_still_wins(self):
+        for profile in ("legacy_g13", "tauron_g13_2026"):
+            data = request(profile=profile, load=.3, pv=0, soc=95)
+            for limit in (100, 85):
+                with self.subTest(profile=profile, limit=limit):
+                    data["config"].update(winter_weather_soc_percent=100, grid_max_soc_percent=limit)
+                    plan = PLAN(data)
+                    self.assertEqual(plan["quality"], "valid")
+                    self.assertEqual(next(iter(plan["targets"].values()))["soc_percent"], limit)
+                    self.assertEqual(runtime.seasonal_fallback(1, limit, 100, 37), limit)
+            data["config"]["winter_weather_soc_percent"] = 101
+            self.assertEqual(PLAN(data)["quality"], "invalid")
+
     def test_ceiling_is_not_a_forced_target_in_either_planner(self):
         for profile in ("legacy_g13", "tauron_g13_2026"):
             data = request(profile=profile, load=2.1, soc=96)

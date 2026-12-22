@@ -40,6 +40,17 @@ class SinglePhaseSuggestions(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("battery_alarm", suggestions)
         self.assertNotIn("battery_fault", suggestions)
 
+    def test_only_a_missing_original_with_an_existing_replacement_gets_the_notice(self):
+        flow = self.flow()
+        for present in (False, True):
+            if present:
+                self.existing.add(self.generated["soc"])
+            alternatives = []
+            locked = self.module["wizard_sources"]({}, flow.config_entry.options,
+                self.get_state, alternatives=alternatives)
+            self.assertEqual("soc" in locked, present)
+            self.assertEqual("soc" in alternatives, not present)
+
     def test_absent_alternative_and_existing_original_are_not_changed(self):
         self.existing.clear()
         self.assertEqual(self.suggest(), {})

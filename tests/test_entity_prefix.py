@@ -24,6 +24,28 @@ class EntityPrefix(unittest.IsolatedAsyncioTestCase):
             object() if entity == "time.second_time_of_use_1_start" else None))
         return flow, values
 
+    async def test_saved_wizard_sources_cannot_be_overwritten_by_the_manual_form(self):
+        flow, _ = self.flow()
+        options = flow.config_entry.options
+        options.update(entity_prefix="site_", battery_source_profile="yambms",
+                       solcast={"api_key": "test-key", "enabled": True})
+        options["sources"].update(grid_power="sensor.site_internal_ct_power",
+            pv_today="sensor.manual_forecast", soc=boundary.C["YAMBMS_SOURCES"]["soc"])
+        form = await flow.async_step_sources()
+        keys = {marker.key for marker in form["data_schema"]}
+        self.assertTrue({"grid_power", "soc", "pv_today"}.isdisjoint(keys))
+        self.assertIn("load_power", keys)
+        user = {**source_input(form), "soc": "sensor.other", "load_power": "sensor.changed"}
+        saved = (await flow.async_step_sources(user))["data"]["sources"]
+        self.assertEqual(saved["load_power"], "sensor.changed")
+        for key in ("grid_power", "pv_today", "soc"):
+            self.assertEqual(saved[key], options["sources"][key])
+        form = await flow.async_step_entity_prefix({"entity_prefix": "house", "battery_source_profile": "manual"})
+        self.assertIn("soc", {marker.key for marker in form["data_schema"]})
+        saved = (await flow.async_step_sources({**source_input(form), "soc": "sensor.custom"}))["data"]["sources"]
+        self.assertEqual(saved["soc"], "sensor.custom")
+        self.assertEqual(saved["grid_power"], "sensor.house_internal_ct_power")
+
     def test_prefix_changes_only_deye_object_names_and_preserves_domains(self):
         _, values = self.flow()
         prefix, mapping = values["_deye_prefix_sources"](" Second_ ")
@@ -99,8 +121,7 @@ class EntityPrefix(unittest.IsolatedAsyncioTestCase):
 
     async def test_prefix_preserves_explicitly_disabled_and_manual_sources(self):
         flow, _ = self.flow()
-        preserved = {"ct_grid_power": "", "pc_energy_total": "", "pc_energy_today": "",
-                     "pc_energy_yesterday": "", "load_power": "sensor.old_load",
+        preserved = {"ct_grid_power": "", "load_power": "sensor.old_load",
                      "soc": "sensor.custom_bms_soc", "voltage": "sensor.custom_bms_voltage",
                      "bms_charge_current": "sensor.custom_bms_charge_current",
                      "bms_blocking_charge": "sensor.custom_bms_blocking_charge",
@@ -126,16 +147,16 @@ class EntityPrefix(unittest.IsolatedAsyncioTestCase):
 
     async def test_clearing_optional_fields_omits_entity_ids_and_disables_saved_sources(self):
         flow, _ = self.flow()
-        flow.config_entry.options["sources"]["pc_energy_total"] = "sensor.saved_pump"
+        flow.config_entry.options["sources"]["pv_today"] = "sensor.saved_forecast"
         before = deepcopy(flow.config_entry.options)
         shown = await flow.async_step_sources()
         submitted = source_input(shown)
-        submitted.pop("pc_energy_total")
+        submitted.pop("pv_today")
         submitted.pop("load_power")
         self.assertTrue(all(submitted.values()))
         self.assertEqual(flow.config_entry.options, before)
         result = await flow.async_step_sources(submitted)
-        self.assertEqual(result["data"]["sources"]["pc_energy_total"], "")
+        self.assertEqual(result["data"]["sources"]["pv_today"], "")
         self.assertEqual(result["data"]["sources"]["load_power"], "")
         self.assertEqual(result["data"]["sources"]["soc"], "sensor.custom_bms_soc")
         self.assertEqual(flow.config_entry.options, before)

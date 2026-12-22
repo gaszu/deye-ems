@@ -142,6 +142,7 @@ class DynamicSOC(unittest.IsolatedAsyncioTestCase):
 
     async def test_upgrade_keeps_user_reserve_and_rejects_buffered_cache(self):
         h = Harness(options={"min_soc_percent": 37, "reserve_margin_soc_percent": 8})
+        self.assertNotIn("reserve_margin_soc_percent", h.co.options)
         h.store.saved = {"mode": "shadow", "soc_floor_guard": {"lower_bound": 37},
                          "plan": {"quality": "valid"}, "target_cache": {"night": {"soc_percent": 45}},
                          "safety_raise": {"night": 45}}

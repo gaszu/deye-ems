@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 4.2.1](https://github.com/gaszu/deye-ems/releases/tag/v4.2.1)
+**Aktualne wydanie / Current release:** [Deye EMS 4.2.2](https://github.com/gaszu/deye-ems/releases/tag/v4.2.2)
 
 W **Prognozie modelu** wybierz godzinę na wykresie przepływów, aby odczytać moc PV, domu i poboru z sieci w kW oraz SoC w procentach. Wartości nad wykresem otwierają historię własnych encji.
 
@@ -10,15 +10,17 @@ In **Model forecast**, select an hour on the flow chart to read PV, household de
 
 ![Prognozowane przepływy w okresie 24 godzin / Hourly energy flow forecast](preview/screenshots/4.2.0/technical/przeplywy.png)
 
-W zakładce **Sezony** ustaw daty bazowe dla swojej instalacji. Domyślne terminy to 15 lutego, 1 kwietnia, 1 października i 15 listopada. EMS sprawdza lokalną historię produkcji i prognozę PV. Może skorygować termin o maksymalnie 21 dni w każdą stronę. W panelu zobaczysz obie daty i dane użyte do oceny. Pojemność magazynu nie wpływa na wybór terminu.
+W **Sezonach** widać bieżący okres, następny okres z datą po korekcie i udział reguł zimowych. **Zmień daty** otwiera edycję terminów bazowych. Domyślnie to 15 lutego, 1 kwietnia, 1 października i 15 listopada. Historia produkcji i prognoza PV mogą przesunąć termin o maksymalnie 21 dni w każdą stronę. Pojemność magazynu nie wpływa na daty.
 
 Zapas zimowy zmienia się płynnie przez 14 dni wokół rzeczywistej granicy, krócej przy bliskich datach. Nadal obowiązują wspólne ograniczenia, minimalny SoC i godziny taryfy. Poza zimą zachowano wcześniejsze sterowanie. Trzy osobne strategie dla pozostałych pór roku są w przygotowaniu.
 
-Use **Seasons** to set the base dates for your installation. The defaults are 15 February, 1 April, 1 October and 15 November. Local PV production and forecasts can move a boundary by up to 21 days either way. The panel shows both dates and the underlying measurements. Battery capacity does not affect timing.
+**Seasons** shows the current period, the next period with its adjusted start date and the winter rule weight. **Change dates** edits the base dates. The defaults are 15 February, 1 April, 1 October and 15 November. Local PV production and forecasts can move a boundary by up to 21 days either way, independently of battery capacity.
 
 The winter reserve changes gradually over 14 days around an effective boundary, with shorter transitions for closely spaced dates. Minimum SoC, safeguards and tariff hours stay in force. Existing control continues outside winter while three separate seasonal strategies remain under development.
 
-![Sezony 4.2.0, termin przesunięty z 1 kwietnia na 18 marca / Seasons 4.2.0, 1 April moved to 18 March](preview/screenshots/4.2.0/technical/sezony.png)
+![Zima i następny okres od 15 lutego / Winter and the next period starting on 15 February](preview/screenshots/4.2.2/technical/sezony.png)
+
+[Przykład korekty terminu z 1 kwietnia na 18 marca / Example of a PV adjustment from 1 April to 18 March](preview/screenshots/4.2.2/technical/sezony-pv.png)
 
 ![Diagnostyka po rozruchu, osiągnięty cel planu i ostatni pomiar PV / Diagnostics after startup, plan target reached and last PV reading](preview/screenshots/4.2.0/technical/po-starcie.png)
 
@@ -65,15 +67,17 @@ Zakładka **Konfiguracja** od razu pokazuje ustawienia i szczegóły w środkowe
 
 W **Konfiguracja → Pomiar i sterowanie** można przełączyć Deye między **Zero Export To Load** i **Zero Export To CT**. Zapis działa w obserwacji. EMS zapisuje układ pomiarowy po zgodnym odczycie encji trybu falownika w Home Assistant.
 
-W **Źródłach danych** sprawdzisz, z których encji korzysta EMS i co pokazuje Home Assistant. Kliknięcie odczytu otwiera historię tej encji. Prefiks i profil baterii widać od razu. Przyciski **Zmień** służą do edycji. Nie trzeba ponownie przechodzić konfiguracji.
+W **Źródłach danych** wybierz grupę, np. **Bateria**. Zobaczysz nazwy i odczyty. [Pokaż encje](preview/screenshots/4.2.2/technical/zrodla-encje.png) rozwija identyfikatory. Wynik i identyfikator otwierają historię pomiaru. Kłódka oznacza przypisanie z kreatora. Ręczne przypisania nadal można zmienić. [Komunikaty przy pomiarach](preview/screenshots/4.2.2/technical/zrodla-komunikaty.png) odróżniają chwilowy brak odczytu od brakującej encji z dostępnym odpowiednikiem jednofazowym. [Widok na telefonie](preview/screenshots/4.2.2/technical/zrodla-telefon.png).
+
+Przy [bezpośrednim połączeniu z Solcast](preview/screenshots/4.2.2/technical/zrodla-pv.png) panel pokazuje Solcast jako źródło prognozy. Przy korzystaniu z HA wybierz własne encje prognozy. Lista odbiorników zawiera tylko zapisane pozycje. EMS nie dodaje już automatycznie pompy ciepła.
 
 ![Zapisany model i limity mocy](preview/screenshots/4.2.1/technical/falownik.png)
 
-![Przypisane encje i odczyty z Home Assistanta](preview/screenshots/4.2.1/technical/zrodla.png)
+![Źródła danych w grupie Bateria i bieżące odczyty](preview/screenshots/4.2.2/technical/zrodla.png)
 
-W sekcji **Limity ładowania i parametry falownika** można wybrać maksymalny cel ładowania z sieci od **45 do 100%**. Domyślna wartość to 95%. Po aktualizacji zostaje Twoje ustawienie. Przy limicie 100% EMS nadal może zaplanować np. 75%, jeśli tyle wystarczy do kolejnej taniej strefy.
+W sekcji **Limity ładowania i parametry falownika** oba cele można ustawić od **45 do 100%**. Domyślne wartości to 75% dla słabego PV zimą i 95% dla maksymalnego celu z sieci. Przy zimowym celu 100% i limicie z sieci 85% EMS zaplanuje najwyżej 85%. Aktualizacja zachowuje Twoje ustawienia.
 
-Ustawienie rezerwy 30% w EMS oznacza 30% dla **Battery Low SOC** w Deye. Po aktualizacji aktywny silnik może wyrównać wcześniejszy, niższy próg do zapisanej rezerwy. Planista i mechanizm odkładania ładowania korzystają z tej rezerwy bez dodatkowego bufora. Histereza ponownego startu nadal wynosi 5 p.p. EMS przyjmuje nową rezerwę po zgodnym odczycie encji w Home Assistant.
+Ustawienie rezerwy 30% w EMS oznacza 30% dla **Battery Low SOC** w Deye. Po aktualizacji aktywny silnik może wyrównać wcześniejszy, niższy próg do zapisanej rezerwy. Planista i mechanizm odkładania ładowania korzystają z tej rezerwy bez dodatkowego bufora. Aktualizacja usuwa stare ustawienie bufora prognozy i jego encję EMS. Histereza ponownego startu nadal wynosi 5 p.p. EMS przyjmuje nową rezerwę po zgodnym odczycie encji w Home Assistant.
 
 ![Bilans w trybie Zero Export To CT](preview/screenshots/3.0.8/technical/bilans-zero-export-to-ct.png)
 
@@ -161,7 +165,7 @@ Wybór fazy L1/L2/L3 pojawia się na ekranie potwierdzenia tylko dla falownika j
 
 Panel pokazuje katalogową moc falownika na fazę. Regulator stosuje ją również do modeli zapisanych wcześniej, z jednym zapasem 500 W od budżetu sumarycznego w trójfazowym Zero Export To Load. W trójfazowym Zero Export To CT obowiązuje ten sam zapas od łącznej mocy falownika. Przy falowniku jednofazowym moc używana przez EMS jest dodatkowo ograniczona limitem łącznym.
 
-![Maksymalny cel ładowania z sieci ustawiony na 100%](preview/screenshots/4.2.1/technical/limit-soc.png)
+![Przykład ustawienia obu celów na 100%](preview/screenshots/4.2.2/technical/limit-soc.png)
 
 ![Budżet sumaryczny w trybie Zero Export To Load](preview/screenshots/2.12.3/technical/regulacja-ladowania.png)
 
@@ -301,15 +305,17 @@ The **Configuration** tab immediately shows the settings and details in the main
 
 Use **Configuration → Metering and control** in observation mode to switch Deye between **Zero Export To Load** and **Zero Export To CT**. EMS saves the metering layout when the inverter mode entity in Home Assistant reports the requested value.
 
-**Data sources** shows the applied prefix, battery profile, entity IDs and their Home Assistant readings. Select a reading for that entity’s history. Use the edit buttons only when you want to change a setting.
+In **Data sources**, select a group such as **Battery** to see names and current readings. [Show entities](preview/screenshots/4.2.2/technical/zrodla-encje.png) reveals IDs. Select a reading or ID for its history. A padlock marks a wizard assignment. Manual mappings remain editable. [Notices beside readings](preview/screenshots/4.2.2/technical/zrodla-komunikaty.png) distinguish a temporary outage from a missing entity with a single-phase alternative. [Phone view](preview/screenshots/4.2.2/technical/zrodla-telefon.png).
+
+With [direct Solcast](preview/screenshots/4.2.2/technical/zrodla-pv.png), the panel shows Solcast as the forecast source. For HA forecasts, choose your own entities. Only saved loads appear. EMS no longer adds a heat pump automatically.
 
 ![Saved inverter profile and power limits](preview/screenshots/4.2.1/technical/falownik.png)
 
-![Assigned entities and Home Assistant readings](preview/screenshots/4.2.1/technical/zrodla.png)
+![Battery group with current Home Assistant readings](preview/screenshots/4.2.2/technical/zrodla.png)
 
-Under **Charging limits and inverter settings**, the grid charging ceiling now ranges from **45 to 100%**. The default remains 95%. Upgrades keep your choice. With a 100% ceiling the planner can still target 75% when that covers demand until the next low-price period.
+Under **Charging limits and inverter settings**, both targets range from **45 to 100%**. The weak-PV winter target defaults to 75% and the grid charging ceiling to 95%. A winter target of 100% with an 85% grid ceiling allows a plan of at most 85%. Upgrades keep your settings.
 
-A 30% EMS reserve means 30% **Battery Low SOC** on Deye. After an upgrade, active control can align an older, lower threshold with the saved reserve. Planning and charge deferral use the reserve directly. Restart hysteresis remains five percentage points. EMS applies the new reserve once the Home Assistant entity reports the requested value.
+A 30% EMS reserve means 30% **Battery Low SOC** on Deye. After an upgrade, active control can align an older, lower threshold with the saved reserve. Planning and charge deferral use the reserve directly. Upgrading removes the old forecast margin and its EMS entity. Restart hysteresis remains five percentage points. EMS applies the new reserve once the Home Assistant entity reports the requested value.
 
 ![Metering in Zero Export To CT](preview/screenshots/3.0.8/technical/bilans-zero-export-to-ct.png)
 
@@ -399,7 +405,7 @@ The L1/L2/L3 selector appears on the confirmation screen only for a single-phase
 
 The inverter phase power field shows the catalog rating. The controller also uses that rating for previously saved models, reserving 500 W once in the inverter budget derived from the phase limit. For a single-phase inverter, its configured total still caps the power used by EMS.
 
-![Grid charging ceiling set to 100%](preview/screenshots/4.2.1/technical/limit-soc.png)
+![Example with both winter and grid targets set to 100%](preview/screenshots/4.2.2/technical/limit-soc.png)
 
 ![Aggregate grid-charging budget in Zero Export To Load](preview/screenshots/2.12.3/technical/regulacja-ladowania.png)
 
@@ -520,13 +526,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **4.2.1**. The layout below describes release **4.2.1**.
+Poniższy przewodnik opisuje wydanie **4.2.2**. The layout below describes release **4.2.2**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **4.2.1** |
-| [tests](tests) | Testy offline / Offline tests · **4.2.1** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **4.2.1** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **4.2.1** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **4.2.2** |
+| [tests](tests) | Testy offline / Offline tests · **4.2.2** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **4.2.2** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **4.2.2** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

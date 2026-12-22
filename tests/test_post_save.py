@@ -293,8 +293,9 @@ class PostSaveTests(unittest.IsolatedAsyncioTestCase):
     def setup_boundary(self, flag=None, *, fail=False):
         events, manager = [], Mock()
         tree = ast.parse((ROOT / "__init__.py").read_text(encoding="utf-8"))
-        tree.body = [node for node in tree.body if isinstance(node, ast.AsyncFunctionDef)
-                     and node.name == "async_setup_entry"]
+        # Include the synchronous cleanup that consumes first-install intent.
+        tree.body = [node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                     and node.name in ("_prepare_entry", "async_setup_entry")]
         entry = SimpleNamespace(entry_id="synthetic", data={"saved": "retained"}, options={},
             async_on_unload=Mock(), add_update_listener=Mock())
         if flag is not None:

@@ -44,7 +44,7 @@ class V2Migration(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(h.co.options["battery_source_profile"], "manual")
                 for key, value in LEGACY_OPTIONS.items():
                     if key=="reserve_margin_soc_percent":
-                        # Only the original HA entry retains this obsolete option for rollback.
+                        # This coordinator fixture bypasses setup, which cleans the HA entry.
                         self.assertNotIn(key, h.co.options)
                     else:
                         self.assertEqual(h.co.options[key], value, key)
@@ -107,9 +107,8 @@ class V2Migration(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(h.co.effective_loads[0]["enabled"], False)
         self.assertFalse(any(row["energy_entity"] == "sensor.synthetic_receiver_total"
                              for row in h.co._channels()))
-        # Harness represents an actual saved legacy PC meter. Migration must
-        # retain it, independently of a different receiver deliberately OFF.
-        self.assertTrue(any(row["id"] == "configured_heatpump" for row in h.co._channels()))
+        # A saved disabled row must never introduce a second, implicit meter.
+        self.assertEqual(h.co._channels(), [])
         self.assertEqual(h.calls, [])
 
 

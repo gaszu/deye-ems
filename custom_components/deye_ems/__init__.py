@@ -10,6 +10,7 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.components.lovelace import LOVELACE_DATA, MODE_STORAGE
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, EVENT_HOMEASSISTANT_STOP, Platform
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 
 from .appearance import AppearanceManager, DATA_APPEARANCE
 from .const import CONFIG_ENTRY_MINOR_VERSION, DOMAIN, PANEL_MODULE_URL, PANEL_TAG, PLATFORMS
@@ -34,14 +35,45 @@ async def async_migrate_entry(hass, entry):
     return True
 
 
+def _prepare_entry(hass, entry):
+    """Retire old settings before listeners or the coordinator see them."""
+    # The original installer copied these three IDs into the entry. They are
+    # migration matches only. Preserve registered or live HA sources, including
+    # temporarily unavailable sensors and any custom entity selected by a user.
+    previous = {"pv_today": "sensor.solcast_pv_forecast_prognoza_na_dzisiaj",
+                "pv_tomorrow": "sensor.solcast_pv_forecast_prognoza_na_jutro",
+                "pv_day3": "sensor.solcast_pv_forecast_prognoza_na_dzien_3"}
+    retired = {"pc_energy_total", "pc_energy_today", "pc_energy_yesterday"}
+    changes = {}
+    activate = getattr(entry, "data", {}).get("activate_after_install") is True
+    for field in ("data", "options"):
+        original = getattr(entry, field, {})
+        clean = dict(original)
+        clean.pop("reserve_margin_soc_percent", None)
+        sources = original.get("sources", {})
+        if isinstance(sources, dict) and sources:
+            # Remove exact legacy keys only. Never change extra_loads, even
+            # when a manually added receiver uses the very same energy meter.
+            mapped = {k: v for k, v in sources.items() if k not in retired}
+            for key, old in previous.items():
+                if mapped.get(key) == old and er.async_get(hass).async_get(old) is None and hass.states.get(old) is None:
+                    # Explicit blank prevents an older value resurfacing from data.
+                    mapped[key] = ""
+            if mapped != sources:
+                clean["sources"] = mapped
+        if field == "data" and activate:
+            # Consume first-install intent once before initialization. A
+            # failed setup or an ordinary upgrade cannot restart a stopped EMS.
+            clean.pop("activate_after_install")
+        if clean != original:
+            changes[field] = clean
+    if changes:
+        hass.config_entries.async_update_entry(entry, **changes)
+    return activate
+
+
 async def async_setup_entry(hass, entry):
-    activate_after_install = getattr(entry, "data", {}).get("activate_after_install") is True
-    if activate_after_install:
-        # One-shot user intent: consume before registering listeners or creating
-        # the coordinator. A failed/interrupted installation stays in shadow.
-        data = dict(entry.data)
-        data.pop("activate_after_install")
-        hass.config_entries.async_update_entry(entry, data=data)
+    activate_after_install = _prepare_entry(hass, entry)
     if DATA_UPDATES not in hass.data:
         # Release checks are app-wide and never run in the EMS refresh path.
         hass.data[DATA_UPDATES] = UpdateManager(hass)

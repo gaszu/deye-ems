@@ -1,6 +1,6 @@
 """User-editable defaults for the independent Deye EMS engine."""
 DOMAIN = "deye_ems"
-VERSION = "4.2.1"
+VERSION = "4.2.2"
 CONFIG_ENTRY_MINOR_VERSION = 2
 PANEL_TAG = "deye-ems-panel-standalone"
 PANEL_MODULE_PATH = "/deye_ems_static/deye-ems-panel.js"
@@ -47,7 +47,7 @@ OPTION_RANGES = {
     "grid_phase_limit_kw": (.5, 15, .1, "kW"),
     "inverter_max_power_kw": (.1, 1000, .1, "kW"),
     "inverter_phase_max_power_kw": (.1, 500, .1, "kW"),
-    "winter_weather_soc_percent": (45, 95, 1, "%"),
+    "winter_weather_soc_percent": (45, 100, 1, "%"),
     "discharge_max_kw": (.1, 12, .1, "kW"),
     # The grid ceiling may reach full SoC. The weather target and saved
     # installation defaults remain independent of this selectable upper bound.
@@ -85,13 +85,10 @@ DEFAULT_SOURCES = {
     "grid_current_number": "number.deye_inverter_maximum_battery_grid_charge_current",
     "max_charge_current_number": "number.deye_inverter_maximum_battery_charge_current",
     "pv_power": "sensor.deye_inverter_pv_power",
-    "pv_today": "sensor.solcast_pv_forecast_prognoza_na_dzisiaj",
-    "pv_tomorrow": "sensor.solcast_pv_forecast_prognoza_na_jutro",
-    "pv_day3": "sensor.solcast_pv_forecast_prognoza_na_dzien_3",
-    # Optional receivers belong to the installation, never to package defaults.
-    "pc_energy_total": "",
-    "pc_energy_today": "",
-    "pc_energy_yesterday": "",
+    # Direct Solcast needs no HA entities. Local forecast sources are opt-in.
+    "pv_today": "",
+    "pv_tomorrow": "",
+    "pv_day3": "",
     "solar_sell": "switch.deye_inverter_solar_sell",
     "tou_enabled": "switch.deye_inverter_time_of_use",
     "energy_priority": "select.deye_inverter_energy_management_priority",
@@ -116,6 +113,50 @@ YAMBMS_SOURCES = {
     "bms_blocking_charge": "sensor.yambms_1_bms_blocking_charge",
     "battery_alarm": "", "battery_fault": "",
 }
+
+
+def wizard_sources(data, options, get_state=None, *, alternatives=None):
+    """Return only saved assignments still linked to an explicit wizard choice."""
+    config = {**data, **options}
+    saved = {**data.get("sources", {}), **options.get("sources", {})}
+    prefix = config.get("entity_prefix")
+    profile = config.get("battery_source_profile")
+    expected = {}
+    if isinstance(prefix, str) and prefix.rstrip("_"):
+        prefix = prefix.rstrip("_") + "_"
+        for key, value in DEFAULT_SOURCES.items():
+            if ".deye_inverter_" in value:
+                expected[key] = value.replace(".deye_inverter_", "." + prefix, 1)
+    # A battery profile has priority over the inverter prefix. An old entry
+    # without a selected profile must not lose control of manual BMS mappings.
+    if profile != "deye":
+        for key in BATTERY_SOURCE_KEYS:
+            expected.pop(key, None)
+        if profile == "yambms":
+            expected.update(YAMBMS_SOURCES)
+    if config.get("topology") != "load_with_external_ct":
+        expected = {k: v for k, v in expected.items() if not k.startswith("ct_grid")}
+    # An empty slot, custom ID or mere suggestion is not a confirmed binding.
+    result = {k for k, entity in expected.items() if entity and saved.get(k) == entity}
+    if prefix and profile == "deye" and config.get("inverter_phases") == 1:
+        aliases = {"soc": f"sensor.{prefix}battery", "battery_alarm": f"sensor.{prefix}device_alarm",
+                   "battery_fault": f"sensor.{prefix}device_fault",
+                   **{f"tou_gc_{i}": f"switch.{prefix}time_of_use_{i}_charge_enable" for i in range(1, 7)}}
+        # A non-existent generic mapping with an actual 1P alternative still
+        # needs confirmation in the existing correction form. A temporarily
+        # unavailable entity is present in HA and stays protected.
+        if get_state:
+            for k, alias in aliases.items():
+                if k in result and get_state(saved[k]) is None and get_state(alias) is not None:
+                    result.discard(k)
+                    if alternatives is not None:
+                        alternatives.append(k)
+        result.update(k for k, entity in aliases.items() if saved.get(k) == entity)
+    solcast = config.get("solcast") or {}
+    if solcast.get("api_key") and solcast.get("enabled", True) is not False:
+        # Keep manual HA mappings dormant while the direct API supplies PV.
+        result.update(("pv_today", "pv_tomorrow", "pv_day3"))
+    return result
 
 
 def battery_source_profile(data, options):

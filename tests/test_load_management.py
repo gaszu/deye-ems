@@ -4,7 +4,7 @@ from copy import deepcopy
 import unittest
 from unittest.mock import AsyncMock, Mock
 
-from test_runtime import Coordinator, Harness
+from test_runtime import Coordinator, Harness, PUMP_ROW
 
 
 def load(name="CWU", energy="sensor.cwu_energy", power="", included=True):
@@ -13,6 +13,9 @@ def load(name="CWU", energy="sensor.cwu_energy", power="", included=True):
 
 
 def harness(**kwargs):
+    # Tests that exercise CRUD on an existing row opt in explicitly.
+    if "options" not in kwargs:
+        kwargs["initial"] = {"extra_loads": [deepcopy(PUMP_ROW)]}
     h = Harness(**kwargs)
     # CRUD must not need forecasting or touch the inverter to persist a mapping.
     h.co.async_request_refresh = AsyncMock()
@@ -22,11 +25,11 @@ def harness(**kwargs):
 
 
 class LoadManagement(unittest.IsolatedAsyncioTestCase):
-    async def test_default_pump_is_effective_and_first_add_materializes_it_once(self):
+    async def test_saved_pump_remains_once_after_first_add(self):
         h = harness()
         pump = h.co.effective_loads[0]
         self.assertEqual(pump["id"], "configured_heatpump")
-        self.assertEqual(pump["energy_entity"], h.co._sources["pc_energy_total"])
+        self.assertEqual(pump["energy_entity"], PUMP_ROW["energy_entity"])
         original_revision = h.co.loads_revision
         await h.co.async_save_load("", load(), expected_revision=original_revision)
         saved = h.entry.options
@@ -39,7 +42,7 @@ class LoadManagement(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(reloaded.effective_loads, h.co.effective_loads)
         self.assertEqual(reloaded.loads_revision, h.co.loads_revision)
 
-    async def test_delete_default_pump_is_explicit_empty_and_survives_reload(self):
+    async def test_delete_saved_pump_is_explicit_empty_and_survives_reload(self):
         h = harness()
         energy = h.co.effective_loads[0]["energy_entity"]
         del h.states[energy]  # A removed source must remain deletable.
@@ -49,7 +52,7 @@ class LoadManagement(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(h.entry.options["extra_loads_managed"])
         reloaded = Coordinator(h.hass, h.entry, store=h.store, clock=lambda: h.now)
         self.assertEqual(reloaded.effective_loads, [])
-        self.assertEqual(reloaded._sources["pc_energy_total"], energy)
+        self.assertNotIn("pc_energy_total", reloaded._sources)
         self.assertNotIn(energy, h.states)
 
     async def test_edit_keeps_stable_pump_id_even_when_energy_sensor_changes(self):
@@ -77,7 +80,7 @@ class LoadManagement(unittest.IsolatedAsyncioTestCase):
 
     async def test_invalid_and_duplicate_channels_are_rejected_without_mutation(self):
         for value in (
-            load(energy="sensor.pc_faza2_energy_total"),
+            load(energy=PUMP_ROW["energy_entity"]),
             load(energy="light.not_a_meter"), load(energy="sensor.bad..name"),
             load(energy="sensor.missing"), load(energy="sensor.cwu_power"),
             load(name=""), load(name="bad\nname"), load(included="yes"),
@@ -204,7 +207,7 @@ class LoadManagement(unittest.IsolatedAsyncioTestCase):
         callback.assert_not_called()
         h.co.async_request_refresh.assert_not_awaited()
 
-    async def test_disabled_default_pump_keeps_configuration_but_is_not_observed(self):
+    async def test_disabled_saved_pump_keeps_configuration_but_is_not_observed(self):
         h = harness()
         pump = deepcopy(h.co.effective_loads[0])
         await h.co.async_toggle_load(pump["energy_entity"], False, expected_revision=h.co.loads_revision)

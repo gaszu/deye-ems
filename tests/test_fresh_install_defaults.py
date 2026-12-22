@@ -1,8 +1,8 @@
 """Fresh installs use native Deye battery data without household pump mappings.
 
 Use the real coordinator and native flows, with HA stubbed at the boundary.
-Legacy runtime fixtures explicitly carry saved BMS and PC mappings; these tests
-clear that fixture mapping when exercising actual new-installation defaults.
+The runtime fixture carries saved BMS and synthetic forecast mappings. Clear
+those before exercising actual new-installation defaults.
 """
 from copy import deepcopy
 from types import SimpleNamespace
@@ -16,7 +16,7 @@ from test_telemetry_loads import channel_entities
 
 PC_KEYS = tuple(PC_SOURCES)
 BMS_KEYS = tuple(BMS_SOURCES)
-UNASSIGNED_KEYS = ("bms_blocking_charge", *PC_KEYS)
+UNASSIGNED_KEYS = ("bms_blocking_charge", "pv_today", "pv_tomorrow", "pv_day3")
 DEYE_BMS_SOURCES = {
     "soc": "sensor.deye_inverter_battery_bms_soc",
     "voltage": "sensor.deye_inverter_battery_voltage",
@@ -56,8 +56,7 @@ def hourly_rows(now, watts):
 
 class FreshInstallDefaults(unittest.IsolatedAsyncioTestCase):
     def test_default_optional_pump_sources_and_load_list_are_empty(self):
-        self.assertEqual({key: runtime.DEFAULT_SOURCES[key] for key in PC_KEYS},
-                         dict.fromkeys(PC_KEYS, ""))
+        self.assertTrue(set(PC_KEYS).isdisjoint(runtime.DEFAULT_SOURCES))
         self.assertEqual(runtime.DEFAULT_OPTIONS["extra_loads"], [])
         self.assertFalse(set(PC_SOURCES.values()) & set(runtime.DEFAULT_SOURCES.values()))
 
@@ -98,8 +97,7 @@ class FreshInstallDefaults(unittest.IsolatedAsyncioTestCase):
                 expected = (YAM_BMS_SOURCES if profile == "yambms"
                             else dict.fromkeys(DEYE_BMS_SOURCES, ""))
                 self.assertEqual({key: data["sources"][key] for key in expected}, expected)
-                self.assertEqual({key: data["sources"][key] for key in PC_KEYS},
-                                 dict.fromkeys(PC_KEYS, ""))
+                self.assertTrue(set(PC_KEYS).isdisjoint(data["sources"]))
                 h = fresh_harness(data=data)
                 self.assertEqual(h.co.mode, "shadow")
                 self.assertEqual(h.co._read_inputs(h.now)["bms_valid"], profile == "yambms")
@@ -122,7 +120,7 @@ class FreshInstallDefaults(unittest.IsolatedAsyncioTestCase):
                 saved = (await flow.async_step_sources(source_input(shown)))["data"]
                 self.assertEqual(saved["battery_source_profile"], profile)
                 self.assertEqual({key: saved["sources"][key] for key in expected}, expected)
-                self.assertEqual({key: saved["sources"][key] for key in PC_KEYS}, PC_SOURCES)
+                self.assertTrue(set(PC_KEYS).isdisjoint(saved["sources"]))
                 self.assertEqual(saved["capacity_kwh"], 80)
                 self.assertEqual(flow.config_entry.data, before_data)
                 self.assertEqual(flow.config_entry.options, before_options)
@@ -269,7 +267,7 @@ class FreshInstallDefaults(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(h.calls, [])
                 self.assertEqual(h.store.history, [])
 
-    async def test_explicit_saved_legacy_mappings_survive_source_save_and_reload(self):
+    async def test_legacy_mappings_are_absent_after_source_save_and_reload(self):
         for data, options in (({"sources": PC_SOURCES}, {}),
                               ({}, {"sources": PC_SOURCES}),
                               ({"sources": {"pc_energy_total": "sensor.old_saved_pump"}},
@@ -278,14 +276,12 @@ class FreshInstallDefaults(unittest.IsolatedAsyncioTestCase):
                 h = fresh_harness(data=data, options=options)
                 before_data, before_options = deepcopy(h.entry.data), deepcopy(h.entry.options)
                 expected = h.co.effective_loads
-                self.assertEqual(len(expected), 1)
-                self.assertEqual(expected[0]["id"], "configured_heatpump")
-                self.assertEqual(expected[0]["energy_entity"], PC_SOURCES["pc_energy_total"])
+                self.assertEqual(expected, [])
                 self.assertEqual(native_flow(data=data, options=options)._loads(), expected)
                 flow = native_flow(data=data, options=options)
                 shown = await flow.async_step_sources()
                 saved = (await flow.async_step_sources(source_input(shown)))["data"]
-                self.assertEqual({key: saved["sources"][key] for key in PC_KEYS}, PC_SOURCES)
+                self.assertTrue(set(PC_KEYS).isdisjoint(saved["sources"]))
                 h.entry.options = saved
                 reloaded = Coordinator(h.hass, h.entry, store=h.store, clock=lambda: h.now)
                 self.assertEqual(reloaded.effective_loads, expected)
@@ -300,20 +296,18 @@ class FreshInstallDefaults(unittest.IsolatedAsyncioTestCase):
                 h = fresh_harness(data=data, options=deepcopy(options))
                 for entity in PC_SOURCES.values():
                     h.set_entity(entity, 123, "kWh")
-                self.assertEqual(len(h.co.effective_loads), 1)
+                self.assertEqual(h.co.effective_loads, [])
                 flow = native_flow(h, data=data, options=options)
                 before_data, before_options = (deepcopy(flow.config_entry.data),
                                                deepcopy(flow.config_entry.options))
                 shown = await flow.async_step_sources()
                 submitted = source_input(shown)
-                for key in PC_KEYS:
-                    submitted.pop(key)
+                self.assertTrue(set(PC_KEYS).isdisjoint(submitted))
                 self.assertTrue(all(submitted.values()))
                 self.assertEqual(flow.config_entry.data, before_data)
                 self.assertEqual(flow.config_entry.options, before_options)
                 saved = (await flow.async_step_sources(submitted))["data"]
-                self.assertEqual({key: saved["sources"][key] for key in PC_KEYS},
-                                 dict.fromkeys(PC_KEYS, ""))
+                self.assertTrue(set(PC_KEYS).isdisjoint(saved["sources"]))
                 self.assertEqual(saved["sources"]["load_power"],
                                  runtime.DEFAULT_SOURCES["load_power"])
                 self.assertEqual(flow.config_entry.data, before_data)
@@ -357,7 +351,7 @@ class FreshInstallDefaults(unittest.IsolatedAsyncioTestCase):
         flow = native_flow(options=options)
         shown = await flow.async_step_sources()
         saved = (await flow.async_step_sources(source_input(shown)))["data"]
-        self.assertEqual({key: saved["sources"][key] for key in PC_KEYS}, PC_SOURCES)
+        self.assertTrue(set(PC_KEYS).isdisjoint(saved["sources"]))
         self.assertEqual(saved["extra_loads"], rows)
         self.assertTrue(saved["extra_loads_managed"])
         h.entry.options = saved
@@ -372,15 +366,15 @@ class FreshInstallDefaults(unittest.IsolatedAsyncioTestCase):
         h.set_entity(PC_SOURCES["pc_energy_total"], 123, "kWh")
         requested = []
 
-        async def statistics(now, load, pc):
-            requested.append((load, pc))
+        async def statistics(now, load):
+            requested.append(load)
             return {load: hourly_rows(now, 2000),
                     PC_SOURCES["pc_energy_total"]: hourly_rows(now, 1000)}
 
         h.co._statistics_provider = statistics
         result = await h.co._load_profile(h.now)
-        self.assertEqual(requested, [(h.co._sources["load_power"], "")])
-        self.assertFalse(result["pc_applied"])
+        self.assertEqual(requested, [h.co._sources["load_power"]])
+        self.assertNotIn("pc_applied", result)
         self.assertEqual(result["extra_loads"], [])
         for profile in result["profiles"].values():
             self.assertTrue(all(abs(value-2) < 1e-10 for value in profile))
