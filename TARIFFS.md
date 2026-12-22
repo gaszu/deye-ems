@@ -2,13 +2,13 @@
 
 Po potwierdzeniu umowy w sekcji **Taryfa energii** obok zapisanej taryfy pojawia się przycisk **Zmień taryfę**. Podniesienie maksymalnego celu do 100% nie zmienia godzin, zasad TOU ani dostępności ładowania w strefach.
 
-W 4.2.3 pogoda i historia produkcji mogą przesunąć granice sezonowego zapasu energii do 21 dni w obie strony. Nie przesuwają stref G13, zegara, godzin TOU ani przyspieszonego ładowania przed godziną 16. Bez korekty przy domyślnych datach udział zimowy 1 kwietnia o północy wynosi 50%. Przy korekcie o −14 dni ta sama wartość wypada 18 marca, a harmonogram taryfowy nadal wynika z kalendarza operatora.
+W 4.2.4 pogoda i historia produkcji mogą przesunąć granice sezonowego zapasu energii do 21 dni w obie strony. Nie przesuwają stref G13, zegara, godzin TOU ani przyspieszonego ładowania przed godziną 16. Bez korekty przy domyślnych datach udział zimowy 1 kwietnia o północy wynosi 50%. Przy korekcie o −14 dni ta sama wartość wypada 18 marca, a harmonogram taryfowy nadal wynika z kalendarza operatora.
 
 Sekcja **Taryfa energii** pokazuje ostatnią zapisaną taryfę odczytaną z Home Assistanta oraz bieżący wybór w kreatorze. Zapisana wartość odświeża się po odczycie konfiguracji z HA.
 
 W **Planie do 07:00** oś czasu kończy się najbliższej 07:00 w Polsce. Od 16:00 do rana pokazuje poprzedzający wieczór. Pomiar jest linią ciągłą, prognoza przerywaną. Wiersze pod osią rozdzielają historię i dalszy plan. Strefa informuje o taryfie. Samo pozwolenie na ładowanie z sieci nie potwierdza przepływu. Rozwiń szczegóły, aby sprawdzić reguły i wartości z poszczególnych przedziałów. Godziny sterowania pozostają bez zmian.
 
-Opis dotyczy wydania [Deye EMS 4.2.3](https://github.com/gaszu/deye-ems/releases/tag/v4.2.3). Nową konfigurację można zapisać dla **TAURON Dystrybucja G11, G12, G12w lub G13**. Wybierz profil zgodny z umową i potwierdź zegar licznika. EMS używa profilu do planowania i sterowania ładowaniem. Rozliczenie energii odbywa się zgodnie z umową z dostawcą. [Dostępne profile](custom_components/deye_ems/tariff_settings.py)
+Opis dotyczy wydania [Deye EMS 4.2.4](https://github.com/gaszu/deye-ems/releases/tag/v4.2.4). Nową konfigurację można zapisać dla **TAURON Dystrybucja G11, G12, G12w lub G13**. Wybierz profil zgodny z umową i potwierdź zegar licznika. EMS używa profilu do planowania i sterowania ładowaniem. Rozliczenie energii odbywa się zgodnie z umową z dostawcą. [Dostępne profile](custom_components/deye_ems/tariff_settings.py)
 
 Podczas zmiany programu TOU wszystkie sześć godzin musi tworzyć ściśle rosnący ciąg. EMS nie przyjmuje raportu z przyszłości, nawet gdy podana w nim godzina pasuje do taryfy.
 

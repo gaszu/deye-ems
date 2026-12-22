@@ -46,6 +46,85 @@ class EntityPrefix(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(saved["soc"], "sensor.custom")
         self.assertEqual(saved["grid_power"], "sensor.house_internal_ct_power")
 
+    def yam_flow(self, groups, current="deye", saved=None):
+        flow, _ = self.flow()
+        flow.config_entry.options.update(entity_prefix="demo_", battery_source_profile=current,
+            sources={"grid_power": "sensor.demo_internal_ct_power", **(saved or {})})
+        states = {entity: object() for group in groups for entity in group.values() if entity}
+        flow.hass.states = SimpleNamespace(get=states.get,
+            async_entity_ids=lambda domain: [e for e in states if e.startswith(domain + ".")])
+        return flow
+
+    @staticmethod
+    def bank(prefix):
+        return {key: value.replace("yambms_1", prefix)
+                for key, value in boundary.C["YAMBMS_SOURCES"].items() if value}
+
+    async def test_old_locked_yam_bindings_are_visible_in_profile_review_only(self):
+        bank = self.bank("yambms_1")
+        flags = {"battery_alarm": "sensor.demo_device_alarm",
+                 "battery_fault": "sensor.demo_device_fault"}
+        for choice in ("yambms", "manual"):
+            flow = self.yam_flow([bank], "yambms", {**bank, **flags})
+            before = deepcopy(flow.config_entry.options)
+            form = await flow.async_step_entity_prefix({"entity_prefix": "demo_",
+                                                       "battery_source_profile": choice})
+            fields = source_input(form)
+            self.assertEqual({k: fields[k] for k in bank}, bank)
+            self.assertTrue(set(flags).isdisjoint(marker.key for marker in form["data_schema"]))
+            self.assertIn("4/4", form["description_placeholders"]["prefix_preview"])
+            self.assertEqual(flow.config_entry.options, before)
+            result = await flow.async_step_sources({**fields, "soc": "sensor.demo_soc",
+                "grid_power": "sensor.intruder", "battery_alarm": "sensor.wrong"})
+            saved = result["data"]["sources"]
+            self.assertEqual(saved["soc"], "sensor.demo_soc")
+            self.assertEqual(saved["grid_power"], before["sources"]["grid_power"])
+            self.assertEqual({k: saved[k] for k in flags}, flags)
+            self.assertEqual(result["data"]["battery_source_profile"], choice)
+
+    async def test_find_one_aggregate_without_requested_current_or_module_aliases(self):
+        for prefix in ("garage_yambms_2", "yam_bms_12"):
+            bank = self.bank(prefix)
+            flow = self.yam_flow([bank, {"module": "sensor.yambms_1_bms_4_battery_soc",
+                "request": "sensor.yambms_1_requested_charge_current"}])
+            shown = await flow.async_step_entity_prefix({"entity_prefix": "demo_",
+                                                        "battery_source_profile": "yambms"})
+            fields = source_input(shown)
+            self.assertEqual({key: fields[key] for key in bank}, bank)
+            saved = (await flow.async_step_sources(fields))["data"]
+            self.assertEqual({key: saved["sources"][key] for key in bank}, bank)
+            self.assertEqual(saved["sources"]["battery_power"], "sensor.demo_battery_power")
+
+    async def test_never_mix_two_aggregates_or_replace_a_saved_custom_id(self):
+        first, second = self.bank("yambms_1"), self.bank("shed_yambms_2")
+        draft = {"entity_prefix": "demo_", "battery_source_profile": "yambms"}
+        flow = self.yam_flow([first, second])
+        form = await flow.async_step_entity_prefix(draft)
+        self.assertTrue(set(first).isdisjoint(source_input(form)))
+        self.assertIn("0/4", form["description_placeholders"]["prefix_preview"])
+        flow = self.yam_flow([first, second], "yambms", {"soc": second["soc"], "voltage": "sensor.custom"})
+        fields = source_input(await flow.async_step_entity_prefix(draft))
+        self.assertEqual(fields["voltage"], "sensor.custom")
+        self.assertEqual(fields["bms_charge_current"], second["bms_charge_current"])
+        flow = self.yam_flow([first], "yambms", {"soc": second["soc"]})
+        fields = source_input(await flow.async_step_entity_prefix(draft))
+        self.assertEqual(fields["soc"], second["soc"])
+        self.assertNotIn("voltage", fields)
+
+    async def test_single_bank_partial_discovery_and_fresh_install_use_the_same_source(self):
+        bank = self.bank("garage_yambms_3")
+        del bank["bms_charge_current"]
+        flow = self.yam_flow([bank])
+        form = await flow.async_step_entity_prefix({"entity_prefix": "demo_", "battery_source_profile": "yambms"})
+        self.assertIn("3/4", form["description_placeholders"]["prefix_preview"])
+        self.assertNotIn("bms_charge_current", source_input(form))
+        setup = boundary.Installation().flow()["DeyeEMSConfigFlow"]()
+        setup.hass = flow.hass
+        result = await setup.async_step_user({"battery_source_profile": "yambms"})
+        data = (await boundary.complete_initial_tariff(setup, result))["data"]
+        self.assertEqual(data["sources"]["bms_charge_current"], "")
+        self.assertEqual({key: data["sources"][key] for key in bank}, bank)
+
     def test_prefix_changes_only_deye_object_names_and_preserves_domains(self):
         _, values = self.flow()
         prefix, mapping = values["_deye_prefix_sources"](" Second_ ")

@@ -104,11 +104,53 @@ def _deye_prefix_sources(prefix):
     return prefix, mapping
 
 
-def _battery_profile_sources(profile, prefix):
+# Only these four measurements participate in the external BMS contract.
+# Deye alarm/fault flags belong to its own profile, not to the BMS counter.
+_EXTERNAL_BMS = tuple(key for key, entity in YAMBMS_SOURCES.items() if entity)
+_INVERTER_FLAGS = ("battery_alarm", "battery_fault")
+
+
+def _yam_group(entity, key):
+    """Match the aggregate, never a module, requested setpoint or EMS diagnostic."""
+    suffix = "_" + YAMBMS_SOURCES[key].removeprefix("sensor.yambms_1_")
+    if not entity.startswith("sensor.") or not entity.endswith(suffix):
+        return None
+    stem = entity.removesuffix(suffix)
+    label, _, index = stem.removeprefix("sensor.").rpartition("_")
+    if not index.isdecimal() or not ("_" + label).endswith(("_yambms", "_yam_bms")):
+        return None
+    return stem
+
+
+def _yam_proposal(states, saved):
+    """Use one aggregate from HA. Never assemble a bank from scattered sensors."""
+    entity_ids = getattr(states, "async_entity_ids", None)
+    if not callable(entity_ids):
+        return dict(YAMBMS_SOURCES)
+    groups = {}
+    for entity in entity_ids("sensor"):
+        for key in _EXTERNAL_BMS:
+            if group := _yam_group(entity, key):
+                groups.setdefault(group, {})[key] = entity
+                break
+    # A previous choice in this profile anchors all gaps, even if an entire
+    # bank disappears. Never silently jump to the last bank still reporting.
+    anchors = {group for key in _EXTERNAL_BMS
+               if (group := _yam_group(saved.get(key) or "", key))}
+    if anchors:
+        chosen = groups.get(next(iter(anchors)), {}) if len(anchors) == 1 else {}
+    elif any(saved.get(key) for key in _EXTERNAL_BMS):
+        chosen = {}
+    else:
+        chosen = next(iter(groups.values())) if len(groups) == 1 else {}
+    return {**dict.fromkeys(BATTERY_SOURCE_KEYS, ""), **chosen}
+
+
+def _battery_profile_sources(profile, prefix, states=None, saved=None):
     if profile not in BATTERY_SOURCE_PROFILES:
         raise ValueError("invalid_battery_source_profile")
     if profile == "yambms":
-        return dict(YAMBMS_SOURCES)
+        return _yam_proposal(states, saved or {})
     if profile == "manual":
         return dict.fromkeys(BATTERY_SOURCE_KEYS, "")
     _, mapping = _deye_prefix_sources(prefix)
@@ -321,8 +363,8 @@ class DeyeEMSConfigFlow(TariffFlowMixin, config_entries.ConfigFlow, domain=DOMAI
                 draft = _hardware_draft({**DEFAULT_OPTIONS, **user_input})
                 prefix, mapping = _deye_prefix_sources(user_input.get("entity_prefix", "deye_inverter_"))
                 profile = user_input.get("battery_source_profile", "deye")
-                mapping.update(_battery_profile_sources(profile, prefix))
                 hass = getattr(self, "hass", None)
+                mapping.update(_battery_profile_sources(profile, prefix, getattr(hass, "states", None)))
                 if hass is not None:
                     mapping.update(_single_phase_source_suggestions(
                         mapping, prefix, draft["inverter_phases"], profile, hass.states.get))
@@ -472,7 +514,6 @@ class DeyeEMSOptionsFlow(TariffFlowMixin, config_entries.OptionsFlow):
             try:
                 prefix, mapping = _deye_prefix_sources(user_input.get("entity_prefix"))
                 profile = user_input.get("battery_source_profile", self._battery_profile())
-                battery = _battery_profile_sources(profile, prefix)
                 try:
                     _, previous = _deye_prefix_sources(self._entity_prefix())
                 except ValueError:
@@ -485,10 +526,22 @@ class DeyeEMSOptionsFlow(TariffFlowMixin, config_entries.OptionsFlow):
                     if key not in saved or saved[key] in (DEFAULT_SOURCES[key], previous[key])}
                 for key in BATTERY_SOURCE_KEYS:
                     mapping.pop(key, None)
-                if profile != "manual":
-                    previous_battery = _battery_profile_sources(self._battery_profile(), self._entity_prefix())
+                current = self._battery_profile()
+                battery = _battery_profile_sources(profile, prefix, self.hass.states,
+                                                   saved if current == profile else {})
+                if profile == "yambms":
+                    # The review step can correct a missing or disabled input.
+                    # Never replace a saved custom ID on a mere prefix edit.
+                    for key in _EXTERNAL_BMS:
+                        if current != profile or not saved.get(key):
+                            mapping[key] = battery[key]
+                    for key in _INVERTER_FLAGS:
+                        if key not in saved:
+                            mapping[key] = ""
+                elif profile == "deye":
+                    previous_battery = _battery_profile_sources(current, self._entity_prefix())
                     mapping.update({key: entity for key, entity in battery.items()
-                        if profile != self._battery_profile() or key not in saved
+                        if current != profile or key not in saved
                         or saved[key] == previous_battery[key]})
                 self._source_prefix_draft = prefix
                 self._battery_profile_draft = profile
@@ -712,8 +765,15 @@ class DeyeEMSOptionsFlow(TariffFlowMixin, config_entries.OptionsFlow):
         values = {key: values[key] for key in DEFAULT_SOURCES}
         profile = getattr(self, "_battery_profile_draft", self._battery_profile())
         locked = wizard_sources(self.config_entry.data, self.config_entry.options, self.hass.states.get)
-        if profile == "manual":
-            locked.difference_update(BATTERY_SOURCE_KEYS)
+        reviewing = hasattr(self, "_source_prefix_draft")
+        if profile in ("manual", "yambms"):
+            # Only the explicit wizard step may edit a confirmed YamBMS bank.
+            # Hidden Deye flags are retained, never sent through a sensor
+            # selector or treated as an external charge permission.
+            if reviewing or profile == "manual":
+                locked.difference_update(_EXTERNAL_BMS)
+            locked.update(_INVERTER_FLAGS)
+            values = {**{k: values[k] for k in _EXTERNAL_BMS}, **values}
         # Excluded selectors cannot clear or spoof wizard-owned assignments.
         # A changed profile/prefix may replace them through its own proposal.
         if user_input is not None:
@@ -744,7 +804,9 @@ class DeyeEMSOptionsFlow(TariffFlowMixin, config_entries.OptionsFlow):
             fields[marker] = selector.EntitySelector(
                 selector.EntitySelectorConfig(domain=domain))
         draft = getattr(self, "_source_mapping_draft", {})
-        proposed = [values[key] for key in draft if values.get(key)]
+        external = profile in ("yambms", "manual")
+        proposed = [values[key] for key in draft if values.get(key)
+                    and not (external and key in BATTERY_SOURCE_KEYS)]
         missing = [entity for entity in proposed if self.hass.states.get(entity) is None]
         profile_label = {"deye": "Deye", "yambms": "YamBMS", "manual": "ręczny"}[profile]
         profile_note = ("Wybrany profil proponuje nowe przypisania baterii. "
@@ -755,8 +817,19 @@ class DeyeEMSOptionsFlow(TariffFlowMixin, config_entries.OptionsFlow):
                    + f" Profil baterii: {profile_label}. " + profile_note
                    + "Sprawdź i popraw przypisania przed zapisaniem. Istnienie encji nie potwierdza zgodności trybu ani pomiarów."
                    if hasattr(self, "_source_prefix_draft") else "Ręczny wybór encji. Prefiks Deye ustawisz w osobnej pozycji menu konfiguracji.")
-        if locked:
-            preview += " Źródła przypisane przez kreator zmienisz w jego ustawieniach. Tutaj edytujesz pozostałe źródła."
+        if reviewing and external:
+            # Count actual proposed battery fields, separately from the
+            # inverter prefix, including saved values absent from the draft.
+            found = sum(bool(values[k]) and self.hass.states.get(values[k]) is not None
+                        for k in _EXTERNAL_BMS)
+            preview = (f"Podgląd baterii ({profile_label}) · znaleziono {found}/4 encji w HA. "
+                       "Sprawdź SoC, napięcie, limit prądu w A i liczbę BMS blokujących ładowanie. "
+                       + ("Uzupełnij brakujące pola z jednego magazynu. " if found < 4 else "")
+                       + f"Prefiks Deye: {prefix}. "
+                       + (f"Znaleziono {len(proposed)-len(missing)}/{len(proposed)} encji falownika. " if proposed else "")
+                       + ("Brak encji falownika: " + ", ".join(missing) + "." if missing else ""))
+        if locked.difference(_INVERTER_FLAGS):
+            preview += " Pozostałe źródła przypisane przez kreator zmienisz w jego ustawieniach."
         if suggestions:
             preview += " Brakuje zapisanej encji. HA proponuje poniższe odpowiedniki dla falownika jednofazowego. Potwierdź przypisania przed zapisem. " + ", ".join(suggestions.values()) + "."
         if selected["inverter_phases"] == 1 and profile == "deye":

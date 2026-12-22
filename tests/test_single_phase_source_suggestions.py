@@ -123,7 +123,9 @@ class SinglePhaseSuggestions(unittest.IsolatedAsyncioTestCase):
         for profile in ("manual", "yambms"):
             other = await self.flow(profile=profile).async_step_sources()
             fields = {marker.key: selector for marker, selector in other["data_schema"].items()}
-            self.assertEqual(fields["battery_alarm"]["args"][0]["domain"], "binary_sensor")
+            # The external contract uses a numeric block and never these
+            # two Deye-only flags, even with a single-phase inverter.
+            self.assertTrue({"battery_alarm", "battery_fault"}.isdisjoint(fields))
 
     async def test_manual_override_on_save_is_authoritative(self):
         flow = self.flow()

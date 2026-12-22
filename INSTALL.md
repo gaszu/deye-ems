@@ -1,5 +1,9 @@
 # Instalacja i obsługa Deye EMS
 
+W **Konfiguracja → Źródła danych → Zmień przypisania** wybierz **YamBMS** lub przypisanie ręczne w trybie obserwacji. Sprawdź cztery pola z jednego magazynu. W YamBMS są to czujniki z końcówkami `battery_soc` (%), `total_voltage` (V), `max_charge_current` (A) i `bms_blocking_charge` (liczba blokujących BMS). Prąd żądany i nastawa maksymalna falownika to inne wartości.
+
+Licznik znalezionych encji potwierdza ich obecność w HA. Sprawdź też jednostki i aktualność. W **Pozostałych źródłach** są inne edytowalne przypisania. Zapis następuje po **Zapisz prefiks i przypisania**. Gdy HA wskaże błędne pole, popraw jego identyfikator. Przy braku potwierdzenia najpierw sprawdź zapisany stan. Porównaj wersję uruchomionego EMS i panelu z wersją pobraną przez HACS.
+
 EMS sprawdza lokalne automatyzacje sterowania magazynem i TOU oraz wcześniejsze sterowniki EMHASS według wzorców nazw. W razie konfliktu sprawdź automatyzacje w HA. EMS nie wyłączy ich sam.
 
 Po aktualizacji otwórz **Taryfa → Plan do 07:00**. Sprawdź bieżący odczyt, rozwiń szczegóły i kliknij procent, aby przejść do historii. Jeśli brakuje wcześniejszych pomiarów, sprawdź w Recorder historię wybranego źródła SoC. Brak danych nie zmienia sterowania. [Przykładowa noc](preview/screenshots/4.2.3/technical/plan.png).
@@ -12,7 +16,7 @@ W **Sezonach** sprawdź bieżący okres i następny termin. **Zmień daty** otwi
 
 W sekcji **Limity ładowania i parametry falownika** ustaw **Zimowy cel przy słabym PV (%)** i **Maksymalny cel ładowania z sieci (%)**. Zakres obu pól to 45–100%. Domyślne wartości wynoszą odpowiednio 75% i 95%. Kliknij **Zapisz** przy zmienionym polu. EMS respektuje niższy limit z sieci, ograniczenia falownika i BMS.
 
-Po aktualizacji do 4.2.3 sprawdź **Konfiguracja → Magazyn energii**. Aktywne sterowanie może dostosować Battery Low SOC do zachowanej rezerwy. Przykładowo wcześniejsze 25% przy ustawionej rezerwie 30% oznacza nastawę 30%. Przed zmianą zachowaj dane do powrotu zgodnie z [instrukcją migracji](MIGRATION.md).
+Po aktualizacji do 4.2.4 sprawdź **Konfiguracja → Magazyn energii**. Aktywne sterowanie może dostosować Battery Low SOC do zachowanej rezerwy. Przykładowo wcześniejsze 25% przy ustawionej rezerwie 30% oznacza nastawę 30%. Przed zmianą zachowaj dane do powrotu zgodnie z [instrukcją migracji](MIGRATION.md).
 
 W **Prognozie modelu** kliknij godzinę na wykresie lub użyj strzałek w lewo i w prawo. Po lewej odczytasz moc w kW, po prawej SoC w procentach. Kreska oznacza brak prognozy. W sekcji **Plan wpisów TOU falownika** sprawdź oznaczenie godzin zimowych lub letnich według programu taryfy.
 
@@ -28,7 +32,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 4.2.3](https://github.com/gaszu/deye-ems/releases/tag/v4.2.3).
+Instrukcja dla wydania [Deye EMS 4.2.4](https://github.com/gaszu/deye-ems/releases/tag/v4.2.4).
 
 Pomocnicze encje tabel i wykresów nie zajmują listy głównego urządzenia Deye EMS i są domyślnie ukryte. Główne pomiary, liczniki i nastawy pozostają widoczne. Historia wartości jest dostępna po kliknięciu ich w panelu. Widoczność pojedynczej encji możesz przywrócić w jej ustawieniach w HA.
 

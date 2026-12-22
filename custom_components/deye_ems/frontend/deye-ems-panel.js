@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "4.2.3";
+const PANEL_VERSION = "4.2.4";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
   ["G12",[["low","Tania"],["high","Droga"]]],
@@ -323,6 +323,9 @@ const TECHNICAL_PANEL_CSS = `
 .source-panel .history-value{max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere}
 .source-panel button:focus-visible{outline:2px solid #ffe08c;outline-offset:2px}
 .source-editor{border-block-start:1px solid var(--console-line);padding-block:14px}
+.source-editor fieldset{min-inline-size:0}.source-editor h4{margin:0 0 12px}
+.source-editor .other-sources{margin-top:12px}.source-editor .other-sources summary{cursor:pointer;padding:8px 0}
+.source-editor .other-sources summary:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 @container(max-width:890px){
  .source-groups{grid-template-columns:repeat(3,minmax(0,1fr))}
  .source-groups button{justify-content:center;padding:8px 4px;gap:6px}
@@ -2943,15 +2946,24 @@ class DeyeEMSPanel extends HTMLElement {
         const prefix=result.step_id==="entity_prefix",selector=field?.selector||{},type=Object.keys(selector)[0];
         if(!field||Object.keys(selector).length!==1||
           (prefix?!(field.name==="entity_prefix"&&type==="text"||field.name==="battery_source_profile"&&type==="select"):type!=="entity"||!/^[a-z][a-z0-9_]*$/.test(field.name)))throw Error("unsupported_field");
-        const domain=selector.entity?.domain,domains=Array.isArray(domain)?domain:typeof domain==="string"?[domain]:[];
-        const value=Object.hasOwn(field,"default")?field.default:field.description?.suggested_value;
+        // HA may place the restriction under filter. A null default is
+        // not an instruction to erase an existing suggested entity.
+        const config=selector.entity||{},filters=[config.filter||[]].flat();
+        const domains=[config.domain??filters.flatMap(item=>item?.domain??[])].flat();
+        const value=field.default??field.description?.suggested_value??field.suggested_value;
         const options=type==="select"&&Array.isArray(selector.select.options)?selector.select.options.map(option=>typeof option==="string"?{value:option,label:option}:{value:option?.value,label:String(option?.label??option?.value)}):[];
         if(type==="select"&&(!options.length||options.some(option=>typeof option.value!=="string")))throw Error("unsupported_options");
         return {name:field.name,type,options,required:field.required===true,domains:domains.filter(item=>/^[a-z_]+$/.test(item)),value:typeof value==="string"?value:""};
       });
       const retain=previous?.type==="form"&&previous.step_id===flow.step_id;
+      // The applied profile still belongs to the read-only table while
+      // the preview is open. Remember the choice for this draft separately.
+      if(result.step_id==="sources")flow.profile=retain?previous.profile:this.sourceDraft.battery_source_profile;
       this.sourceDraft=Object.fromEntries(flow.fields.map(field=>[field.name,retain&&Object.hasOwn(this.sourceDraft,field.name)?this.sourceDraft[field.name]:field.value]));
-      flow.errors=Object.values(result.errors||{}).map(code=>Object.hasOwn(sourceMessages,code)?sourceMessages[code]:"Sprawdź przypisania i spróbuj ponownie.");
+      flow.errors=Object.entries(result.errors||{}).map(([name,code])=>{
+        const label=flow.fields.some(field=>field.name===name)?this.sourceFieldLabel(name)+" — ":"";
+        return label+(typeof code==="string"&&Object.hasOwn(sourceMessages,code)?sourceMessages[code]:"Sprawdź przypisania i spróbuj ponownie.");
+      });
       if(typeof result.description_placeholders?.prefix_preview==="string")flow.note=result.description_placeholders.prefix_preview;
     }
     if(result.type==="abort")this.sourceError=Object.hasOwn(sourceMessages,result.reason)?sourceMessages[result.reason]:"Kreator został zakończony. Otwórz go ponownie, aby spróbować jeszcze raz.";
@@ -2960,12 +2972,28 @@ class DeyeEMSPanel extends HTMLElement {
     }
     this.sourceFlow=flow;return true;
   }
+  sourceFailure(error,committing){
+    // Native schema violations arrive as HTTP 400 before the options step
+    // runs. Only display labels from this form, never the raw server body.
+    const rejected=error?.body?.errors??error?.errors??error?.data?.errors;
+    const fields=this.sourceFlow?.fields?.filter(field=>Object.hasOwn(rejected||{},field.name))||[];
+    if(fields.length)return "HA odrzucił pola „"+fields.map(field=>this.sourceFieldLabel(field.name)).join("”, „")+"”. Sprawdź typ i identyfikator encji. Wpisane wartości zachowano.";
+    const status=Number(error?.status_code??error?.status);
+    if(status===401||status===403)return "Brak uprawnień do zmiany konfiguracji. Sprawdź sesję administratora HA.";
+    if(status===404)return "Sesja kreatora wygasła. Otwórz kreator ponownie.";
+    if(status===400||rejected)return "HA odrzucił formularz. Sprawdź przypisania i typy encji. Wpisane wartości zachowano.";
+    if(committing)return "HA nie potwierdził zapisu. Sprawdź bieżące przypisania przed ponowną próbą.";
+    return "Nie udało się pobrać formularza. Sprawdź połączenie z HA oraz wersje panelu i integracji.";
+  }
   async runSources(operation,committing=false){
     if(this.busy||this.payload?.mode==="active")return false;
     const sequence=++this.sourceSequence;
     this.sourceBusy=true;this.sourceCommitting=committing;this.busy=true;this.sourceError="";this.render();
     try{await operation(sequence);return sequence===this.sourceSequence;}
-    catch{if(sequence===this.sourceSequence&&this.sourceOpen)this.sourceError="Nie udało się otworzyć lub zapisać konfiguracji źródeł. Sprawdź połączenie z HA i spróbuj ponownie.";return false;}
+    catch(error){
+      if(sequence===this.sourceSequence&&this.sourceOpen)this.sourceError=this.sourceFailure(error,committing);
+      return false;
+    }
     finally{if(sequence===this.sourceSequence){this.sourceBusy=false;this.sourceCommitting=false;this.busy=false;this.render();if(this.sourceFlow?.type==="create_entry")void this.refresh();}}
   }
   async openSources(){
@@ -2992,6 +3020,14 @@ class DeyeEMSPanel extends HTMLElement {
     for(const field of this.sourceFlow.fields){
       const value=String(this.sourceDraft[field.name]??"").trim();
       if(field.type==="select"&&!field.options.some(option=>option.value===value)){this.sourceError="Wybierz źródło danych baterii z listy.";this.render();return;}
+      if(field.type==="entity"&&value){
+        const valid=/^[a-z][a-z0-9_]*\.[a-z0-9_]+$/.test(value);
+        if(!valid||(field.domains.length&&!field.domains.includes(value.split(".")[0]))){
+          const expected=field.domains.length?field.domains.map(domain=>domain+".…").join(" lub "):"domena.nazwa";
+          this.sourceError=this.sourceFieldLabel(field.name)+" — wpisz identyfikator encji w formacie "+expected+".";
+          this.render();return;
+        }
+      }
       if(value||field.required)data[field.name]=value;
     }
     // Prefix submission only previews HA's proposed mappings. Only the sources
@@ -3088,6 +3124,12 @@ class DeyeEMSPanel extends HTMLElement {
         }
         for(const key of keys){
           if(!Object.hasOwn(sources,key))continue;
+          // A saved Deye flag is still useful for diagnostics, even though
+          // only the external numeric charge block is used in this profile.
+          if(["yambms","manual"].includes(this.payload?.options?.battery_source_profile)&&["battery_alarm","battery_fault"].includes(key)){
+            if(sources[key])rows+=this.sourceRecordHtml(key,sources[key],this.sourceFieldLabel(key)+" (Deye, informacyjnie)");
+            continue;
+          }
           if(id==="solar"&&key!=="pv_power"&&(direct||!sources[key]))continue;
           rows+=this.sourceRecordHtml(key,sources[key]);
         }
@@ -3123,15 +3165,26 @@ class DeyeEMSPanel extends HTMLElement {
     if(this.sourceOpen){
       body=active?'<p class="notice" data-severity="warning">'+this.noticeSeverityLabel("warning")+'Zmiana źródeł wymaga obserwacji. <button id="sources-observe" class="secondary" '+(this.busy?'disabled':'')+'>Przejdź do obserwacji</button></p>':'';
       if(flow?.type==="form"){
-        const lists=new Map(),fields=flow.fields.map(field=>{
+        const external=["yambms","manual"].includes(flow.profile);
+        const batteryKeys=["soc","voltage","bms_charge_current","bms_blocking_charge"];
+        const lists=new Map(),renderField=field=>{
           if(field.type==="select")return '<label>'+esc(this.sourceFieldLabel(field.name))+'<select data-source-field="'+esc(field.name)+'" '+(field.required?'required':'')+'>'+field.options.map(option=>'<option value="'+esc(option.value)+'" '+(option.value===this.sourceDraft[field.name]?'selected':'')+'>'+esc(option.label)+'</option>').join("")+'</select></label>';
           const prefix=field.name==="entity_prefix",list="source-"+(field.domains.join("-")||"all");
           if(!prefix&&!lists.has(list))lists.set(list,'<datalist id="'+list+'">'+Object.entries(this._hass?.states||{}).filter(([id])=>!field.domains.length||field.domains.includes(id.split(".")[0])).map(([id,state])=>'<option value="'+esc(id)+'">'+esc(state.attributes?.friendly_name||id)+'</option>').join("")+'</datalist>');
-          return '<label>'+esc(this.sourceFieldLabel(field.name))+'<input type="text" data-source-field="'+esc(field.name)+'" '+(field.required?'required':'')+' value="'+esc(this.sourceDraft[field.name])+'" '+(prefix?'placeholder="np. deye_dom_" autocomplete="off"':'list="'+list+'" placeholder="Brak przypisania (opcjonalnie)"')+'></label>';
-        }).join("");
-        body+='<form id="sources-form"><fieldset '+(disabled?'disabled':'')+'><div class="fields">'+fields+'</div>'+[...lists.values()].join("")+'</fieldset>'+flow.errors.map(error=>'<p role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(error)+'</p>').join("")+(flow.note?'<p class="notice solcast-note" data-severity="info">'+this.noticeSeverityLabel("info")+esc(flow.note)+'</p>':'')+'<p class="legend">'+(flow.step_id==="entity_prefix"?'Wpisz prefiks bez sensor., np. deye_dom_. YamBMS jest opcjonalny.':'Sprawdź przypisania. Puste pole wyłącza dane źródło opcjonalne.')+'</p><button type="submit" '+(disabled?'disabled':'')+'>'+(flow.step_id==="entity_prefix"?'Pokaż przypisania dla prefiksu':'Zapisz prefiks i przypisania')+'</button></form>';
+          const hint=external&&batteryKeys.includes(field.name)?"Wybierz encję czujnika":"Brak przypisania (opcjonalnie)";
+          return '<label>'+esc(this.sourceFieldLabel(field.name))+'<input type="text" data-source-field="'+esc(field.name)+'" '+(field.required?'required':'')+' value="'+esc(this.sourceDraft[field.name])+'" '+(prefix?'placeholder="np. deye_dom_" autocomplete="off"':'list="'+list+'" placeholder="'+hint+'"')+'></label>';
+        };
+        // Keep all submitted fields in the form. Folding the inverter section
+        // must never clear a selector when the user only edits the BMS.
+        const group=items=>'<div class="fields">'+items.map(renderField).join("")+'</div>';
+        const battery=flow.fields.filter(field=>batteryKeys.includes(field.name));
+        const other=flow.fields.filter(field=>!batteryKeys.includes(field.name));
+        const separate=external&&battery.length===4;
+        const fields=separate?'<h4>'+(flow.profile==="yambms"?"YamBMS":"Ręczne przypisanie baterii")+'</h4>'+group(battery)+
+          (other.length?'<details class="other-sources" '+(this.sourceError||flow.errors.length?"open":"")+'><summary>Pozostałe źródła ('+other.length+')</summary>'+group(other)+'</details>':""):group(flow.fields);
+        body+='<form id="sources-form"><fieldset '+(disabled?'disabled':'')+'>'+fields+[...lists.values()].join("")+'</fieldset>'+flow.errors.map(error=>'<p role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(error)+'</p>').join("")+(flow.note?'<p class="notice solcast-note" data-severity="info">'+this.noticeSeverityLabel("info")+esc(flow.note)+'</p>':'')+'<p class="legend">'+(flow.step_id==="entity_prefix"?'Wpisz prefiks bez sensor., np. deye_dom_. YamBMS jest opcjonalny.':'Sprawdź przypisania. Puste pole wyłącza dane źródło opcjonalne.')+'</p><button type="submit" '+(disabled?'disabled':'')+'>'+(flow.step_id==="entity_prefix"?'Pokaż przypisania dla prefiksu':'Zapisz prefiks i przypisania')+'</button></form>';
       }
-      if(flow?.type==="abort")body+='<button id="sources-reopen" class="secondary" '+(disabled?'disabled':'')+'>Otwórz kreator ponownie</button>';
+      if(flow?.type==="abort"||this.sourceError)body+='<button id="sources-reopen" class="secondary" '+(disabled?'disabled':'')+'>Otwórz kreator ponownie</button>';
       body=(this.sourceError?'<p role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(this.sourceError)+'</p>':'')+(this.sourceNotice?'<p role="status" class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+esc(this.sourceNotice)+'</p>':'')+(this.sourceBusy?'<p role="status">'+(this.sourceCommitting?'Zapisywanie przypisań w HA…':'Łączenie z kreatorem HA…')+'</p>':'')+body+'<div class="actions"><button id="sources-cancel" type="button" class="secondary" '+(this.sourceCommitting?'disabled':'')+'>'+'Anuluj kreator'+'</button></div>';
     }
     const editor=this.sourceOpen?'<div class="source-editor"><h3>Edycja przypisań</h3>'+body+'</div>':"";
@@ -3176,7 +3229,11 @@ class DeyeEMSPanel extends HTMLElement {
     root.getElementById("sources-reopen")?.addEventListener("click",()=>this.openSources());
     root.getElementById("sources-cancel")?.addEventListener("click",()=>this.cancelSources());
     root.getElementById("sources-observe")?.addEventListener("click",async()=>{if(await this.command({command:"mode",mode:"shadow"}))await this.openSources();});
-    root.querySelectorAll("[data-source-field]").forEach(input=>input.addEventListener("input",()=>{this.sourceDraft[input.dataset.sourceField]=input.value;}));
+    root.querySelectorAll("[data-source-field]").forEach(input=>{
+      // Some mobile pickers commit on change without a preceding input.
+      const capture=()=>{this.sourceDraft[input.dataset.sourceField]=input.value;};
+      input.addEventListener("input",capture);input.addEventListener("change",capture);
+    });
     root.getElementById("sources-form")?.addEventListener("submit",event=>{event.preventDefault();return this.submitSources();});
   }
   editLoad(channel=null,revision=this.payload?.loads_revision){

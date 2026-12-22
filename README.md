@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 4.2.3](https://github.com/gaszu/deye-ems/releases/tag/v4.2.3)
+**Aktualne wydanie / Current release:** [Deye EMS 4.2.4](https://github.com/gaszu/deye-ems/releases/tag/v4.2.4)
 
 W **Prognozie modelu** wybierz godzinę na wykresie przepływów, aby odczytać moc PV, domu i poboru z sieci w kW oraz SoC w procentach. Wartości nad wykresem otwierają historię własnych encji.
 
@@ -269,8 +269,8 @@ Sam wzrost poziomu naładowania nie mówi, skąd pochodziła energia. Gdy źród
 EMS wykrywa starsze automatyzacje sterowania magazynem według wzorców nazw w lokalnej instalacji HA. Nie wyłącza ich samoczynnie.
 
 - **Deye** jest domyślnym źródłem danych. EMS odczytuje z encji falownika SoC, napięcie, bieżący limit prądu ładowania oraz alarmy i błędy baterii dostępne z komunikacji falownika z BMS.
-- **YamBMS** wybierz jako źródło danych baterii w kreatorze instalacji lub w sekcji **Źródła danych**. Profil proponuje encje zbiorczego SoC, napięcia, maksymalnego prądu ładowania (CCL) i blokady ładowania. Sprawdź przypisania, zwłaszcza gdy encje mają inny prefiks. EMS respektuje limit i blokadę YamBMS, a nastawę ładowania wysyła do falownika Deye. [Projekt YamBMS](https://github.com/Sleeper85/esphome-yambms) · [Przypisania i wymagania](INSTALL.md#pierwsza-konfiguracja)
-- **Ręczne przypisanie** pozwala wskazać encje z własnej integracji BMS. Przy sprzęcie takim jak JK-BMS zgodność zależy od tego, czy Deye, YamBMS lub osobna integracja poprawnie udostępnia wymagane pomiary oraz sygnały blokady lub alarmu.
+- **YamBMS** wybierz jako źródło danych baterii w kreatorze instalacji lub w sekcji **Źródła danych**. Profil proponuje encje zbiorczego SoC, napięcia, maksymalnego prądu ładowania (CCL) i blokady ładowania. W **Zmień przypisania** zobaczysz cztery pola baterii, także wcześniej zapisane. Przy kilku magazynach bez wcześniejszego wyboru wskaż cztery encje tego samego zestawu. EMS respektuje limit i blokadę YamBMS, a nastawę ładowania wysyła do falownika Deye. [Projekt YamBMS](https://github.com/Sleeper85/esphome-yambms) · [Przypisania i wymagania](INSTALL.md#pierwsza-konfiguracja)
+- **Ręczne przypisanie** pozwala wskazać encje z własnej integracji BMS. Wskaż SoC, napięcie, limit prądu w amperach i liczbową blokadę ładowania. Alarm i błąd Deye są tu tylko informacyjne. Jeżeli HA odrzuci pole, popraw je bez przepisywania reszty formularza.
 
 Sekcja **Ładowanie akumulatora z sieci**, zaraz pod pomiarami instalacji, pokazuje cztery wartości. Są to „Limit ustawiony na DEYE -5%”, limit baterii, dostępny prąd i aktualny prąd ładowania baterii. Kafelek odczytuje prąd bezpośrednio z encji Deye i obejmuje ładowanie zarówno z PV, jak i z sieci. Sekcja **Wyrównywanie ogniw** pokazuje także aktualne napięcie z Deye.
 
@@ -513,8 +513,8 @@ A rising state of charge alone cannot identify the energy source. When the sourc
 EMS recognizes earlier battery controllers by their naming patterns in the local HA installation. It never turns them off automatically.
 
 - **Deye** is the default battery data source. EMS reads the SoC, voltage, current charge limit, alarms and faults that the inverter exposes from its BMS link.
-- Select **YamBMS** as the battery data source in the setup wizard or under **Data sources**. The profile suggests entities for aggregated SoC, voltage, charge current limit (CCL) and charge blocking. Verify the mappings if your entities use a different prefix. EMS respects the YamBMS limit and charge block and sends charging setpoints to the Deye inverter. [YamBMS project](https://github.com/Sleeper85/esphome-yambms) · [Mappings and requirements](INSTALL.md#pierwsza-konfiguracja)
-- **Manual mapping** allows entities from a separate BMS integration. With hardware such as JK-BMS, compatibility depends on whether Deye, YamBMS or another integration exposes the required measurements and charge-blocking or alarm signals correctly.
+- Select **YamBMS** as the battery data source in the setup wizard or under **Data sources**. The profile suggests entities for aggregated SoC, voltage, charge current limit (CCL) and charge blocking. Open **Change mappings** to review all four battery inputs, including saved selections. With multiple banks and no previous choice, select all four sensors from one bank. EMS respects the YamBMS limit and charge block and sends charging setpoints to the Deye inverter. [YamBMS project](https://github.com/Sleeper85/esphome-yambms) · [Mappings and requirements](INSTALL.md#pierwsza-konfiguracja)
+- **Manual mapping** allows entities from a separate BMS integration. Select SoC, voltage, charge limit in amperes and a numeric charge block. Deye alarm and fault readings are informational in this profile. If HA rejects a field, you can correct it without re-entering the other values.
 
 The **Grid battery charging** section, just below the installation readings, shows four values. These are the Deye limit reduced by 5%, the battery limit, the available current and the current battery charging rate. The tile reads current directly from the Deye entity, including charging from both PV and grid. The **Cell balancing** section also shows live battery voltage from Deye.
 
@@ -534,13 +534,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **4.2.3**. The layout below describes release **4.2.3**.
+Poniższy przewodnik opisuje wydanie **4.2.4**. The layout below describes release **4.2.4**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **4.2.3** |
-| [tests](tests) | Testy offline / Offline tests · **4.2.3** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **4.2.3** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **4.2.3** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **4.2.4** |
+| [tests](tests) | Testy offline / Offline tests · **4.2.4** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **4.2.4** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **4.2.4** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).
