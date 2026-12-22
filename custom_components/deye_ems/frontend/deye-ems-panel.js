@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "4.2.0";
+const PANEL_VERSION = "4.2.1";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
   ["G12",[["low","Tania"],["high","Droga"]]],
@@ -110,7 +110,7 @@ const ranges = {
   grid_import_limit_kw:[1,30,.1],grid_phase_limit_kw:[.5,15,.1],
   inverter_max_power_kw:[.1,1000,.1],inverter_phase_max_power_kw:[.1,500,.1],
   winter_weather_soc_percent:[45,95,1],
-  discharge_max_kw:[.1,12,.1],grid_max_soc_percent:[45,95,1]
+  discharge_max_kw:[.1,12,.1],grid_max_soc_percent:[45,100,1]
 };
 const reasons = {
   planned:"Plan gotowy", initializing:"Uruchamianie", shadow:"Obserwacja",
@@ -172,6 +172,7 @@ const solcastMessages = {
   already_in_progress:"Kreator jest już otwarty. Zamknij poprzednią konfigurację i spróbuj ponownie."
 };
 const sourceLabels = {
+  battery_alarm:"Alarm baterii",battery_fault:"Błąd baterii",
   soc:"SoC baterii",voltage:"Napięcie baterii",battery_power:"Moc baterii",charge_power:"Zgodność czasowa pomiarów mocy",bms_charge_current:"Dopuszczalny prąd ładowania baterii",bms_blocking_charge:"Blokada ładowania baterii",
   grid_power:"Moc portu GRID",load_power:"Moc LOAD",grid_current_number:"Nastawa prądu ładowania z sieci",max_charge_current_number:"Maksymalny prąd ładowania Deye",battery_low_soc:"Battery low SOC",
   ct_grid_power:"Wymiana z siecią na CT",pv_power:"Rzeczywista łączna moc PV",pv_today:"Prognoza PV na dziś",pv_tomorrow:"Prognoza PV na jutro",pv_day3:"Prognoza PV na pojutrze",
@@ -205,6 +206,16 @@ const tariffMessages={tariff_selection_restricted:"Obecnie można wybrać tylko 
 
 /* Optional presentation only. Keep the native panel structure and controls. */
 const TECHNICAL_PANEL_CSS = `
+.source-meta,.source-titles,.source-row{display:flex;align-items:center;justify-content:space-between;gap:8px 18px;overflow-wrap:anywhere}
+.source-meta{flex-wrap:wrap;margin:10px 0 16px}.source-meta b{display:block;margin-top:3px}
+.source-titles{font-weight:600;padding:6px 12px}.source-list{max-height:min(22rem,52vh);overflow:auto;border:1px solid var(--divider-color);border-radius:8px;padding:0 12px;margin:0 0 12px}
+.source-list h3{margin:12px 0 4px;font-size:1em}.source-row{padding:7px 0;border-top:1px solid var(--divider-color)}
+.source-row>span{min-width:0}.source-row>b,.source-row>.legend{flex-shrink:0;max-width:42%;text-align:right}
+.source-row.mapped{display:grid;grid-template-columns:minmax(0,1fr) fit-content(42%);gap:3px 14px}
+.source-row.mapped>b{grid-area:1/2/3/3;max-width:none}.source-row.mapped>button{justify-self:start}
+@media(max-width:580px){.source-row.mapped>b{grid-area:1/2/2/3}.source-row.mapped>button{grid-column:1/-1}}
+.source-row code{font-size:.87em;opacity:.85}.source-row button.history-value{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.source-list:focus-visible,.source-row button:focus-visible,.source-meta button:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}
 :host{--console-line:#617fbc;--console-panel:#192d50;--console-ink:#f4f8ff;--console-muted:#d1dff6;--console-cyan:#63dfc7;--ems-surface:var(--console-panel);color:var(--console-ink)}
 main{max-width:1450px!important;margin:auto;padding:22px 28px 60px!important}
 .ems-controls{min-height:0;margin-bottom:20px;padding:8px 12px;border-radius:6px;background:linear-gradient(115deg,#124d56,#253e77 60%,#48336e);border-color:var(--console-line);backdrop-filter:none}
@@ -1623,7 +1634,7 @@ class DeyeEMSPanel extends HTMLElement {
     const number=(key,value,unit,label,precision)=>this.historyValue(key,
       numeric(value)===null?"—":num(value,unit==="A"||unit==="V"?2:precision)+" "+unit,label);
     const device=this.infoListHtml("Konfiguracja falownika",[
-      ["forecast","Model falownika",esc(h.label||"Własne / dotychczasowe parametry")],
+      ["forecast",h.model_id?"Zapisany model falownika":"Model falownika",this.historyValue("inverter_label",esc(h.label||"Własne / dotychczasowe parametry"),"Model falownika")],
       ["forecast","Podłączenie falownika",esc(phases+(h.phases===1&&h.inverter_phase?" · "+h.inverter_phase:""))],
       ["forecast","Przyłącze sieciowe",esc(connection)]
     ]);
@@ -2277,12 +2288,45 @@ class DeyeEMSPanel extends HTMLElement {
     const attributes=field.type==="number"?["min","max","step"].filter(key=>field[key]!==undefined).map(key=>key+'="'+field[key]+'"').join(" "):'';
     return '<label>'+label+'<input type="'+(field.type==="number"?'number':'text')+'" data-solcast-field="'+name+'" '+required+' '+attributes+' value="'+esc(value)+'"></label>';
   }
+  solcastSettingsHtml(){
+    const api=this.payload?.data?.solcast||{},enabled=api.api_enabled===true;
+    const saved=api.api_configured===true||enabled,ha=api.status==="ha_entities";
+    // A stored key only confirms setup. A cached forecast is usable even
+    // when the last refresh failed, so it cannot prove a live connection.
+    const setup=enabled?"Pobieranie włączone":saved?"Pobieranie wyłączone":
+      ha?"Prognoza z Home Assistanta":api.api_configured===false?"Brak połączenia z Solcast":"Brak informacji";
+    const fresh=this.snapshotFresh();
+    const status=!fresh?"Brak aktualnego odczytu":!enabled&&ha?"Encje Home Assistanta":
+      !enabled?"Brak danych":api.status==="ok"?"Pobrano z Solcast":
+      api.status==="cached"?"Z ostatniego pobrania":api.status==="unavailable"?"Prognoza niedostępna":"Oczekiwanie na pobranie";
+    const stamp=api.forecast_summary?.source_updated_at,ms=updateTimestamp(stamp);
+    const dated=(enabled||ha)&&ms!==null&&ms<=Date.now();
+    const rows=[
+      ["source",saved?"Solcast jest skonfigurowany":"Źródło prognozy",this.historyValue("solcast_setup",esc(setup),"Konfiguracja Solcast")],
+    ];
+    // A successful delivery with a date needs only one line. Keep an
+    // explicit status for stored, unavailable and pending forecasts.
+    if(saved&&!(fresh&&enabled&&api.status==="ok"&&dated)){
+      rows.push(["read","Prognoza PV",this.historyValue("solcast_feed",esc(status),"Źródło i stan prognozy PV")]);
+    }
+    if(dated){
+      // For multiple sites Solcast reports the oldest contributing fetch.
+      const label=ha?"Ostatnia aktualizacja":"Ostatnie pobranie z Solcast";
+      rows.push(["read",label,this.historyValue("solcast_source_updated",esc(time(stamp)),label)]);
+    }
+    const error=fresh&&enabled&&(api.status==="unavailable"||["ok","cached"].includes(api.status)&&api.reason&&!["ok","poll_interval"].includes(api.reason));
+    return this.infoListHtml("Stan konfiguracji Solcast",rows)+(error?this.runtimeNoticeHtml("warning",
+      api.reason==="daily_quota_exhausted"?"Limit zapytań API EMS wyczerpany.":"Nie udało się odświeżyć całej prognozy Solcast. Sprawdź prognozę i limit zapytań."):"");
+  }
   solcastHtml(){
-    if(!this.solcastOpen)return '<button id="solcast-open" class="secondary" '+(this.busy?'disabled':'')+'>Połącz i skonfiguruj Solcast</button>';
+    const api=this.payload?.data?.solcast||{};
+    const action=api.api_configured||api.api_enabled?"Zmień ustawienia Solcast":api.status==="ha_entities"?"Ustawienia Solcast w EMS":
+      api.api_configured===false?"Połącz z Solcast":"Ustawienia Solcast";
+    if(!this.solcastOpen)return '<button id="solcast-open" class="secondary" '+(this.busy?'disabled':'')+'>'+action+'</button>';
     const flow=this.solcastFlow,active=this.payload?.mode==="active",disabled=this.busy||active;
     const locked=active?'<div class="notice" data-severity="warning">'+this.noticeSeverityLabel("warning")+'Konfiguracja Solcast wymaga trybu obserwacji. <button id="solcast-observe" class="secondary" '+(this.busy?'disabled':'')+'>Przejdź do obserwacji</button></div>':'';
     let body='';
-    if(flow?.type==="menu")body='<div class="actions">'+[["solcast_manual","Połącz / zmień ustawienia"],["solcast_import","Importuj ustawienia z HA"],["solcast_disable","Wyłącz pobieranie przez EMS"]].filter(([key])=>flow.menu_options.includes(key)).map(([key,label])=>'<button type="button" class="secondary" data-solcast-step="'+key+'" '+(disabled?'disabled':'')+'>'+label+'</button>').join("")+'</div>';
+    if(flow?.type==="menu")body='<div class="actions">'+[["solcast_manual",api.api_configured?"Edytuj połączenie":"Wpisz dane połączenia"],["solcast_import","Importuj ustawienia z HA"],["solcast_disable","Wyłącz pobieranie przez EMS"]].filter(([key])=>flow.menu_options.includes(key)).map(([key,label])=>'<button type="button" class="secondary" data-solcast-step="'+key+'" '+(disabled?'disabled':'')+'>'+label+'</button>').join("")+'</div>';
     if(flow?.type==="form")body='<form id="solcast-form"><fieldset '+(disabled?'disabled':'')+'><div class="fields">'+flow.data_schema.map(field=>this.solcastFieldHtml(field)).join("")+'</div></fieldset>'+flow.errors.map(message=>'<p role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(message)+'</p>').join("")+(flow.note?'<p class="notice solcast-note" data-severity="info">'+this.noticeSeverityLabel("info")+esc(flow.note)+'</p>':'')+'<p class="legend">Pobieranie po zapisie może zużyć limit API. Nieznane wykorzystanie pozostaw jako pełny limit doby UTC. Import nie wyłącza pobierania przez inne integracje.</p><div class="actions"><button type="submit" '+(disabled?'disabled':'')+'>'+(flow.step_id==="solcast_import"?'Wczytaj ustawienia do podglądu':'Zapisz i włącz pobieranie API')+'</button></div></form>';
     if(this.solcastConfirmDisable)body='<div role="alert" class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+'Wyłączyć pobieranie prognozy przez EMS? Zapisany klucz i kalibracja pozostaną zachowane.<div class="actions"><button id="solcast-disable-confirm" '+(disabled?'disabled':'')+'>Tak, wyłącz pobieranie</button><button id="solcast-disable-back" class="secondary" '+(this.busy?'disabled':'')+'>Wróć</button></div></div>';
     if(flow?.type==="abort")body='<button id="solcast-reopen" class="secondary" '+(disabled?'disabled':'')+'>Otwórz kreator ponownie</button>';
@@ -2414,7 +2458,7 @@ class DeyeEMSPanel extends HTMLElement {
     return '<p>Zapisana taryfa: <b>'+this.historyValue("saved_tariff",esc(savedLabel),"Zapisana taryfa")+'</b></p>'+selected;
   }
   tariffEditorHtml(){
-    if(!this.tariffOpen)return '<button id="tariff-open" class="secondary" '+(this.busy?'disabled':'')+'>Wybierz taryfę TAURON</button>';
+    if(!this.tariffOpen)return '<button id="tariff-open" class="secondary" '+(this.busy?'disabled':'')+'>'+(this.payload?.options?.tariff_contract_confirmed===true?"Zmień taryfę":"Wybierz taryfę TAURON")+'</button>';
     const flow=this.tariffFlow,active=this.payload?.mode==="active",disabled=this.busy||active;
     let body=active?'<p class="notice" data-severity="warning">'+this.noticeSeverityLabel("warning")+'Zmiana taryfy wymaga obserwacji. Dotychczasowe sterowanie działa do jawnego przełączenia. <button id="tariff-observe" class="secondary" '+(this.busy?'disabled':'')+'>Przejdź do obserwacji</button></p>':'';
     if(flow?.type==="form"){
@@ -2518,7 +2562,7 @@ class DeyeEMSPanel extends HTMLElement {
     },confirm);
   }
   hardwareEditorHtml(){
-    if(!this.hardwareOpen)return '<button id="hardware-open" class="secondary" '+(this.busy?'disabled':'')+'>Wybierz model falownika</button>';
+    if(!this.hardwareOpen)return '<button id="hardware-open" class="secondary" '+(this.busy?'disabled':'')+'>'+(this.payload?.options?.hardware_profile?.model_id?"Zmień model falownika":"Wybierz model falownika")+'</button>';
     const flow=this.hardwareFlow,active=this.payload?.mode==="active",disabled=this.busy||active;
     let body=active?'<p class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+'Zmiana modelu wymaga obserwacji. <button id="hardware-observe" class="secondary" '+(this.busy?'disabled':'')+'>Przejdź do obserwacji</button></p>':'';
     if(flow?.type==="form"){
@@ -2627,9 +2671,59 @@ class DeyeEMSPanel extends HTMLElement {
     if(tou)return "TOU "+tou[2]+" — "+({soc:"cel SoC",gc:"ładowanie z sieci",time:"godzina"})[tou[1]];
     return name.replaceAll("_"," ");
   }
+  sourceReading(entity){
+    // Use HA's own state for this mapping. Never copy a planner estimate
+    // or another source's value into an unavailable or unassigned row.
+    const state=this._hass?.states?.[entity],raw=String(state?.state??"").trim();
+    if(!state||raw==="unavailable")return "Niedostępna";
+    if(!raw||raw==="unknown")return "Brak odczytu";
+    if(numeric(raw)!==null){
+      const unit=state.attributes?.unit_of_measurement;
+      return num(raw,6)+(typeof unit==="string"&&unit?" "+unit:"");
+    }
+    if(entity.startsWith("time.")&&/^\d\d:\d\d(:\d\d)?$/.test(raw))return raw;
+    const names={on:"Wł.",off:"Wył.","load first":"Najpierw dom","battery first":"Najpierw bateria",
+      "zero export to load":"Zero Export To Load","zero export to ct":"Zero Export To CT",
+      "selling first":"Priorytet sprzedaży"};
+    const key=raw.toLowerCase().replaceAll("_"," ");
+    if(Object.hasOwn(names,key))return names[key];
+    // Unknown device status codes are not user-facing text.
+    const formatted=this._hass?.formatEntityState?.(state);
+    return typeof formatted==="string"&&formatted!==raw&&!formatted.includes("_")?formatted:"Sprawdź stan w HA";
+  }
+  sourceSummaryHtml(){
+    // Only the applied mappings belong here. The options wizard may be
+    // suggesting another prefix, profile or set of entities at the same time.
+    const options=this.payload?.options||{},sources=this.payload?.sources||{};
+    const profiles={deye:"Deye",yambms:"YamBMS",manual:"Ręczne przypisanie"};
+    const profile=Object.hasOwn(profiles,options.battery_source_profile)?profiles[options.battery_source_profile]:"Brak informacji";
+    const prefix=options.entity_prefix||"Brak informacji";
+    const groups=[
+      ["Bateria",["soc","voltage","battery_power","battery_low_soc","bms_charge_current","bms_blocking_charge","battery_alarm","battery_fault"]],
+      ["Falownik",["grid_current_number","max_charge_current_number","work_mode","energy_priority","solar_sell","asymmetric_phase_feeding"]],
+      ["Pomiary mocy",["grid","load","ct_grid"].flatMap(port=>[port+"_power",...[1,2,3].map(phase=>port+"_l"+phase+"_power")])],
+      ["Produkcja i prognoza PV",["pv_power","pv_today","pv_tomorrow","pv_day3"]],
+      ["Harmonogram TOU",["tou_enabled",...[1,2,3,4,5,6].flatMap(slot=>["time","soc","gc"].map(field=>"tou_"+field+"_"+slot))]],
+      ["Dodatkowy odbiornik",["pc_energy_total","pc_energy_today","pc_energy_yesterday"]]
+    ];
+    const rows=groups.map(([group,keys])=>{
+      const items=keys.filter(key=>Object.hasOwn(sources,key)).map(key=>{
+        const label=this.sourceFieldLabel(key),entity=sources[key];
+        if(!entity)return '<div class="source-row"><span>'+esc(label)+'</span><span class="legend">Nie przypisano</span></div>';
+        if(typeof entity!=="string"||!/^\w+\.\w+$/.test(entity))return '<div class="source-row"><span>'+esc(label)+'</span><span>Sprawdź przypisanie</span></div>';
+        const value=this.sourceReading(entity);
+        return '<div class="source-row mapped"><span>'+esc(label)+'</span>'+this.entityHistoryValue(entity,'<code>'+esc(entity)+'</code>',label+" · "+entity)+'<b>'+
+          this.entityHistoryValue(entity,esc(value),label+" · "+value)+'</b></div>';
+      }).join("");
+      return items?'<h3>'+esc(group)+'</h3>'+items:"";
+    }).join("");
+    return '<div class="source-meta"><span>Prefiks encji Deye <b>'+this.historyValue("entity_prefix",esc(prefix),"Prefiks encji Deye")+'</b></span>'+
+      '<span>Źródło danych baterii <b>'+this.historyValue("battery_source_profile",esc(profile),"Źródło danych baterii")+'</b></span></div>'+
+      (rows?'<div class="source-titles"><span>Aktualne przypisania</span><span>Odczyt w HA</span></div><div class="source-list" tabindex="0" role="region" aria-label="Aktualne przypisania i odczyty w Home Assistant">'+rows+'</div>':'<p class="legend">Brak informacji o przypisaniach.</p>');
+  }
   sourcesHtml(){
     const active=this.payload?.mode==="active",disabled=this.busy||active,flow=this.sourceFlow;
-    let body='<button id="sources-open" class="secondary" '+(this.busy?'disabled':'')+'>Ustaw prefiks i encje Deye</button>';
+    let body='<button id="sources-open" class="secondary" '+(this.busy?'disabled':'')+'>Zmień prefiks lub przypisania encji</button>';
     if(this.sourceOpen){
       body=active?'<p class="notice" data-severity="warning">'+this.noticeSeverityLabel("warning")+'Zmiana źródeł wymaga obserwacji. <button id="sources-observe" class="secondary" '+(this.busy?'disabled':'')+'>Przejdź do obserwacji</button></p>':'';
       if(flow?.type==="form"){
@@ -2644,7 +2738,7 @@ class DeyeEMSPanel extends HTMLElement {
       if(flow?.type==="abort")body+='<button id="sources-reopen" class="secondary" '+(disabled?'disabled':'')+'>Otwórz kreator ponownie</button>';
       body=(this.sourceError?'<p role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(this.sourceError)+'</p>':'')+(this.sourceNotice?'<p role="status" class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+esc(this.sourceNotice)+'</p>':'')+(this.sourceBusy?'<p role="status">'+(this.sourceCommitting?'Zapisywanie przypisań w HA…':'Łączenie z kreatorem HA…')+'</p>':'')+body+'<div class="actions"><button id="sources-cancel" type="button" class="secondary" '+(this.sourceCommitting?'disabled':'')+'>'+'Anuluj kreator'+'</button></div>';
     }
-    return '<section><h2>Źródła danych</h2><p class="legend">Przypisania odczytów i sterowania Deye.</p>'+body+'</section>';
+    return '<section><h2>Źródła danych</h2>'+this.sourceSummaryHtml()+(this.sourceOpen?'<h3>Edycja przypisań</h3>':'')+body+'</section>';
   }
   bindSources(){
     const root=this.shadowRoot;
@@ -2785,9 +2879,6 @@ class DeyeEMSPanel extends HTMLElement {
     // Use the same confirmed pause condition for the label and its warning tile.
     const batterySoc=this.measurement("soc");
     const chargePaused=fresh&&active&&d.inputs?.telemetry_valid===true&&Object.hasOwn(chargePauseMessages,c.current_hold_reason);
-    const solcast=d.solcast||{};
-    const solcastLabels={ok:"Prognoza pobrana",unavailable:"Brak aktualnej prognozy API",not_configured:"Połączenie nieustawione",ha_entities:"Prognoza z wybranych encji HA",disabled:"Pobieranie wyłączone"};
-    const solcastStatus=Object.hasOwn(solcastLabels,solcast.status)?solcastLabels[solcast.status]:"Oczekiwanie na prognozę";
     const sourceNames={own_plan:"bieżący plan",dated_cache:"ostatni poprawny plan",dated_cache_with_retained_raise:"plan z dodatkowym zapasem",unreachable_plan_raise:"podwyższony zapas",winter_fallback:"zapas na zimę",summer_emergency_fallback:"awaryjne doładowanie",own_deterministic_planner:"bieżący plan"};
     const selectedSource=Object.hasOwn(sourceNames,c.target_source)?sourceNames[c.target_source]:"oczekiwanie na plan";
     // Green requires fresh validated measurements and an active regulator; a mode flag alone is insufficient.
@@ -2796,6 +2887,7 @@ class DeyeEMSPanel extends HTMLElement {
     const mode=active?"Sterowanie aktywne":"Obserwacja";
     const phaseModel=c.phase_model==="aggregate_ct"?"Budżet sumaryczny w trybie Zero Export To CT":c.phase_model==="aggregate_load"?"Budżet sumaryczny w trybie Zero Export To Load":o.hardware_profile?.phases===1?"Falownik jednofazowy — faza "+(o.hardware_profile.inverter_phase||"niepotwierdzona"):fresh&&d.inputs?.grid_charge_balanced===true?"Bilansowanie poboru GRID potwierdzone":"Wariant zachowawczy — bilansowanie GRID niepotwierdzone";
     const basicField=(key,button)=>{const r=key==="min_soc_percent"&&reserveWritable?[reserveMin,reserveMax,reserveStep]:ranges[key],value=Object.hasOwn(this.drafts,key)?this.drafts[key]:(key==="min_soc_percent"?(floor??40):o[key]??"");return '<label>'+esc(labels[key])+'<input data-key="'+key+'" type="number" min="'+r[0]+'" max="'+r[1]+'" step="'+r[2]+'" value="'+esc(value)+'"><button data-save="'+key+'" '+(this.busy||key==="min_soc_percent"&&!reserveWritable?'disabled':'')+'>'+esc(button)+'</button>'+this.settingHistory(key,labels[key])+'</label>';};
+    const sourceScroll=this.shadowRoot.querySelector(".source-list")?.scrollTop||0;
     const tabScroll=this.shadowRoot.querySelector(".ems-dashboard-links")?.scrollLeft||0;
     const settingsDisclosure='<details><summary id="settings-toggle">Ustawienia zaawansowane i szczegóły</summary>';
     const view=(section,content)=>this.dashboardEmbedded?content:'<div data-ems-view="'+section+'">'+content+'</div>';
@@ -2860,11 +2952,10 @@ class DeyeEMSPanel extends HTMLElement {
         [reserveWritable?"forecast":"warning","Minimum obliczone z bieżącego progu Deye",boundValid?this.historyValue("minimum_soc_bound",num(lowerBound)+"%","Minimum obliczone z bieżącego progu Deye"):"Brak poprawnego odczytu Battery Low SOC"],
         ["source","Skuteczna rezerwa",this.historyValue("min_soc_percent",num(floor)+"%","Skuteczna rezerwa")]
       ])+'</section>'+
-      '<section><h2>Fotowoltaika i Solcast</h2><div class="fields">'+basicField("pv_peak_kwp","Zapisz moc PV")+'</div>'+(d.solcast?.status==="cached"?"":'<p>'+esc(solcastStatus)+'</p>')+
-      '<p class="legend">Skalowanie prognozy ustawisz w konfiguracji Solcast.</p>'+this.solcastHtml()+'</section>'+
+      '<section><h2>Fotowoltaika i Solcast</h2><div class="fields">'+basicField("pv_peak_kwp","Zapisz moc PV")+'</div>'+this.solcastSettingsHtml()+this.solcastHtml()+'</section>'+
       '<section><h2>Przyłącze sieciowe</h2><div class="fields">'+basicField("grid_import_limit_kw","Zapisz limit łączny")+basicField("grid_phase_limit_kw","Zapisz limit fazowy")+'</div><p class="legend">Maksymalny dozwolony pobór całej instalacji z sieci, niezależny od mocy falownika. Obowiązuje w trybach Zero Export To Load i Zero Export To CT. W trybie Zero Export To CT obejmuje również odbiory między przyłączem a portem GRID. Regulator zachowuje zapas 0,5 kW na całym przyłączu. Dla falownika jednofazowego uwzględnia także limit fazowy z zapasem 0,25 kW. Moc falownika, limit ładowarki i BMS pozostają osobnymi ograniczeniami.</p></section>'+
       this.loadsHtml()+
-      '<section><h2>Ustawienia limitów i parametrów modelu sterowania</h2><div class="fields">'+Object.entries(labels).filter(([key])=>!["min_soc_percent","capacity_kwh","pv_peak_kwp","grid_import_limit_kw","grid_phase_limit_kw"].includes(key)&&(key!=="pv_forecast_reference_kwp"||o.pv_forecast_mode==="specific_profile")).map(([key,label])=>{
+      '<section><h2>Limity ładowania i parametry falownika</h2><div class="fields">'+Object.entries(labels).filter(([key])=>!["min_soc_percent","capacity_kwh","pv_peak_kwp","grid_import_limit_kw","grid_phase_limit_kw"].includes(key)&&(key!=="pv_forecast_reference_kwp"||o.pv_forecast_mode==="specific_profile")).map(([key,label])=>{
         // Use the saved profile so an unconfirmed wizard choice cannot lock these fields.
         const model=o.hardware_profile?.model_id;
         const locked=Boolean(model&&model!=="custom"&&
@@ -2877,7 +2968,7 @@ class DeyeEMSPanel extends HTMLElement {
         const reference=key==="pv_forecast_reference_kwp";
         const defaultHint=reference?' placeholder="'+esc(this.drafts.pv_peak_kwp??o.pv_peak_kwp??"")+'"':'';
         return '<label>'+esc(label)+(reference?' <small>(domyślnie moc paneli PV)</small>':'')+'<input'+defaultHint+' data-key="'+key+'" type="number" min="'+r[0]+'" max="'+r[1]+'" step="'+r[2]+'" value="'+esc(value)+'"'+(locked?' disabled':'')+'><button data-save="'+key+'" class="secondary" '+(locked||this.busy?'disabled':'')+'>Zapisz</button>'+this.settingHistory(key,label)+'</label>';
-      }).join("")+'</div><p class="legend">Przypisanie encji: Ustawienia → Urządzenia i usługi → Deye EMS → Konfiguruj.</p><button id="recalculate" class="secondary" '+(this.busy?'disabled':'')+'>Przelicz plan</button></section>')+
+      }).join("")+'</div><p class="legend">Maksymalny cel to górna granica. EMS może zakończyć ładowanie wcześniej, jeśli wystarczy mniej energii.</p><button id="recalculate" class="secondary" '+(this.busy?'disabled':'')+'>Przelicz plan</button></section>')+
       view('ems-diagnostics',this.telemetryDiagnosticsHtml()+this.chargeStopsHtml()+this.commandDiagnosticsHtml())+
       view('ems-meters','<section aria-label="Regulacja ładowania"><h2>Regulacja ładowania</h2>'+this.infoListHtml("Nastawy ładowania",[
         ["forecast","Żądany limit ładowania",this.historyValue("charge_request",num(request,2)+" A","Żądany limit ładowania")],
@@ -2920,6 +3011,9 @@ class DeyeEMSPanel extends HTMLElement {
     this.shadowRoot.querySelectorAll("[data-dismiss-hardware-notice]").forEach(button=>button.addEventListener("click",()=>
       this.command({command:"dismiss_hardware_notice",notice_id:button.dataset.dismissHardwareNotice},null,
         "Nie udało się zamknąć komunikatu o ustawieniu falownika.")));
+    // Polling replaces the list, but must not take the reader back to row one.
+    const sourceList=this.shadowRoot.querySelector(".source-list");
+    if(sourceList)sourceList.scrollTop=sourceScroll;
     this.bindUpdates();
     this.bindTelemetryDiagnostics();
     // Bubble through both shadow roots to Home Assistant's native entity dialog.

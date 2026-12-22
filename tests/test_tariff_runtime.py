@@ -25,6 +25,39 @@ def request(now="2026-11-10T01:00:00+01:00", profile="enea_g12w_2026", **kwargs)
 
 
 class PerDeadlineAcceptance(unittest.TestCase):
+    def test_full_grid_target_survives_acceptance_but_not_a_lower_ceiling(self):
+        for profile in ("legacy_g13", "tauron_g13_2026"):
+            h = Harness(options={**options(profile), "grid_max_soc_percent": 100})
+            key = h.co._target_key(h.now)
+            record = {"deadline": datetime.fromtimestamp(h.co._deadlines(h.now)[key], TZ).isoformat(),
+                      "soc_percent": 100, "source": "own_deterministic_planner", "unreachable": False,
+                      "emergency": False, "grid_charge_allowed": True}
+            plan = {"status": "ok", "quality": "valid", "source": "own_deterministic_planner",
+                    "generated_at": h.now.isoformat(), "season": "winter", "targets": {key: record}}
+            with patch.object(h.co, "_pv_metadata_matches", return_value=True), patch.object(
+                    h.co, "_tariff_metadata_matches", return_value=True):
+                h.co._accept_targets(plan, h.now)
+                h.co._memory["plan"] = plan
+                self.assertEqual(h.co._target(h.now), (100, False, "own_plan"))
+                h.co._options["grid_max_soc_percent"] = 91
+                self.assertIsNone(h.co._live_record(plan, key, h.now))
+                self.assertLessEqual(h.co._target(h.now)[0], 91)
+
+    def test_ceiling_is_not_a_forced_target_in_either_planner(self):
+        for profile in ("legacy_g13", "tauron_g13_2026"):
+            data = request(profile=profile, load=2.1, soc=96)
+            data["config"]["capacity_kwh"] = 12
+            for limit in (95, 96, 99, 100):
+                data["config"]["grid_max_soc_percent"] = limit
+                plan = PLAN(data)
+                self.assertEqual(plan["quality"], "valid")
+                self.assertEqual(next(iter(plan["targets"].values()))["soc_percent"], limit)
+            data["config"]["grid_max_soc_percent"] = 101
+            self.assertEqual(PLAN(data)["quality"], "invalid")
+            data = request(profile=profile, load=.2, pv=1)
+            data["config"]["grid_max_soc_percent"] = 100
+            self.assertLess(next(iter(PLAN(data)["targets"].values()))["soc_percent"], 100)
+
     def test_dynamic_slot_target_and_system_maximum_stop_with_distinct_reasons(self):
         h = Harness(when=datetime(2026, 12, 22, 0, 3, tzinfo=TZ),
                     options={**options("tauron_g13_2026"), "grid_max_soc_percent": 95})

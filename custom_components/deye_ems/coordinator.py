@@ -229,6 +229,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         public = {key: self._options[key] for key in {*DEFAULT_OPTIONS, "sources", "extra_loads"}
                   if key != "solcast" and key in self._options}
         public["sources"] = dict(self._sources)
+        # Match the options wizard even on old entries with no stored prefix.
+        public["entity_prefix"] = self._options.get("entity_prefix", "deye_inverter_")
         config = self._options.get("solcast", {})
         public["solcast_configured"] = self._solcast_configured()
         public["solcast_site_count"] = len(config.get("resource_ids", []))
@@ -692,6 +694,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 self._memory["plan"] = {}
             self._sources = self._metering_sources()
             self._restore_adaptation()
+            if key == "grid_max_soc_percent":
+                # Discard targets calculated against the previous ceiling,
+                # keeping measured load profiles available for replanning.
+                self._memory["target_cache"] = {}
+                self._memory["safety_raise"] = {}
             if key in ("min_soc_percent", "sources", "extra_loads",
                        "pv_peak_kwp", "pv_forecast_reference_kwp", "pv_forecast_mode"):
                 self._memory["target_cache"] = {}
@@ -4313,11 +4320,13 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         if generated is None or not 0 <= now.timestamp() - generated <= 900:
             return
         deadlines = self._deadlines(now)
+        # Recheck the installation's current ceiling on both acceptance and
+        # reuse. A cached 100% target must expire if the user lowers the limit.
         for key, record in plan.get("targets", {}).items():
             if not isinstance(record, dict):
                 continue
             value, deadline = _number(record.get("soc_percent")), _stamp(record.get("deadline"))
-            if (key in deadlines and value is not None and self._effective_min_soc() <= value <= 95
+            if (key in deadlines and value is not None and self._effective_min_soc() <= value <= self._options["grid_max_soc_percent"]
                     and deadline == deadlines[key] and record.get("unreachable") is False
                     and record.get("source") == "own_deterministic_planner" and self._pv_metadata_matches(record)
                     and (not self._real_tariff() or self._tariff_metadata_matches(record, now))):
@@ -4339,7 +4348,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         floor = self._effective_min_soc()
         generated = datetime.fromtimestamp(accepted, _TZ) if accepted is not None else None
         summer_normal = not winter and value == floor and saved.get("emergency") is False
-        valid_cache = (None not in (value, deadline, accepted) and floor <= value <= 95 and
+        valid_cache = (None not in (value, deadline, accepted) and floor <= value <= self._options["grid_max_soc_percent"] and
                 deadline == self._deadlines(now)[key] and 0 <= now.timestamp() - accepted <= 86400
                 and accepted < deadline and self._deadlines(generated)[key] == deadline
                 and (self._winter_share(generated) > 0) == winter
@@ -4361,7 +4370,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         if isinstance(raised, dict):
             raised_value, raised_deadline = _number(raised.get("soc_percent")), _stamp(raised.get("deadline"))
             generated = _stamp(raised.get("generated_at"))
-            if (raised_value is not None and selected < raised_value <= 95 and
+            if (raised_value is not None and selected < raised_value <= self._options["grid_max_soc_percent"] and
                     raised_deadline == self._deadlines(now)[key] and generated is not None and
                     0 <= now.timestamp()-generated <= 86400 and
                     raised.get("source") == "own_deterministic_planner" and self._pv_metadata_matches(raised)):
@@ -4379,7 +4388,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         if generated is None or not 0 <= now.timestamp()-generated <= 300 or not isinstance(record, dict):
             return None
         value = _number(record.get("soc_percent"))
-        if (value is None or not self._effective_min_soc() <= value <= 95 or
+        if (value is None or not self._effective_min_soc() <= value <= self._options["grid_max_soc_percent"] or
                 key not in self._deadlines(now) or _stamp(record.get("deadline")) != self._deadlines(now)[key] or
                 record.get("source") != "own_deterministic_planner" or not self._pv_metadata_matches(record)):
             return None
@@ -4659,7 +4668,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     "tou_switch_notice": tou_notice,
                     "hardware_profile": panel_options["hardware_profile"],
                     "effective_hardware_limits": panel_options["effective_hardware_limits"],
-                    "panel_configuration": {key: panel_options.get(key) for key in ("topology", "min_soc_lower_bound")},
+                    "panel_configuration": {key: panel_options.get(key) for key in (
+                        "topology", "min_soc_lower_bound", "entity_prefix", "battery_source_profile")},
                     "command_diagnostics": deepcopy(self._command_diagnostics),
                     "charge_stop_events": [{**deepcopy(row), "reason": charge_stop_reason(row.get("reason"))}
                                            for row in self._memory["charge_stop_history"]["events"]],

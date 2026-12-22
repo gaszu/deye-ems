@@ -21,6 +21,28 @@ MODULE = load("panel_history.py", {"DeyeEMSEntity": Entity, "SensorEntity": obje
 
 
 class PanelHistoryTests(unittest.TestCase):
+    def test_solcast_saved_settings_do_not_imply_a_live_fetch(self):
+        stamp = "2026-12-22T01:00:00+01:00"
+        api = {"api_configured": True, "api_enabled": True, "status": "cached",
+               "forecast_summary": {"source_updated_at": stamp}}
+        co = SimpleNamespace(data={"solcast": api})
+        sensors = {s.key: s for s in MODULE["build_history_entities"](co, object())}
+        self.assertEqual(sensors["solcast_setup"].native_value, "Pobieranie włączone")
+        self.assertEqual(sensors["solcast_source_updated"].native_value, datetime.fromisoformat(stamp))
+        self.assertEqual(sensors["solcast_feed"].native_value, "Z ostatniego pobrania")
+        api.update(api_enabled=False, status="ha_entities", forecast_summary={})
+        self.assertEqual(sensors["solcast_setup"].native_value, "Pobieranie wyłączone")
+        self.assertEqual(sensors["solcast_feed"].native_value, "Encje Home Assistanta")
+        self.assertIsNone(sensors["solcast_source_updated"].native_value)
+
+    def test_source_settings_have_distinct_histories_for_applied_values(self):
+        co = SimpleNamespace(data={"panel_configuration": {"entity_prefix": "test_", "battery_source_profile": "yambms"}})
+        sensors = {s.key: s for s in MODULE["build_history_entities"](co, object())}
+        self.assertEqual(sensors["entity_prefix"].native_value, "test_")
+        self.assertEqual(sensors["battery_source_profile"].native_value, "YamBMS")
+        co.data["panel_configuration"]["battery_source_profile"] = "manual"
+        self.assertEqual(sensors["battery_source_profile"].native_value, "Ręczne przypisanie")
+
     def test_automatic_tariff_costs_and_tou_hours_have_separate_histories(self):
         co = SimpleNamespace(data={"physical_tou": {"valid": True, "template_season": "winter"}},
                              tariff_cost_history={"month": {"kwh": 30, "hours": 3, "expected_hours": 7,

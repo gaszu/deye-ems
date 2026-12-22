@@ -2,7 +2,9 @@
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Jeżeli zmieniły się efektywne źródła, EMS przechodzi do obserwacji. Przed ponowną aktywacją sprawdź przypisania i bilans mocy.
 
-Instrukcja dla wydania [Deye EMS 4.2.0](https://github.com/gaszu/deye-ems/releases/tag/v4.2.0). Wybierz niżej procedurę odpowiednią do tego, czy aktualizujesz istniejący Deye EMS, przechodzisz z innego sterownika, czy wracasz do poprzedniej wersji.
+Instrukcja dla wydania [Deye EMS 4.2.1](https://github.com/gaszu/deye-ems/releases/tag/v4.2.1). Wybierz niżej procedurę odpowiednią do tego, czy aktualizujesz istniejący Deye EMS, przechodzisz z innego sterownika, czy wracasz do poprzedniej wersji.
+
+W 4.2.1 pozostają zapisane limity, rezerwa, tryb, przypisania i konfiguracja Solcast. Przed powrotem do 4.2.0 przywróć poprzedni maksymalny cel ładowania z sieci, jeśli wybrano powyżej 95%. Starsza wersja dopuszcza najwyżej 95%. Sprawdź plan i odczyty po zmianie.
 
 Od 3.7.1 historia bieżącego P10 zaczyna się zapisywać po uruchomieniu integracji. Dotychczasowa encja P50 zachowuje swoją historię, a produkcja PV korzysta z już przypisanej encji.
 
@@ -16,7 +18,7 @@ Po przejściu z 4.0.0 daty w **Sezonach** pozostają bazą. Korekty z historii P
 
 Zmiana 3.7.8 dotyczy nowych wpisów historii. Wcześniejszych uciętych komunikatów nie można odtworzyć z samego stanu encji.
 
-Od 3.5.0 aktywny EMS przywraca zarządzane ustawienia Deye, w tym stany Grid Charge wynikające z wybranego profilu taryfowego. Przed aktualizacją sprawdź zapisany tryb falownika, taryfę, rezerwę i przypisania encji. Ręczne korekty wykonuj w obserwacji. Ostrzeżenie o godzinie startu slotu TOU znika po zgodnym odczycie z HA, także po przerwie w komunikacji. Każdy slot jest sprawdzany oddzielnie. Aktualizacja do 4.2.0 nie wymaga zmiany przypisań ani ponownego zapisu taryfy.
+Od 3.5.0 aktywny EMS przywraca zarządzane ustawienia Deye, w tym stany Grid Charge wynikające z wybranego profilu taryfowego. Przed aktualizacją sprawdź zapisany tryb falownika, taryfę, rezerwę i przypisania encji. Ręczne korekty wykonuj w obserwacji. Ostrzeżenie o godzinie startu slotu TOU znika po zgodnym odczycie z HA, także po przerwie w komunikacji. Każdy slot jest sprawdzany oddzielnie. Aktualizacja do 4.2.1 nie wymaga zmiany przypisań ani ponownego zapisu taryfy.
 
 Od 3.6.0 EMS może szybciej zwiększyć nastawę podczas trwającego doładowania w dowolnym dozwolonym oknie. Korzysta z dotychczasowych limitów, przypisań i celów SoC.
 
@@ -58,7 +60,7 @@ Sesja TOP BALANCE rozpoczęta w starszej wersji musi po aktualizacji zarejestrow
 ## Powrót do poprzedniego wydania Deye EMS
 
 1. Przejdź do obserwacji. Potwierdź zatrzymanie ładowania sieciowego i sprawdź odczyty nastawy prądu oraz Grid Charge. Sam restart lub wyładowanie integracji nie zeruje falownika.
-2. Zabezpiecz bieżący stan. Wybierz dokładną wersję z wcześniej zachowanej paczki lub z [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Dla powrotu z 4.2.0 do bezpośredniego poprzednika użyj [Deye EMS 4.1.0](https://github.com/gaszu/deye-ems/releases/tag/v4.1.0). Jeżeli aktualizujesz bezpośrednio z 2.3.07, zachowaj paczkę 2.3.07 jako własny punkt powrotu.
+2. Zabezpiecz bieżący stan. Wybierz dokładną wersję z wcześniej zachowanej paczki lub z [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Dla powrotu z 4.2.1 do bezpośredniego poprzednika użyj [Deye EMS 4.2.0](https://github.com/gaszu/deye-ems/releases/tag/v4.2.0). Jeżeli aktualizujesz bezpośrednio z 2.3.07, zachowaj paczkę 2.3.07 jako własny punkt powrotu.
 3. Zainstaluj poprzednią wersję, sprawdź konfigurację HA i uruchom ponownie. Zachowaj wpis integracji. Jeżeli dana ścieżka wymaga starszego formatu konfiguracji lub runtime, odtwórz pasującą kopię zgodnie z notatkami konkretnego wydania. Pełne przywrócenie kopii HA może cofnąć też niezwiązane zmiany.
 4. Potwierdź wersję załadowaną przez HA i wersję panelu, ustawienia i przypisania, bieżące pomiary oraz plan. Po sprawdzeniu jawnie przywróć sterowanie, jeżeli było wcześniej włączone.
 

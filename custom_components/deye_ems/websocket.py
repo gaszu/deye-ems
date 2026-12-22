@@ -43,7 +43,7 @@ def _payload(coordinator, updates=None):
                     **{k: options.get(k) for k in (
                         "min_soc_lower_bound", "min_soc_bound_valid", "effective_min_soc_percent", "min_soc_inverter_threshold",
                         "min_soc_write_min", "min_soc_write_max", "min_soc_write_step",
-                        "hardware_profile", "effective_hardware_limits", "tariff_calendar", "physical_tou")}},
+                        "hardware_profile", "effective_hardware_limits", "tariff_calendar", "physical_tou", "entity_prefix")}},
         "sources": {**DEFAULT_SOURCES, **options.get("sources", {})}}
 
 

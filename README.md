@@ -2,7 +2,7 @@
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
 
-**Aktualne wydanie / Current release:** [Deye EMS 4.2.0](https://github.com/gaszu/deye-ems/releases/tag/v4.2.0)
+**Aktualne wydanie / Current release:** [Deye EMS 4.2.1](https://github.com/gaszu/deye-ems/releases/tag/v4.2.1)
 
 W **Prognozie modelu** wybierz godzinę na wykresie przepływów, aby odczytać moc PV, domu i poboru z sieci w kW oraz SoC w procentach. Wartości nad wykresem otwierają historię własnych encji.
 
@@ -57,7 +57,7 @@ Standardowa paczka EMS zawiera arkusz wyglądu. Przy zmianach samego CSS panel p
 
 W natywnym menu **Konfiguruj** integracji Home Assistant ustawienia są u góry, a **Parametry i bezpieczny SoC** na końcu listy.
 
-Deye EMS z menu bocznego otwiera osobny panel w głównej części Home Assistanta. Pozycja Deye EMS jest zaznaczona w menu bocznym. Pozioma nawigacja u góry przełącza treść środkowego panelu na wybraną sekcję. Pasek sterowania pozostaje widoczny przy przewijaniu. Po zapisaniu modelu katalogowego oba pola mocy falownika w sekcji „Ustawienia limitów i parametrów modelu sterowania” są nieaktywne. W konfiguracji własnej można je edytować.
+Deye EMS z menu bocznego otwiera osobny panel w głównej części Home Assistanta. Pozycja Deye EMS jest zaznaczona w menu bocznym. Pozioma nawigacja u góry przełącza treść środkowego panelu na wybraną sekcję. Pasek sterowania pozostaje widoczny przy przewijaniu. Po zapisaniu modelu katalogowego oba pola mocy falownika w sekcji „Limity ładowania i parametry falownika” są nieaktywne. W konfiguracji własnej można je edytować.
 
 Podsumowanie pokazuje SoC, rezerwę, napięcie i prąd akumulatora oraz kierunek przepływu. Obok widać moc sieci i domu, najbliższy cel oraz stan doładowania. Zielone kafelki wskazują stan poprawny lub cel SoC, czerwone blokadę lub błąd, a żółte informację. Po zapisie nastawy liczbowej w integracji HA aktywny EMS przechodzi w obserwację i wznawia sterowanie po potwierdzeniu bezpiecznej pauzy, świeżych pomiarów i aktualnego planu. [Instrukcja konfiguracji](INSTALL.md)
 
@@ -65,7 +65,13 @@ Zakładka **Konfiguracja** od razu pokazuje ustawienia i szczegóły w środkowe
 
 W **Konfiguracja → Pomiar i sterowanie** można przełączyć Deye między **Zero Export To Load** i **Zero Export To CT**. Zapis działa w obserwacji. EMS zapisuje układ pomiarowy po zgodnym odczycie encji trybu falownika w Home Assistant.
 
-![Otwarta zakładka Konfiguracja](preview/screenshots/4.2.0/technical/konfiguracja.png)
+W **Źródłach danych** sprawdzisz, z których encji korzysta EMS i co pokazuje Home Assistant. Kliknięcie odczytu otwiera historię tej encji. Prefiks i profil baterii widać od razu. Przyciski **Zmień** służą do edycji. Nie trzeba ponownie przechodzić konfiguracji.
+
+![Zapisany model i limity mocy](preview/screenshots/4.2.1/technical/falownik.png)
+
+![Przypisane encje i odczyty z Home Assistanta](preview/screenshots/4.2.1/technical/zrodla.png)
+
+W sekcji **Limity ładowania i parametry falownika** można wybrać maksymalny cel ładowania z sieci od **45 do 100%**. Domyślna wartość to 95%. Po aktualizacji zostaje Twoje ustawienie. Przy limicie 100% EMS nadal może zaplanować np. 75%, jeśli tyle wystarczy do kolejnej taniej strefy.
 
 Ustawienie rezerwy 30% w EMS oznacza 30% dla **Battery Low SOC** w Deye. Po aktualizacji aktywny silnik może wyrównać wcześniejszy, niższy próg do zapisanej rezerwy. Planista i mechanizm odkładania ładowania korzystają z tej rezerwy bez dodatkowego bufora. Histereza ponownego startu nadal wynosi 5 p.p. EMS przyjmuje nową rezerwę po zgodnym odczycie encji w Home Assistant.
 
@@ -155,7 +161,7 @@ Wybór fazy L1/L2/L3 pojawia się na ekranie potwierdzenia tylko dla falownika j
 
 Panel pokazuje katalogową moc falownika na fazę. Regulator stosuje ją również do modeli zapisanych wcześniej, z jednym zapasem 500 W od budżetu sumarycznego w trójfazowym Zero Export To Load. W trójfazowym Zero Export To CT obowiązuje ten sam zapas od łącznej mocy falownika. Przy falowniku jednofazowym moc używana przez EMS jest dodatkowo ograniczona limitem łącznym.
 
-![Nieaktywne pola mocy zapisanego modelu katalogowego](preview/screenshots/2.10.8/technical/limity-falownika.png)
+![Maksymalny cel ładowania z sieci ustawiony na 100%](preview/screenshots/4.2.1/technical/limit-soc.png)
 
 ![Budżet sumaryczny w trybie Zero Export To Load](preview/screenshots/2.12.3/technical/regulacja-ladowania.png)
 
@@ -172,6 +178,10 @@ Przy braku zapasu na GRID lub przyłączu TOP BALANCE czeka na możliwość wzno
 ![TOP BALANCE z czasem zakończenia sesji](preview/screenshots/3.3.2/technical/top-balance.png)
 
 ### Zintegrowany Solcast
+
+W **Fotowoltaika i Solcast** zobaczysz, czy pobieranie jest włączone i kiedy EMS pobrał prognozę. Zapisane połączenie można edytować. Przy korzystaniu z encji HA panel podaje źródło prognozy.
+
+![Skonfigurowany Solcast i godzina pobrania prognozy](preview/screenshots/4.2.1/technical/solcast.png)
 
 Deye EMS ma własnego klienta Solcast API, dostępnego z panelu Home Assistant. Można skonfigurować jedną lub kilka instalacji PV, ustalić odstęp pobierania i dopasować budżet zapytań do konta. Panel pokazuje prognozy P50 i P10 na dziś, pozostałą część dnia i jutro oraz wskazuje, czy dane pochodzą z API, lokalnego cache czy encji Home Assistant. EMS sprawdza aktualność i pokrycie prognozy przed użyciem jej do planowania. Można też korzystać z prognozy udostępnianej przez istniejące encje Home Assistant. [Konfiguracja Solcast](INSTALL.md#solcast--konfiguracja-w-panelu)
 
@@ -242,7 +252,7 @@ W **TAURON G12, G12w i G13** EMS zapisuje w tanich slotach TOU dynamiczną rezer
 
 Sekcja **Taryfa energii** pokazuje ostatnią zapisaną taryfę odczytaną z Home Assistanta oraz bieżący wybór w kreatorze. Zapisana wartość odświeża się po odczycie konfiguracji z HA.
 
-![Wybrana G12w i zapisana G13 w sekcji Taryfa energii](preview/screenshots/2.12.8/technical/taryfa.png)
+![Zapisana taryfa G13 i przycisk zmiany taryfy](preview/screenshots/4.2.1/technical/taryfa.png)
 
 Do nowej konfiguracji można wybrać **TAURON Dystrybucja G11, G12, G12w i G13**. Kalendarz stosuje reguły danego profilu, w tym sezonowość, dni tygodnia i święta tam, gdzie przewiduje je taryfa. Przy zapisie trzeba potwierdzić zgodność profilu z umową oraz wybrać sposób pracy zegara licznika. Katalog zawiera też profile informacyjne innych operatorów i zachowuje wcześniej zapisane profile zgodnie z ich regułami. Zakres dostępny dla nowej konfiguracji określa selektor taryf. [Katalog taryf](custom_components/deye_ems/tariff_profiles.json) · [Reguły wyboru](custom_components/deye_ems/tariff_settings.py)
 
@@ -283,7 +293,7 @@ Zainstaluj integrację przez Marketplace albo użyj paczki ZIP z opublikowanego 
 
 In the native Home Assistant integration menu, **Configure** lists integration settings first and **Parameters and safe SoC** last.
 
-The Deye EMS sidebar entry opens a dedicated panel in the main Home Assistant area. The sidebar highlights Deye EMS. The horizontal section bar shows the selected section in the main panel. The control bar stays visible while scrolling. The panel displays the current calendar season. Users can edit the transition dates in the Seasons tab. Winter and spring dates affect the planned reserve. The effective winter weight has its own HA history. All tabs share a status area that shows active errors and blockers, settings that need attention, and the engine’s current activity in that order. Messages use the same labels and colors in every section. Green marks information, orange marks warnings and red marks errors or blockers. After saving a catalog model, the inverter total and per-phase power fields in the control model settings are disabled. They remain editable for a custom model.
+The Deye EMS sidebar entry opens a dedicated panel in the main Home Assistant area. The sidebar highlights Deye EMS. The horizontal section bar shows the selected section in the main panel. The control bar stays visible while scrolling. The panel displays the current calendar season. Users can edit the transition dates in the Seasons tab. Winter and spring dates affect the planned reserve. The effective winter weight has its own HA history. All tabs share a status area that shows active errors and blockers, settings that need attention, and the engine’s current activity in that order. Messages use the same labels and colors in every section. Green marks information, orange marks warnings and red marks errors or blockers. After saving a catalog model, the inverter total and per-phase power fields under Charging limits and inverter settings are disabled. They remain editable for a custom model.
 
 The overview shows battery SoC, reserve, voltage, current and direction of flow, alongside grid and household power, the next target, and grid charging status. Green tiles show a healthy state or an SoC target, red indicates a block or error, and yellow provides information. When a numeric setting is saved from the HA integration, an active EMS enters observation mode and resumes control after confirming a safe pause, fresh measurements and a current plan. [Setup guide](INSTALL.md)
 
@@ -291,7 +301,13 @@ The **Configuration** tab immediately shows the settings and details in the main
 
 Use **Configuration → Metering and control** in observation mode to switch Deye between **Zero Export To Load** and **Zero Export To CT**. EMS saves the metering layout when the inverter mode entity in Home Assistant reports the requested value.
 
-![Open Configuration tab](preview/screenshots/4.2.0/technical/konfiguracja.png)
+**Data sources** shows the applied prefix, battery profile, entity IDs and their Home Assistant readings. Select a reading for that entity’s history. Use the edit buttons only when you want to change a setting.
+
+![Saved inverter profile and power limits](preview/screenshots/4.2.1/technical/falownik.png)
+
+![Assigned entities and Home Assistant readings](preview/screenshots/4.2.1/technical/zrodla.png)
+
+Under **Charging limits and inverter settings**, the grid charging ceiling now ranges from **45 to 100%**. The default remains 95%. Upgrades keep your choice. With a 100% ceiling the planner can still target 75% when that covers demand until the next low-price period.
 
 A 30% EMS reserve means 30% **Battery Low SOC** on Deye. After an upgrade, active control can align an older, lower threshold with the saved reserve. Planning and charge deferral use the reserve directly. Restart hysteresis remains five percentage points. EMS applies the new reserve once the Home Assistant entity reports the requested value.
 
@@ -383,7 +399,7 @@ The L1/L2/L3 selector appears on the confirmation screen only for a single-phase
 
 The inverter phase power field shows the catalog rating. The controller also uses that rating for previously saved models, reserving 500 W once in the inverter budget derived from the phase limit. For a single-phase inverter, its configured total still caps the power used by EMS.
 
-![Disabled inverter power fields for a saved catalog model](preview/screenshots/2.10.8/technical/limity-falownika.png)
+![Grid charging ceiling set to 100%](preview/screenshots/4.2.1/technical/limit-soc.png)
 
 ![Aggregate grid-charging budget in Zero Export To Load](preview/screenshots/2.12.3/technical/regulacja-ladowania.png)
 
@@ -400,6 +416,10 @@ During a GRID or service connection power hold, TOP BALANCE waits to resume. A d
 ![TOP BALANCE showing the session end time](preview/screenshots/3.3.2/technical/top-balance.png)
 
 ### Built-in Solcast
+
+**PV and Solcast** shows whether retrieval is enabled and when the forecast was downloaded. You can edit an existing connection. The panel also identifies forecasts supplied by Home Assistant entities.
+
+![Configured Solcast connection and forecast retrieval time](preview/screenshots/4.2.1/technical/solcast.png)
 
 Deye EMS includes a Solcast API client configured from its Home Assistant panel. You can configure one or more PV sites, set the polling interval and match the request budget to your account. The panel shows P50 and P10 forecasts for today, the rest of today and tomorrow, and identifies whether the data came from the API, the local cache or Home Assistant entities. EMS checks forecast freshness and coverage before using it to plan charging. Forecasts exposed by existing Home Assistant entities are also supported. [Solcast setup](INSTALL.md#solcast--konfiguracja-w-panelu)
 
@@ -470,7 +490,7 @@ In **TAURON G12, G12w and G13**, EMS writes the forecast reserve for the next pe
 
 The **Energy tariff** section shows the last saved tariff read from Home Assistant and the current selection in the wizard. The saved value updates when the panel reads the configuration back from HA.
 
-![G12w selected and G13 saved in the Energy tariff section](preview/screenshots/2.12.8/technical/taryfa.png)
+![Saved G13 tariff with the option to change it](preview/screenshots/4.2.1/technical/taryfa.png)
 
 New configurations can select **TAURON Dystrybucja G11, G12, G12w and G13**. The calendar applies each profile’s rules, including seasons, weekdays and public holidays where relevant. Setup asks the operator to confirm that the tariff matches their contract and to select the meter’s clock basis. The catalogue also contains reference profiles for other operators. Existing saved profiles are retained according to their own rules. The tariff selector determines which profiles are available for new configurations. [Tariff catalogue](custom_components/deye_ems/tariff_profiles.json) · [Selection rules](custom_components/deye_ems/tariff_settings.py)
 
@@ -500,13 +520,13 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **4.2.0**. The layout below describes release **4.2.0**.
+Poniższy przewodnik opisuje wydanie **4.2.1**. The layout below describes release **4.2.1**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **4.2.0** |
-| [tests](tests) | Testy offline / Offline tests · **4.2.0** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **4.2.0** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **4.2.0** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **4.2.1** |
+| [tests](tests) | Testy offline / Offline tests · **4.2.1** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **4.2.1** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **4.2.1** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases).

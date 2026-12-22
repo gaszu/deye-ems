@@ -1,10 +1,12 @@
 # Podgląd panelu Deye EMS
 
+W [konfiguracji](index.html?styl=techniczny#ems-settings) sprawdź [zapisany model](screenshots/4.2.1/technical/falownik.png), [przypisania i odczyty](screenshots/4.2.1/technical/zrodla.png), [połączenie Solcast](screenshots/4.2.1/technical/solcast.png) i [maksymalny cel 100%](screenshots/4.2.1/technical/limit-soc.png). To przykładowa nastawa. Nowa instalacja domyślnie otrzymuje 95%.
+
 [Wykres przepływów](screenshots/4.2.0/technical/przeplywy.png) · [Automatyczne porównanie G13](index.html?styl=techniczny&koszt=auto#ems-tariff). Wybierz odpowiednią sekcję w górnym menu. Dane są syntetyczne.
 
 [Adaptacja terminu](index.html?styl=techniczny&sezony=adaptacja#ems-seasons) · [zrzut 4.2.0](screenshots/4.2.0/technical/sezony.png). Dane syntetyczne pokazują przesunięcie o 14 dni na 18 marca i udział zimowy 50%. [Wariant bez korekty](index.html?styl=techniczny&sezony=przejscie#ems-seasons) pokazuje połowę przejścia 1 kwietnia. Dokładne obliczenia czasu i zapasu wykonuje silnik w HA.
 
-Kreator taryfy rozdziela bieżący wybór i zapisaną taryfę na danych syntetycznych. [Zrzut sekcji Taryfa energii](screenshots/2.12.8/technical/taryfa.png).
+Kreator taryfy rozdziela bieżący wybór i zapisaną taryfę na danych syntetycznych. [Zrzut sekcji Taryfa energii](screenshots/4.2.1/technical/taryfa.png).
 
 [Podgląd limitów modelu trójfazowego w motywie iOS](screenshots/2.10.8/technical/limity-falownika.png).
 
@@ -12,7 +14,7 @@ Menu boczne EMS zawiera odnośniki do sekcji. Na telefonie jest dostępne pod pr
 
 Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID, a w trybie Zero Export To CT także przyłącza. Odczyty faz są na tych samych kafelkach. Zielony oznacza poprawny stan, czerwony błąd, żółty informację, a niebieski grupuje odczyty odbiorów.
 
-Podgląd dokumentuje wydanie **4.2.0** i ładuje panel z bieżącego drzewa kodu. Wyśrodkowane zakładki mają zielono-turkusowy gradient i jasną ramkę aktywnej sekcji. Nagłówek korzysta z motywu Home Assistanta. Na wąskim ekranie strzałki przewijają zakładki w obie strony. Kliknięcie zakładki przełącza zawartość panelu.
+Podgląd dokumentuje wydanie **4.2.1** i ładuje panel z bieżącego drzewa kodu. Wyśrodkowane zakładki mają zielono-turkusowy gradient i jasną ramkę aktywnej sekcji. Nagłówek korzysta z motywu Home Assistanta. Na wąskim ekranie strzałki przewijają zakładki w obie strony. Kliknięcie zakładki przełącza zawartość panelu.
 
 Podgląd dobiera identyfikator i wersję z załadowanego komponentu panelu, więc pokazuje interfejs z bieżącego drzewa kodu.
 

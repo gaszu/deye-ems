@@ -58,10 +58,17 @@
     return {dates,period,control_enabled:true,winter_percent:Math.round(1000*weight)/10};
   };
   const example={season_calendar:calendarFor(previewDates),entry_id:"preview-entry",backend_version:PANEL_VERSION,top_balance_modules:[],updates:{status:"not_checked",latest_version:null,checked_at:null,retry_at:null,reason:null,release_url:null,marketplace_url:"/marketplace"},mode:"shadow",loads_revision:"demo-1",effective_loads:[{id:"demo-pump",name:"Pompa ciepła (przykład)",energy_entity:"sensor.demo_pump_energy",power_entity:"",included_in_load:true}],options:{min_soc_percent:50,min_soc_lower_bound:50,min_soc_bound_valid:true,min_soc_inverter_threshold:50,min_soc_write_min:5,min_soc_write_max:90,min_soc_write_step:1,effective_min_soc_percent:50,capacity_kwh:24,
-    grid_import_limit_kw:12,grid_phase_limit_kw:5,inverter_max_power_kw:12,reserve_margin_soc_percent:5,
+    grid_import_limit_kw:12,grid_phase_limit_kw:5,inverter_max_power_kw:12,inverter_phase_max_power_kw:4,tariff_contract_confirmed:true,pv_peak_kwp:8,
+    hardware_profile:{model_id:"custom",label:"Własny / dotychczasowe parametry",phases:3,connection_phases:3,battery_min_v:40,battery_max_v:65},
+    effective_hardware_limits:{inverter_max_power_kw:12,inverter_phase_max_power_kw:4},
     winter_weather_soc_percent:75,topology:"load_only",
-    discharge_max_kw:10,grid_max_soc_percent:95,
-    extra_loads:[]},sources:{pv_power:"sensor.demo_pv_power"},history_entities:{forecast_pv_current_p10:"sensor.demo_forecast_p10",forecast_pv_current:"sensor.demo_forecast_p50",charge_stop_event:"sensor.demo_charge_stop"},data:{
+    // This example opts into 100%. The real installation keeps its saved ceiling.
+    discharge_max_kw:10,grid_max_soc_percent:100,entity_prefix:"demo_",battery_source_profile:"deye",
+    extra_loads:[]},sources:{soc:"sensor.demo_battery_soc",voltage:"sensor.demo_battery_voltage",
+      battery_power:"sensor.demo_battery_power",battery_low_soc:"number.demo_battery_low_soc",
+      bms_charge_current:"sensor.demo_bms_limit",bms_blocking_charge:"",
+      work_mode:"select.demo_work_mode",grid_power:"sensor.demo_grid_power",load_power:"sensor.demo_load_power",
+      pv_power:"sensor.demo_pv_power"},history_entities:{solcast_setup:"sensor.demo_solcast_setup",solcast_feed:"sensor.demo_solcast_feed",solcast_source_updated:"sensor.demo_solcast_date",entity_prefix:"sensor.demo_prefix",battery_source_profile:"sensor.demo_battery_profile",forecast_pv_current_p10:"sensor.demo_forecast_p10",forecast_pv_current:"sensor.demo_forecast_p50",charge_stop_event:"sensor.demo_charge_stop"},data:{
     pv_observation:{actual_kw:2.7,expected_p10_kw:1.6,expected_kw:3,significant:true,night:false,recovery_threshold_met:true},
     solcast:{status:"ok",api_configured:true,api_enabled:true,quota:{utc:{day:new Date().toISOString().slice(0,10),used:3},limit:10},
       forecast_summary:{date:forecastDate,as_of:new Date().toISOString(),source_updated_at:new Date().toISOString(),
@@ -323,10 +330,20 @@
   }
   let revision=1;
   const previewFlows=new Map();
-  let previewFlowNumber=0,previewConfigured=false;
+  let previewFlowNumber=0,previewConfigured=true;
   const previewMenu=(flow)=>({type:"menu",flow_id:flow.id,step_id:flow.step,
-    menu_options:flow.step==="init"?["parameters","solcast","sources","tariff"]:["solcast_manual","solcast_import","solcast_disable"]});
+    menu_options:flow.step==="init"?["parameters","solcast","entity_prefix","sources","tariff"]:["solcast_manual","solcast_import","solcast_disable"]});
   function previewForm(flow,errors={}){
+    // Use the same two steps as HA. Drafts remain separate until the
+    // complete form is submitted, and only the in-memory sample can change.
+    if(flow.step==="entity_prefix")return {type:"form",flow_id:flow.id,step_id:flow.step,errors,data_schema:[
+      {name:"entity_prefix",default:example.options.entity_prefix,required:true,selector:{text:{}}},
+      {name:"battery_source_profile",default:example.options.battery_source_profile,required:true,selector:{select:{options:[
+        {value:"deye",label:"Deye"},{value:"yambms",label:"YamBMS"},{value:"manual",label:"Ręczne przypisanie"}]}}}]};
+    if(flow.step==="sources")return {type:"form",flow_id:flow.id,step_id:flow.step,errors,
+      data_schema:Object.entries(example.sources).map(([name,value])=>({name,
+        description:{suggested_value:value.replace("."+example.options.entity_prefix,"."+flow.prefix)},
+        selector:{entity:{domain:value?value.split(".")[0]:"sensor"}}}))};
     if(flow.step==="tariff_operator")return {type:"form",flow_id:flow.id,step_id:flow.step,errors,data_schema:[{name:"operator_id",required:true,selector:{select:{options:previewOperators.map(row=>({value:row.operator_id,label:row.label}))}}}]};
     if(flow.step==="tariff_plan")return {type:"form",flow_id:flow.id,step_id:flow.step,errors,data_schema:[{name:"profile_id",required:true,selector:{select:{options:previewCatalog.profiles.filter(row=>row.operator_id===flow.operator).map(row=>({value:row.profile_id,label:row.label}))}}},{name:"clock_basis",required:true,selector:{select:{options:[{value:"local",label:"Czas lokalny — lato/zima"},{value:"fixed_cet",label:"Stały CET"}]}}}]};
     if(flow.step==="tariff_confirm")return {type:"form",flow_id:flow.id,step_id:flow.step,errors,description_placeholders:{tariff_preview:"Podgląd demonstracyjny, dane syntetyczne. Operator: "+flow.operator+". Zegar: "+flow.clock+". W prawdziwej integracji silnik pobiera reguły z katalogu operatora; ten ekran nie potwierdza rzeczywistej taryfy."},data_schema:[{name:"confirm_tariff",required:true,default:false,selector:{boolean:{}}}]};
@@ -349,7 +366,17 @@
         "Bieżące współczynniki zostały odczytane i skopiowane. To stan kalibracji, bez dalszego samouczenia. Dane podglądu są wyłącznie syntetyczne.":
         "Podgląd: możesz wpisać dowolny syntetyczny klucz o długości co najmniej 8 znaków. Nie wpisuj prawdziwego klucza."}};
   }
+  // Read the dashboard sample directly so changes of scenario keep the source list in sync.
   const previewHass={states:{
+    "sensor.demo_battery_soc":{get state(){return String(example.data.inputs.soc)},attributes:{unit_of_measurement:"%"}},
+    "sensor.demo_battery_voltage":{state:"52.55",attributes:{unit_of_measurement:"V"}},
+    "sensor.demo_battery_power":{get state(){return String(example.data.inputs.battery_power)},attributes:{unit_of_measurement:"W"}},
+    "number.demo_battery_low_soc":{state:"50",attributes:{unit_of_measurement:"%"}},
+    "sensor.demo_bms_limit":{state:"180",attributes:{unit_of_measurement:"A"}},
+    "select.demo_work_mode":{get state(){return example.data.inputs.inverter_work_mode},attributes:{}},
+    "sensor.demo_grid_power":{get state(){return String(example.data.inputs.grid_port_power)},attributes:{unit_of_measurement:"W"}},
+    "sensor.demo_load_power":{get state(){return String(example.data.inputs.load_power)},attributes:{unit_of_measurement:"W"}},
+    "sensor.demo_pv_power":{get state(){return String(example.data.pv_observation.actual_kw??"unknown")},attributes:{unit_of_measurement:"kW"}},
     "sensor.deye_inverter_battery_voltage":{state:"52.55",attributes:{unit_of_measurement:"V"}},
     "sensor.deye_inverter_battery_current":{state:/top-balance=(grid-hold|start)/.test(globalThis.location?.search??"")?"0":"-23.47",attributes:{unit_of_measurement:"A"}},
     "sensor.demo_pump_energy":{state:"123",attributes:{friendly_name:"Pompa ciepła — energia",unit_of_measurement:"kWh"}},
@@ -370,7 +397,18 @@
       if(data.next_step_id==="tariff")flow.operator="tauron_dystrybucja";
       if(flow.step==="solcast")return previewMenu(flow);
       if(flow.step!=="solcast_disable")return previewForm(flow);
-      example.data.solcast.status="disabled";
+      Object.assign(example.data.solcast,{status:"ha_entities",api_enabled:false,forecast_summary:{},quota:{}});
+    }else if(flow.step==="entity_prefix"){
+      flow.prefix=data.entity_prefix;
+      flow.profile=data.battery_source_profile;
+      flow.step="sources";
+      return previewForm(flow);
+    }else if(flow.step==="sources"){
+      example.options.entity_prefix=flow.prefix;
+      example.options.battery_source_profile=flow.profile;
+      for(const key of Object.keys(example.sources))example.sources[key]=data[key]||"";
+      previewFlows.delete(id);
+      return {type:"create_entry",flow_id:id};
     }else if(flow.step==="tariff_operator"){
       if(!previewOperators.some(row=>row.operator_id===data.operator_id))return previewForm(flow,{base:"invalid_tariff_operator"});
       flow.operator=data.operator_id;flow.step="tariff_plan";return previewForm(flow);
@@ -391,8 +429,9 @@
         const factors=hourly.replaceAll(";", " ").replaceAll(",", " ").split(/\s+/).map(Number);
         if(factors.length!==24||factors.some(value=>!Number.isFinite(value)||value<0||value>2))return previewForm(flow,{base:"invalid_solcast"});
       }
-      previewConfigured=true;example.data.solcast.status="cached";
-      example.data.solcast.quota={utc:{used:data.initial_requests_used},limit:data.max_requests_per_day};
+      previewConfigured=true;
+      Object.assign(example.data.solcast,{status:"ok",api_enabled:true,api_configured:true});
+      example.data.solcast.quota={utc:{day:new Date().toISOString().slice(0,10),used:data.initial_requests_used},limit:data.max_requests_per_day};
     }
     previewFlows.delete(id);
     example.data.updated_at=new Date().toISOString();example.data.plan.generated_at=new Date().toISOString();

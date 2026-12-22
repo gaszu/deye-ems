@@ -399,7 +399,7 @@ def calculate_grid_charge(g: dict, *, ordinary_policy=None) -> dict:
     soc_ok = (g.get("soc_valid") is True
               and all(_number(v) for v in (soc, target, hours, capacity, minimum, lower_bound))
               and 0 <= soc <= 100 and 5 <= lower_bound <= minimum <= 90
-              and minimum <= target <= 95 and 0 < hours <= 24
+              and minimum <= target <= 100 and 0 < hours <= 24
               and 1 <= capacity <= 1000)
     allowed = (g.get("cheap_window") is True and soc_ok
                and (g.get("winter") is True or g.get("emergency_allowed") is True or soc < minimum))

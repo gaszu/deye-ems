@@ -8,6 +8,28 @@ import test_planner as planner_tests
 
 
 class DynamicSOC(unittest.IsolatedAsyncioTestCase):
+    async def test_full_grid_ceiling_is_opt_in_and_does_not_change_reserve(self):
+        h = Harness()
+        key = "grid_max_soc_percent"
+        self.assertEqual(h.co.options[key], 95)
+        before = h.co.options["min_soc_percent"]
+        flow = boundary.Installation().flow()["DeyeEMSOptionsFlow"]()
+        flow.config_entry = h.entry
+        h.entry.runtime_data = h.co
+        flow.hass = h.hass
+        form = await flow.async_step_parameters()
+        selector = next(v for k, v in form["data_schema"].items() if k.key == key)
+        self.assertEqual(selector["args"][0]["max"], 100)
+        for limit in (96, 100, 91):
+            await h.co.async_set_option(key, limit)
+            self.assertEqual(h.co.options[key], limit)
+            self.assertEqual(h.co.options["min_soc_percent"], before)
+        for limit in (101, 100.1, 44):
+            with self.assertRaises(ValueError):
+                await h.co.async_set_option(key, limit)
+        self.assertEqual(h.co.options[key], 91)
+        self.assertEqual(h.calls, [])
+
     def test_planner_validates_fifteen_percent_only_with_explicit_lower_bound(self):
         data = planner_tests.fixture()
         data["config"].update(minimum_soc_percent=15, minimum_soc_lower_bound=15)

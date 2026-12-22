@@ -1,6 +1,10 @@
 # Instalacja i obsługa Deye EMS
 
-Po aktualizacji do 4.2.0 sprawdź **Konfiguracja → Magazyn energii**. Aktywne sterowanie może dostosować Battery Low SOC do zachowanej rezerwy. Przykładowo wcześniejsze 25% przy ustawionej rezerwie 30% oznacza nastawę 30%. Przed zmianą zachowaj dane do powrotu zgodnie z [instrukcją migracji](MIGRATION.md).
+W **Konfiguracja → Źródła danych** zobaczysz prefiks, profil baterii i bieżące przypisania. „Nie przypisano” oznacza puste pole. „Niedostępna” oznacza, że encja ma przypisanie, ale HA nie podaje jej stanu. Kliknij identyfikator lub wartość, aby otworzyć historię. Sam podgląd działa również przy aktywnym sterowaniu.
+
+W **Limity ładowania i parametry falownika** pole **Maksymalny cel ładowania z sieci (%)** pozwala ustawić 45–100%. Domyślnie jest to 95%. Wybierz wartość i kliknij **Zapisz** przy tym polu. EMS dobiera cel do zapotrzebowania i przestrzega ograniczeń falownika i BMS.
+
+Po aktualizacji do 4.2.1 sprawdź **Konfiguracja → Magazyn energii**. Aktywne sterowanie może dostosować Battery Low SOC do zachowanej rezerwy. Przykładowo wcześniejsze 25% przy ustawionej rezerwie 30% oznacza nastawę 30%. Przed zmianą zachowaj dane do powrotu zgodnie z [instrukcją migracji](MIGRATION.md).
 
 W **Prognozie modelu** kliknij godzinę na wykresie lub użyj strzałek w lewo i w prawo. Po lewej odczytasz moc w kW, po prawej SoC w procentach. Kreska oznacza brak prognozy. W sekcji **Plan wpisów TOU falownika** sprawdź oznaczenie godzin zimowych lub letnich według programu taryfy.
 
@@ -16,7 +20,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 4.2.0](https://github.com/gaszu/deye-ems/releases/tag/v4.2.0).
+Instrukcja dla wydania [Deye EMS 4.2.1](https://github.com/gaszu/deye-ems/releases/tag/v4.2.1).
 
 Pomocnicze encje tabel i wykresów nie zajmują listy głównego urządzenia Deye EMS i są domyślnie ukryte. Główne pomiary, liczniki i nastawy pozostają widoczne. Historia wartości jest dostępna po kliknięciu ich w panelu. Widoczność pojedynczej encji możesz przywrócić w jej ustawieniach w HA.
 
@@ -93,10 +97,12 @@ Recorder HA dostarcza do 42 dni statystyk godzinowych LOAD i liczników energii.
 
 ## Solcast — konfiguracja w panelu
 
+Jeżeli widzisz **Solcast jest skonfigurowany**, możesz od razu sprawdzić stan pobierania i datę prognozy. Do edycji służy **Zmień ustawienia Solcast → Edytuj połączenie**. „Z ostatniego pobrania” oznacza korzystanie z zapisanych danych. Jeśli źródłem są encje HA, osobne połączenie w EMS jest opcjonalne.
+
 P10 służy do ostrożnego wyznaczania zapasu i oceny ryzyka niedoboru. P50 służy do wyświetlania prognozy SoC i oceny pokrycia zużycia przez PV przy wyznaczaniu zimowego celu pogodowego. [Znaczenie P10 i P50](README.md#co-oznaczają-p10-i-p50)
 
 1. W [Solcast Toolkit](https://toolkit.solcast.com.au/) skonfiguruj konto i instalacje. Moc AC/DC, azymut, nachylenie i sprawność należą do konfiguracji usługi Solcast.
-2. W panelu wybierz **Połącz i skonfiguruj Solcast → Połącz / zmień ustawienia**. Dostępna jest również droga **Integracje → Deye EMS → Konfiguruj → Solcast — połączenie i ustawienia**. Jeżeli działa sterowanie, najpierw jawnie wybierz **Przejdź do obserwacji**.
+2. W panelu wybierz **Połącz z Solcast** lub **Ustawienia Solcast w EMS**, a następnie **Wpisz dane połączenia**. Dostępna jest również droga **Integracje → Deye EMS → Konfiguruj → Solcast — połączenie i ustawienia**. Jeżeli działa sterowanie, najpierw jawnie wybierz **Przejdź do obserwacji**.
 3. Wpisz klucz API i identyfikatory `rooftop_resource_id` oddzielone przecinkami. Puste identyfikatory pozwalają spróbować wykrywania; jeśli API go nie obsługuje, wpisz je ręcznie.
 4. Dobierz odstęp pobierania i limit konta. Każda instalacja wymaga osobnego zapytania, a wykrywanie oraz nieudane próby mogą również zużyć limit. Dwie instalacje odpytywane co 6 h oznaczają zwykle 8 zapytań na dobę, bez dodatkowych prób. Domyślny limit wynosi 10 na dobę UTC; dopasuj go do planu konta zgodnie z [dokumentacją Solcast](https://docs.solcast.com.au/docs/section/rooftop-sites-hobbyist).
 5. Podaj znane wykorzystanie bieżącej doby. Jeśli jest nieznane, pozostaw pełny limit i poczekaj na następną dobę UTC. Wartość ta nie obniża istniejącego rejestru, lecz może go podnieść.
@@ -187,7 +193,7 @@ Zmiana topologii lub przypisań unieważnia stary plan i cache celu. Zapis kreat
 
 Sekcja **Taryfa energii** pokazuje ostatnią zapisaną taryfę odczytaną z Home Assistanta oraz bieżący wybór w kreatorze. Zapisana wartość odświeża się po odczycie konfiguracji z HA.
 
-1. Otwórz **Wybierz taryfę TAURON**. Podczas sterowania najpierw jawnie przejdź do obserwacji.
+1. Otwórz **Wybierz taryfę TAURON** lub **Zmień taryfę**, jeżeli taryfa została już potwierdzona. Podczas sterowania najpierw jawnie przejdź do obserwacji.
 2. Operator jest stały: **TAURON Dystrybucja**. Wybierz zgodną z umową taryfę **G11, G13, G12w albo G12**. Nowego profilu innego operatora obecnie nie można wybrać; istniejąca obca lub własna konfiguracja nie jest automatycznie zastępowana.
 3. Potwierdź zegar licznika. **Czas lokalny** uwzględnia zmianę lato/zima; **stały CET** pozostaje czasem zimowym. Nie dobieraj tego ustawienia na podstawie pory roku. Ustal je dla swojego układu pomiarowego. Zegary HA i falownika muszą być prawidłowe.
 4. Sprawdź podgląd dni roboczych, wolnych, sezonu i godzin. Zaznacz potwierdzenie zgodności z umową i wybierz **Zapisz potwierdzoną taryfę**. Anulowanie odrzuca szkic, a zmiana konfiguracji w tle unieważnia stary podgląd.

@@ -61,7 +61,7 @@ function fixture(previousElements = [], now = NOW, embedded = false) {
   panel._hass={themes:{themes:{},darkMode:false,theme:"default"},selectedTheme:{dark:false},
     states:{"sensor.raw_stale":{state:"99",attributes:{friendly_name:"Raw stale reading"}}},
     callWS:async message=>{calls.push(message);return panel.payload;}};
-  panel.payload={entry_id:"test-entry",backend_version:"4.2.0",appearance:{theme:""},mode:"shadow",effective_loads:[],loads_revision:"revision-1",options:{topology:"load_only",min_soc_lower_bound:15,min_soc_bound_valid:true,min_soc_write_min:5,min_soc_write_max:90,min_soc_write_step:1,min_soc_percent:50,grid_import_limit_kw:12,grid_phase_limit_kw:5,extra_loads:[]},
+  panel.payload={entry_id:"test-entry",backend_version:"4.2.1",appearance:{theme:""},mode:"shadow",effective_loads:[],loads_revision:"revision-1",options:{topology:"load_only",min_soc_lower_bound:15,min_soc_bound_valid:true,min_soc_write_min:5,min_soc_write_max:90,min_soc_write_step:1,min_soc_percent:50,grid_import_limit_kw:12,grid_phase_limit_kw:5,extra_loads:[]},
     sources:{soc:"sensor.raw_stale"},data:{updated_at:new Date(NOW).toISOString(),
       inputs:{topology:"load_only",soc:62,soc_valid:true,telemetry_valid:true,grid_power:0,grid_port_power:0,load_power:2800,raw_load_power:2800,current_a:27,battery_power:-1400},
       control:{next_a:29,cap_a:45,read_setting_a:27,target_soc:75,target_deadline:"2026-11-11T07:00:00+01:00",target_source:"dated_cache",reason:"ramp_up"},
@@ -200,7 +200,7 @@ test("an existing browser session registers the updated panel alongside the old 
   assert.equal(registry.get("deye-ems-panel-1-0-5"),LegacyPanel);
   assert.equal(registry.get("deye-ems-panel-1-0-10"),LegacyPanel);
   assert.notEqual(registry.get("deye-ems-panel-standalone"),LegacyPanel);
-  assert.match(panel.shadowRoot.innerHTML,/Wersja 4\.2\.0/);
+  assert.match(panel.shadowRoot.innerHTML,/Wersja 4\.2\.1/);
 });
 
 function setSettingsOpen(panel,open){
@@ -209,6 +209,48 @@ function setSettingsOpen(panel,open){
   details.dispatchEvent({type:"toggle",target:details});
   return details;
 }
+
+test("Solcast settings separate the saved connection, delivery, cache and HA fallback without wizard calls",()=>{
+  const {panel,calls}=fixture();
+  panel.payload.history_entities={solcast_setup:"sensor.demo_setup",solcast_feed:"sensor.demo_feed",solcast_source_updated:"sensor.demo_time"};
+  const show=changes=>{
+    panel.payload.data.solcast={api_configured:true,api_enabled:true,status:"ok",
+      forecast_summary:{source_updated_at:new Date(NOW-180000).toISOString()},...changes};
+    return panel.solcastSettingsHtml()+panel.solcastHtml();
+  };
+  let html=show({});
+  assert.match(html,/Solcast jest skonfigurowany/);
+  assert.match(html,/Pobieranie włączone/);
+  assert.match(html,/Zmień ustawienia Solcast/);
+  assert.match(html,/Ostatnie pobranie z Solcast/);
+  assert.match(html,/data-history-entity="sensor.demo_time"/);
+  assert.doesNotMatch(html,/Połącz z Solcast/);
+  html=show({status:"cached",reason:"poll_interval"});
+  assert.match(html,/Z ostatniego pobrania/);
+  assert.doesNotMatch(html,/odświeżyć całej prognozy/);
+  assert.match(html,/data-history-entity="sensor.demo_feed"/);
+  html=show({status:"unavailable",reason:"private-token-in-reason",forecast_summary:{}});
+  assert.match(html,/Prognoza niedostępna/);
+  assert.doesNotMatch(html,/Ostatnie pobranie|private-token|Połącz z Solcast/);
+  html=show({status:"ha_entities",api_enabled:false});
+  assert.match(html,/Pobieranie wyłączone/);
+  assert.match(html,/Encje Home Assistanta/);
+  html=show({status:"ha_entities",api_enabled:false,api_configured:false});
+  assert.match(html,/Prognoza z Home Assistanta/);
+  assert.doesNotMatch(html,/Połącz z Solcast|Solcast jest skonfigurowany/);
+  assert.match(show({status:"not_configured",api_enabled:false,api_configured:false}),/Połącz z Solcast/);
+  panel.payload.data.updated_at=new Date(NOW-3600000).toISOString();
+  assert.match(show({}),/Brak aktualnego odczytu/);
+  assert.equal(calls.length,0);
+});
+
+test("saved tariff and inverter offer editing instead of suggesting initial setup",()=>{
+  const {panel}=fixture();
+  Object.assign(panel.payload.options,{tariff_contract_confirmed:true,hardware_profile:{model_id:"custom",label:"Własny"}});
+  assert.match(panel.tariffEditorHtml(),/Zmień taryfę/);
+  assert.match(panel.hardwareHtml(),/Zapisany model falownika/);
+  assert.match(panel.hardwareHtml(),/Zmień model falownika/);
+});
 
 function apiUsage(panel,changes={}){
   panel.payload.data.solcast={status:"ok",api_configured:true,api_enabled:true,
@@ -274,8 +316,8 @@ test("software version and manual update check stay inside existing advanced det
   const [primary,html]=panel.shadowRoot.innerHTML.split('<div class="ems-section-content">');
   assert.doesNotMatch(primary,/Wersja i aktualizacje|id="updates-check"/);
   assert.match(html,/<h2>Wersja i aktualizacje<\/h2>/);
-  assert.match(html,/Uruchomiona w HA<\/span><b>4\.2\.0<\/b>/);
-  assert.match(html,/Interfejs tej karty<\/span><b>4\.2\.0<\/b>/);
+  assert.match(html,/Uruchomiona w HA<\/span><b>4\.2\.1<\/b>/);
+  assert.match(html,/Interfejs tej karty<\/span><b>4\.2\.1<\/b>/);
   assert.match(html,/Nie sprawdzono jeszcze dostępności/);
   assert.equal(panel.shadowRoot.getElementById("updates-check").disabled,false);
   assert.equal(calls.length,0);assert.equal(reloads(),0);
@@ -284,18 +326,18 @@ test("software version and manual update check stay inside existing advanced det
 test("update states require validated versions and a completed check and use numeric version order",()=>{
   const {panel}=fixture();
   const checked_at=new Date(NOW).toISOString();
-  let html=updateInfo(panel,{status:"current",latest_version:"4.2.0",checked_at});
+  let html=updateInfo(panel,{status:"current",latest_version:"4.2.1",checked_at});
   assert.match(html,/Ostatnie sprawdzenie: brak nowszego wydania/);
   html=updateInfo(panel,{status:"available",latest_version:"4.2.190",checked_at});
   assert.match(html,/Dostępna aktualizacja: 4\.2\.190/);
   html=updateInfo(panel,{status:"ahead",latest_version:"1.0.9",checked_at});
   assert.match(html,/nowsza niż ostatnie wydanie publiczne/);
-  for(const changes of [{status:"current",latest_version:"4.2.1",checked_at},
+  for(const changes of [{status:"current",latest_version:"4.2.2",checked_at},
     {status:"available",latest_version:"1.0.9",checked_at},
-    {status:"current",latest_version:"4.2.0"},
-    {status:"current",latest_version:"4.2.0",checked_at:"0"},
-    {status:"current",latest_version:"4.2.0",checked_at:new Date(NOW+1).toISOString()},
-    {status:"current",latest_version:"4.2.0",checked_at,stale:true}]){
+    {status:"current",latest_version:"4.2.1"},
+    {status:"current",latest_version:"4.2.1",checked_at:"0"},
+    {status:"current",latest_version:"4.2.1",checked_at:new Date(NOW+1).toISOString()},
+    {status:"current",latest_version:"4.2.1",checked_at,stale:true}]){
     html=updateInfo(panel,changes);
     assert.doesNotMatch(html,/Ostatnie sprawdzenie: brak nowszego wydania|Dostępna aktualizacja:/);
   }
@@ -303,12 +345,12 @@ test("update states require validated versions and a completed check and use num
 
 test("software version mismatch distinguishes an old tab from a backend awaiting restart without automatic reload",()=>{
   const {panel,reloads,calls}=fixture();
-  panel.payload.backend_version="4.2.1";panel.render();
+  panel.payload.backend_version="4.2.2";panel.render();
   assert.match(panel.updatesHtml(),/Otwarta karta ma starszy interfejs/);
   panel.payload.backend_version="1.0.16";panel.render();
   assert.match(panel.updatesHtml(),/Interfejs jest nowszy niż wersja uruchomiona w HA/);
   assert.match(panel.updatesHtml(),/wymagany jest restart HA/);
-  for(const value of [undefined,null,17,"unknown","v4.2.0","4.2.0-beta","04.2.0"]){
+  for(const value of [undefined,null,17,"unknown","v4.2.1","4.2.1-beta","04.2.1"]){
     panel.payload.backend_version=value;panel.render();
     assert.match(panel.updatesHtml(),/Brak potwierdzonej wersji uruchomionej w HA/);
     assert.equal(panel.shadowRoot.getElementById("updates-check").disabled,true);
@@ -318,22 +360,22 @@ test("software version mismatch distinguishes an old tab from a backend awaiting
 
 test("update error keeps a stale last known release without claiming current or exposing provider text",()=>{
   const {panel}=fixture();
-  const html=updateInfo(panel,{status:"error",reason:"rate_limited",latest_version:"4.2.1",
+  const html=updateInfo(panel,{status:"error",reason:"rate_limited",latest_version:"4.2.2",
     checked_at:new Date(NOW).toISOString(),stale:true,error:"sensitive-provider-body",message:"unsafe-secret"});
   assert.match(html,/Osiągnięto limit sprawdzania wydań/);
-  assert.match(html,/Ostatnio znane wydanie: 4\.2\.1/);
+  assert.match(html,/Ostatnio znane wydanie: 4\.2\.2/);
   assert.match(html,/Ta informacja może być nieaktualna/);
   assert.doesNotMatch(html,/Dostępna aktualizacja:|brak nowszego wydania|sensitive-provider-body|unsafe-secret/);
 });
 
 test("update navigation never accepts remote URLs or malformed release tags from the server",()=>{
   const {panel}=fixture();
-  let html=updateInfo(panel,{status:"available",latest_version:"4.2.1",checked_at:new Date(NOW).toISOString(),
+  let html=updateInfo(panel,{status:"available",latest_version:"4.2.2",checked_at:new Date(NOW).toISOString(),
     release_url:"javascript:unexpected()",marketplace_url:"https://untrusted.example/install"});
   assert.match(html,/href="\/marketplace"/);
-  assert.match(html,/href="https:\/\/github\.com\/gaszu\/deye-ems\/releases\/tag\/v4\.2\.1"/);
+  assert.match(html,/href="https:\/\/github\.com\/gaszu\/deye-ems\/releases\/tag\/v4\.2\.2"/);
   assert.doesNotMatch(html,/javascript:|untrusted\.example|unexpected/);
-  for(const latest_version of ['4.2.0\" onclick=\"unexpected()','<img src=x>','4.2.0/../../x',"v4.2.1",true,18,"4.2.0-beta","999999999.0.1"]){
+  for(const latest_version of ['4.2.1\" onclick=\"unexpected()','<img src=x>','4.2.1/../../x',"v4.2.2",true,18,"4.2.1-beta","999999999.0.1"]){
     html=updateInfo(panel,{status:"available",latest_version,checked_at:new Date(NOW).toISOString()});
     assert.doesNotMatch(html,/github\.com|unexpected|<img|Dostępna aktualizacja:/);
   }
@@ -352,9 +394,9 @@ test("manual update check leaves stop control usable and merges only update data
   assert.equal(await panel.checkUpdates(),false);
   await panel.shadowRoot.getElementById("mode").events.click();
   const afterStop=JSON.stringify({mode:panel.payload.mode,options:panel.payload.options,sources:panel.payload.sources,data:panel.payload.data});
-  finish({...old,updates:{status:"available",latest_version:"4.2.1",checked_at:new Date(NOW).toISOString()}});
+  finish({...old,updates:{status:"available",latest_version:"4.2.2",checked_at:new Date(NOW).toISOString()}});
   assert.equal(await checking,true);
-  assert.equal(panel.updatesBusy,false);assert.equal(panel.payload.updates.latest_version,"4.2.1");
+  assert.equal(panel.updatesBusy,false);assert.equal(panel.payload.updates.latest_version,"4.2.2");
   assert.equal(JSON.stringify({mode:panel.payload.mode,options:panel.payload.options,sources:panel.payload.sources,data:panel.payload.data}),afterStop);
   assert.equal(panel.payload.mode,"shadow");assert.equal(panel.payload.options.capacity_kwh,77);
   assert.deepEqual(JSON.parse(JSON.stringify(calls)),[{type:"deye_ems/command",command:"check_updates"},{type:"deye_ems/command",command:"mode",mode:"shadow"}]);
@@ -364,9 +406,9 @@ test("late update response cannot replace a newly observed backend version",asyn
   const {panel}=fixture();let finish;
   panel._hass.callWS=()=>new Promise(resolve=>{finish=resolve;});
   const checking=panel.checkUpdates();
-  panel.payload={...panel.payload,backend_version:"4.2.1",updates:{status:"not_checked"}};
-  finish({backend_version:"4.2.0",updates:{status:"current",latest_version:"4.2.0",checked_at:new Date(NOW).toISOString()}});
-  assert.equal(await checking,false);assert.equal(panel.payload.backend_version,"4.2.1");
+  panel.payload={...panel.payload,backend_version:"4.2.2",updates:{status:"not_checked"}};
+  finish({backend_version:"4.2.1",updates:{status:"current",latest_version:"4.2.1",checked_at:new Date(NOW).toISOString()}});
+  assert.equal(await checking,false);assert.equal(panel.payload.backend_version,"4.2.2");
   assert.equal(panel.payload.updates.status,"not_checked");
   assert.match(panel.updatesHtml(),/Wersja HA mogła się zmienić/);
 });
@@ -401,20 +443,20 @@ test("reload is explicit and respects unsaved forms while update polling preserv
 
 test("an older polling response preserves a newer completed update check without losing new telemetry",async()=>{
   const {panel}=fixture();
-  updateInfo(panel,{status:"available",latest_version:"4.2.1",checked_at:new Date(NOW).toISOString()});
+  updateInfo(panel,{status:"available",latest_version:"4.2.2",checked_at:new Date(NOW).toISOString()});
   const old={...panel.payload,data:{...panel.payload.data,inputs:{...panel.payload.data.inputs,soc:63}},
     updates:{status:"not_checked",checked_at:null}};
   panel._hass.callWS=async()=>old;
   await panel.refresh();
-  assert.equal(panel.payload.updates.latest_version,"4.2.1");assert.equal(panel.payload.data.inputs.soc,63);
-  const newerError={...old,updates:{status:"error",latest_version:"4.2.1",stale:true,checked_at:new Date(NOW+1000).toISOString()}};
+  assert.equal(panel.payload.updates.latest_version,"4.2.2");assert.equal(panel.payload.data.inputs.soc,63);
+  const newerError={...old,updates:{status:"error",latest_version:"4.2.2",stale:true,checked_at:new Date(NOW+1000).toISOString()}};
   panel._hass.callWS=async()=>newerError;await panel.refresh();
   assert.equal(panel.payload.updates.status,"error");
 });
 
 test("rendering or refreshing never automatically checks releases or reloads the page",async()=>{
   const {panel,calls,reloads}=fixture();
-  panel.payload.backend_version="4.2.1";
+  panel.payload.backend_version="4.2.2";
   for(let i=0;i<3;i++){panel.render();await panel.refresh();}
   assert.equal(reloads(),0);assert.equal(calls.length,3);
   assert.ok(calls.every(call=>call.type==="deye_ems/status"));
@@ -437,18 +479,18 @@ test("automatic Deye current ceiling is read-only and independent of the control
   assert.equal(calls.length,0);
 });
 
-const storeRow=(available_version="v4.2.0",changes={})=>({id:"1451991710",full_name:"gaszu/deye-ems",category:"integration",domain:"deye_ems",installed:true,available_version,...changes});
+const storeRow=(available_version="v4.2.1",changes={})=>({id:"1451991710",full_name:"gaszu/deye-ems",category:"integration",domain:"deye_ems",installed:true,available_version,...changes});
 function storeFixture(){
   const result=fixture(),{panel}=result;
   panel.isConnected=true;panel._hass.user={is_admin:true};
-  panel.payload.updates={status:"available",latest_version:"4.2.1",checked_at:new Date(NOW).toISOString(),stale:false};
+  panel.payload.updates={status:"available",latest_version:"4.2.2",checked_at:new Date(NOW).toISOString(),stale:false};
   return result;
 }
 function successfulStore(panel,calls,{legacy=false,alreadyCurrent=false}={}){
   let refreshed=false;
   panel._hass.callWS=async message=>{calls.push(message);
     if(legacy&&message.type.startsWith("marketplace/"))throw {code:"unknown_command"};
-    if(message.type.endsWith("/repositories/list"))return [storeRow(alreadyCurrent||refreshed?"v"+panel.payload.updates.latest_version:"v4.2.0")];
+    if(message.type.endsWith("/repositories/list"))return [storeRow(alreadyCurrent||refreshed?"v"+panel.payload.updates.latest_version:"v4.2.1")];
     if(message.type.endsWith("/repository/refresh")){refreshed=true;return {};}
     throw Error("Unexpected store request");};
 }
@@ -464,7 +506,7 @@ test("open admin panel synchronizes only its older installed repository metadata
   assert.equal(calls.length,3);assert.equal(reloads(),0);assert.equal(panel.busy,false);
   assert.match(panel.updatesHtml(),/Marketplace otrzymał aktualne metadane/);
   assert.ok(calls.every(message=>!JSON.stringify(message).match(/install|download|restart|version\"|mode/)));
-  panel.payload.updates.latest_version="4.2.2";successfulStore(panel,calls);
+  panel.payload.updates.latest_version="4.2.3";successfulStore(panel,calls);
   assert.equal(await panel.syncStoreMetadata(),true);assert.equal(calls.length,6);
 });
 
@@ -474,18 +516,18 @@ test("store metadata work is single-flight and never occupies the EMS stop contr
   const first=panel.syncStoreMetadata(),second=panel.syncStoreMetadata();
   assert.equal(first,second);assert.equal(calls.length,1);assert.equal(panel.busy,false);
   assert.equal(panel.shadowRoot.getElementById("mode").disabled,false);
-  finish([storeRow("v4.2.1")]);assert.equal(await first,true);assert.equal(calls.length,1);
+  finish([storeRow("v4.2.2")]);assert.equal(await first,true);assert.equal(calls.length,1);
 });
 
 test("already current marketplace metadata does not issue refresh and cannot downgrade a newer store release",async()=>{
-  for(const version of ["4.2.1","v4.2.1"]){
+  for(const version of ["4.2.2","v4.2.2"]){
     const {panel,calls}=storeFixture();panel._hass.callWS=async message=>{calls.push(message);return [storeRow(version)];};
     assert.equal(await panel.syncStoreMetadata(),true);assert.equal(calls.length,1);
   }
 });
 
 test("metadata sync requires an open admin panel and a fresh validated available release",async()=>{
-  const bad=[{status:"error"},{status:"current"},{stale:true},{latest_version:"v4.2.1"},{latest_version:"4.2.0"},
+  const bad=[{status:"error"},{status:"current"},{stale:true},{latest_version:"v4.2.2"},{latest_version:"4.2.1"},
     {latest_version:"<img src=x>"},{checked_at:new Date(NOW+1).toISOString()},
     {checked_at:new Date(NOW-7200001).toISOString()},{checked_at:null}];
   for(const changes of bad){const {panel,calls}=storeFixture();Object.assign(panel.payload.updates,changes);assert.equal(await panel.syncStoreMetadata(),false);assert.equal(calls.length,0);}
@@ -496,9 +538,9 @@ test("metadata sync requires an open admin panel and a fresh validated available
 });
 
 test("wrong ambiguous uninstalled or malformed repository metadata never permits a refresh",async()=>{
-  const rows=[[],{},[storeRow("4.2.0",{id:"different"})],[storeRow("4.2.0",{full_name:"other/repo"})],
-    [storeRow("4.2.0",{domain:"other"})],[storeRow("4.2.0",{category:"plugin"})],
-    [storeRow("4.2.0",{installed:false})],[storeRow("malformed")],[storeRow(),storeRow()]];
+  const rows=[[],{},[storeRow("4.2.1",{id:"different"})],[storeRow("4.2.1",{full_name:"other/repo"})],
+    [storeRow("4.2.1",{domain:"other"})],[storeRow("4.2.1",{category:"plugin"})],
+    [storeRow("4.2.1",{installed:false})],[storeRow("malformed")],[storeRow(),storeRow()]];
   for(const response of rows){const {panel,calls}=storeFixture();panel._hass.callWS=async message=>{calls.push(message);return response;};
     assert.equal(await panel.syncStoreMetadata(),false);assert.equal(calls.length,1);await panel.syncStoreMetadata();assert.equal(calls.length,1);}
 });
@@ -519,7 +561,7 @@ test("legacy HACS fallback is allowed only for unknown_command and uses the same
 test("an unknown refresh endpoint rediscovers the same repository through legacy HACS before refreshing",async()=>{
   const {panel,calls}=storeFixture();let done=false;
   panel._hass.callWS=async message=>{calls.push(message);if(message.type==="marketplace/repository/refresh")throw {code:"unknown_command"};
-    if(message.type.endsWith("/repositories/list"))return [storeRow(done?"v4.2.1":"v4.2.0")];done=true;return {};};
+    if(message.type.endsWith("/repositories/list"))return [storeRow(done?"v4.2.2":"v4.2.1")];done=true;return {};};
   assert.equal(await panel.syncStoreMetadata(),true);
   assert.deepEqual(calls.map(message=>message.type),["marketplace/repositories/list","marketplace/repository/refresh","hacs/repositories/list","hacs/repository/refresh","hacs/repositories/list"]);
 });
@@ -541,7 +583,7 @@ test("metadata responses after unmount cancellation or release changes never tri
     panel._hass.callWS=message=>{calls.push(message);return new Promise(resolve=>{finish=resolve;});};
     const pending=panel.syncStoreMetadata();
     if(reason==="disconnect"){panel.isConnected=false;panel.disconnectedCallback();}
-    else if(reason==="changed_release")panel.payload.updates.latest_version="4.2.2";else panel.payload.updates.stale=true;
+    else if(reason==="changed_release")panel.payload.updates.latest_version="4.2.3";else panel.payload.updates.stale=true;
     finish([storeRow()]);assert.equal(await pending,false);assert.equal(calls.length,1);
   }
 });
@@ -563,7 +605,7 @@ test("successful metadata fetch does not claim the store offers an unconfirmed n
 test("normal status polling can trigger metadata synchronization without a separate release check command",async()=>{
   const {panel,calls}=storeFixture();let done=false;
   panel._hass.callWS=async message=>{calls.push(message);if(message.type==="deye_ems/status")return panel.payload;
-    if(message.type.endsWith("/repositories/list"))return [storeRow(done?"v4.2.1":"v4.2.0")];done=true;return {};};
+    if(message.type.endsWith("/repositories/list"))return [storeRow(done?"v4.2.2":"v4.2.1")];done=true;return {};};
   await panel.refresh();await panel.storeSyncFlight;
   assert.equal(calls.filter(message=>message.type==="marketplace/repository/refresh").length,1);
   assert.ok(calls.every(message=>message.command!=="check_updates"));
@@ -1148,7 +1190,7 @@ test("the standalone EMS header presents its sections in order and shows Configu
   assert.match(source,/background-color:var\(--app-header-background-color/);
   assert.match(source,/\.ems-dashboard-links\{[^}]*scrollbar-width:none/);
   assert.match(html,/id="ems-views-forward" aria-label="Pokaż następne sekcje" hidden/);
-  assert.match(html,/<\/div><span class="ems-bar-version">Wersja 4\.2\.0<\/span><\/nav>$/);
+  assert.match(html,/<\/div><span class="ems-bar-version">Wersja 4\.2\.1<\/span><\/nav>$/);
 });
 test("the Lovelace card uses the same EMS panel and preserves its navigation",()=>{
   const {registry,panel}=fixture();
@@ -1865,7 +1907,7 @@ test("saved catalog models lock only the two inverter power fields",()=>{
   panel.drafts.inverter_max_power_kw=99;
   hardwareData(panel);
   const html=panel.shadowRoot.innerHTML;
-  assert.match(html,/Ustawienia limitów i parametrów modelu sterowania/);
+  assert.match(html,/Limity ładowania i parametry falownika/);
   assert.match(html,/<input data-key="inverter_max_power_kw"[^>]*value="5" disabled>/);
   assert.match(html,/<input data-key="inverter_phase_max_power_kw"[^>]*value="6" disabled>/);
   for(const key of ["inverter_max_power_kw","inverter_phase_max_power_kw"]){
@@ -2083,6 +2125,43 @@ test("calendar rejects malformed intervals and escapes labels without reading ra
 });
 
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
+test("grid charge ceiling accepts full SoC without changing the saved or winter target",()=>{
+  const {panel}=fixture();
+  panel.payload.options.grid_max_soc_percent=91;
+  panel.render();
+  assert.match(panel.shadowRoot.innerHTML,/data-key="grid_max_soc_percent" type="number" min="45" max="100" step="1" value="91"/);
+  assert.match(panel.shadowRoot.innerHTML,/data-key="winter_weather_soc_percent" type="number" min="45" max="95"/);
+});
+
+test("saved assignments and their HA readings remain visible independently of the wizard",async()=>{
+  const {panel,calls}=fixture(),{apiCalls,effects}=nativeSources(panel);
+  panel.payload.mode="active";
+  Object.assign(panel.payload.options,{entity_prefix:"site_",battery_source_profile:"manual"});
+  panel.payload.history_entities={entity_prefix:"sensor.prefix",battery_source_profile:"sensor.profile"};
+  panel.payload.sources={soc:"sensor.site_soc",load_power:"sensor.power",battery_fault:"binary_sensor.fault",
+    voltage:"sensor.missing",ct_grid_power:"",tou_time_3:"time.slot3",battery_power:"sensor.offline",
+    grid_power:"sensor.invalid",work_mode:"select.mode",solar_sell:"switch.sell",battery_alarm:'<img src=x>'};
+  Object.assign(panel._hass.states,{"sensor.site_soc":{state:"45",attributes:{unit_of_measurement:"%"}},
+    "sensor.power":{state:"0",attributes:{unit_of_measurement:"W"}},"sensor.offline":{state:"unavailable"},
+    "time.slot3":{state:"07:00:00"},"sensor.invalid":{state:"matching_ha_state"},
+    "select.mode":{state:"Zero Export To CT"},"switch.sell":{state:"off"}});
+  panel.render();
+  const html=panel.sourcesHtml();
+  for(const text of ["site_","Ręczne przypisanie","sensor.site_soc","45 %","0 W","07:00:00","Zero Export To CT",
+    "Niedostępna","Nie przypisano","Wył.","Błąd baterii","Sprawdź przypisanie"])assert.ok(html.includes(text),text);
+  for(const id of ["sensor.site_soc","sensor.power","sensor.prefix","sensor.profile","time.slot3"])
+    assert.ok(html.includes('data-history-entity="'+id+'"'));
+  assert.doesNotMatch(html,/matching_ha_state|<img|data-source-field/);
+  assert.equal(apiCalls.length,0);assert.equal(calls.length,0);
+  panel.payload.mode="shadow";
+  await panel.openSources();sourceInput(panel,"entity_prefix","other_");
+  await panel.submitSources();
+  const saved=panel.sourceSummaryHtml();
+  assert.match(saved,/sensor\.site_soc/);
+  assert.doesNotMatch(saved,/other_|sensor\.server_generated_soc/);
+  assert.equal(effects.writes,0);
+});
+
 const prefixForm=(errors={},profile="deye")=>({type:"form",flow_id:"source-flow",step_id:"entity_prefix",errors,
   data_schema:[{name:"entity_prefix",required:true,default:"existing_site_",selector:{text:{}}},
     {name:"battery_source_profile",required:true,default:profile,selector:{select:{options:[
@@ -2564,7 +2643,7 @@ function nativeTariff(panel,{plan,confirm,finish,catalogError=false}={}){
   const apiCalls=[],wsCalls=[],effects={writes:0};
   panel._hass.callWS=async message=>{wsCalls.push(message);if(message.type==="deye_ems/tariff_catalog"){
     if(catalogError)throw Error("private-catalog-body");
-    return {backend_version:"4.2.0",operators:tariffOperators.map(row=>({operator_id:row.value,label:row.label,private_key:"must-not-retain"})),profiles:tariffProfiles.map(row=>({profile_id:row.value,operator_id:"tauron_dystrybucja",label:row.label,tariff:row.label,supported:true,runtime_allowed:true,private_key:"must-not-retain"})),private_body:"must-not-retain"};}
+    return {backend_version:"4.2.1",operators:tariffOperators.map(row=>({operator_id:row.value,label:row.label,private_key:"must-not-retain"})),profiles:tariffProfiles.map(row=>({profile_id:row.value,operator_id:"tauron_dystrybucja",label:row.label,tariff:row.label,supported:true,runtime_allowed:true,private_key:"must-not-retain"})),private_body:"must-not-retain"};}
     return panel.payload;};
   panel._hass.callApi=async(method,route,data)=>{apiCalls.push({method,route,data});if(method==="DELETE")return {};
     if(route==="config/config_entries/options/flow")return {type:"menu",flow_id:"tariff-flow",step_id:"init",menu_options:["tariff","inverter","sources"]};

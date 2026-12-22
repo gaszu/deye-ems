@@ -19,6 +19,12 @@ SOLCAST_COUNTERS = (("used", "Wykorzystane zapytania Solcast"),
                     ("limit", "Limit zapytań Solcast"),
                     ("remaining", "Pozostałe zapytania Solcast"))
 SCALAR_VALUES = (
+    ("inverter_label", "Zapisany model falownika", None, ("hardware_profile", "label")),
+    ("solcast_setup", "Konfiguracja Solcast", None, ("solcast_settings", "setup")),
+    ("solcast_feed", "Źródło i stan prognozy PV", None, ("solcast_settings", "feed")),
+    ("solcast_source_updated", "Aktualizacja źródła prognozy PV", None, ("solcast_settings", "updated_at")),
+    ("entity_prefix", "Prefiks encji Deye", None, ("source_config", "entity_prefix")),
+    ("battery_source_profile", "Źródło danych baterii", None, ("source_config", "battery_source_profile")),
     # Keep the existing P50 key so Recorder history survives the upgrade.
     ("forecast_pv_current", "Bieżąca prognoza PV P50", "kW", ("pv_observation", "expected_kw")),
     ("forecast_pv_current_p10", "Bieżąca prognoza PV P10", "kW", ("pv_observation", "expected_p10_kw")),
@@ -343,6 +349,32 @@ class PanelHistorySensor(DeyeEMSEntity, SensorEntity):
             return _timestamp(value) if key == "timestamp" else value
         if kind == "scalar":
             key = fields[0]
+            if location == "solcast_settings":
+                # Keep the saved switch, delivery state and retrieval time separate.
+                # Cached periods do not confirm a successful request on this cycle.
+                api = self.snapshot.get("solcast") or {}
+                enabled = api.get("api_enabled") is True
+                ha = api.get("status") == "ha_entities"
+                if key == "updated_at":
+                    return _timestamp((api.get("forecast_summary") or {}).get("source_updated_at")) if enabled or ha else None
+                if key == "setup":
+                    if enabled:
+                        return "Pobieranie włączone"
+                    if api.get("api_configured") is True:
+                        return "Pobieranie wyłączone"
+                    if ha:
+                        return "Prognoza z Home Assistanta"
+                    return "Brak połączenia z Solcast" if api.get("api_configured") is False else None
+                if not enabled:
+                    return "Encje Home Assistanta" if ha else "Brak danych"
+                return {"ok": "Pobrano z Solcast", "cached": "Z ostatniego pobrania",
+                        "unavailable": "Prognoza niedostępna"}.get(api.get("status"), "Oczekiwanie na pobranie")
+            if location == "source_config":
+                # Record only applied configuration. Wizard drafts never reach Recorder.
+                value = self.snapshot.get("panel_configuration", {}).get(key)
+                if key == "battery_source_profile":
+                    return {"deye": "Deye", "yambms": "YamBMS", "manual": "Ręczne przypisanie"}.get(value)
+                return value
             if location == "readback":
                 readback = self.snapshot.get("command_diagnostics", {}).get("readback", {}) or {}
                 if key == "at":

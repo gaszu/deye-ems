@@ -1,6 +1,6 @@
 """User-editable defaults for the independent Deye EMS engine."""
 DOMAIN = "deye_ems"
-VERSION = "4.2.0"
+VERSION = "4.2.1"
 CONFIG_ENTRY_MINOR_VERSION = 2
 PANEL_TAG = "deye-ems-panel-standalone"
 PANEL_MODULE_PATH = "/deye_ems_static/deye-ems-panel.js"
@@ -49,7 +49,9 @@ OPTION_RANGES = {
     "inverter_phase_max_power_kw": (.1, 500, .1, "kW"),
     "winter_weather_soc_percent": (45, 95, 1, "%"),
     "discharge_max_kw": (.1, 12, .1, "kW"),
-    "grid_max_soc_percent": (45, 95, 1, "%"),
+    # The grid ceiling may reach full SoC. The weather target and saved
+    # installation defaults remain independent of this selectable upper bound.
+    "grid_max_soc_percent": (45, 100, 1, "%"),
 }
 OPTION_LABELS = {
     "combined_output_limit_kw": "Wspólny limit modelowy LOAD i odbiorów przed GRID",

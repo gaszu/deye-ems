@@ -18,6 +18,19 @@ def snapshot(**changes):
 
 
 class ScheduledCurrent(unittest.TestCase):
+    def test_full_target_stops_at_100_and_restarts_at_95(self):
+        g = snapshot(grid_max_soc_percent=100, configured_grid_max_soc_percent=100,
+                     target_soc=100, remaining_h=2, capacity_kwh=48)
+        for soc, expected in ((96, 10), (100, 0), (96, 0), (95, 10)):
+            g["soc"] = soc
+            g["current_policy"] = update_policy(g, g["current_policy"])
+            result = calculate_grid_charge(g)
+            self.assertEqual(result["next_a"], expected)
+            if soc == 100:
+                self.assertEqual(result["reason"], "maximum_soc_reached")
+        self.assertIsNone(update_policy({**g, "target_soc": 101}, {})["observed_at"])
+        self.assertEqual(calculate_grid_charge({**g, "bms_cap_a": 0})["next_a"], 0)
+
     def test_direct_start_is_bounded_to_ten_amps(self):
         g = snapshot()
         result = calculate_grid_charge(g)
