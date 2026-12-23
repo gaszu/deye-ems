@@ -2608,6 +2608,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 "read_at": datetime.fromtimestamp(at, _UTC).isoformat() if action == "observed" else None,
                 "setpoint_entity": entity, "reports": reports, "grid_charge_off": action == "grid_charge" or joined,
             }
+            if reason == "hardware_mode_mismatch":
+                record["mode_issues"] = (previous.get("mode_issues") if joined else before.get("mode_issues"))
             if joined:
                 events[-1] = record
             else:
@@ -3092,6 +3094,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         now = self._now()
         self._observe_charge_stop(now)
         before = self._read_inputs(now)
+        if reason == "hardware_mode_mismatch":
+            before["mode_issues"] = self._hardware_mode_issues()
         history = self._dispatch_history(now)
         self._command_readback(before, now, history)
         self._observe_reduction_readback(before)
@@ -3213,6 +3217,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             current = self._measurement("grid_current_number", now, unit="A", low=0, high=1000)
             if current is None or current > 0:
                 before = self._read_inputs(now)
+                if reason == "hardware_mode_mismatch":
+                    before["mode_issues"] = self._hardware_mode_issues()
         accepted = await self._attempt(self._sources[key], "turn_on" if enabled else "turn_off", None,
                                        now.timestamp(), cooldown=10, force=not enabled)
         if before is not None and accepted:
@@ -4703,7 +4709,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     "panel_configuration": {key: panel_options.get(key) for key in (
                         "topology", "min_soc_lower_bound", "entity_prefix", "battery_source_profile")},
                     "command_diagnostics": deepcopy(self._command_diagnostics),
-                    "charge_stop_events": [{**deepcopy(row), "reason": charge_stop_reason(row.get("reason"))}
+                    "current_mode_issues": self._hardware_mode_issues(),
+                    "charge_stop_events": [{**deepcopy(row), "reason_code": row.get("reason"),
+                                            "reason": charge_stop_reason(row.get("reason"))}
                                            for row in self._memory["charge_stop_history"]["events"]],
                     "control": {**control, "target_soc": target,
                         "target_source": target_source, "deadline": target_deadline,

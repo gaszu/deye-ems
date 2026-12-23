@@ -327,6 +327,20 @@ class RuntimeSafety(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(data["entity_id"] != SOURCES["work_mode"] for _, _, data in h.calls))
         self.assertIn("Oczekiwanie na zgodny odczyt", h.co.hardware_notices[0]["message"])
 
+    async def test_mode_stop_keeps_original_discrepancy_after_recovery(self):
+        h = Harness()
+        h.active()
+        h.set("grid_current_number", 155, "A")
+        h.set("tou_enabled", "off")
+        await h.co._grid_attempt(0, h.now.timestamp(), force=True, reason="hardware_mode_mismatch")
+        h.set("tou_enabled", "on")
+        h.advance(5)
+        await h.tick()
+        row = h.co.data["charge_stop_events"][-1]
+        self.assertEqual(row["reason_code"], "hardware_mode_mismatch")
+        self.assertIn("Time of Use", row["mode_issues"][0])
+        self.assertEqual(h.co.data["current_mode_issues"], [])
+
     async def test_charge_stop_retains_decision_and_later_readback_separately_across_restart(self):
         h = Harness()
         h.active()
