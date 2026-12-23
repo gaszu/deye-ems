@@ -961,7 +961,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 return False
         async with self._lock:
             if mode == "shadow" and self._memory["top_balance"]:
-                self._memory["top_balance"]["enabled"] = False
+                # Stopping the entire EMS is not a return to its charging plan.
+                # Preserve this distinction across a multi-tick restoration.
+                self._memory["top_balance"].update(enabled=False, return_to_ems=False)
                 await self._save()
                 now = self._now()
                 if await self._top_balance_tick(self._read_inputs(now), now) is not None:
@@ -1141,11 +1143,13 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             session = self._memory["top_balance"]
             if enabled is False:
                 if session.get("enabled") is True:
-                    session.update(enabled=False, ended_at=self._now().isoformat(timespec="seconds"))
+                    session.update(enabled=False, return_to_ems=True,
+                                   ended_at=self._now().isoformat(timespec="seconds"))
                     try:
                         await self._save()
                     except BaseException:
                         session["enabled"] = True
+                        session.pop("return_to_ems", None)
                         session.pop("ended_at", None)
                         raise
             elif enabled is True:
@@ -1279,6 +1283,56 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 return "on" if row["grid_charge_allowed"] else "off"
         return session["gc"]
 
+    def _top_balance_return_plan(self, session, inputs, now):
+        """Return to the live normal target with no artificial zero pulse."""
+        if (session.get("enabled") is not False or session.get("return_to_ems") is not True
+                or session.get("settings_hold") is True or session["slot"] != self._window(now)[4]
+                or self.mode != "active" or self._startup_control_issue
+                or not inputs["soc_valid"] or not self._hardware_modes_ok() or not self._clocks_ok(now)
+                or not self._tariff_control_ok(now) or not self._slot_charge_eligible(now, session["slot"])):
+            return None
+        limits = self._top_balance_limits(session.get("max_voltage_v"), session.get("end_current_a"))
+        voltage = self._top_balance_voltage(inputs, now)
+        if limits is None or voltage is None or voltage >= limits["max_voltage_v"]:
+            return None
+        program = self._tou_program(now)
+        if self._real_tariff() and (self._tou_defaults_pending(program, now)
+                or self._tou_switch_mismatches(program, include_unknown=False)):
+            return None
+
+        target, emergency, _ = self._target(now)
+        soc = self._measurement("soc", now, unit="%", low=0, high=100, exact=True)
+        setting = self._charge_slot_soc(target)
+        key = f"tou_soc_{session['slot']}"
+        actuator = self._state(key)
+        maximum = _number(actuator.attributes.get("max")) if actuator is not None else None
+        if (soc is None or not soc < min(setting, target) or maximum is None
+                or not self._effective_min_soc() <= setting <= min(maximum, self._options["grid_max_soc_percent"])
+                or self._measurement(key, now, unit="%", low=0, high=100) is None):
+            return None
+        grid = self._grid_input(inputs, now, target, emergency)
+        # Re-evaluate the ordinary plan/latch from live readings; this is only
+        # a proposal. Regular EMS will journal policy and all later writes.
+        grid["current_policy"] = update_policy(grid, self._memory["current_policy"])
+        decision = calculate_grid_charge(grid)
+        cap = decision["cap_a"]
+        current = inputs["current_a"]
+        if (not grid["cheap_window"] or not grid["grid_charge_active"]
+                or not decision["telemetry_ok"] or not decision["grid_within_limits"]
+                or decision["need_a"] <= 0 or decision["next_a"] <= 0 or cap <= 0
+                or current is None or current <= 0
+                or inputs["battery_power"] is None or inputs["battery_power"] >= 0
+                or inputs["grid_port_power"] is None or inputs["grid_port_power"] <= 0):
+            return None
+        continuing = self._top_balance_continuation_safe(inputs, grid, now)
+        # A just-reduced positive register can be visible before a fresh
+        # timestamp confirms it. Hold without any further writes until ACK.
+        waiting = (not continuing and current <= cap and grid["current_intent_known"]
+                   and grid["last_possible_current_a"] == current and (grid["pending_current_a"] or 0) > 0)
+        if not continuing and not waiting:
+            return None
+        return {"soc": setting, "cap_a": cap, "waiting": waiting}
+
     def _top_balance_zero(self, inputs, grid):
         return (inputs["current_a"] == 0 and grid["current_intent_known"]
                 and grid["pending_current_a"] in (0, None))
@@ -1314,8 +1368,21 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         grid = self._grid_input(inputs, now, goal, True)
         zero = self._top_balance_zero(inputs, grid)
         if restoring:
-            return zero and ((entity == session["soc_entity"] and action == "set_value" and value == session["soc"])
-                             or (entity == session["gc_entity"] and action == "turn_on" and self._top_balance_restore_gc(session, now) == "on"))
+            if zero:
+                return ((entity == session["soc_entity"] and action == "set_value" and value == session["soc"])
+                        or (entity == session["gc_entity"] and action == "turn_on" and self._top_balance_restore_gc(session, now) == "on"))
+            plan = self._top_balance_return_plan(session, inputs, now)
+            if plan is None or plan["waiting"]:
+                return False
+            # Recalculate permission after the durable attempt was saved;
+            # only change the active SoC setting or reduce the current.
+            current = inputs["current_a"]
+            attempt = self._current_grid_attempt
+            return ((entity == session["soc_entity"] and action == "set_value"
+                     and value == plan["soc"] and current <= plan["cap_a"])
+                    or (entity == current_entity and action == "set_value"
+                        and attempt is not None and not attempt["ordinary"]
+                        and 0 < value <= plan["cap_a"] and value < current))
         # Re-read voltage at dispatch so an increase already planned cannot cross the ceiling.
         voltage = self._top_balance_voltage(inputs, now)
         if voltage is None or voltage >= limits["max_voltage_v"]:
@@ -1451,12 +1518,13 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             # or a restart. Older records without a time retain an unknown time.
             session.update(enabled=False, ended_at=now.isoformat(timespec="seconds"))
             if limits is not None:
-                session["completed"] = True
+                session.update(completed=True, return_to_ems=True)
             try:
                 await self._save()
             except BaseException:
                 session["enabled"] = True
                 session.pop("completed", None)
+                session.pop("return_to_ems", None)
                 session.pop("ended_at", None)
                 raise
         restoring = session.get("enabled") is not True or slot != active_slot
@@ -1480,6 +1548,18 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             if not stopped:
                 await self._gc(slot, False, reason=stop_reason)
             return control
+        return_plan = self._top_balance_return_plan(session, inputs, now) if restoring and safe else None
+        if return_plan is not None:
+            control["next_a"] = current
+            if return_plan["waiting"]:
+                control["top_balance_phase"] = "waiting_for_readback"
+                return control
+            if current > return_plan["cap_a"]:
+                upper = return_plan["cap_a"]
+                reduction = upper // QUANTUM_A * QUANTUM_A if upper >= QUANTUM_A else upper
+                control.update(top_balance_phase="reducing_current", next_a=reduction)
+                await self._grid_attempt(reduction, now.timestamp(), force=True, reason=cap["reason"], top_balance=True)
+                return control
         if restoring or not safe:
             if restoring:
                 stop_reason = ("top_balance_slot_transition" if slot != active_slot and session.get("enabled") is True
@@ -1489,7 +1569,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 stop_reason = cap["reason"]
             else:
                 stop_reason = "telemetry_invalid" if not cap["telemetry_ok"] or not inputs["soc_valid"] else "top_balance_safety"
-            if not zero:
+            if not zero and return_plan is None:
                 await self._grid_attempt(0, now.timestamp(), force=True, reason=stop_reason, top_balance=True)
                 if not safe and not restoring:
                     await self._gc(slot, False, reason=stop_reason)
@@ -1498,7 +1578,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 return control
         key = f"tou_soc_{slot}"
         # An authorized, already charging slot can keep its current while
-        # changing only the SoC target. Cold starts/restoration retain zero.
+        # changing only the SoC target. Cold starts and unsafe restoration retain zero.
         continuing = (not restoring and session.get("continue_charge") is True
                       and self._top_balance_continuation_safe(inputs, grid, now))
         if (not restoring and session.get("continue_charge") is True and not continuing
@@ -1517,7 +1597,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             control.update(top_balance_phase="reducing_current", next_a=reduction)
             await self._grid_attempt(reduction, now.timestamp(), force=True, reason=cap["reason"], top_balance=True)
             return control
-        wanted = session["soc"] if restoring else goal
+        wanted = (return_plan["soc"] if return_plan is not None else session["soc"]) if restoring else goal
         if self._measurement(key, now, unit="%", low=0, high=100) != wanted:
             if not restoring:
                 control["top_balance_phase"] = "setting_target" if zero or continuing else "waiting_for_zero"
@@ -1529,7 +1609,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 await self._attempt(session["soc_entity"], "set_value", wanted, now.timestamp(), cooldown=10)
             return control
         gc = self._state(f"tou_gc_{slot}")
-        wanted_gc = self._top_balance_restore_gc(session, now) if restoring else "on"
+        wanted_gc = self._top_balance_restore_gc(session, now) if restoring and return_plan is None else "on"
         if gc is None or gc.state != wanted_gc or gc.attributes.get("restored", False):
             if not restoring:
                 control["top_balance_phase"] = "enabling_charge" if zero else "waiting_for_zero"

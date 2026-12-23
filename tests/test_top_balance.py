@@ -306,6 +306,130 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
         await h.tick()
         self.assertGreater(h.current_calls()[-1], 0)
 
+    async def test_stop_returns_to_live_target_without_zero_both_topologies(self):
+        for topology in ("load_only", "load_with_external_ct"):
+            with self.subTest(topology=topology):
+                h = await self.running_tariff_charge(topology)
+                await h.co.async_set_top_balance(True, 100, 56, 2)
+                h.advance(10)
+                await h.tick()
+                # The old 75% setpoint is now below SoC, but the live plan
+                # calls for 90%. Restoring 75% would interrupt the charge.
+                h.co._options["winter_weather_soc_percent"] = 90
+                h.set("soc", 80, "%")
+                first = len(h.calls)
+                await h.co.async_set_top_balance(False)
+                for _ in range(4):
+                    h.advance(10)
+                    await h.tick()
+                self.assertEqual(h.co._memory["top_balance"], {})
+                self.assertEqual(float(h.co._state("tou_soc_6").state), 90)
+                self.assertEqual(h.co.data["control"]["target_soc"], 90)
+                self.assertEqual(h.co._state("tou_gc_6").state, "on")
+                self.assertTrue(all(value > 0 for value in h.current_calls()))
+                self.assertFalse(any(action == "turn_off" for _, action, _ in h.calls[first:]))
+
+    async def test_stop_reduces_current_to_available_bms_limit_without_zero(self):
+        h = await self.running_tariff_charge()
+        await h.co.async_set_top_balance(True, 100, 56, 2)
+        h.advance(10)
+        await h.tick()
+        h.set("bms_charge_current", 65, "A")
+        await h.co.async_set_top_balance(False)
+        for _ in range(5):
+            h.advance(10)
+            await h.tick()
+        self.assertEqual(h.co._memory["top_balance"], {})
+        self.assertGreater(h.current_calls()[0], 65)
+        self.assertTrue(all(0 < value <= 65 for value in h.current_calls()[1:]))
+        self.assertGreater(len(h.current_calls()), 1)
+        self.assertEqual(h.co._state("tou_gc_6").state, "on")
+
+    async def test_stop_at_normal_target_or_protection_uses_zero(self):
+        for reason in ("target", "voltage", "bms", "grid"):
+            with self.subTest(reason=reason):
+                h = await self.running_tariff_charge()
+                await h.co.async_set_top_balance(True, 100, 56, 2)
+                h.advance(10)
+                await h.tick()
+                if reason == "target":
+                    h.set("soc", 75, "%")
+                elif reason == "voltage":
+                    h.set("voltage", 56, "V")
+                elif reason == "bms":
+                    h.set("bms_charge_current", 0, "A")
+                else:
+                    h.set("grid_power", 13000, "W")
+                    for i, power in enumerate((4300, 4300, 4400), 1):
+                        h.set(f"grid_l{i}_power", power, "W")
+                await h.co.async_set_top_balance(False)
+                self.assertEqual(h.current_calls()[-1], 0)
+
+    async def test_stop_in_protected_slot_uses_zero(self):
+        h = self.prepare()
+        await h.co.async_set_top_balance(True, 100, 56, 2)
+        await self.wait_for_charge_request(h)
+        h.advance(10)
+        h.set("battery_power", -700, "W")
+        await h.tick()
+        self.assertGreater(h.current_calls()[-1], 0)
+        await h.co.async_set_top_balance(False)
+        for _ in range(5):
+            h.advance(10)
+            await h.tick()
+        self.assertEqual(h.current_calls()[-1], 0)
+        self.assertEqual(h.co._state("tou_gc_5").state, "off")
+        self.assertEqual(h.co._memory["top_balance"], {})
+
+    async def test_stopping_entire_ems_is_not_live_top_balance_return(self):
+        h = await self.running_tariff_charge()
+        await h.co.async_set_top_balance(True, 100, 56, 2)
+        h.advance(10)
+        await h.tick()
+        with self.assertRaisesRegex(ValueError, "przywraca nastawy"):
+            await h.co.async_set_mode("shadow")
+        self.assertIs(h.store.saved["top_balance"]["return_to_ems"], False)
+        self.assertEqual(h.current_calls()[-1], 0)
+
+    async def test_automatic_completion_returns_to_normal_need_without_zero(self):
+        h = await self.running_tariff_charge()
+        await h.co.async_set_top_balance(True, 100, 56, 2)
+        h.advance(10)
+        await h.tick()
+        self.assertIn("charge_confirmed_at", h.co._memory["top_balance"])
+        h.advance(10)
+        h.set("battery_power", -90, "W")
+        await h.tick()
+        for _ in range(5):
+            h.advance(10)
+            await h.tick()
+        self.assertTrue(h.co.data["top_balance_completed"])
+        self.assertEqual(h.co._memory["top_balance"], {})
+        self.assertEqual(float(h.co._state("tou_soc_6").state), 75)
+        self.assertTrue(all(value > 0 for value in h.current_calls()))
+
+    async def test_stop_revalidates_ordinary_target_after_journal(self):
+        h = await self.running_tariff_charge()
+        await h.co.async_set_top_balance(True, 100, 56, 2)
+        h.advance(10)
+        await h.tick()
+        # The target changes after the preparation is durable, before the
+        # service call: do not send the obsolete live-return target.
+        entity = h.co._sources["tou_soc_6"]
+        def after_save():
+            record = h.store.saved["ledger"].get(entity, {})
+            if h.store.saved["top_balance"].get("enabled") is False and record.get("a") == 75:
+                h.set("soc", 75, "%")
+                h.store.on_save = None
+        h.store.on_save = after_save
+        first = len(h.calls)
+        await h.co.async_set_top_balance(False)
+        self.assertFalse(any(data.get("entity_id")==entity and data.get("value")==75
+                             for _,_,data in h.calls[first:]))
+        h.advance(10)
+        await h.tick()
+        self.assertEqual(h.current_calls()[-1], 0)
+
     async def test_slot_transition_restores_old_slot_before_arming_new_one(self):
         h = Harness(when=datetime(2026, 11, 10, 20, 58, tzinfo=TZ))
         h.set("tou_soc_5", 40, "%", attributes={"max": 100})

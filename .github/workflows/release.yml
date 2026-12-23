@@ -1,5 +1,5 @@
 name: Test and release integration
-# Deye EMS release: 4.2.8
+# Deye EMS release: 4.2.9
 
 on:
   push:
@@ -102,7 +102,15 @@ jobs:
             echo "Tag $tag already exists without a release; inspect it before publishing."
             exit 1
           fi
+          # Marketplace/HACS displays (and can concatenate) GitHub release bodies.
+          # Keep the complete changelog in the immutable tagged repository file.
+          notes_file="release-notes/$RELEASE_VERSION.md"
+          if [ ! -s "$notes_file" ]; then
+            echo "Missing changelog: $notes_file"
+            exit 1
+          fi
+          notes="[Pełny opis zmian / Full changelog](https://github.com/$GITHUB_REPOSITORY/blob/$tag/$notes_file)"
           gh release create "$tag" "dist/deye-ems-$RELEASE_VERSION.zip" "dist/deye-ems-appearance-$RELEASE_VERSION.zip" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Deye EMS $RELEASE_VERSION" \
-            --notes-file "release-notes/$RELEASE_VERSION.md" --latest
+            --notes "$notes" --latest

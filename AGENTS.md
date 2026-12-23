@@ -1,6 +1,6 @@
 # Deye EMS — development guidance
 
-Current Deye EMS release: **4.2.8**.
+Current Deye EMS release: **4.2.9**.
 
 - Maintain an independently installable Home Assistant custom integration with a local engine. Runtime must not depend on EMHASS, auxiliary helpers or user automations.
 - Preserve the engine contract documented in SPECIFICATION.md. Treat source mappings, safety settings, capacity and power ratings as private configuration. Do not change live settings as part of interface work.
@@ -16,6 +16,7 @@ Current Deye EMS release: **4.2.8**.
 - Document non-obvious behavior as part of each code change. Explain why an invariant, safety check, ordering rule, or fallback exists where it is implemented. Keep affected comments and public documentation in sync with behavior, and avoid restating obvious code.
 - For each release, keep the version in the README release label and repository layout description aligned with the integration manifest, and include it in the release commit title. Include the relevant version in commit titles that update the public file descriptions.
 - Update the release marker in `.github/workflows/release.yml` with the manifest in every release commit. On GitHub, verify the marker and the release number in the last-change title for `.github/workflows`.
+- GitHub release bodies contain only a Markdown link to the complete changelog at the corresponding immutable tag and `release-notes/<version>.md`. Marketplace/HACS displays those bodies in its update dialog; keep full Polish and English changelogs in the tagged file.
 
 ## Whole-repository consistency
 
