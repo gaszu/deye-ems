@@ -242,7 +242,8 @@
           "entity_prefix": "Deye entity prefix",
           "topology": "Topology and inverter power",
           "inverter": "Inverter model and phases",
-          "tariff": "TAURON tariff"
+          "tariff": "TAURON tariff",
+          "source_group": "Edit group entities"
         }
       },
       "solcast": {
@@ -291,6 +292,13 @@
         "data": {
           "confirm_tariff": "Confirm the contracted tariff and settlement meter clock"
         }
+      },
+      "source_group": {
+        "title": "Edit group entities",
+        "data": {
+          "group": "Group"
+        },
+        "description": "Choose a group. Saving can override wizard assignments. A blank field disables a source."
       }
     },
     "error": {
@@ -319,6 +327,8 @@
       "tariff_outside_validity": "The profile document does not cover this date. Update the catalog.",
       "confirm_tariff": "Review the schedule and check confirmation before saving.",
       "tariff_selection_restricted": "Only TAURON G11, G13, G12w or G12 can currently be selected. The existing configuration is preserved.",
+      "invalid_group_entity": "Select an existing entity of the correct type.",
+      "source_group_unchanged": "No mappings changed.",
       "configuration_reserve_option": "The EMS reserve must match the range and step of Battery Low SOC.",
       "configuration_reserve_busy": "The reserve cannot be changed right now. Check TOP BALANCE and other inverter controllers.",
       "configuration_reserve_write": "The Battery Low SOC setting could not be confirmed. EMS keeps the previous reserve.",
@@ -345,7 +355,19 @@
       "tariff_outside_validity": "The profile document does not cover this date. Update the catalog.",
       "confirm_tariff": "Review the schedule and check confirmation before saving.",
       "tariff_selection_restricted": "Only TAURON G11, G13, G12w or G12 can currently be selected. The existing configuration is preserved.",
-      "tariff_configuration_changed": "Configuration changed after the preview. Open tariff selection again."
+      "tariff_configuration_changed": "Configuration changed after the preview. Open tariff selection again.",
+      "source_group_changed": "Mappings changed. Reopen this group."
+    }
+  },
+  "selector": {
+    "source_group": {
+      "options": {
+        "battery": "Battery",
+        "inverter": "Inverter",
+        "power": "Grid and home",
+        "solar": "Solar",
+        "tou": "TOU periods"
+      }
     }
   }
 }

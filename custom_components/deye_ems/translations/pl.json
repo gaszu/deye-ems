@@ -242,7 +242,8 @@
           "entity_prefix": "Prefiks encji Deye",
           "topology": "Topologia i moc falownika",
           "inverter": "Model i fazy falownika",
-          "tariff": "Taryfa TAURON"
+          "tariff": "Taryfa TAURON",
+          "source_group": "Edytuj encje w grupie"
         }
       },
       "solcast": {
@@ -291,6 +292,13 @@
         "data": {
           "confirm_tariff": "Potwierdzam taryfę z umowy oraz sposób działania zegara licznika"
         }
+      },
+      "source_group": {
+        "title": "Edytuj encje w grupie",
+        "data": {
+          "group": "Grupa"
+        },
+        "description": "Wybierz grupę. Zapis może zastąpić również przypisania z kreatora. Puste pole wyłącza źródło."
       }
     },
     "error": {
@@ -319,6 +327,8 @@
       "tariff_outside_validity": "Dokument tego profilu nie obejmuje wybranej daty. Wymagana jest aktualizacja katalogu.",
       "confirm_tariff": "Sprawdź harmonogram i zaznacz potwierdzenie przed zapisem.",
       "tariff_selection_restricted": "Obecnie można wybrać tylko TAURON: G11, G13, G12w albo G12. Dotychczasowa konfiguracja pozostaje zachowana.",
+      "invalid_group_entity": "Wybierz istniejącą encję właściwego typu.",
+      "source_group_unchanged": "Nie zmieniono przypisań.",
       "configuration_reserve_option": "Wybrana rezerwa EMS nie odpowiada zakresowi lub krokowi nastawy Battery Low SOC.",
       "configuration_reserve_busy": "Zmiana rezerwy jest chwilowo niedostępna. Sprawdź TOP BALANCE i inne sterowniki falownika.",
       "configuration_reserve_write": "Nie udało się potwierdzić przyjęcia nastawy Battery Low SOC. EMS zachowuje dotychczasową rezerwę.",
@@ -345,7 +355,19 @@
       "tariff_outside_validity": "Dokument tego profilu nie obejmuje wybranej daty. Wymagana jest aktualizacja katalogu.",
       "confirm_tariff": "Sprawdź harmonogram i zaznacz potwierdzenie przed zapisem.",
       "tariff_selection_restricted": "Obecnie można wybrać tylko TAURON: G11, G13, G12w albo G12. Dotychczasowa konfiguracja pozostaje zachowana.",
-      "tariff_configuration_changed": "Konfiguracja zmieniła się od podglądu. Otwórz wybór taryfy ponownie."
+      "tariff_configuration_changed": "Konfiguracja zmieniła się od podglądu. Otwórz wybór taryfy ponownie.",
+      "source_group_changed": "Przypisania zmieniły się. Otwórz grupę ponownie."
+    }
+  },
+  "selector": {
+    "source_group": {
+      "options": {
+        "battery": "Bateria",
+        "inverter": "Falownik",
+        "power": "Sieć i dom",
+        "solar": "Fotowoltaika",
+        "tou": "Godziny TOU"
+      }
     }
   }
 }

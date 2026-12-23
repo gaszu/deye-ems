@@ -1,6 +1,6 @@
 # Instalacja i obsługa Deye EMS
 
-W **Konfiguracja → Źródła danych → Zmień przypisania** wybierz **YamBMS** lub przypisanie ręczne w trybie obserwacji. Sprawdź [cztery przypisania dla jednego magazynu](preview/screenshots/4.2.4/technical/kreator-yambms.png). W YamBMS są to czujniki z końcówkami `battery_soc` (%), `total_voltage` (V), `max_charge_current` (A) i `bms_blocking_charge` (liczba blokujących BMS). Prąd żądany i nastawa maksymalna falownika to inne wartości.
+W **Konfiguracja → Źródła danych → Zmień przypisania** wybierz **YamBMS** lub przypisanie ręczne w trybie obserwacji. Sprawdź [cztery przypisania dla jednego magazynu](preview/screenshots/4.2.5/technical/kreator-yambms.png). W YamBMS są to czujniki z końcówkami `battery_soc` (%), `total_voltage` (V), `max_charge_current` (A) i `bms_blocking_charge` (liczba blokujących BMS). Prąd żądany i nastawa maksymalna falownika to inne wartości.
 
 Licznik znalezionych encji potwierdza ich obecność w HA. Sprawdź też jednostki i aktualność. W **Pozostałych źródłach** są inne edytowalne przypisania. Zapis następuje po **Zapisz prefiks i przypisania**. Gdy HA wskaże błędne pole, popraw jego identyfikator. Przy braku potwierdzenia najpierw sprawdź zapisany stan. Porównaj wersję uruchomionego EMS i panelu z wersją pobraną przez HACS.
 
@@ -10,13 +10,17 @@ Po aktualizacji otwórz **Taryfa → Plan do 07:00**. Sprawdź bieżący odczyt,
 
 W **Konfiguracja → Źródła danych** wybierz grupę. **Pokaż encje** rozwija identyfikatory. Kliknij wynik lub identyfikator, aby otworzyć historię. „Nie przypisano” oznacza puste pole. „Niedostępna” oznacza brak dostępu do stanu przypisanej encji.
 
-Kłódka oznacza przypisanie powiązane z kreatorem. Chwilowy brak danych pozostawia blokadę. Jeśli brakuje encji, a HA zna jej jednofazowy odpowiednik, komunikat wskaże możliwość potwierdzenia go w kreatorze. Prefiks Deye i profil baterii zmienisz przez **Zmień przypisania** w trybie obserwacji. Ręcznie ustawione, niezależne pola pozostają edytowalne. Aby samodzielnie przypisać czujniki baterii, wybierz profil ręczny. W przypadku Solcast API wystarczy skonfigurować połączenie w **Fotowoltaika i Solcast**. Przy prognozie z HA wskaż własne encje z danymi szczegółowymi. Odbiorniki dodaje się osobno przez **Dodaj odbiornik**.
+W trybie **Obserwacja** wybierz grupę i [Edytuj encje](preview/screenshots/4.2.5/technical/edycja-encji.png). Kłódka wskazuje przypisanie z kreatora. Możesz je zastąpić bez zmiany profilu lub prefiksu. Wskaż istniejącą encję tej samej domeny. Puste pole usuwa przypisanie. Wybierz [Sprawdź zmiany](preview/screenshots/4.2.5/technical/potwierdzenie-encji.png). Zweryfikuj każdą parę identyfikatorów, szczególnie nastawy falownika i harmonogram TOU. Kliknij **Potwierdź i zapisz** albo **Wróć do edycji**. Po zapisie EMS sprawdza aktualne pomiary, plan i zabezpieczenia przed automatycznym włączeniem sterowania.
+
+Jeśli w międzyczasie zmieniono przypisania w tej grupie, otwórz ją ponownie. W grupie **Odbiorniki** wybierz **Edytuj odbiorniki**, a następnie konkretny odbiornik. W kreatorze profilu odświeżanie pomiarów zachowuje stan rozwinięcia **Pozostałych źródeł** i wprowadzone identyfikatory.
+
+Chwilowa niedostępność encji nie zmienia jej przypisania. Jeśli brakuje encji, a HA zna jej jednofazowy odpowiednik, komunikat wskaże możliwość potwierdzenia go w kreatorze. Prefiks Deye i profil baterii zmienisz przez **Zmień przypisania** w trybie obserwacji. Ręcznie ustawione, niezależne pola pozostają edytowalne. Aby samodzielnie przypisać czujniki baterii, wybierz profil ręczny. W przypadku Solcast API wystarczy skonfigurować połączenie w **Fotowoltaika i Solcast**. Przy prognozie z HA wskaż własne encje z danymi szczegółowymi. Odbiorniki dodaje się osobno przez **Dodaj odbiornik**.
 
 W **Sezonach** sprawdź bieżący okres i następny termin. **Zmień daty** otwiera ustawienia bazowe. Rozwiń analizę PV, aby porównać dane i termin po korekcie.
 
 W sekcji **Limity ładowania i parametry falownika** ustaw **Zimowy cel przy słabym PV (%)** i **Maksymalny cel ładowania z sieci (%)**. Zakres obu pól to 45–100%. Domyślne wartości wynoszą odpowiednio 75% i 95%. Kliknij **Zapisz** przy zmienionym polu. EMS respektuje niższy limit z sieci, ograniczenia falownika i BMS.
 
-Po aktualizacji do 4.2.4 sprawdź **Konfiguracja → Magazyn energii**. Aktywne sterowanie może dostosować Battery Low SOC do zachowanej rezerwy. Przykładowo wcześniejsze 25% przy ustawionej rezerwie 30% oznacza nastawę 30%. Przed zmianą zachowaj dane do powrotu zgodnie z [instrukcją migracji](MIGRATION.md).
+Po aktualizacji do 4.2.5 sprawdź **Konfiguracja → Magazyn energii**. Aktywne sterowanie może dostosować Battery Low SOC do zachowanej rezerwy. Przykładowo wcześniejsze 25% przy ustawionej rezerwie 30% oznacza nastawę 30%. Przed zmianą zachowaj dane do powrotu zgodnie z [instrukcją migracji](MIGRATION.md).
 
 W **Prognozie modelu** kliknij godzinę na wykresie lub użyj strzałek w lewo i w prawo. Po lewej odczytasz moc w kW, po prawej SoC w procentach. Kreska oznacza brak prognozy. W sekcji **Plan wpisów TOU falownika** sprawdź oznaczenie godzin zimowych lub letnich według programu taryfy.
 
@@ -32,7 +36,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 4.2.4](https://github.com/gaszu/deye-ems/releases/tag/v4.2.4).
+Instrukcja dla wydania [Deye EMS 4.2.5](https://github.com/gaszu/deye-ems/releases/tag/v4.2.5).
 
 Pomocnicze encje tabel i wykresów nie zajmują listy głównego urządzenia Deye EMS i są domyślnie ukryte. Główne pomiary, liczniki i nastawy pozostają widoczne. Historia wartości jest dostępna po kliknięciu ich w panelu. Widoczność pojedynczej encji możesz przywrócić w jej ustawieniach w HA.
 

@@ -1,10 +1,12 @@
 # Podgląd panelu Deye EMS
 
-W [podglądzie panelu](index.html?styl=techniczny) otwórz **Konfiguracja → Źródła danych → Zmień przypisania**. W polu **Źródło danych baterii** wybierz **YamBMS** i kliknij **Pokaż przypisania dla prefiksu**. Porównaj [cztery encje przykładowego magazynu nr 2 w wersji 4.2.4](screenshots/4.2.4/technical/kreator-yambms.png). Zapisz, wybierz źródło ręczne i zmień napięcie. Odświeżenie strony przywraca przykład.
+W **Konfiguracja → Źródła danych → Bateria** otwórz [Edytuj encje](screenshots/4.2.5/technical/edycja-encji.png). Zmień napięcie na `sensor.deye_inverter_battery_voltage`, [sprawdź różnice](screenshots/4.2.5/technical/potwierdzenie-encji.png) i wróć do edycji albo potwierdź. Symulacja zmienia tylko dane strony.
+
+W [podglądzie panelu](index.html?styl=techniczny) otwórz **Konfiguracja → Źródła danych → Zmień przypisania**. W polu **Źródło danych baterii** wybierz **YamBMS** i kliknij **Pokaż przypisania dla prefiksu**. Porównaj [cztery encje przykładowego magazynu nr 2 w wersji 4.2.5](screenshots/4.2.5/technical/kreator-yambms.png). Rozwiń [Pozostałe źródła](screenshots/4.2.5/technical/kreator-zwiniety.png) i odczekaj co najmniej 10 sekund. Formularz pozostaje rozwinięty. Zapisz, wybierz źródło ręczne i zmień napięcie. Odświeżenie strony przywraca przykład.
 
 [Plan do 07:00](index.html?styl=techniczny&plan=noc#ems-tariff) · [komputer](screenshots/4.2.3/technical/plan.png) · [telefon](screenshots/4.2.3/technical/plan-telefon.png). Przykładowa noc używa zegara przeglądarki przed 07:00 czasu polskiego. Zrzuty przedstawiają godzinę 02:15 w stylu Technicznym i motywie ios-dark-mode-blue-red.
 
-W [konfiguracji](index.html?styl=techniczny#ems-settings) sprawdź [zapisany model](screenshots/4.2.1/technical/falownik.png), [przypisania i odczyty](screenshots/4.2.2/technical/zrodla.png), [połączenie Solcast](screenshots/4.2.1/technical/solcast.png) i [oba cele 100%](screenshots/4.2.2/technical/limit-soc.png). Domyślnie zimowy cel wynosi 75%, a maksymalny cel z sieci 95%. Zobacz [komunikaty dla falownika jednofazowego](screenshots/4.2.2/technical/zrodla-komunikaty.png). Porównaj z [widokiem na telefonie](screenshots/4.2.2/technical/zrodla-telefon.png) i [źródłem prognozy PV](screenshots/4.2.2/technical/zrodla-pv.png).
+W [konfiguracji](index.html?styl=techniczny#ems-settings) sprawdź [zapisany model](screenshots/4.2.1/technical/falownik.png), [przypisania i odczyty](screenshots/4.2.5/technical/zrodla.png), [połączenie Solcast](screenshots/4.2.1/technical/solcast.png) i [oba cele 100%](screenshots/4.2.2/technical/limit-soc.png). Domyślnie zimowy cel wynosi 75%, a maksymalny cel z sieci 95%. Zobacz [komunikaty dla falownika jednofazowego](screenshots/4.2.5/technical/zrodla-komunikaty.png). Porównaj z [widokiem na telefonie](screenshots/4.2.5/technical/zrodla-telefon.png) i [źródłem prognozy PV](screenshots/4.2.5/technical/zrodla-pv.png).
 
 [Wykres przepływów](screenshots/4.2.0/technical/przeplywy.png) · [Automatyczne porównanie G13](index.html?styl=techniczny&koszt=auto#ems-tariff). Wybierz odpowiednią sekcję w górnym menu. Dane są syntetyczne.
 
@@ -20,7 +22,7 @@ Menu boczne EMS zawiera odnośniki do sekcji. Na telefonie jest dostępne pod pr
 
 Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID, a w trybie Zero Export To CT także przyłącza. Odczyty faz są na tych samych kafelkach. Zielony oznacza poprawny stan, czerwony błąd, żółty informację, a niebieski grupuje odczyty odbiorów.
 
-Podgląd dokumentuje wydanie **4.2.4** i ładuje panel z bieżącego drzewa kodu. Wyśrodkowane zakładki mają zielono-turkusowy gradient i jasną ramkę aktywnej sekcji. Nagłówek korzysta z motywu Home Assistanta. Na wąskim ekranie strzałki przewijają zakładki w obie strony. Kliknięcie zakładki przełącza zawartość panelu.
+Podgląd dokumentuje wydanie **4.2.5** i ładuje panel z bieżącego drzewa kodu. Wyśrodkowane zakładki mają zielono-turkusowy gradient i jasną ramkę aktywnej sekcji. Nagłówek korzysta z motywu Home Assistanta. Na wąskim ekranie strzałki przewijają zakładki w obie strony. Kliknięcie zakładki przełącza zawartość panelu.
 
 Podgląd dobiera identyfikator i wersję z załadowanego komponentu panelu, więc pokazuje interfejs z bieżącego drzewa kodu.
 

@@ -41,7 +41,7 @@ class OptionsMenu(unittest.IsolatedAsyncioTestCase):
         menu = await flow.async_step_init()
         self.assertEqual(menu["type"], "menu")
         self.assertEqual(menu["menu_options"], [
-            "sidebar", "tariff", "solcast", "entity_prefix", "sources",
+            "sidebar", "tariff", "solcast", "entity_prefix", "sources", "source_group",
             "add_load", "remove_load", "inverter", "topology", "parameters",
         ])
         self.assertEqual(flow.config_entry.options, before)

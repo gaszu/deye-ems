@@ -276,6 +276,21 @@ for language, translation in (("pl", doc), ("en", doc_en)):
             "Konfiguracja zmieniła się od podglądu. Otwórz wybór taryfy ponownie."
             if pl else "Configuration changed after the preview. Open tariff selection again.")
     translation["options"]["step"]["init"]["menu_options"]["tariff"] = tariff_title
+    # Both the EMS panel and HA's native options menu enter the same scoped flow.
+    options = translation["options"]
+    title = "Edytuj encje w grupie" if pl else "Edit group entities"
+    options["step"]["init"]["menu_options"]["source_group"] = title
+    options["step"]["source_group"] = {"title": title, "data": {"group": "Grupa" if pl else "Group"},
+        "description": ("Wybierz grupę. Zapis może zastąpić również przypisania z kreatora. Puste pole wyłącza źródło."
+                        if pl else "Choose a group. Saving can override wizard assignments. A blank field disables a source.")}
+    translation.setdefault("selector", {})["source_group"] = {"options": (
+        {"battery": "Bateria", "inverter": "Falownik", "power": "Sieć i dom", "solar": "Fotowoltaika", "tou": "Godziny TOU"}
+        if pl else {"battery": "Battery", "inverter": "Inverter", "power": "Grid and home", "solar": "Solar", "tou": "TOU periods"})}
+    options["abort"]["source_group_changed"] = ("Przypisania zmieniły się. Otwórz grupę ponownie."
+        if pl else "Mappings changed. Reopen this group.")
+    options["error"]["invalid_group_entity"] = ("Wybierz istniejącą encję właściwego typu."
+        if pl else "Select an existing entity of the correct type.")
+    options["error"]["source_group_unchanged"] = ("Nie zmieniono przypisań." if pl else "No mappings changed.")
     reserve_messages = {
         "configuration_reserve_option": ("Wybrana rezerwa EMS nie odpowiada zakresowi lub krokowi nastawy Battery Low SOC.",
             "The EMS reserve must match the range and step of Battery Low SOC."),

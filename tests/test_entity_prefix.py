@@ -24,6 +24,77 @@ class EntityPrefix(unittest.IsolatedAsyncioTestCase):
             object() if entity == "time.second_time_of_use_1_start" else None))
         return flow, values
 
+    async def test_group_form_covers_each_source_once_and_keeps_unrelated_options(self):
+        seen = set()
+        for group, key, new in (("battery", "voltage", "sensor.new_voltage"),
+                                ("inverter", "grid_current_number", "number.limit"),
+                                ("power", "load_l3_power", "sensor.phase"),
+                                ("solar", "pv_today", "sensor.forecast"),
+                                ("tou", "tou_gc_2", "switch.slot")):
+            flow, _ = self.flow()
+            flow.config_entry.options.update(entity_prefix="deye_inverter_", battery_source_profile="deye")
+            flow.config_entry.data["sources"] = {"tou_gc_5": "switch.custom"}
+            flow.config_entry.options["sources"][key] = boundary.C["DEFAULT_SOURCES"][key]
+            before = deepcopy(flow.config_entry.options)
+            flow.hass.states.get = lambda entity: object() if entity == new else None
+            self.assertIn("source_group", (await flow.async_step_init())["menu_options"])
+            self.assertEqual((await flow.async_step_source_group())["step_id"], "source_group")
+            form = await flow.async_step_source_group({"group": group})
+            self.assertEqual(form["step_id"], "sources")
+            fields = {m.key for m in form["data_schema"]}
+            self.assertIn(key, fields)
+            self.assertTrue(fields.isdisjoint(seen))
+            seen.update(fields)
+            result = await flow.async_step_sources({**source_input(form), key: new})
+            self.assertEqual(result["type"], "create_entry")
+            expected = {**flow.config_entry.data["sources"], **before["sources"], key: new}
+            self.assertEqual(result["data"]["sources"], expected)
+            self.assertEqual(result["data"]["capacity_kwh"], before["capacity_kwh"])
+            self.assertEqual(flow.config_entry.options, before)
+        self.assertEqual(seen, set(boundary.C["DEFAULT_SOURCES"]))
+
+    async def test_group_save_rejects_stale_mappings_cross_group_input_and_active_control(self):
+        for reason in ("stale", "injected", "active", "unknown", "domain", "unchanged"):
+            flow, _ = self.flow()
+            flow.hass.states.get = lambda entity: None if entity == "sensor.unknown" else object()
+            form = await flow.async_step_source_group({"group": "battery"})
+            data = source_input(form)
+            if reason == "stale":
+                flow.config_entry.options["sources"]["voltage"] = "sensor.changed_elsewhere"
+            if reason == "active":
+                flow.config_entry.runtime_data.mode = "active"
+                self.assertEqual((await flow.async_step_source_group())["reason"], "stop_before_mapping")
+            if reason == "injected":
+                data["work_mode"] = "select.unrelated"
+            if reason != "unchanged":
+                data["soc"] = {"unknown": "sensor.unknown", "domain": "number.invalid"}.get(reason, "sensor.new")
+            result = await flow.async_step_sources(data)
+            if reason in ("unknown", "domain", "unchanged"):
+                self.assertEqual(result["errors"], {"base": "source_group_unchanged"} if reason == "unchanged"
+                                 else {"soc": "invalid_group_entity"})
+            else:
+                self.assertEqual(result["reason"], "stop_before_mapping" if reason == "active" else "source_group_changed")
+
+    async def test_group_edit_keeps_external_bms_flags_and_direct_solcast_forecasts(self):
+        for group in ("battery", "solar"):
+            flow, _ = self.flow()
+            flow.config_entry.options.update(battery_source_profile="yambms", solcast={"api_key": "test-key"})
+            saved = flow.config_entry.options["sources"]
+            saved.update(battery_alarm="binary_sensor.alarm", pv_today="sensor.keep", pv_power="sensor.pv")
+            flow.hass.states.get = lambda entity: object()
+            form = await flow.async_step_source_group({"group": group})
+            keys = {m.key for m in form["data_schema"]}
+            self.assertTrue(keys.isdisjoint({"battery_alarm", "battery_fault", "pv_today", "pv_tomorrow", "pv_day3"}))
+            data = source_input(form)
+            if group == "battery":
+                data["soc"] = "sensor.replacement"
+            else:
+                data.pop("pv_power")
+            out = (await flow.async_step_sources(data))["data"]["sources"]
+            self.assertEqual(out["battery_alarm"], saved["battery_alarm"])
+            self.assertEqual(out["pv_today"], saved["pv_today"])
+            self.assertEqual(out["pv_power"], "" if group == "solar" else saved["pv_power"])
+
     async def test_saved_wizard_sources_cannot_be_overwritten_by_the_manual_form(self):
         flow, _ = self.flow()
         options = flow.config_entry.options

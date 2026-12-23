@@ -157,6 +157,42 @@ def _battery_profile_sources(profile, prefix, states=None, saved=None):
     return {key: mapping.get(key, "") for key in BATTERY_SOURCE_KEYS}
 
 
+# Group editing is a separate, explicit override. The ordinary manual form
+# still protects wizard assignments. Never accept a client-supplied list of
+# writable keys or include a different group's defaults in a partial save.
+_SOURCE_GROUPS = {
+    "battery": ("soc", "voltage", "battery_power", "battery_low_soc", "bms_charge_current",
+                "bms_blocking_charge", "battery_alarm", "battery_fault"),
+    "inverter": ("grid_current_number", "max_charge_current_number", "work_mode",
+                 "energy_priority", "solar_sell", "asymmetric_phase_feeding"),
+    "power": tuple(f"{port}{suffix}_power" for port in ("grid", "load", "ct_grid")
+                   for suffix in ("", "_l1", "_l2", "_l3")),
+    "solar": ("pv_power", "pv_today", "pv_tomorrow", "pv_day3"),
+    "tou": ("tou_enabled",) + tuple(f"tou_{field}_{slot}" for slot in range(1, 7)
+                                   for field in ("time", "soc", "gc")),
+}
+
+
+def _source_domain(key, phases, profile):
+    """Use the same HA entity domains for the prefix wizard and the group editor."""
+    if key in _INVERTER_FLAGS:
+        return ["binary_sensor", "sensor"] if phases == 1 and profile == "deye" else "binary_sensor"
+    if key in ("grid_current_number", "max_charge_current_number", "battery_low_soc") or key.startswith("tou_soc_"):
+        return "number"
+    if key.startswith("tou_gc_") or key in ("solar_sell", "tou_enabled", "asymmetric_phase_feeding"):
+        return "switch"
+    if key.startswith("tou_time_"):
+        return "time"
+    return "select" if key in ("energy_priority", "work_mode") else "sensor"
+
+
+def _source_selector(fields, key, entity, phases, profile):
+    marker = (vol.Optional(key, description={"suggested_value": entity})
+              if entity else vol.Optional(key))
+    fields[marker] = selector.EntitySelector(
+        selector.EntitySelectorConfig(domain=_source_domain(key, phases, profile)))
+
+
 def _single_phase_source_suggestions(values, prefix, phases, profile, get_state):
     """Suggest only existing 1P aliases for missing generated Deye defaults.
 
@@ -445,7 +481,7 @@ class DeyeEMSOptionsFlow(TariffFlowMixin, config_entries.OptionsFlow):
         # HA displays this sequence as provided. Put everyday settings first
         # and keep technical parameters together at the end of the menu.
         return self.async_show_menu(step_id="init", menu_options=[
-            "sidebar", "tariff", "solcast", "entity_prefix", "sources",
+            "sidebar", "tariff", "solcast", "entity_prefix", "sources", "source_group",
             "add_load", "remove_load", "inverter", "topology", "parameters",
         ])
 
@@ -755,6 +791,65 @@ class DeyeEMSOptionsFlow(TariffFlowMixin, config_entries.OptionsFlow):
                         {"value": "whole_system", "label": "Solcast / prognoza całej instalacji (bez skalowania)"},
                         {"value": "specific_profile", "label": "Profil referencyjny (skalowanie według mocy kWp)"}]))}))
 
+    async def async_step_source_group(self, user_input=None):
+        """Start with the exact saved values, without prefix or battery rediscovery."""
+        if self._mapping_locked():
+            return self.async_abort(reason="stop_before_mapping")
+        if user_input is None:
+            return self.async_show_form(step_id="source_group", data_schema=vol.Schema({
+                vol.Required("group"): selector.SelectSelector(selector.SelectSelectorConfig(
+                    options=list(_SOURCE_GROUPS), translation_key="source_group"))}))
+        group = user_input.get("group")
+        if group not in _SOURCE_GROUPS:
+            return self.async_abort(reason="source_group_changed")
+        self._source_group = group
+        return await self.async_step_sources()
+
+    def _group_sources(self, values, user_input):
+        group = self._source_group
+        profile = self._battery_profile()
+        selected = {**DEFAULT_OPTIONS, **self.config_entry.data, **self.config_entry.options}
+        phases = selected["inverter_phases"]
+        solcast = selected.get("solcast") or {}
+        keys = _SOURCE_GROUPS[group]
+        if group == "battery" and profile in ("manual", "yambms"):
+            keys = tuple(k for k in keys if k not in _INVERTER_FLAGS)
+        if group == "solar" and solcast.get("api_key") and solcast.get("enabled", True) is not False:
+            keys = ("pv_power",)
+        # Recheck the active set and previous IDs on confirmation. Another tab
+        # can update options while this flow is open. Do not lose that change.
+        snapshot = (profile, phases, tuple((key, values[key]) for key in keys))
+        errors = {}
+        if user_input is None:
+            self._source_group_snapshot = snapshot
+        else:
+            if snapshot != self._source_group_snapshot or set(user_input).difference(keys):
+                return self.async_abort(reason="source_group_changed")
+            # HA omits empty optional selectors. Only fields in this exact
+            # form can be cleared. Preserve dormant flags and other groups.
+            changes = {key: user_input.get(key, "") for key in keys
+                       if user_input.get(key, "") != values[key]}
+            for key, entity in changes.items():
+                domain = _source_domain(key, phases, profile)
+                allowed = domain if isinstance(domain, list) else [domain]
+                if entity and (entity.partition(".")[0] not in allowed or self.hass.states.get(entity) is None):
+                    errors[key] = "invalid_group_entity"
+            if not changes:
+                errors["base"] = "source_group_unchanged"
+            if not errors:
+                options = dict(self.config_entry.options)
+                # The coordinator may replace the whole nested map on reload.
+                # Merge data and options but never materialize unrelated defaults.
+                options["sources"] = {**self.config_entry.data.get("sources", {}),
+                                      **options.get("sources", {}), **changes}
+                return self.async_create_entry(title="", data=options)
+            values.update(changes)
+        fields = {}
+        for key in keys:
+            _source_selector(fields, key, values[key], phases, profile)
+        return self.async_show_form(step_id="sources", errors=errors, data_schema=vol.Schema(fields),
+                                    description_placeholders={"prefix_preview": ""})
+
     async def async_step_sources(self, user_input=None):
         if self._mapping_locked():
             return self.async_abort(reason="stop_before_mapping")
@@ -763,6 +858,8 @@ class DeyeEMSOptionsFlow(TariffFlowMixin, config_entries.OptionsFlow):
                   **getattr(self, "_source_mapping_draft", {})}
         # Ignore obsolete source IDs even in an options flow opened before reload.
         values = {key: values[key] for key in DEFAULT_SOURCES}
+        if hasattr(self, "_source_group"):
+            return self._group_sources(values, user_input)
         profile = getattr(self, "_battery_profile_draft", self._battery_profile())
         locked = wizard_sources(self.config_entry.data, self.config_entry.options, self.hass.states.get)
         reviewing = hasattr(self, "_source_prefix_draft")
@@ -796,13 +893,7 @@ class DeyeEMSOptionsFlow(TariffFlowMixin, config_entries.OptionsFlow):
         for key, entity in values.items():
             if key in locked:
                 continue
-            domain = "binary_sensor" if key in ("battery_alarm", "battery_fault") else "number" if key in ("grid_current_number", "max_charge_current_number", "battery_low_soc") or key.startswith("tou_soc_") else "switch" if key.startswith("tou_gc_") or key in ("solar_sell", "tou_enabled", "asymmetric_phase_feeding") else "time" if key.startswith("tou_time_") else "select" if key in ("energy_priority", "work_mode") else "sensor"
-            if key in ("battery_alarm", "battery_fault") and selected["inverter_phases"] == 1 and profile == "deye":
-                domain = ["binary_sensor", "sensor"]
-            marker = (vol.Optional(key, description={"suggested_value": entity})
-                      if entity else vol.Optional(key))
-            fields[marker] = selector.EntitySelector(
-                selector.EntitySelectorConfig(domain=domain))
+            _source_selector(fields, key, entity, selected["inverter_phases"], profile)
         draft = getattr(self, "_source_mapping_draft", {})
         external = profile in ("yambms", "manual")
         proposed = [values[key] for key in draft if values.get(key)
@@ -829,7 +920,7 @@ class DeyeEMSOptionsFlow(TariffFlowMixin, config_entries.OptionsFlow):
                        + (f"Znaleziono {len(proposed)-len(missing)}/{len(proposed)} encji falownika. " if proposed else "")
                        + ("Brak encji falownika: " + ", ".join(missing) + "." if missing else ""))
         if locked.difference(_INVERTER_FLAGS):
-            preview += " Pozostałe źródła przypisane przez kreator zmienisz w jego ustawieniach."
+            preview += " Przypisania z kreatora zmienisz w grupie przez przycisk „Edytuj encje”."
         if suggestions:
             preview += " Brakuje zapisanej encji. HA proponuje poniższe odpowiedniki dla falownika jednofazowego. Potwierdź przypisania przed zapisem. " + ", ".join(suggestions.values()) + "."
         if selected["inverter_phases"] == 1 and profile == "deye":
