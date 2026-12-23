@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        batch: [0,1,2,3]
+        batch: [0]
     env:
       BATCH: ${{ matrix.batch }}
     runs-on: ubuntu-latest
@@ -44,8 +44,8 @@ jobs:
             const origin = 'http://127.0.0.1:8765';
             await page.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
             const batch=Number(process.env.BATCH);
-            const scenarios=["przeplywy forecast - Prognozowane przepływy","sezony seasons sezony=zima Kalendarz okresów","sezony-pv seasons sezony=adaptacja Kalendarz okresów","po-starcie diagnostics diagnostyka=po-starcie Diagnostyka pomiarów","falownik settings - Falownik i ograniczenia","bilans-zero-export-to-ct meters ct","plan tariff plan=noc Plan do 07:00","plan-telefon tariff plan=noc Plan do 07:00","tou tariff sezony=zima Plan wpisów TOU","zatrzymanie-doladowania diagnostics diagnostyka=zatrzymanie Zatrzymania doładowania","diagnostyka-grid diagnostics pomiary=grid Diagnostyka pomiarów","diagnostyka-baterii diagnostics - Diagnostyka pomiarów","limit-soc settings - Limity ładowania i parametry","regulacja-ladowania meters - Regulacja ładowania","regulacja-ct meters ct Regulacja ładowania","solcast settings - Fotowoltaika i Solcast","koszty-taryf tariff koszt=auto","rezerwa-g12 tariff g12","rezerwa-g12w tariff g12w","rezerwa-g13 tariff g13","taryfa tariff - Taryfa energii","bateria-yambms meters - Ładowanie akumulatora z sieci"];
-            await page.clock.setFixedTime(new Date('2026-12-21T02:15:00+01:00'));
+            const scenarios=["rezerwa-g12w tariff g12w"];
+            await page.clock.setFixedTime(new Date('2026-12-20T23:15:00+01:00'));
             for(const line of scenarios.slice(batch*7,batch*7+7)){
               const [name,view,opt,...heading]=line.split(' ');
               try{
@@ -88,7 +88,7 @@ jobs:
                 const banner=['solar-sell','time-of-use','konfiguracja','komunikaty','okno-taryfy','komunikat','tou-invalid','start-tou'].includes(name);
                 const box=await node.evaluate(el=>{
                   const section=el.matches(".slot-day")?el:el.closest('section')||el;
-                  const b=section.getBoundingClientRect();return {y:b.y,h:b.height,text:section.innerText.slice(0,95)}
+                  const b=section.getBoundingClientRect();return {y:b.y,h:el.matches(".slot-day")?1050:b.height,text:section.innerText.slice(0,95)}
                 });
                 const top=controls.y+controls.height+16;
                 if(!banner)await page.evaluate(y=>scrollBy({top:y,behavior:'instant'}),box.y-top);
