@@ -6,7 +6,7 @@ Licznik znalezionych encji potwierdza ich obecność w HA. Sprawdź też jednost
 
 EMS sprawdza lokalne automatyzacje sterowania magazynem i TOU oraz wcześniejsze sterowniki EMHASS według wzorców nazw. W razie konfliktu sprawdź automatyzacje w HA. EMS nie wyłączy ich sam.
 
-Po aktualizacji otwórz **Taryfa → Plan do 07:00**. Sprawdź bieżący odczyt, rozwiń szczegóły i kliknij procent, aby przejść do historii. Jeśli brakuje wcześniejszych pomiarów, sprawdź w Recorder historię wybranego źródła SoC. Brak danych nie zmienia sterowania. [Przykładowa noc](preview/screenshots/4.2.3/technical/plan.png).
+Po aktualizacji otwórz **Taryfa → Plan do 07:00**. Sprawdź bieżący odczyt, rozwiń szczegóły i kliknij procent, aby przejść do historii. Jeśli brakuje wcześniejszych pomiarów, sprawdź w Recorder historię wybranego źródła SoC. Brak danych nie zmienia sterowania. [Przykładowa noc](preview/screenshots/4.2.5/technical/plan.png).
 
 W **Konfiguracja → Źródła danych** wybierz grupę. **Pokaż encje** rozwija identyfikatory. Kliknij wynik lub identyfikator, aby otworzyć historię. „Nie przypisano” oznacza puste pole. „Niedostępna” oznacza brak dostępu do stanu przypisanej encji.
 
@@ -344,7 +344,7 @@ z wewnętrznego CT falownika. W Zero Export To CT osobna encja zewnętrznego CT
 mierzy przyłącze. W kolumnie **Wynik kontroli** pozycja „Starszy odczyt
 uwzględniony” oznacza, że EMS użył zachowanej wartości. Kolumna **Wiek przy
 sprawdzeniu** nadal pokazuje jej rzeczywisty wiek.
-[Przykład diagnostyki z danymi syntetycznymi](preview/screenshots/2.11.0/technical/diagnostyka-baterii.png)
+[Przykład diagnostyki z danymi syntetycznymi](preview/screenshots/4.2.5/technical/diagnostyka-baterii.png)
 
 #### Gdy brakuje nowych raportów mocy
 
