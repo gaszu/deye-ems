@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "4.2.6";
+const PANEL_VERSION = "4.2.7";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
   ["G12",[["low","Tania"],["high","Droga"]]],
@@ -204,8 +204,10 @@ const sourceLabels = {
   solar_sell:"Sprzedaż energii PV",tou_enabled:"Harmonogram TOU",energy_priority:"Priorytet energii",work_mode:"Tryb pracy falownika",asymmetric_phase_feeding:"Bilansowanie faz GRID"
 };
 const sourceMessages = {
-  source_group_changed:"Przypisania zmieniły się. Otwórz grupę ponownie.",
+  source_group_changed:"Przypisania zmieniły się. Otwórz edycję ponownie.",
   invalid_group_entity:"Wybierz istniejącą encję właściwego typu.",
+  source_entity_missing:"Encja nie istnieje w HA. Popraw identyfikator lub usuń przypisanie.",
+  source_entity_domain:"Nieprawidłowy typ encji. Wybierz właściwą domenę.",
   source_group_unchanged:"Nie zmieniono przypisań.",
   invalid_entity_prefix:"Wpisz prefiks bez domeny, np. deye_dom_. Użyj liter a–z, cyfr i podkreśleń.",
   invalid_battery_source_profile:"Wybierz źródło danych baterii z listy.",
@@ -320,8 +322,6 @@ const TECHNICAL_PANEL_CSS = `
 .source-record strong{font-size:16px;font-variant-numeric:tabular-nums;color:#9aefdc}
 .source-record .source-missing{font-size:14px;color:#ffdd91}
 .source-record .source-empty{color:var(--console-muted);font-size:13px}
-.source-record .source-lock{display:inline-flex;vertical-align:-2px}
-.source-lock .panel-line-icon{height:15px;width:15px;margin-inline-start:6px;color:#afd3f6}
 .source-record code{font:12.5px/1.45 ui-monospace,Consolas,monospace;color:#c5d8f4}
 .source-panel .history-value{max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere}
 .source-panel button:focus-visible{outline:2px solid #ffe08c;outline-offset:2px}
@@ -2948,7 +2948,7 @@ class DeyeEMSPanel extends HTMLElement {
     if(this.sourceCommitting&&!force)return;
     this.sourceSequence=(this.sourceSequence||0)+1;
     const id=this.sourceFlow?.flow_id;
-    this.sourceEditGroup=null;this.sourceReview=null;
+    this.sourceEditGroup=null;this.sourceProfileEdit=false;this.sourceReview=null;
     this.sourceOpen=false;this.sourceFlow=null;this.sourceDraft={};this.sourceError="";this.sourceNotice="";
     if(this.sourceBusy)this.busy=false;
     this.sourceBusy=false;this.sourceCommitting=false;
@@ -2960,7 +2960,7 @@ class DeyeEMSPanel extends HTMLElement {
     if(!result||!["menu","form","abort","create_entry"].includes(result.type))throw Error("unsupported_flow");
     const previous=this.sourceFlow;
     const flow={type:result.type,flow_id:typeof result.flow_id==="string"?result.flow_id:previous?.flow_id,step_id:result.step_id,fields:[],errors:[],note:""};
-    if(result.type==="menu"&&(result.step_id!=="init"||!result.menu_options?.includes(this.sourceEditGroup?"source_group":"entity_prefix")))throw Error("unsupported_menu");
+    if(result.type==="menu"&&(result.step_id!=="init"||!result.menu_options?.includes(this.sourceEditGroup?"source_group":this.sourceProfileEdit?"entity_prefix":"sources")))throw Error("unsupported_menu");
     if(result.type==="form"){
       if(!["entity_prefix","sources"].includes(result.step_id)||!Array.isArray(result.data_schema)||!result.data_schema.length)throw Error("unsupported_form");
       flow.fields=result.data_schema.map(field=>{
@@ -2986,17 +2986,18 @@ class DeyeEMSPanel extends HTMLElement {
       }
       // The applied profile still belongs to the read-only table while
       // the preview is open. Remember the choice for this draft separately.
-      if(result.step_id==="sources")flow.profile=retain?previous.profile:this.sourceDraft.battery_source_profile;
+      if(result.step_id==="sources")flow.profile=retain?previous.profile:this.sourceDraft.battery_source_profile||this.payload?.options?.battery_source_profile;
       this.sourceDraft=Object.fromEntries(flow.fields.map(field=>[field.name,retain&&Object.hasOwn(this.sourceDraft,field.name)?this.sourceDraft[field.name]:field.value]));
       flow.errors=Object.entries(result.errors||{}).map(([name,code])=>{
         const label=flow.fields.some(field=>field.name===name)?this.sourceFieldLabel(name)+" — ":"";
-        return label+(typeof code==="string"&&Object.hasOwn(sourceMessages,code)?sourceMessages[code]:"Sprawdź przypisania i spróbuj ponownie.");
+        const entity=flow.fields.some(field=>field.name===name&&field.type==="entity")?this.sourceDraft[name]:"";
+        return label+(entity?entity+" — ":"")+(typeof code==="string"&&Object.hasOwn(sourceMessages,code)?sourceMessages[code]:"Sprawdź przypisania i spróbuj ponownie.");
       });
       if(typeof result.description_placeholders?.prefix_preview==="string")flow.note=result.description_placeholders.prefix_preview;
     }
     if(result.type==="abort")this.sourceError=Object.hasOwn(sourceMessages,result.reason)?sourceMessages[result.reason]:"Kreator został zakończony. Otwórz go ponownie, aby spróbować jeszcze raz.";
     if(result.type==="create_entry"){
-      flow.flow_id=null;this.savedWizard("source",this.sourceEditGroup?"przypisania grupy":"prefiks i przypisania");
+      flow.flow_id=null;this.savedWizard("source",this.sourceEditGroup?"przypisania grupy":this.sourceProfileEdit?"profil i przypisania":"przypisania");
       this.sourceEditGroup=null;this.sourceReview=null;
     }
     this.sourceFlow=flow;return true;
@@ -3025,7 +3026,7 @@ class DeyeEMSPanel extends HTMLElement {
     }
     finally{if(sequence===this.sourceSequence){this.sourceBusy=false;this.sourceCommitting=false;this.busy=false;this.render();if(this.sourceFlow?.type==="create_entry")void this.refresh();}}
   }
-  async openSources(group=null){
+  async openSources(group=null,profileEdit=group===null){
     if(this.busy)return;
     if(this.tariffOpen)await this.cancelTariff(false);
     if(this.hardwareOpen)await this.cancelHardware(false);
@@ -3033,6 +3034,7 @@ class DeyeEMSPanel extends HTMLElement {
     const cleanup=this.cancelSources(false),sequence=this.sourceSequence;
     await cleanup;if(sequence!==this.sourceSequence)return;
     this.sourceEditGroup=group;
+    this.sourceProfileEdit=profileEdit;
     this.sourceOpen=true;
     if(this.payload?.mode==="active"){this.render();return;}
     if(typeof this.payload?.entry_id!=="string"||!this.payload.entry_id){this.sourceError="Poczekaj na odczyt integracji i ponów otwarcie kreatora.";this.render();return;}
@@ -3041,7 +3043,7 @@ class DeyeEMSPanel extends HTMLElement {
       if(!this.applySourcesResult(first,request))return;
       if(first.type!=="menu")return;
       const route="config/config_entries/options/flow/"+encodeURIComponent(this.sourceFlow.flow_id);
-      let result=await this._hass.callApi("POST",route,{next_step_id:group?"source_group":"entity_prefix"});
+      let result=await this._hass.callApi("POST",route,{next_step_id:group?"source_group":profileEdit?"entity_prefix":"sources"});
       if(group&&result.type!=="abort"){
         if(request!==this.sourceSequence||!this.sourceOpen)return;
         if(result.type!=="form"||result.step_id!=="source_group"||result.flow_id!==this.sourceFlow.flow_id)throw Error("unsupported_group");
@@ -3131,21 +3133,18 @@ class DeyeEMSPanel extends HTMLElement {
         this.entityHistoryValue(entity,esc(value),label+" · "+value)+'</strong>';
       identifier=this.entityHistoryValue(entity,'<code>'+esc(entity)+'</code>',label+" · "+entity);
     }
-    const managed=this.payload?.options?.wizard_sources?.includes(key);
     // A missing entity with a known 1P alternative and a temporarily
     // unavailable, registered entity require different user actions.
     const state=this._hass?.states?.[entity];
     let note="";
     if(entity&&!state&&this.payload?.options?.source_alternatives?.includes(key)){
       note="Brakuje encji. Wybierz „Zmień przypisania” i potwierdź odpowiednik dla falownika jednofazowego.";
-    }else if(managed&&entity&&(!state||["unknown","unavailable",""].includes(state.state))){
-      note=(state?"Encja chwilowo niedostępna.":"Brak encji w HA.")+" Aby zmienić przypisanie z kreatora, wybierz „Edytuj encje”.";
+    }else if(entity&&(!state||["unknown","unavailable",""].includes(state.state))){
+      note=state?"Encja chwilowo niedostępna.":"Brak encji w HA. Zmień przypisanie.";
     }
     const message=note?'<span class="source-note ems-current-message ems-message-body" role="cell">'+
       this.entityHistoryValue(entity,this.runtimeNoticeHtml("warning",note),label+" · "+note)+'</span>':"";
-    const lock=managed?'<span class="source-lock" title="Z kreatora. Zmień przez Edytuj encje" role="img" aria-label="Przypisanie z kreatora">'+
-      panelLineIcon("M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3")+'</span>':"";
-    return '<div class="source-record" role="row"><span role="rowheader">'+esc(label)+lock+'</span>'+
+    return '<div class="source-record" role="row"><span role="rowheader">'+esc(label)+'</span>'+
       '<span role="cell">'+reading+'</span><span class="source-id" role="cell">'+identifier+'</span>'+message+'</div>';
   }
   sourceSummaryHtml(){
@@ -3195,7 +3194,7 @@ class DeyeEMSPanel extends HTMLElement {
       const action=id==="loads"?"Edytuj odbiorniki":"Edytuj encje";
       const hint=this.payload?.mode==="active"?"Edycja wymaga trybu obserwacji.":
         id==="loads"?"Wybierz odbiornik w sekcji Dodatkowe zużycia.":
-        "Możesz zmienić także przypisania z kreatora oznaczone kłódką.";
+        "Każde przypisanie można edytować niezależnie od profilu.";
       return '<div class="source-edit-tools" role="row"><button type="button" data-edit-sources="'+id+'" aria-label="'+action+' · '+esc(name)+'" '+
         (this.busy?"disabled":"")+'>'+action+'</button><span>'+hint+'</span></div>';
     };
@@ -3210,7 +3209,7 @@ class DeyeEMSPanel extends HTMLElement {
     const profile=Object.hasOwn(profiles,options.battery_source_profile)?profiles[options.battery_source_profile]:"Brak informacji";
     const prefix=options.entity_prefix||"Brak informacji";
     const edit=this.sourceOpen?"":'<button type="button" id="sources-open" '+(this.busy?'disabled':'')+'>'+
-      panelLineIcon("M4 16L16 4l4 4L8 20H4z M14 6l4 4")+'Zmień przypisania</button>';
+      panelLineIcon("M4 16L16 4l4 4L8 20H4z M14 6l4 4")+'Zmień przypisania</button> <button type="button" id="sources-profile" '+(this.busy?'disabled':'')+'>Wybierz profil</button>';
     const toggle='<button type="button" id="source-identifiers" aria-controls="source-readings" aria-expanded="'+
       Boolean(this.showSourceIds)+'">'+(this.showSourceIds?"Ukryj encje":"Pokaż encje")+'</button>';
     return '<div class="source-heading"><div><h2>Źródła danych</h2><div class="source-meta">'+
@@ -3223,7 +3222,7 @@ class DeyeEMSPanel extends HTMLElement {
     if(this.sourceOpen){
       body=active?'<p class="notice" data-severity="warning">'+this.noticeSeverityLabel("warning")+'Zmiana źródeł wymaga obserwacji. <button id="sources-observe" class="secondary" '+(this.busy?'disabled':'')+'>Przejdź do obserwacji</button></p>':'';
       if(flow?.type==="form"){
-        const external=["yambms","manual"].includes(flow.profile)&&!this.sourceEditGroup;
+        const external=["yambms","manual"].includes(flow.profile)&&!this.sourceEditGroup&&this.sourceProfileEdit;
         const editingGroup=Boolean(this.sourceEditGroup);
         const batteryKeys=["soc","voltage","bms_charge_current","bms_blocking_charge"];
         const lists=new Map(),renderField=field=>{
@@ -3254,7 +3253,7 @@ class DeyeEMSPanel extends HTMLElement {
             '<p class="legend">Po zapisie EMS sprawdzi pomiary, plan i zabezpieczenia przed automatycznym włączeniem sterowania.</p>'+
             '<button type="submit" '+(disabled?'disabled':'')+'>Potwierdź i zapisz</button> '+
             '<button type="button" class="secondary" id="sources-back">Wróć do edycji</button></form>';
-        }else body+='<form id="sources-form"><fieldset '+(disabled?'disabled':'')+'>'+fields+[...lists.values()].join("")+'</fieldset>'+flow.errors.map(error=>'<p role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(error)+'</p>').join("")+(flow.note?'<p class="notice solcast-note" data-severity="info">'+this.noticeSeverityLabel("info")+esc(flow.note)+'</p>':'')+'<p class="legend">'+(flow.step_id==="entity_prefix"?'Wpisz prefiks bez sensor., np. deye_dom_. YamBMS jest opcjonalny.':'Sprawdź przypisania. Puste pole wyłącza dane źródło opcjonalne.')+'</p><button type="submit" '+(disabled?'disabled':'')+'>'+(editingGroup?'Sprawdź zmiany':flow.step_id==="entity_prefix"?'Pokaż przypisania dla prefiksu':'Zapisz prefiks i przypisania')+'</button></form>';
+        }else body+='<form id="sources-form"><fieldset '+(disabled?'disabled':'')+'>'+fields+[...lists.values()].join("")+'</fieldset>'+flow.errors.map(error=>'<p role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(error)+'</p>').join("")+(flow.note?'<p class="notice solcast-note" data-severity="info">'+this.noticeSeverityLabel("info")+esc(flow.note)+'</p>':'')+'<p class="legend">'+(flow.step_id==="entity_prefix"?'Wpisz prefiks bez sensor., np. deye_dom_. YamBMS jest opcjonalny.':'Sprawdź przypisania. Puste pole wyłącza dane źródło opcjonalne.')+'</p><button type="submit" '+(disabled?'disabled':'')+'>'+(editingGroup?'Sprawdź zmiany':flow.step_id==="entity_prefix"?'Pokaż przypisania dla prefiksu':this.sourceProfileEdit?'Zapisz profil i przypisania':'Zapisz przypisania')+'</button></form>';
       }
       if(flow?.type==="abort"||this.sourceError)body+='<button id="sources-reopen" class="secondary" '+(disabled?'disabled':'')+'>Otwórz kreator ponownie</button>';
       body=(this.sourceError?'<p role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(this.sourceError)+'</p>':'')+(this.sourceNotice?'<p role="status" class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+esc(this.sourceNotice)+'</p>':'')+(this.sourceBusy?'<p role="status">'+(this.sourceCommitting?'Zapisywanie przypisań w HA…':'Łączenie z kreatorem HA…')+'</p>':'')+body+'<div class="actions"><button id="sources-cancel" type="button" class="secondary" '+(this.sourceCommitting?'disabled':'')+'>'+'Anuluj kreator'+'</button></div>';
@@ -3298,7 +3297,8 @@ class DeyeEMSPanel extends HTMLElement {
         choice.focus();
       });
     });
-    root.getElementById("sources-open")?.addEventListener("click",()=>this.openSources());
+    root.getElementById("sources-open")?.addEventListener("click",()=>this.openSources(null,false));
+    root.getElementById("sources-profile")?.addEventListener("click",()=>this.openSources());
     root.querySelectorAll("[data-edit-sources]").forEach(button=>button.addEventListener("click",async()=>{
       if(this.busy||this.sourceOpen)return;
       const group=button.dataset.editSources;
@@ -3309,9 +3309,9 @@ class DeyeEMSPanel extends HTMLElement {
       if(this.sourceEditGroup===group)root.getElementById("sources-editor")?.scrollIntoView?.({block:"nearest"});
     }));
     root.getElementById("sources-back")?.addEventListener("click",()=>{this.sourceReview=null;this.render();});
-    root.getElementById("sources-reopen")?.addEventListener("click",()=>this.openSources(this.sourceEditGroup));
+    root.getElementById("sources-reopen")?.addEventListener("click",()=>this.openSources(this.sourceEditGroup,this.sourceProfileEdit));
     root.getElementById("sources-cancel")?.addEventListener("click",()=>this.cancelSources());
-    root.getElementById("sources-observe")?.addEventListener("click",async()=>{if(await this.command({command:"mode",mode:"shadow"}))await this.openSources(this.sourceEditGroup);});
+    root.getElementById("sources-observe")?.addEventListener("click",async()=>{if(await this.command({command:"mode",mode:"shadow"}))await this.openSources(this.sourceEditGroup,this.sourceProfileEdit);});
     root.querySelectorAll("[data-source-field]").forEach(input=>{
       // Some mobile pickers commit on change without a preceding input.
       const capture=()=>{this.sourceDraft[input.dataset.sourceField]=input.value;};

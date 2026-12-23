@@ -402,6 +402,16 @@
   const yamDemo={soc:"sensor.demo_yambms_2_battery_soc",voltage:"sensor.demo_yambms_2_total_voltage",
     bms_charge_current:"sensor.demo_yambms_2_max_charge_current",
     bms_blocking_charge:"sensor.demo_yambms_2_bms_blocking_charge"};
+  // Expose the complete synthetic mapping schema, including empty optional
+  // inputs; the preview must not hide fields that the native flow can edit.
+  for(const key of sourceGroups.flatMap(row=>row[3]))if(!Object.hasOwn(example.sources,key))example.sources[key]="";
+  function previewSourceDomain(key,profile=example.options.battery_source_profile){
+    if(["battery_alarm","battery_fault"].includes(key))return profile==="deye"?"binary_sensor":["binary_sensor","sensor"];
+    if(["grid_current_number","max_charge_current_number","battery_low_soc"].includes(key)||key.startsWith("tou_soc_"))return "number";
+    if(["solar_sell","tou_enabled","asymmetric_phase_feeding"].includes(key)||key.startsWith("tou_gc_"))return "switch";
+    if(key.startsWith("tou_time_"))return "time";
+    return ["work_mode","energy_priority"].includes(key)?"select":"sensor";
+  }
   const deyeDemo=Object.fromEntries(Object.keys(yamDemo).map(key=>[key,example.sources[key]]));
   function previewForm(flow,errors={}){
     // Use the same two steps as HA. Drafts remain separate until the
@@ -415,32 +425,29 @@
     if(flow.step==="sources"&&flow.group){
       // Use the active panel's groups, restricted to this demo's synthetic
       // entities. The draft must not run prefix discovery or replace flags.
-      const keys=sourceGroups.find(row=>row[0]===flow.group)[3].filter(key=>Object.hasOwn(example.sources,key)&&
-        !(example.options.battery_source_profile!=="deye"&&["battery_alarm","battery_fault"].includes(key)));
+      const keys=sourceGroups.find(row=>row[0]===flow.group)[3].filter(key=>Object.hasOwn(example.sources,key));
       return {type:"form",flow_id:flow.id,step_id:"sources",errors,
         data_schema:keys.map(name=>({name,description:{suggested_value:example.sources[name]},
-          selector:{entity:{domain:(example.sources[name]||"sensor.").split(".")[0]}}}))};
+          selector:{entity:{domain:previewSourceDomain(name)}}}))};
     }
     if(flow.step==="sources"){
-      const external=flow.profile!=="deye",values={...example.sources};
+      const profile=flow.profile??example.options.battery_source_profile,prefix=flow.prefix??example.options.entity_prefix;
+      const external=profile!=="deye",values={...example.sources};
       for(const key of example.options.wizard_sources){
-        if(!Object.hasOwn(yamDemo,key))values[key]=values[key].replace("."+example.options.entity_prefix,"."+flow.prefix);
+        if(!Object.hasOwn(yamDemo,key))values[key]=values[key].replace("."+example.options.entity_prefix,"."+prefix);
       }
-      if(flow.profile!==example.options.battery_source_profile&&flow.profile!=="manual"){
+      if(profile!==example.options.battery_source_profile&&profile!=="manual"){
         Object.assign(values,external?yamDemo:deyeDemo);
       }
       flow.proposal=values;
-      const fields=Object.entries(values).filter(([name])=>{
-        if(external&&["battery_alarm","battery_fault"].includes(name))return false;
-        return Object.hasOwn(yamDemo,name)||!example.options.wizard_sources.includes(name);
-      });
+      const fields=Object.entries(values);
       const found=Object.keys(yamDemo).filter(key=>previewHass.states[values[key]]).length;
-      const note=external?"Podgląd baterii ("+(flow.profile==="yambms"?"YamBMS":"ręczny")+") · znaleziono "+found+
-        "/4 encji w HA. Sprawdź SoC, napięcie, limit prądu w A i liczbę BMS blokujących ładowanie. Prefiks Deye: "+flow.prefix+".":"Sprawdź przypisania falownika.";
+      const note=external?"Podgląd baterii ("+(profile==="yambms"?"YamBMS":"ręczny")+") · znaleziono "+found+
+        "/4 encji w HA. Sprawdź SoC, napięcie, limit prądu w A i liczbę BMS blokujących ładowanie. Prefiks Deye: "+prefix+".":"Sprawdź przypisania falownika.";
       return {type:"form",flow_id:flow.id,step_id:flow.step,errors,
         description_placeholders:{prefix_preview:note},
         data_schema:fields.map(([name,value])=>({name,description:{suggested_value:value},
-          selector:{entity:{domain:value?value.split(".")[0]:"sensor"}}}))};
+          selector:{entity:{domain:previewSourceDomain(name,profile)}}}))};
     }
     if(flow.step==="tariff_operator")return {type:"form",flow_id:flow.id,step_id:flow.step,errors,data_schema:[{name:"operator_id",required:true,selector:{select:{options:previewOperators.map(row=>({value:row.operator_id,label:row.label}))}}}]};
     if(flow.step==="tariff_plan")return {type:"form",flow_id:flow.id,step_id:flow.step,errors,data_schema:[{name:"profile_id",required:true,selector:{select:{options:previewCatalog.profiles.filter(row=>row.operator_id===flow.operator).map(row=>({value:row.profile_id,label:row.label}))}}},{name:"clock_basis",required:true,selector:{select:{options:[{value:"local",label:"Czas lokalny — lato/zima"},{value:"fixed_cet",label:"Stały CET"}]}}}]};
@@ -512,18 +519,20 @@
       const keys=previewForm(flow).data_schema.map(field=>field.name);
       const changed=keys.filter(key=>(data[key]||"")!==example.sources[key]);
       const invalid=changed.filter(key=>data[key]&&!previewHass.states[data[key]]);
-      if(invalid.length)return previewForm(flow,Object.fromEntries(invalid.map(key=>[key,"invalid_group_entity"])));
+      if(invalid.length)return previewForm(flow,Object.fromEntries(invalid.map(key=>[key,"source_entity_missing"])));
       for(const key of changed)example.sources[key]=data[key]||"";
       example.options.wizard_sources=example.options.wizard_sources.filter(key=>!changed.includes(key));
       previewFlows.delete(id);return {type:"create_entry",flow_id:id};
     }else if(flow.step==="sources"){
       const fields=previewForm(flow).data_schema;
+      const invalid=fields.filter(({name})=>data[name]&&!previewHass.states[data[name]]);
+      if(invalid.length)return previewForm(flow,Object.fromEntries(invalid.map(({name})=>[name,"source_entity_missing"])));
       Object.assign(example.sources,flow.proposal);
       for(const {name} of fields)example.sources[name]=data[name]||"";
       example.options.wizard_sources=example.options.wizard_sources.filter(key=>!Object.hasOwn(yamDemo,key));
       if(flow.profile==="deye"&&example.sources.voltage===deyeDemo.voltage)example.options.wizard_sources.push("voltage");
-      example.options.entity_prefix=flow.prefix;
-      example.options.battery_source_profile=flow.profile;
+      if(flow.prefix)example.options.entity_prefix=flow.prefix;
+      if(flow.profile)example.options.battery_source_profile=flow.profile;
       previewFlows.delete(id);
       return {type:"create_entry",flow_id:id};
     }else if(flow.step==="tariff_operator"){

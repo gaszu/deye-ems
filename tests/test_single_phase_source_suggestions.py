@@ -81,6 +81,7 @@ class SinglePhaseSuggestions(unittest.IsolatedAsyncioTestCase):
         self.assertIn("maksymalnego prądu ładowania odczytanego z ustawień Deye", preview)
         self.assertIn("brak poprawnych odczytów alarmu i błędu blokuje sterowanie", preview)
         self.assertEqual(flow.config_entry.options, before)
+        flow.hass.states.get = lambda entity: object()
         result = await flow.async_step_sources(fields)
         self.assertEqual(result["data"]["sources"]["soc"], "sensor.sample_battery")
         self.assertEqual(result["data"]["sources"]["bms_charge_current"], self.generated["bms_charge_current"])
@@ -124,12 +125,13 @@ class SinglePhaseSuggestions(unittest.IsolatedAsyncioTestCase):
             other = await self.flow(profile=profile).async_step_sources()
             fields = {marker.key: selector for marker, selector in other["data_schema"].items()}
             # The external contract uses a numeric block and never these
-            # two Deye-only flags, even with a single-phase inverter.
-            self.assertTrue({"battery_alarm", "battery_fault"}.isdisjoint(fields))
+            # two Deye-only flags, but the mappings remain editable for diagnostics.
+            self.assertTrue({"battery_alarm", "battery_fault"}.issubset(fields))
 
     async def test_manual_override_on_save_is_authoritative(self):
         flow = self.flow()
         form = await flow.async_step_sources()
+        flow.hass.states.get = lambda entity: object()
         result = await flow.async_step_sources({**source_input(form), "soc": "sensor.chosen_soc",
                                                "tou_gc_1": "switch.chosen_charge"})
         self.assertEqual(result["data"]["sources"]["soc"], "sensor.chosen_soc")

@@ -13,7 +13,7 @@ from homeassistant.helpers import entity_registry as er
 from .const import (BATTERY_SOURCE_KEYS, BATTERY_SOURCE_PROFILES,
                     CONFIG_ENTRY_MINOR_VERSION, DEFAULT_OPTIONS,
                     DEFAULT_SOURCES, DOMAIN, OPTION_RANGES, YAMBMS_SOURCES,
-                    battery_source_profile, wizard_sources)
+                    battery_source_profile)
 from .solcast import validate_config
 from .solcast_import import SOLCAST_IMPORT_OPTIONS, import_existing_options
 from .appearance import DATA_APPEARANCE
@@ -157,9 +157,8 @@ def _battery_profile_sources(profile, prefix, states=None, saved=None):
     return {key: mapping.get(key, "") for key in BATTERY_SOURCE_KEYS}
 
 
-# Group editing is a separate, explicit override. The ordinary manual form
-# still protects wizard assignments. Never accept a client-supplied list of
-# writable keys or include a different group's defaults in a partial save.
+# Groups edit the same saved mappings as the full form. Only the server
+# decides which keys belong to a group; a partial save cannot change another group.
 _SOURCE_GROUPS = {
     "battery": ("soc", "voltage", "battery_power", "battery_low_soc", "bms_charge_current",
                 "bms_blocking_charge", "battery_alarm", "battery_fault"),
@@ -176,7 +175,7 @@ _SOURCE_GROUPS = {
 def _source_domain(key, phases, profile):
     """Use the same HA entity domains for the prefix wizard and the group editor."""
     if key in _INVERTER_FLAGS:
-        return ["binary_sensor", "sensor"] if phases == 1 and profile == "deye" else "binary_sensor"
+        return ["binary_sensor", "sensor"] if phases == 1 or profile in ("manual", "yambms") else "binary_sensor"
     if key in ("grid_current_number", "max_charge_current_number", "battery_low_soc") or key.startswith("tou_soc_"):
         return "number"
     if key.startswith("tou_gc_") or key in ("solar_sell", "tou_enabled", "asymmetric_phase_feeding"):
@@ -184,6 +183,21 @@ def _source_domain(key, phases, profile):
     if key.startswith("tou_time_"):
         return "time"
     return "select" if key in ("energy_priority", "work_mode") else "sensor"
+
+
+def _source_errors(values, phases, profile, get_state):
+    """Validate the actual saved IDs; unavailable is distinct from absent."""
+    errors = {}
+    for key, entity in values.items():
+        if not entity:
+            continue
+        domain = _source_domain(key, phases, profile)
+        allowed = domain if isinstance(domain, list) else [domain]
+        if not isinstance(entity, str) or entity.partition(".")[0] not in allowed:
+            errors[key] = "source_entity_domain"
+        elif get_state(entity) is None:
+            errors[key] = "source_entity_missing"
+    return errors
 
 
 def _source_selector(fields, key, entity, phases, profile):
@@ -810,12 +824,7 @@ class DeyeEMSOptionsFlow(TariffFlowMixin, config_entries.OptionsFlow):
         profile = self._battery_profile()
         selected = {**DEFAULT_OPTIONS, **self.config_entry.data, **self.config_entry.options}
         phases = selected["inverter_phases"]
-        solcast = selected.get("solcast") or {}
         keys = _SOURCE_GROUPS[group]
-        if group == "battery" and profile in ("manual", "yambms"):
-            keys = tuple(k for k in keys if k not in _INVERTER_FLAGS)
-        if group == "solar" and solcast.get("api_key") and solcast.get("enabled", True) is not False:
-            keys = ("pv_power",)
         # Recheck the active set and previous IDs on confirmation. Another tab
         # can update options while this flow is open. Do not lose that change.
         snapshot = (profile, phases, tuple((key, values[key]) for key in keys))
@@ -829,11 +838,7 @@ class DeyeEMSOptionsFlow(TariffFlowMixin, config_entries.OptionsFlow):
             # form can be cleared. Preserve dormant flags and other groups.
             changes = {key: user_input.get(key, "") for key in keys
                        if user_input.get(key, "") != values[key]}
-            for key, entity in changes.items():
-                domain = _source_domain(key, phases, profile)
-                allowed = domain if isinstance(domain, list) else [domain]
-                if entity and (entity.partition(".")[0] not in allowed or self.hass.states.get(entity) is None):
-                    errors[key] = "invalid_group_entity"
+            errors = _source_errors(changes, phases, profile, self.hass.states.get)
             if not changes:
                 errors["base"] = "source_group_unchanged"
             if not errors:
@@ -861,39 +866,37 @@ class DeyeEMSOptionsFlow(TariffFlowMixin, config_entries.OptionsFlow):
         if hasattr(self, "_source_group"):
             return self._group_sources(values, user_input)
         profile = getattr(self, "_battery_profile_draft", self._battery_profile())
-        locked = wizard_sources(self.config_entry.data, self.config_entry.options, self.hass.states.get)
         reviewing = hasattr(self, "_source_prefix_draft")
-        if profile in ("manual", "yambms"):
-            # Only the explicit wizard step may edit a confirmed YamBMS bank.
-            # Hidden Deye flags are retained, never sent through a sensor
-            # selector or treated as an external charge permission.
-            if reviewing or profile == "manual":
-                locked.difference_update(_EXTERNAL_BMS)
-            locked.update(_INVERTER_FLAGS)
-            values = {**{k: values[k] for k in _EXTERNAL_BMS}, **values}
-        # Excluded selectors cannot clear or spoof wizard-owned assignments.
-        # A changed profile/prefix may replace them through its own proposal.
-        if user_input is not None:
-            # EntitySelector omits an empty optional field instead of accepting
-            # an empty entity ID. A source form submits the whole mapping.
-            values = {key: (value if key in locked else user_input.get(key, ""))
-                      for key, value in values.items()}
-            options = {**dict(self.config_entry.options), "sources": values}
-            if hasattr(self, "_source_prefix_draft"):
-                options["entity_prefix"] = self._source_prefix_draft
-                options["battery_source_profile"] = self._battery_profile_draft
-            return self.async_create_entry(title="", data=options)
         selected = {**DEFAULT_OPTIONS, **self.config_entry.data, **self.config_entry.options}
         prefix = getattr(self, "_source_prefix_draft", self._entity_prefix())
-        suggestions = _single_phase_source_suggestions(
-            values, prefix, selected["inverter_phases"], profile, self.hass.states.get)
-        suggestions = {k: v for k, v in suggestions.items() if k not in locked}
-        values.update(suggestions)
+        phases = selected["inverter_phases"]
+        errors = {}
+        # Profile and prefix are suggestions, never permissions to edit fields.
+        # Preserve the exact saved snapshot while a form is being edited.
+        snapshot = (self._entity_prefix(), self._battery_profile(), phases,
+                    dict(self.config_entry.data.get("sources", {})),
+                    dict(self.config_entry.options.get("sources", {})))
+        suggestions = {}
+        if user_input is None:
+            self._source_snapshot = snapshot
+            suggestions = _single_phase_source_suggestions(values, prefix, phases, profile, self.hass.states.get)
+            values.update(suggestions)
+        else:
+            if snapshot != getattr(self, "_source_snapshot", None) or set(user_input).difference(values):
+                return self.async_abort(reason="source_group_changed")
+            # Native selectors omit empty optional fields. Validate before
+            # committing, returning each rejected field without losing the draft.
+            values = {key: user_input.get(key, "") for key in values}
+            errors = _source_errors(values, phases, profile, self.hass.states.get)
+            if not errors:
+                options = {**dict(self.config_entry.options), "sources": values}
+                if reviewing:
+                    options["entity_prefix"] = self._source_prefix_draft
+                    options["battery_source_profile"] = self._battery_profile_draft
+                return self.async_create_entry(title="", data=options)
         fields = {}
         for key, entity in values.items():
-            if key in locked:
-                continue
-            _source_selector(fields, key, entity, selected["inverter_phases"], profile)
+            _source_selector(fields, key, entity, phases, profile)
         draft = getattr(self, "_source_mapping_draft", {})
         external = profile in ("yambms", "manual")
         proposed = [values[key] for key in draft if values.get(key)
@@ -919,8 +922,7 @@ class DeyeEMSOptionsFlow(TariffFlowMixin, config_entries.OptionsFlow):
                        + f"Prefiks Deye: {prefix}. "
                        + (f"Znaleziono {len(proposed)-len(missing)}/{len(proposed)} encji falownika. " if proposed else "")
                        + ("Brak encji falownika: " + ", ".join(missing) + "." if missing else ""))
-        if locked.difference(_INVERTER_FLAGS):
-            preview += " Przypisania z kreatora zmienisz w grupie przez przycisk „Edytuj encje”."
+        preview += " Każde przypisanie można edytować. Profil jedynie proponuje wartości; aktywne zabezpieczenia pozostają bez zmian."
         if suggestions:
             preview += " Brakuje zapisanej encji. HA proponuje poniższe odpowiedniki dla falownika jednofazowego. Potwierdź przypisania przed zapisem. " + ", ".join(suggestions.values()) + "."
         if selected["inverter_phases"] == 1 and profile == "deye":
@@ -941,5 +943,5 @@ class DeyeEMSOptionsFlow(TariffFlowMixin, config_entries.OptionsFlow):
                 preview += (" Brak źródeł alarmu lub błędu baterii: " + ", ".join(missing_flags) + ". "
                     "Sterownik jednofazowy może ich nie publikować. Te zabezpieczenia nadal obowiązują; "
                     "brak poprawnych odczytów alarmu i błędu blokuje sterowanie.")
-        return self.async_show_form(step_id="sources", data_schema=vol.Schema(fields),
+        return self.async_show_form(step_id="sources", data_schema=vol.Schema(fields), errors=errors,
                                     description_placeholders={"prefix_preview": preview})

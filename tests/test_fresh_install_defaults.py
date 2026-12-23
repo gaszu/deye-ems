@@ -117,6 +117,7 @@ class FreshInstallDefaults(unittest.IsolatedAsyncioTestCase):
                 expected = ({key: entity.replace(".deye_inverter_", ".second_")
                              for key, entity in DEYE_BMS_SOURCES.items()}
                             if profile == "deye" else YAM_BMS_SOURCES)
+                flow.hass = SimpleNamespace(states=SimpleNamespace(get=lambda entity: object()))
                 saved = (await flow.async_step_sources(source_input(shown)))["data"]
                 self.assertEqual(saved["battery_source_profile"], profile)
                 self.assertEqual({key: saved["sources"][key] for key in expected}, expected)
@@ -160,6 +161,7 @@ class FreshInstallDefaults(unittest.IsolatedAsyncioTestCase):
         submitted = source_input(shown)
         self.assertFalse(set(UNASSIGNED_KEYS) & set(submitted))
         self.assertTrue(all(submitted.values()))
+        flow.hass = SimpleNamespace(states=SimpleNamespace(get=lambda entity: object()))
         saved = (await flow.async_step_sources(submitted))["data"]
         self.assertEqual({key: saved["sources"][key] for key in UNASSIGNED_KEYS},
                          dict.fromkeys(UNASSIGNED_KEYS, ""))
@@ -199,6 +201,7 @@ class FreshInstallDefaults(unittest.IsolatedAsyncioTestCase):
         shown = await flow.async_step_entity_prefix({
             "entity_prefix": "deye_inverter_", "battery_source_profile": "manual"})
         submitted = {**source_input(shown), **BMS_SOURCES}
+        flow.hass = SimpleNamespace(states=SimpleNamespace(get=lambda entity: object()))
         h.entry.options = (await flow.async_step_sources(submitted))["data"]
         self.assertEqual(h.entry.options["battery_source_profile"], "manual")
         h.co = Coordinator(h.hass, h.entry, store=h.store, clock=lambda: h.now)
@@ -255,6 +258,7 @@ class FreshInstallDefaults(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(h.co._read_inputs(h.now)["bms_valid"])
                 flow = native_flow(h, data=data, options=options)
                 shown = await flow.async_step_sources()
+                flow.hass = SimpleNamespace(states=SimpleNamespace(get=lambda entity: object()))
                 saved = (await flow.async_step_sources(source_input(shown)))["data"]
                 self.assertEqual({key: saved["sources"][key] for key in BMS_KEYS}, BMS_SOURCES)
                 h.entry.options = saved
@@ -280,6 +284,7 @@ class FreshInstallDefaults(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(native_flow(data=data, options=options)._loads(), expected)
                 flow = native_flow(data=data, options=options)
                 shown = await flow.async_step_sources()
+                flow.hass = SimpleNamespace(states=SimpleNamespace(get=lambda entity: object()))
                 saved = (await flow.async_step_sources(source_input(shown)))["data"]
                 self.assertTrue(set(PC_KEYS).isdisjoint(saved["sources"]))
                 h.entry.options = saved
@@ -306,6 +311,7 @@ class FreshInstallDefaults(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(all(submitted.values()))
                 self.assertEqual(flow.config_entry.data, before_data)
                 self.assertEqual(flow.config_entry.options, before_options)
+                flow.hass = SimpleNamespace(states=SimpleNamespace(get=lambda entity: object()))
                 saved = (await flow.async_step_sources(submitted))["data"]
                 self.assertTrue(set(PC_KEYS).isdisjoint(saved["sources"]))
                 self.assertEqual(saved["sources"]["load_power"],
@@ -350,6 +356,7 @@ class FreshInstallDefaults(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(native_flow(options=options)._loads(), rows)
         flow = native_flow(options=options)
         shown = await flow.async_step_sources()
+        flow.hass = SimpleNamespace(states=SimpleNamespace(get=lambda entity: object()))
         saved = (await flow.async_step_sources(source_input(shown)))["data"]
         self.assertTrue(set(PC_KEYS).isdisjoint(saved["sources"]))
         self.assertEqual(saved["extra_loads"], rows)

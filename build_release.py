@@ -286,10 +286,14 @@ for language, translation in (("pl", doc), ("en", doc_en)):
     translation.setdefault("selector", {})["source_group"] = {"options": (
         {"battery": "Bateria", "inverter": "Falownik", "power": "Sieć i dom", "solar": "Fotowoltaika", "tou": "Godziny TOU"}
         if pl else {"battery": "Battery", "inverter": "Inverter", "power": "Grid and home", "solar": "Solar", "tou": "TOU periods"})}
-    options["abort"]["source_group_changed"] = ("Przypisania zmieniły się. Otwórz grupę ponownie."
-        if pl else "Mappings changed. Reopen this group.")
+    options["abort"]["source_group_changed"] = ("Przypisania zmieniły się. Otwórz edycję ponownie."
+        if pl else "Mappings changed. Reopen the editor.")
     options["error"]["invalid_group_entity"] = ("Wybierz istniejącą encję właściwego typu."
         if pl else "Select an existing entity of the correct type.")
+    options["error"]["source_entity_missing"] = ("Encja nie istnieje w HA. Popraw identyfikator lub usuń przypisanie."
+        if pl else "Entity not found in HA. Correct or clear the mapping.")
+    options["error"]["source_entity_domain"] = ("Nieprawidłowy typ encji."
+        if pl else "Incorrect entity domain.")
     options["error"]["source_group_unchanged"] = ("Nie zmieniono przypisań." if pl else "No mappings changed.")
     reserve_messages = {
         "configuration_reserve_option": ("Wybrana rezerwa EMS nie odpowiada zakresowi lub krokowi nastawy Battery Low SOC.",

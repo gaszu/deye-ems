@@ -328,6 +328,8 @@
       "confirm_tariff": "Sprawdź harmonogram i zaznacz potwierdzenie przed zapisem.",
       "tariff_selection_restricted": "Obecnie można wybrać tylko TAURON: G11, G13, G12w albo G12. Dotychczasowa konfiguracja pozostaje zachowana.",
       "invalid_group_entity": "Wybierz istniejącą encję właściwego typu.",
+      "source_entity_missing": "Encja nie istnieje w HA. Popraw identyfikator lub usuń przypisanie.",
+      "source_entity_domain": "Nieprawidłowy typ encji.",
       "source_group_unchanged": "Nie zmieniono przypisań.",
       "configuration_reserve_option": "Wybrana rezerwa EMS nie odpowiada zakresowi lub krokowi nastawy Battery Low SOC.",
       "configuration_reserve_busy": "Zmiana rezerwy jest chwilowo niedostępna. Sprawdź TOP BALANCE i inne sterowniki falownika.",
@@ -356,7 +358,7 @@
       "confirm_tariff": "Sprawdź harmonogram i zaznacz potwierdzenie przed zapisem.",
       "tariff_selection_restricted": "Obecnie można wybrać tylko TAURON: G11, G13, G12w albo G12. Dotychczasowa konfiguracja pozostaje zachowana.",
       "tariff_configuration_changed": "Konfiguracja zmieniła się od podglądu. Otwórz wybór taryfy ponownie.",
-      "source_group_changed": "Przypisania zmieniły się. Otwórz grupę ponownie."
+      "source_group_changed": "Przypisania zmieniły się. Otwórz edycję ponownie."
     }
   },
   "selector": {

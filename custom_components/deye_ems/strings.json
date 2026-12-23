@@ -328,6 +328,8 @@
       "confirm_tariff": "Review the schedule and check confirmation before saving.",
       "tariff_selection_restricted": "Only TAURON G11, G13, G12w or G12 can currently be selected. The existing configuration is preserved.",
       "invalid_group_entity": "Select an existing entity of the correct type.",
+      "source_entity_missing": "Entity not found in HA. Correct or clear the mapping.",
+      "source_entity_domain": "Incorrect entity domain.",
       "source_group_unchanged": "No mappings changed.",
       "configuration_reserve_option": "The EMS reserve must match the range and step of Battery Low SOC.",
       "configuration_reserve_busy": "The reserve cannot be changed right now. Check TOP BALANCE and other inverter controllers.",
@@ -356,7 +358,7 @@
       "confirm_tariff": "Review the schedule and check confirmation before saving.",
       "tariff_selection_restricted": "Only TAURON G11, G13, G12w or G12 can currently be selected. The existing configuration is preserved.",
       "tariff_configuration_changed": "Configuration changed after the preview. Open tariff selection again.",
-      "source_group_changed": "Mappings changed. Reopen this group."
+      "source_group_changed": "Mappings changed. Reopen the editor."
     }
   },
   "selector": {

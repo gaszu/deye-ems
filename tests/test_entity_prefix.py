@@ -71,7 +71,7 @@ class EntityPrefix(unittest.IsolatedAsyncioTestCase):
             result = await flow.async_step_sources(data)
             if reason in ("unknown", "domain", "unchanged"):
                 self.assertEqual(result["errors"], {"base": "source_group_unchanged"} if reason == "unchanged"
-                                 else {"soc": "invalid_group_entity"})
+                                 else {"soc": "source_entity_missing" if reason == "unknown" else "source_entity_domain"})
             else:
                 self.assertEqual(result["reason"], "stop_before_mapping" if reason == "active" else "source_group_changed")
 
@@ -84,18 +84,19 @@ class EntityPrefix(unittest.IsolatedAsyncioTestCase):
             flow.hass.states.get = lambda entity: object()
             form = await flow.async_step_source_group({"group": group})
             keys = {m.key for m in form["data_schema"]}
-            self.assertTrue(keys.isdisjoint({"battery_alarm", "battery_fault", "pv_today", "pv_tomorrow", "pv_day3"}))
+            self.assertTrue(({"battery_alarm", "battery_fault"} if group == "battery" else {"pv_today", "pv_tomorrow", "pv_day3"}).issubset(keys))
             data = source_input(form)
             if group == "battery":
                 data["soc"] = "sensor.replacement"
             else:
                 data.pop("pv_power")
+            flow.hass.states.get = lambda entity: object()
             out = (await flow.async_step_sources(data))["data"]["sources"]
             self.assertEqual(out["battery_alarm"], saved["battery_alarm"])
             self.assertEqual(out["pv_today"], saved["pv_today"])
             self.assertEqual(out["pv_power"], "" if group == "solar" else saved["pv_power"])
 
-    async def test_saved_wizard_sources_cannot_be_overwritten_by_the_manual_form(self):
+    async def test_saved_wizard_sources_are_editable_in_the_manual_form(self):
         flow, _ = self.flow()
         options = flow.config_entry.options
         options.update(entity_prefix="site_", battery_source_profile="yambms",
@@ -104,18 +105,39 @@ class EntityPrefix(unittest.IsolatedAsyncioTestCase):
             pv_today="sensor.manual_forecast", soc=boundary.C["YAMBMS_SOURCES"]["soc"])
         form = await flow.async_step_sources()
         keys = {marker.key for marker in form["data_schema"]}
-        self.assertTrue({"grid_power", "soc", "pv_today"}.isdisjoint(keys))
+        self.assertTrue({"grid_power", "soc", "pv_today"}.issubset(keys))
         self.assertIn("load_power", keys)
         user = {**source_input(form), "soc": "sensor.other", "load_power": "sensor.changed"}
+        flow.hass.states.get = lambda entity: object()
         saved = (await flow.async_step_sources(user))["data"]["sources"]
         self.assertEqual(saved["load_power"], "sensor.changed")
-        for key in ("grid_power", "pv_today", "soc"):
+        for key in ("grid_power", "pv_today"):
             self.assertEqual(saved[key], options["sources"][key])
+        self.assertEqual(saved["soc"], "sensor.other")
         form = await flow.async_step_entity_prefix({"entity_prefix": "house", "battery_source_profile": "manual"})
         self.assertIn("soc", {marker.key for marker in form["data_schema"]})
+        flow.hass.states.get = lambda entity: object()
         saved = (await flow.async_step_sources({**source_input(form), "soc": "sensor.custom"}))["data"]["sources"]
         self.assertEqual(saved["soc"], "sensor.custom")
         self.assertEqual(saved["grid_power"], "sensor.house_internal_ct_power")
+
+    async def test_full_form_validates_each_entity_and_preserves_draft_on_failure(self):
+        flow, _ = self.flow()
+        flow.config_entry.options.update(entity_prefix="site_", battery_source_profile="deye")
+        before = deepcopy(flow.config_entry.options)
+        shown = await flow.async_step_sources()
+        self.assertEqual({m.key for m in shown["data_schema"]}, set(boundary.C["DEFAULT_SOURCES"]))
+        submitted = {**source_input(shown), "soc": "sensor.absent", "voltage": "number.wrong"}
+        flow.hass.states.get = lambda entity: None if entity == "sensor.absent" else object()
+        failed = await flow.async_step_sources(submitted)
+        self.assertEqual(failed["errors"], {"soc": "source_entity_missing", "voltage": "source_entity_domain"})
+        self.assertEqual(source_input(failed)["soc"], "sensor.absent")
+        self.assertEqual(flow.config_entry.options, before)
+        fixed = {**source_input(failed), "soc": "sensor.correct", "voltage": "sensor.correct_voltage"}
+        saved = await flow.async_step_sources(fixed)
+        self.assertEqual(saved["data"]["sources"]["soc"], "sensor.correct")
+        self.assertEqual(saved["data"]["sources"]["voltage"], "sensor.correct_voltage")
+        self.assertEqual(saved["data"]["entity_prefix"], "site_")
 
     def yam_flow(self, groups, current="deye", saved=None):
         flow, _ = self.flow()
@@ -131,7 +153,7 @@ class EntityPrefix(unittest.IsolatedAsyncioTestCase):
         return {key: value.replace("yambms_1", prefix)
                 for key, value in boundary.C["YAMBMS_SOURCES"].items() if value}
 
-    async def test_old_locked_yam_bindings_are_visible_in_profile_review_only(self):
+    async def test_yam_bindings_and_informational_flags_are_editable(self):
         bank = self.bank("yambms_1")
         flags = {"battery_alarm": "sensor.demo_device_alarm",
                  "battery_fault": "sensor.demo_device_fault"}
@@ -142,15 +164,17 @@ class EntityPrefix(unittest.IsolatedAsyncioTestCase):
                                                        "battery_source_profile": choice})
             fields = source_input(form)
             self.assertEqual({k: fields[k] for k in bank}, bank)
-            self.assertTrue(set(flags).isdisjoint(marker.key for marker in form["data_schema"]))
+            self.assertTrue(set(flags).issubset(marker.key for marker in form["data_schema"]))
             self.assertIn("4/4", form["description_placeholders"]["prefix_preview"])
             self.assertEqual(flow.config_entry.options, before)
+            flow.hass.states.get = lambda entity: object()
             result = await flow.async_step_sources({**fields, "soc": "sensor.demo_soc",
                 "grid_power": "sensor.intruder", "battery_alarm": "sensor.wrong"})
             saved = result["data"]["sources"]
             self.assertEqual(saved["soc"], "sensor.demo_soc")
-            self.assertEqual(saved["grid_power"], before["sources"]["grid_power"])
-            self.assertEqual({k: saved[k] for k in flags}, flags)
+            self.assertEqual(saved["grid_power"], "sensor.intruder")
+            self.assertEqual(saved["battery_alarm"], "sensor.wrong")
+            self.assertEqual(saved["battery_fault"], flags["battery_fault"])
             self.assertEqual(result["data"]["battery_source_profile"], choice)
 
     async def test_find_one_aggregate_without_requested_current_or_module_aliases(self):
@@ -162,6 +186,7 @@ class EntityPrefix(unittest.IsolatedAsyncioTestCase):
                                                         "battery_source_profile": "yambms"})
             fields = source_input(shown)
             self.assertEqual({key: fields[key] for key in bank}, bank)
+            flow.hass.states.get = lambda entity: object()
             saved = (await flow.async_step_sources(fields))["data"]
             self.assertEqual({key: saved["sources"][key] for key in bank}, bank)
             self.assertEqual(saved["sources"]["battery_power"], "sensor.demo_battery_power")
@@ -246,6 +271,7 @@ class EntityPrefix(unittest.IsolatedAsyncioTestCase):
                 marker = next(marker for marker in shown["data_schema"] if marker.key == "entity_prefix")
                 self.assertEqual(marker.kw["default"], "first_")
                 shown = await flow.async_step_entity_prefix({"entity_prefix": "second"})
+                flow.hass.states.get = lambda entity: object()
                 saved = (await flow.async_step_sources(source_input(shown)))["data"]
                 self.assertEqual(saved["entity_prefix"], "second_")
                 self.assertEqual(saved["sources"]["grid_current_number"],
@@ -265,6 +291,7 @@ class EntityPrefix(unittest.IsolatedAsyncioTestCase):
         marker = next(marker for marker in shown["data_schema"] if marker.key == "entity_prefix")
         self.assertEqual(marker.kw["default"], "current_")
         shown = await flow.async_step_entity_prefix({"entity_prefix": "second"})
+        flow.hass.states.get = lambda entity: object()
         saved = (await flow.async_step_sources(source_input(shown)))["data"]
         self.assertEqual(saved["sources"]["grid_current_number"],
                          "number.second_maximum_battery_grid_charge_current")
@@ -278,6 +305,7 @@ class EntityPrefix(unittest.IsolatedAsyncioTestCase):
                      "pv_today": "sensor.saved_pv_forecast"}
         flow.config_entry.options["sources"].update(preserved)
         shown = await flow.async_step_entity_prefix({"entity_prefix": "second"})
+        flow.hass.states.get = lambda entity: object()
         saved = (await flow.async_step_sources(source_input(shown)))["data"]
         self.assertEqual({key: saved["sources"][key] for key in preserved}, preserved)
         self.assertFalse(set(preserved) & set(flow._source_mapping_draft))
@@ -285,6 +313,7 @@ class EntityPrefix(unittest.IsolatedAsyncioTestCase):
     async def test_save_allows_manual_override_and_preserves_other_sources_options(self):
         flow, _ = self.flow()
         shown = await flow.async_step_entity_prefix({"entity_prefix": "second"})
+        flow.hass.states.get = lambda entity: object()
         result = await flow.async_step_sources({**source_input(shown),
                                               "load_power": "sensor.manual_load"})
         saved = result["data"]
@@ -305,6 +334,7 @@ class EntityPrefix(unittest.IsolatedAsyncioTestCase):
         submitted.pop("load_power")
         self.assertTrue(all(submitted.values()))
         self.assertEqual(flow.config_entry.options, before)
+        flow.hass.states.get = lambda entity: object()
         result = await flow.async_step_sources(submitted)
         self.assertEqual(result["data"]["sources"]["pv_today"], "")
         self.assertEqual(result["data"]["sources"]["load_power"], "")
