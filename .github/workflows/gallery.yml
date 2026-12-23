@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        batch: [0,1,2,3,4,5,6]
+        batch: [0]
     env:
       BATCH: ${{ matrix.batch }}
     runs-on: ubuntu-latest
@@ -44,12 +44,12 @@ jobs:
             const origin = 'http://127.0.0.1:8765';
             await page.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
             const batch=Number(process.env.BATCH);
-            const scenarios=["przeplywy forecast - Prognozowane przepływy","sezony seasons sezony=zima Kalendarz okresów","sezony-pv seasons sezony=adaptacja Kalendarz okresów","po-starcie diagnostics diagnostyka=po-starcie Diagnostyka pomiarów","tou-invalid overview diagnostyka=tou-invalid","start-tou overview diagnostyka=tou","falownik settings - Falownik i ograniczenia","bilans-zero-export-to-ct meters ct","solar-sell overview konfiguracja=solar-sell","time-of-use overview konfiguracja=tou","konfiguracja overview konfiguracja=blokada","komunikaty overview komunikaty=top-balance","podsumowanie-pv overview -","summary-lovelace overview -","plan tariff plan=noc Plan do 07:00","plan-telefon tariff plan=noc Plan do 07:00","okno-taryfy overview komunikaty=otwarte-okno","tou tariff sezony=zima Plan wpisów TOU","grid-load meters -","grid-ct meters ct","podsumowanie overview top-balance=start","komunikat overview top-balance=grid-hold","uzgadnianie-top-balance overview diagnostyka=uzgodnienie-top-balance","dostepna-moc-ladowania overview diagnostyka=moc-ladowania","uzgadnianie-ustawien overview diagnostyka=uzgodnienie","zatrzymanie-doladowania diagnostics diagnostyka=zatrzymanie Zatrzymania doładowania","diagnostyka-grid diagnostics pomiary=grid Diagnostyka pomiarów","diagnostyka-baterii diagnostics - Diagnostyka pomiarów","limit-soc settings - Limity ładowania i parametry","regulacja-ladowania meters - Regulacja ładowania","regulacja-ct meters ct Regulacja ładowania","top-balance-start balance top-balance=start","top-balance balance top-balance=zakonczony","solcast settings - Fotowoltaika i Solcast","niedobor-pv forecast pv-shortfall","prognoza-pv-noca forecast pv-shortfall-night","koszty-taryf tariff koszt=auto","rezerwa-g12 tariff g12","rezerwa-g12w tariff g12w","rezerwa-g13 tariff g13","taryfa tariff - Taryfa energii","bateria-yambms meters - Ładowanie akumulatora z sieci","tryby-falownika diagnostics diagnostyka=zatrzymanie-tryby Zatrzymania doładowania"];
-            await page.clock.setFixedTime(new Date('2026-12-21T02:15:00+01:00'));
+            const scenarios=["zatrzymanie-doladowania diagnostics diagnostyka=zatrzymanie Zatrzymania doładowania","tryby-falownika diagnostics diagnostyka=zatrzymanie-tryby Zatrzymania doładowania"];
+            await page.clock.setFixedTime(new Date('2026-12-21T21:15:00+01:00'));
             for(const line of scenarios.slice(batch*7,batch*7+7)){
               const [name,view,opt,...heading]=line.split(' ');
               try{
-                await page.clock.setFixedTime(new Date(name==='rezerwa-g12w'?'2026-12-20T23:15:00+01:00':'2026-12-21T02:15:00+01:00'));
+                await page.clock.setFixedTime(new Date(name==='rezerwa-g12w'?'2026-12-20T23:15:00+01:00':'2026-12-21T21:15:00+01:00'));
                 const width=name.endsWith('telefon')?412:1500;
                 await page.setViewportSize({width,height:2100});
                 await page.goto(origin+'/preview/index.html?styl=techniczny&'+opt);
