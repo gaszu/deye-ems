@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        batch: [0,1,2,3,4,5]
+        batch: [0,1,2,3]
     env:
       BATCH: ${{ matrix.batch }}
     runs-on: ubuntu-latest
@@ -44,7 +44,7 @@ jobs:
             const origin = 'http://127.0.0.1:8765';
             await page.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
             const batch=Number(process.env.BATCH);
-            const scenarios=["przeplywy forecast - Prognozowane przepływy","sezony seasons sezony=zima Kalendarz okresów","sezony-pv seasons sezony=adaptacja Kalendarz okresów","po-starcie diagnostics diagnostyka=po-starcie Diagnostyka pomiarów","tou-invalid overview diagnostyka=tou-invalid","start-tou overview diagnostyka=tou","falownik settings - Falownik i ograniczenia","bilans-zero-export-to-ct meters ct","solar-sell overview konfiguracja=solar-sell","time-of-use overview konfiguracja=tou","konfiguracja overview konfiguracja=blokada","komunikaty overview komunikaty=top-balance","podsumowanie-pv overview -","summary-lovelace overview -","plan tariff plan=noc Plan do 07:00","plan-telefon tariff plan=noc Plan do 07:00","okno-taryfy overview komunikaty=otwarte-okno","tou tariff sezony=zima Plan wpisów TOU","grid-load meters -","grid-ct meters ct","podsumowanie overview top-balance=start","komunikat overview top-balance=grid-hold","uzgadnianie-top-balance overview diagnostyka=uzgodnienie-top-balance","dostepna-moc-ladowania overview diagnostyka=moc-ladowania","uzgadnianie-ustawien overview diagnostyka=uzgodnienie","zatrzymanie-doladowania diagnostics diagnostyka=zatrzymanie Zatrzymania doładowania","diagnostyka-grid diagnostics pomiary=grid Diagnostyka pomiarów","diagnostyka-baterii diagnostics - Diagnostyka pomiarów","limit-soc settings - Limity ładowania i parametry","regulacja-ladowania meters - Regulacja ładowania","regulacja-ct meters ct Regulacja ładowania","top-balance-start balance top-balance=start","top-balance balance top-balance=zakonczony","solcast settings - Fotowoltaika i Solcast","niedobor-pv forecast pv-shortfall","prognoza-pv-noca forecast pv-shortfall-night","koszty-taryf tariff koszt=auto","rezerwa-g12 tariff g12","rezerwa-g12w tariff g12w","rezerwa-g13 tariff g13","taryfa tariff - Taryfa energii","bateria-yambms meters - Ładowanie akumulatora z sieci"];
+            const scenarios=["przeplywy forecast - Prognozowane przepływy","sezony seasons sezony=zima Kalendarz okresów","sezony-pv seasons sezony=adaptacja Kalendarz okresów","po-starcie diagnostics diagnostyka=po-starcie Diagnostyka pomiarów","falownik settings - Falownik i ograniczenia","bilans-zero-export-to-ct meters ct","plan tariff plan=noc Plan do 07:00","plan-telefon tariff plan=noc Plan do 07:00","tou tariff sezony=zima Plan wpisów TOU","zatrzymanie-doladowania diagnostics diagnostyka=zatrzymanie Zatrzymania doładowania","diagnostyka-grid diagnostics pomiary=grid Diagnostyka pomiarów","diagnostyka-baterii diagnostics - Diagnostyka pomiarów","limit-soc settings - Limity ładowania i parametry","regulacja-ladowania meters - Regulacja ładowania","regulacja-ct meters ct Regulacja ładowania","solcast settings - Fotowoltaika i Solcast","koszty-taryf tariff koszt=auto","rezerwa-g12 tariff g12","rezerwa-g12w tariff g12w","rezerwa-g13 tariff g13","taryfa tariff - Taryfa energii","bateria-yambms meters - Ładowanie akumulatora z sieci"];
             await page.clock.setFixedTime(new Date('2026-12-21T02:15:00+01:00'));
             for(const line of scenarios.slice(batch*7,batch*7+7)){
               const [name,view,opt,...heading]=line.split(' ');
@@ -52,7 +52,7 @@ jobs:
                 const width=name.endsWith('telefon')?412:1500;
                 await page.setViewportSize({width,height:2100});
                 await page.goto(origin+'/preview/index.html?styl=techniczny&'+opt);
-                await page.addStyleTag({content:':root{color-scheme:dark;'+css+'}body{background:var(--background-image)}.demo{display:none}'});
+                await page.addStyleTag({content:':root{color-scheme:dark;'+css+'}body{padding-bottom:2500px;background:var(--background-image)}.demo{display:none}'});
                 await page.evaluate(async({name,opt})=>{
                   const select=(key,v)=>{const s=document.querySelector('#preview-'+key);s.value=v;s.dispatchEvent(new Event('change'))};
                   if(opt==='ct')select('topology','load_with_external_ct');
@@ -76,19 +76,24 @@ jobs:
                 await page.mouse.move(0,0);
                 await page.waitForTimeout(330);
                 let node=heading.length?page.locator('h2:visible,h3:visible').filter({hasText:heading.join(' ')}).first():loc('[data-ems-view="ems-'+view+'"]:visible');
+                if(name.startsWith('rezerwa')){
+                  node=loc('.slot-day');
+                  await node.evaluate(e=>{for(let p=e;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true});
+                  await page.waitForTimeout(300);
+                }
                 if(name==='koszty-taryf')node=loc('#tariff-cost-form');
                 if(name==='summary-lovelace')node=loc('#ems-overview');
                 if(!await node.count())throw Error('Missing target '+heading.join(' '));
                 const controls=await loc('.ems-controls').boundingBox();
                 const banner=['solar-sell','time-of-use','konfiguracja','komunikaty','okno-taryfy','komunikat','tou-invalid','start-tou'].includes(name);
                 const box=await node.evaluate(el=>{
-                  const section=el.closest('section')||el;
+                  const section=el.matches(".slot-day")?el:el.closest('section')||el;
                   const b=section.getBoundingClientRect();return {y:b.y,h:b.height,text:section.innerText.slice(0,95)}
                 });
                 const top=controls.y+controls.height+16;
                 if(!banner)await page.evaluate(y=>scrollBy({top:y,behavior:'instant'}),box.y-top);
                 await page.waitForTimeout(160);
-                const height=Math.ceil(banner?top-6:top+Math.min(box.h+10,width<500?1660:1300));
+                const height=Math.ceil(banner?top-6:top+Math.min(name.startsWith("bilans")?480:box.h+10,width<500?1660:1300));
                 const buf=await page.screenshot({clip:{x:0,y:0,width,height},animations:'disabled'});
                 console.log('RESULT',name,JSON.stringify(box),height);
                 const data=buf.toString('base64');
