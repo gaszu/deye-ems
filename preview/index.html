@@ -390,7 +390,7 @@
   const previewFlows=new Map();
   let previewFlowNumber=0,previewConfigured=true;
   const previewMenu=(flow)=>({type:"menu",flow_id:flow.id,step_id:flow.step,
-    menu_options:flow.step==="init"?["parameters","solcast","entity_prefix","sources","tariff"]:["solcast_manual","solcast_import","solcast_disable"]});
+    menu_options:flow.step==="init"?["parameters","solcast","entity_prefix","sources","source_group","tariff"]:["solcast_manual","solcast_import","solcast_disable"]});
   // Synthetic aggregate. The preview has no HA registry and never reads the
   // user's profile. Keep the same four fields and dormant flags as the flow.
   const yamDemo={soc:"sensor.demo_yambms_2_battery_soc",voltage:"sensor.demo_yambms_2_total_voltage",
@@ -404,6 +404,17 @@
       {name:"entity_prefix",default:example.options.entity_prefix,required:true,selector:{text:{}}},
       {name:"battery_source_profile",default:example.options.battery_source_profile,required:true,selector:{select:{options:[
         {value:"deye",label:"Deye"},{value:"yambms",label:"YamBMS"},{value:"manual",label:"Ręczne przypisanie"}]}}}]};
+    if(flow.step==="source_group")return {type:"form",flow_id:flow.id,step_id:flow.step,errors,data_schema:[
+      {name:"group",required:true,selector:{select:{options:sourceGroups.filter(row=>row[3].length).map(row=>row[0])}}}]};
+    if(flow.step==="sources"&&flow.group){
+      // Use the active panel's groups, restricted to this demo's synthetic
+      // entities. The draft must not run prefix discovery or replace flags.
+      const keys=sourceGroups.find(row=>row[0]===flow.group)[3].filter(key=>Object.hasOwn(example.sources,key)&&
+        !(example.options.battery_source_profile!=="deye"&&["battery_alarm","battery_fault"].includes(key)));
+      return {type:"form",flow_id:flow.id,step_id:"sources",errors,
+        data_schema:keys.map(name=>({name,description:{suggested_value:example.sources[name]},
+          selector:{entity:{domain:(example.sources[name]||"sensor.").split(".")[0]}}}))};
+    }
     if(flow.step==="sources"){
       const external=flow.profile!=="deye",values={...example.sources};
       for(const key of example.options.wizard_sources){
@@ -489,6 +500,16 @@
       flow.profile=data.battery_source_profile;
       flow.step="sources";
       return previewForm(flow);
+    }else if(flow.step==="source_group"){
+      flow.group=data.group;flow.step="sources";return previewForm(flow);
+    }else if(flow.step==="sources"&&flow.group){
+      const keys=previewForm(flow).data_schema.map(field=>field.name);
+      const changed=keys.filter(key=>(data[key]||"")!==example.sources[key]);
+      const invalid=changed.filter(key=>data[key]&&!previewHass.states[data[key]]);
+      if(invalid.length)return previewForm(flow,Object.fromEntries(invalid.map(key=>[key,"invalid_group_entity"])));
+      for(const key of changed)example.sources[key]=data[key]||"";
+      example.options.wizard_sources=example.options.wizard_sources.filter(key=>!changed.includes(key));
+      previewFlows.delete(id);return {type:"create_entry",flow_id:id};
     }else if(flow.step==="sources"){
       const fields=previewForm(flow).data_schema;
       Object.assign(example.sources,flow.proposal);
