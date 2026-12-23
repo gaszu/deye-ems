@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "4.2.7";
+const PANEL_VERSION = "4.2.8";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
   ["G12",[["low","Tania"],["high","Droga"]]],
@@ -1007,7 +1007,7 @@ class DeyeEMSPanel extends HTMLElement {
       enabling_charge:["forecast","Włączanie doładowania","EMS włącza doładowanie z sieci i czeka na jego potwierdzenie."],
       current_requested:["forecast","Polecenie przyjęte przez HA","EMS czeka na odczyt nowej nastawy falownika."],
       waiting_for_readback:["forecast","Oczekiwanie na odczyt nastawy","EMS czeka na potwierdzenie wcześniejszego polecenia."],
-      waiting_for_charge_measurement:["forecast","Potwierdzanie rozpoczęcia ładowania","EMS czeka na świeże pomiary ładowania po ustawieniu prądu w tej sesji."],
+      waiting_for_charge_measurement:["forecast","Potwierdzanie ładowania","EMS czeka na świeże pomiary po potwierdzeniu dodatniej nastawy prądu w tej sesji."],
       waiting_for_dispatch:["warning","Oczekiwanie na możliwość wysłania","Kontrola świeżych pomiarów i poprzednich poleceń nadal obowiązuje."],
       waiting_for_grid_headroom:["warning","Oczekiwanie na zapas mocy","EMS wznowi TOP BALANCE po odzyskaniu zapasu na GRID lub przyłączu."],
       waiting_for_headroom:["warning","Brak dostępnego prądu","EMS czeka na zapas w limitach instalacji."],
@@ -1055,7 +1055,7 @@ class DeyeEMSPanel extends HTMLElement {
       '<label>Maksymalne napięcie baterii (V)<input id="top-balance-voltage" data-top-balance-field type="number" min="0.1" step="0.01" value="'+esc(balanceVoltage)+'" '+(balancing||restoring||this.busy?'disabled':'')+'></label>'+
       '<label>Prąd końcowy na moduł (A)<input id="top-balance-end-current" data-top-balance-field type="number" min="0.1" step="0.01" value="'+esc(balanceEndCurrent)+'" '+(balancing||restoring||this.busy?'disabled':'')+'></label>'+
       '<button id="top-balance" class="'+(balancing?'secondary':'')+'" '+(this.busy||restoring||!balancing&&(!active||!fresh||!balanceModules.length)?'disabled':'')+'>'+(restoring?'Przywracanie nastaw…':balancing?'Zakończ wyrównywanie':'Uruchom wyrównywanie')+'</button></div>'+
-      '<p class="legend">EMS sprawdza prąd końcowy po potwierdzeniu pomiarem, że ładowanie ruszyło w tej sesji. Wyrównywanie kończy się, gdy świeży odczyt każdego modułu spadnie poniżej progu, również przy SoC niższym od celu. Po osiągnięciu limitu napięcia EMS wstrzymuje doładowanie z sieci.</p></section>';
+      '<p class="legend">EMS sprawdza prąd końcowy po potwierdzeniu pomiarem, że ładowanie trwa w tej sesji. Wyrównywanie kończy się, gdy świeży odczyt każdego modułu spadnie poniżej progu, również przy SoC niższym od celu. Po osiągnięciu limitu napięcia EMS wstrzymuje doładowanie z sieci.</p></section>';
   }
   telemetryIssueText(){
     const sourceNames={battery_power:"moc baterii",grid_power:"moc portu GRID",grid_l1_power:"GRID L1",grid_l2_power:"GRID L2",grid_l3_power:"GRID L3",load_power:"moc LOAD",load_l1_power:"LOAD L1",load_l2_power:"LOAD L2",load_l3_power:"LOAD L3",voltage:"napięcie baterii",bms_charge_current:"limit BMS",bms_blocking_charge:"zgoda BMS",max_charge_current_number:"limit Deye",grid_current_number:"nastawa prądu",battery_low_soc:"próg Battery low SOC",soc:"SoC baterii",reserve:"rezerwa SoC",ct_balance:"bilans w trybie Zero Export To CT",charge_power:"zgodność czasowa mocy",ct_grid_power:"moc CT",ct_grid_l1_power:"CT L1",ct_grid_l2_power:"CT L2",ct_grid_l3_power:"CT L3"};

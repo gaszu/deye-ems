@@ -21,7 +21,7 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
             await h.tick()
         self.fail("TOP BALANCE never requested positive current")
 
-    async def test_tariff_charge_and_startup_zero_cannot_complete_top_balance(self):
+    async def test_protected_slot_and_startup_zero_cannot_complete_top_balance(self):
         h = self.prepare()
         modules = ["sensor.module_one_current", "sensor.module_two_current"]
         h.set("grid_current_number", 60, "A")
@@ -60,6 +60,114 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
             h.set_entity(entity, 0, "A")
         await h.tick()
         self.assertFalse(h.co._memory["top_balance"].get("enabled", False))
+
+    async def running_tariff_charge(self, topology="load_only"):
+        from test_tariff_runtime import options
+        h = Harness(options={**options("tauron_g13_2026"), "topology": topology,
+                             "winter_weather_soc_percent": 75})
+        if topology == "load_with_external_ct":
+            h.set("work_mode", "Zero Export To CT")
+            h.set("ct_grid_power", 1800, "W")
+            for phase in range(1, 4):
+                h.set(f"ct_grid_l{phase}_power", 600, "W")
+        for row in h.co._tou_program(h.now)["rows"]:
+            h.set(f"tou_time_{row['slot']}", row["time"])
+            h.set(f"tou_gc_{row['slot']}", "on" if row["grid_charge_allowed"] else "off")
+            h.set(f"tou_soc_{row['slot']}", 95, "%", attributes={"max": 100})
+        h.set("soc", 40, "%")
+        await h.tick()
+        h.active()
+        await h.tick()
+        h.advance(10)
+        h.set("battery_power", -2500, "W")
+        self.assertGreater(h.current_calls()[-1], 0)
+        return h
+
+    async def test_allowed_tariff_charge_adopted_without_zero_in_both_topologies(self):
+        for topology in ("load_only", "load_with_external_ct"):
+            with self.subTest(topology=topology):
+                h = await self.running_tariff_charge(topology)
+                modules = ["sensor.first_current", "sensor.second_current"]
+                for entity in modules:
+                    h.set_entity(entity, 20, "A")
+                before = h.current_calls()[:]
+                start_index = len(h.calls)
+                await h.co.async_set_top_balance(True, 100, 56, 2, modules)
+                self.assertEqual(h.current_calls(), before)
+                self.assertEqual(float(h.co._state("tou_soc_6").state), 100)
+                self.assertEqual(h.co._state("tou_gc_6").state, "on")
+                self.assertNotIn("charge_confirmed_at", h.co._memory["top_balance"])
+                await h.tick()  # No fresh reports yet.
+                self.assertNotIn("charge_confirmed_at", h.co._memory["top_balance"])
+                h.advance(10)
+                await h.tick()
+                self.assertIn("charge_confirmed_at", h.store.saved["top_balance"])
+                self.assertTrue(all(value > 0 for value in h.current_calls()))
+                self.assertFalse(any(action == "turn_off" for _, action, _ in h.calls[start_index:]))
+                h.advance(10)
+                h.set("battery_power", -100, "W")
+                for entity in modules:
+                    h.set_entity(entity, 1, "A")
+                await h.tick()
+                self.assertFalse(h.co._memory["top_balance"].get("enabled", False))
+
+    async def test_handover_reduces_to_new_positive_bms_cap_without_zero(self):
+        h = await self.running_tariff_charge()
+        initial = h.current_calls()[-1]
+        h.set("bms_charge_current", 65, "A")
+        await h.co.async_set_top_balance(True, 100, 56, 2)
+        for _ in range(5):
+            h.advance(10)
+            await h.tick()
+        self.assertGreater(initial, 65)
+        self.assertTrue(all(0 < value <= 65 for value in h.current_calls()[1:]))
+        self.assertGreater(len(h.current_calls()), 1)
+        self.assertEqual(float(h.co._state("tou_soc_6").state), 100)
+        self.assertIn("charge_confirmed_at", h.co._memory["top_balance"])
+
+    async def test_handover_can_increase_to_available_cap_without_zero(self):
+        h = await self.running_tariff_charge()
+        h.set("bms_charge_current", 50, "A")
+        h.advance(10)
+        await h.tick()
+        lower = h.current_calls()[-1]
+        self.assertLessEqual(lower, 50)
+        h.advance(10)
+        h.set("battery_power", -1800, "W")
+        await h.co.async_set_top_balance(True, 100, 56, 2)
+        h.advance(10)
+        await h.tick()
+        h.set("bms_charge_current", 108, "A")
+        h.advance(600)
+        await h.tick()
+        self.assertGreater(h.current_calls()[-1], lower)
+        self.assertTrue(all(value > 0 for value in h.current_calls()))
+
+    async def test_positive_register_without_physical_charge_is_not_adopted(self):
+        h = await self.running_tariff_charge()
+        h.set("battery_power", 0, "W")
+        await h.co.async_set_top_balance(True, 100, 56, 2)
+        self.assertEqual(h.current_calls()[-1], 0)
+        self.assertNotIn("continue_charge", h.co._memory["top_balance"])
+        self.assertNotIn("charge_confirmed_at", h.co._memory["top_balance"])
+
+    async def test_handover_does_not_bypass_voltage_stop(self):
+        h = await self.running_tariff_charge()
+        h.set("voltage", 56, "V")
+        await h.co.async_set_top_balance(True, 100, 56, 2)
+        self.assertEqual(h.current_calls()[-1], 0)
+        self.assertEqual(h.co._state("tou_gc_6").state, "off")
+        self.assertNotIn("charge_confirmed_at", h.co._memory["top_balance"])
+
+    async def test_handover_does_not_adopt_stale_positive_readback_after_stop(self):
+        h = await self.running_tariff_charge()
+        await h.co._grid_attempt(0, h.now.timestamp(), force=True)
+        h.advance(10)
+        h.set("grid_current_number", 25, "A")  # Old value after a stop command.
+        await h.co.async_set_top_balance(True, 100, 56, 2)
+        self.assertNotIn("continue_charge", h.co._memory["top_balance"])
+        self.assertNotIn("charge_confirmed_at", h.co._memory["top_balance"])
+        self.assertEqual(h.current_calls()[-1], 0)
 
     async def test_protected_slot_charges_then_restores_at_100_percent(self):
         h = self.prepare()

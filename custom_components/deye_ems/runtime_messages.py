@@ -148,7 +148,7 @@ TOP_BALANCE_ACTIVITY = {
     "enabling_charge": "czeka na potwierdzenie włączenia doładowania",
     "current_requested": "czeka na odczyt nastawy przyjętej przez Home Assistant",
     "waiting_for_readback": "czeka na odczyt nastawy falownika",
-    "waiting_for_charge_measurement": "czeka na pomiar, który potwierdzi rozpoczęcie ładowania w tej sesji",
+    "waiting_for_charge_measurement": "czeka na świeży pomiar, który potwierdzi ładowanie w tej sesji",
     "waiting_for_dispatch": "czeka na możliwość wysłania nastawy",
     "waiting_for_grid_headroom": "czeka na zapas mocy na GRID lub przyłączu, aby wznowić ładowanie",
     "waiting_for_headroom": "czeka na dostępny prąd",

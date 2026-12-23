@@ -332,11 +332,12 @@
     Object.assign(example.data.control,{grid_charge_enabled:true,top_balance_phase:"charging_allowed"});
   }
   if(globalThis.location?.search?.includes("top-balance=start")){
+    // Live handover: preserve the existing positive charging state while waiting for new reports.
     example.mode="active";
     example.top_balance_modules=["sensor.modul_1_prad","sensor.modul_2_prad"];
     example.data.top_balance={enabled:true,target:100,max_voltage_v:56,end_current_a:2,
       module_current_entities:[...example.top_balance_modules]};
-    example.data.runtime_activity="TOP BALANCE · czeka na pomiar, który potwierdzi rozpoczęcie ładowania w tej sesji.";
+    example.data.runtime_activity="TOP BALANCE · czeka na świeży pomiar, który potwierdzi ładowanie w tej sesji.";
     Object.assign(example.data.control,{grid_charge_enabled:true,top_balance_phase:"waiting_for_charge_measurement"});
   }
   if(globalThis.location?.search?.includes("komunikaty=otwarte-okno")){
@@ -480,6 +481,7 @@
     "switch.demo_tou":{state:"on",attributes:{}},
     "sensor.demo_battery_soc":{get state(){return String(example.data.inputs.soc)},attributes:{unit_of_measurement:"%"}},
     "sensor.demo_battery_voltage":{state:"52.55",attributes:{unit_of_measurement:"V"}},
+    "sensor.demo_battery_current":{get state(){return String(example.data.inputs.battery_power/52.55)},attributes:{unit_of_measurement:"A"}},
     "sensor.demo_battery_power":{get state(){return String(example.data.inputs.battery_power)},attributes:{unit_of_measurement:"W"}},
     "number.demo_battery_low_soc":{state:"50",attributes:{unit_of_measurement:"%"}},
     "sensor.demo_bms_limit":{state:"180",attributes:{unit_of_measurement:"A"}},
@@ -488,7 +490,7 @@
     "sensor.demo_load_power":{get state(){return String(example.data.inputs.load_power)},attributes:{unit_of_measurement:"W"}},
     "sensor.demo_pv_power":{get state(){return String(example.data.pv_observation.actual_kw??"unknown")},attributes:{unit_of_measurement:"kW"}},
     "sensor.deye_inverter_battery_voltage":{state:"52.55",attributes:{unit_of_measurement:"V"}},
-    "sensor.deye_inverter_battery_current":{state:/top-balance=(grid-hold|start)/.test(globalThis.location?.search??"")?"0":"-23.47",attributes:{unit_of_measurement:"A"}},
+    "sensor.deye_inverter_battery_current":{state:/top-balance=grid-hold/.test(globalThis.location?.search??"")?"0":"-23.47",attributes:{unit_of_measurement:"A"}},
     "sensor.demo_water_heater_energy":{state:"123",attributes:{friendly_name:"Bojler — energia",unit_of_measurement:"kWh"}},
     "sensor.demo_cwu_energy":{state:"456",attributes:{friendly_name:"CWU — energia",unit_of_measurement:"kWh"}},
     "sensor.demo_cwu_power":{state:"500",attributes:{friendly_name:"CWU — moc",unit_of_measurement:"W"}}

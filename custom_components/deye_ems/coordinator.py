@@ -1174,7 +1174,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 if not (inputs["soc_valid"] and inputs["telemetry_valid"] and inputs["soc"] < target
                         and self._clocks_ok(now) and self._hardware_modes_ok() and self._tariff_control_ok(now)):
                     raise ValueError("Sprawdź cel SoC, aktualne pomiary i zegar falownika.")
-                if not await self._top_balance_capture(slot, int(target), limits):
+                if not await self._top_balance_capture(slot, int(target), limits,
+                                                       continue_charge=self._top_balance_tariff_charge(inputs, now)):
                     raise ValueError("Brak prawidłowego odczytu nastaw lub falownik nie przyjmuje zadanego SoC.")
                 # Begin the handshake on the manual command instead of waiting
                 # for the next periodic or debounced coordinator refresh.
@@ -1202,8 +1203,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
     def _top_balance_module_currents(self, entities, now, *, starting=False):
         # BMS vendors use different current signs. For completion compare
         # magnitudes, and separately require measured charging of the bank to arm.
-        # Startup only validates the reported entity and unit. The zero-current
-        # handshake still gates writes; arming and taper need fresh readings.
+        # Startup only validates the reported entity and unit. Arming and
+        # taper still require fresh readings, including upon a live handover.
         max_age = None if starting else 30
         values = [self._measurement("module_current", now, unit="A", age=max_age,
                                     exact=True, entity_id=entity) for entity in entities]
@@ -1211,7 +1212,30 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             return None
         return [abs(value) for value in values]
 
-    async def _top_balance_capture(self, slot, target, limits):
+    def _top_balance_tariff_charge(self, inputs, now):
+        """Only adopt an actual charge already authorized by the normal EMS."""
+        target, emergency, _ = self._target(now)
+        grid = self._grid_input(inputs, now, target, emergency)
+        slot = self._window(now)[4]
+        setting = self._measurement(f"tou_soc_{slot}", now, unit="%", low=0, high=100)
+        return (grid["grid_charge_active"] and self._tariff_control_ok(now)
+                and setting is not None and inputs["soc"] < setting
+                and calculate_grid_charge(grid)["next_a"] > 0
+                and self._top_balance_continuation_safe(inputs, grid, now))
+
+    def _top_balance_continuation_safe(self, inputs, grid, now):
+        # A stale positive register must never override a pending lower command.
+        current = inputs["current_a"]
+        cap = calculate_grid_charge_cap(grid)
+        return (current is not None and current > 0 and grid["grid_charge_active"]
+                and grid["cheap_window"] and self._tariff_control_ok(now)
+                and inputs["battery_power"] is not None and inputs["battery_power"] < 0
+                and inputs["grid_port_power"] is not None and inputs["grid_port_power"] > 0
+                and grid["current_intent_known"] and grid["pending_current_a"] in (None, 0)
+                and (grid["current_intent_virgin"] or grid["last_possible_current_a"] == current)
+                and cap["telemetry_ok"] and cap["grid_within_limits"] and cap["cap_a"] > 0)
+
+    async def _top_balance_capture(self, slot, target, limits, *, continue_charge=False):
         now = self._now()
         soc_key, gc_key = f"tou_soc_{slot}", f"tou_gc_{slot}"
         setting = self._measurement(soc_key, now, unit="%", low=0, high=100)
@@ -1225,6 +1249,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         self._memory["top_balance"] = dict(enabled=True, target=target, slot=slot, soc=setting, gc=gc.state,
             current_entity=self._sources["grid_current_number"], soc_entity=self._sources[soc_key],
             gc_entity=self._sources[gc_key], **limits)
+        if continue_charge:
+            self._memory["top_balance"]["continue_charge"] = True
         previous_result = self._memory["top_balance_result"]
         self._memory["top_balance_result"] = {}
         try:
@@ -1301,9 +1327,19 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         if entity == session["soc_entity"] and action == "set_value":
             state = self._state(f"tou_soc_{slot}")
             maximum = _number(state.attributes.get("max")) if state is not None else None
-            return zero and value == goal and maximum is not None and goal <= maximum
+            continuing = (session.get("continue_charge") is True
+                          and self._top_balance_continuation_safe(inputs, grid, now)
+                          and inputs["current_a"] <= cap["cap_a"])
+            return (zero or continuing) and value == goal and maximum is not None and goal <= maximum
         if self._measurement(f"tou_soc_{slot}", now, unit="%", low=0, high=100) != goal:
-            return False
+            # During a live handover the existing setting may first need a
+            # protective reduction. Never increase until the new SoC is read back.
+            attempt = self._current_grid_attempt
+            return (session.get("continue_charge") is True
+                    and self._top_balance_continuation_safe(inputs, grid, now)
+                    and entity == current_entity and action == "set_value"
+                    and attempt is not None and not attempt["ordinary"]
+                    and 0 < value <= cap["cap_a"] and value < inputs["current_a"])
         if entity == session["gc_entity"] and action == "turn_on":
             return zero
         gc = self._state(f"tou_gc_{slot}")
@@ -1364,13 +1400,19 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                          and module_currents is not None and max(module_currents) >= limits["end_current_a"])
             tapered_now = (threshold_w is not None and battery_w is not None and battery_w <= 0
                            and module_currents is not None and max(module_currents) < limits["end_current_a"])
+        safe_target_readback = (self._measurement(f"tou_soc_{slot}", now, unit="%", low=0, high=100) == goal
+                                and grid["grid_charge_active"])
         if session.get("enabled") is True:
             # Journal the hold before an artificial current drop has a chance
             # to look like taper. Require actual charging above the threshold
             # again; positive readback alone may precede the BMS measurements.
-            # Reports older than our positive command can still describe
-            # tariff charging. Confirm charging before judging the final threshold.
+            # Reports older than the session's positive command or adopted
+            # readback can still describe tariff charging.
             start_confirmed = (not confirmed and slot == active_slot and charging_now and matching_start
+                               and safe_target_readback
+                               and (session.get("continue_charge") is not True
+                                    or below_ceiling and self._top_balance_continuation_safe(inputs, grid, now)
+                                    and current <= cap["cap_a"])
                                and self._top_balance_reports_after(start_requested_at, now,
                                    [self._sources["grid_current_number"], *power_sources]))
             resumed = (grid_taper_blocked and slot == active_slot and (current or 0) > 0
@@ -1379,8 +1421,10 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             confirmed_now = start_confirmed and not blocked_now
             if blocked_now != grid_taper_blocked or confirmed_now:
                 session["grid_taper_blocked"] = blocked_now
+                had_continuation = session.get("continue_charge") is True
                 if confirmed_now:
                     session["charge_confirmed_at"] = now.timestamp()
+                    session.pop("continue_charge", None)
                 try:
                     await self._save()
                 except Exception:
@@ -1389,6 +1433,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     session["grid_taper_blocked"] = grid_taper_blocked or blocked_now
                     if confirmed_now:
                         session.pop("charge_confirmed_at", None)
+                        if had_continuation:
+                            session["continue_charge"] = True
                         confirmed_now = False
                     blocked_now = session["grid_taper_blocked"]
                     self._last_error = "top_balance_hold_store_failed"
@@ -1451,12 +1497,33 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             if not restoring:
                 return control
         key = f"tou_soc_{slot}"
-        # Change the slot threshold at zero current before changing Grid Charge.
+        # An authorized, already charging slot can keep its current while
+        # changing only the SoC target. Cold starts/restoration retain zero.
+        continuing = (not restoring and session.get("continue_charge") is True
+                      and self._top_balance_continuation_safe(inputs, grid, now))
+        if (not restoring and session.get("continue_charge") is True and not continuing
+                and current is not None and 0 < current <= cap["cap_a"]
+                and grid["grid_charge_active"] and grid["cheap_window"] and self._tariff_control_ok(now)
+                and grid["current_intent_known"] and grid["last_possible_current_a"] == current and (grid["pending_current_a"] or 0) > 0):
+            # The positive protective reduction is already visible, but its
+            # report may precede the dispatch timestamp. Await its fresh ACK
+            # rather than pulse zero or write any additional register.
+            control.update(top_balance_phase="waiting_for_readback", next_a=current)
+            return control
+        if continuing and current > cap["cap_a"]:
+            # Protect the installation before writing the new target.
+            upper = cap["cap_a"]
+            reduction = upper // QUANTUM_A * QUANTUM_A if upper >= QUANTUM_A else upper
+            control.update(top_balance_phase="reducing_current", next_a=reduction)
+            await self._grid_attempt(reduction, now.timestamp(), force=True, reason=cap["reason"], top_balance=True)
+            return control
         wanted = session["soc"] if restoring else goal
         if self._measurement(key, now, unit="%", low=0, high=100) != wanted:
             if not restoring:
-                control["top_balance_phase"] = "waiting_for_zero" if not zero else "setting_target"
-            if not restoring and not zero:
+                control["top_balance_phase"] = "setting_target" if zero or continuing else "waiting_for_zero"
+                if continuing:
+                    control["next_a"] = current
+            if not restoring and not zero and not continuing:
                 await self._grid_attempt(0, now.timestamp(), force=True, reason="top_balance_prepare", top_balance=True)
             else:
                 await self._attempt(session["soc_entity"], "set_value", wanted, now.timestamp(), cooldown=10)
@@ -1492,8 +1559,21 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 raise
             return None
         if not confirmed and current > 0 and not matching_start:
-            # Confirm a fresh start even when the previous slot or normal
-            # schedule already had the same SoC and Grid Charge settings.
+            if continuing:
+                # The new SoC and enabled switch are now read back. Adopt the
+                # positive current, but require NEW current/power/module reports
+                # before arming completion; no artificial zero pulse is needed.
+                previous = session.copy()
+                session["charge_request"] = {"at": now.timestamp(), "a": current}
+                try:
+                    await self._save()
+                except BaseException:
+                    session.clear()
+                    session.update(previous)
+                    raise
+                control.update(top_balance_phase="waiting_for_charge_measurement", next_a=current)
+                return control
+            # Unknown or inactive charging retains the cold-start handshake.
             control["top_balance_phase"] = "waiting_for_zero"
             await self._grid_attempt(0, now.timestamp(), force=True, reason="top_balance_prepare", top_balance=True)
             return control
@@ -2266,6 +2346,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         # A forced 0 A must not complete the session. A later positive write
         # and a new battery report will confirm charging again after the hold.
         session.pop("charge_request", None)
+        session.pop("continue_charge", None)
         session.pop("charge_confirmed_at", None)
         try:
             await self._save()
@@ -3163,10 +3244,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     session = self._memory["top_balance"]
                     if value == 0:
                         session.pop("charge_request", None)
+                        session.pop("continue_charge", None)
                     elif "charge_confirmed_at" not in session and (
                             before["current_a"] == 0 or "charge_request" in session):
-                        # Only a dispatch from the zero handshake establishes a
-                        # new charging start. Keep its value with the command.
+                        # Journal a new start or a change to an already adopted
+                        # current, so later reports must match the latest intent.
                         session["charge_request"] = {"at": context["dispatch_at"], "a": value}
             previous_ordinary = context["previous"].get("ordinary_positive_at")
             self._set_ordinary_positive_history(state,
