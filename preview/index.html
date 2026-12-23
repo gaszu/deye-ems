@@ -142,6 +142,12 @@
         {source:"soc",entity_id:"sensor.demo_soc",value:75,unit:"%",last_reported:iso(31)}
       ]
     }];
+    if(globalThis.location?.search?.includes("diagnostyka=zatrzymanie-tryby")){
+      example.data.current_mode_issues=[];
+      Object.assign(example.data.charge_stop_events[0],{reason_code:"hardware_mode_mismatch",
+        mode_issues:["Time of Use (switch.demo_tou): odczyt [off], wymagane [on]"],soc:64});
+      example.data.runtime_activity="Tryby falownika zgodne z konfiguracją EMS.";
+    }
   }
   if(/(?:^\?|&)diagnostyka=uzgodnienie(?:&|$)/.test(globalThis.location?.search||"")){
     example.mode="active";

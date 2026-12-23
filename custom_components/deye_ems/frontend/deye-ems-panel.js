@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "4.2.5";
+const PANEL_VERSION = "4.2.6";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
   ["G12",[["low","Tania"],["high","Droga"]]],
@@ -1277,7 +1277,16 @@ class DeyeEMSPanel extends HTMLElement {
         row.action==="setpoint"&&row.outcome!=="not_sent"?"Brak późniejszego odczytu":"—";
       const gridOff=row.grid_charge_off&&row.action==="setpoint"?
         [["read","Grid Charge",event("HA przyjął wyłączenie","Grid Charge")]]:[];
-      return '<article class="command-attempt"><p class="ems-message">'+event(reason,"Przyczyna zatrzymania")+'</p>'+
+      const mismatch=row.reason_code==="hardware_mode_mismatch";
+      const current=this.snapshotFresh()?this.payload.data.current_mode_issues:null;
+      const list=items=>'<ul>'+items.map(item=>'<li>'+esc(item)+'</li>').join("")+'</ul>';
+      const past=mismatch?(Array.isArray(row.mode_issues)&&row.mode_issues.length?list(row.mode_issues):'<p>Brak szczegółów trybów w zapisie tego zdarzenia.</p>'):"";
+      const modes=mismatch?
+        '<h3>Tryby falownika teraz</h3><p>'+(!Array.isArray(current)?'Brak aktualnych danych.':current.length?
+          'Wymagają sprawdzenia.':'Zgodne z konfiguracją EMS.')+'</p>'+
+        (Array.isArray(current)&&current.length?list(current):""):"";
+      return '<article class="command-attempt"><h3>Ostatnie zatrzymanie · historia</h3><p class="ems-message">'+
+        event(mismatch?"EMS nie potwierdził zgodności trybów falownika.":reason,"Przyczyna zatrzymania")+'</p>'+past+
         this.infoListHtml("Dane zatrzymania",[
           ["read","Czas zdarzenia",event(clock(row.at),"Czas zatrzymania")],
           ["source","Aktywny slot TOU",event(slot,"Aktywny slot TOU")],
@@ -1288,7 +1297,7 @@ class DeyeEMSPanel extends HTMLElement {
           ["forecast","Wynik",event(outcome,"Wynik polecenia")],...gridOff
         ])+(reports?'<details data-stop-reports="'+esc(row.at)+'"'+(openReports.has(row.at)?" open":"")+
           '><summary>Czasy pomiarów przy zdarzeniu</summary><div class="table"><table><thead><tr><th>Źródło</th><th>Odczyt</th><th>Raport</th><th>Kontrola</th></tr></thead><tbody>'+
-          reports+'</tbody></table></div></details>':"")+'</article>';
+          reports+'</tbody></table></div></details>':"")+modes+'</article>';
     }).join("");
     return section+(!this.snapshotFresh()?'<p>Ostatni zapisany odczyt historii.</p>':"")+
       '<div class="charge-stop-list">'+cards+'</div>'+this.historyValue("charge_stop_event","Historia zatrzymań","Historia zatrzymań doładowania")+'</section>';
