@@ -237,6 +237,102 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
             await h.tick()
         self.assertTrue(h.co.data["top_balance_completed"])
 
+    async def test_safety_pause_cannot_complete_at_target_and_restarts_under_live_cap(self):
+        for fault in ("stale_voltage", "voltage_ceiling", "bms_zero"):
+            with self.subTest(fault=fault):
+                h = self.prepare()
+                modules = ["sensor.first_current", "sensor.second_current", "sensor.third_current"]
+                for entity in modules:
+                    h.set_entity(entity, 5, "A")
+                await h.co.async_set_top_balance(True, 100, 56, 2, modules)
+                await self.wait_for_charge_request(h)
+                h.advance(10)
+                h.set("battery_power", -800, "W")
+                await h.tick()
+                old_current = h.current_calls()[-1]
+                self.assertIn("charge_confirmed_at", h.store.saved["top_balance"])
+                h.advance(10)
+                h.set("soc", 100, "%")
+                if fault == "stale_voltage":
+                    h.set("voltage", 55.21, "V", age=248)
+                elif fault == "voltage_ceiling":
+                    h.set("voltage", 56, "V")
+                else:
+                    h.set("bms_charge_current", 0, "A")
+                index = len(h.store.history)
+                await h.tick()
+                self.assertEqual(h.current_calls()[-1], 0)
+                self.assertTrue(h.store.saved["top_balance"]["grid_taper_blocked"])
+                self.assertNotIn("charge_confirmed_at", h.store.saved["top_balance"])
+                self.assertEqual(h.store.saved["top_balance"]["resume_current_a"], old_current)
+                # The durable hold must already exist before the zero write.
+                self.assertTrue(h.store.history[index]["top_balance"]["grid_taper_blocked"])
+                h.advance(10)
+                h.set("battery_power", 0, "W")
+                for entity in modules:
+                    h.set_entity(entity, 0, "A")
+                h.set("voltage", 55.21, "V")
+                h.set("bms_charge_current", 35, "A")
+                # Restart between protective stop and renewed measurements.
+                h.co = type(h.co)(h.hass, h.entry, store=h.store, clock=lambda: h.now,
+                                  statistics_provider=h.statistics)
+                await h.co.async_initialize()
+                for _ in range(8):
+                    h.advance(10)
+                    await h.tick()
+                    self.assertTrue(h.co._memory["top_balance"]["enabled"])
+                    self.assertNotIn("charge_confirmed_at", h.co._memory["top_balance"])
+                self.assertGreater(h.current_calls()[-1], 0)
+                self.assertLessEqual(h.current_calls()[-1], min(old_current, 35))
+                # After the restart, low readings in the absence of confirmed
+                # resumed charging cannot be accepted as natural taper.
+                h.advance(10)
+                h.set("battery_power", -80, "W")
+                for entity in modules:
+                    h.set_entity(entity, 0.5, "A")
+                await h.tick()
+                self.assertTrue(h.co._memory["top_balance"]["grid_taper_blocked"])
+                h.advance(10)
+                h.set("battery_power", -500, "W")
+                for entity in modules:
+                    h.set_entity(entity, 3, "A")
+                await h.tick()
+                self.assertFalse(h.store.saved["top_balance"]["grid_taper_blocked"])
+                self.assertIn("charge_confirmed_at", h.store.saved["top_balance"])
+                h.advance(10)
+                h.set("battery_power", -150, "W")
+                for entity in modules:
+                    h.set_entity(entity, 0.9, "A")
+                for _ in range(6):
+                    h.advance(10)
+                    await h.tick()
+                self.assertTrue(h.co.data["top_balance_completed"])
+
+    async def test_recovery_at_target_never_restores_current_above_target_or_with_stale_voltage(self):
+        h = self.prepare()
+        await h.co.async_set_top_balance(True, 99, 56, 2)
+        await self.wait_for_charge_request(h)
+        h.advance(10)
+        h.set("battery_power", -500, "W")
+        await h.tick()
+        h.advance(10)
+        h.set("soc", 99, "%")
+        h.set("voltage", 55.21, "V", age=248)
+        await h.tick()
+        self.assertEqual(h.current_calls()[-1], 0)
+        first = len(h.current_calls())
+        for _ in range(4):
+            h.advance(10)
+            h.set("voltage", 55.21, "V", age=248)
+            await h.tick()
+        h.set("soc", 100, "%")
+        h.set("voltage", 55.21, "V")
+        for _ in range(5):
+            h.advance(10)
+            await h.tick()
+        self.assertTrue(h.co._memory["top_balance"]["enabled"])
+        self.assertFalse(any(value > 0 for value in h.current_calls()[first:]))
+
     async def test_manual_command_prepares_slot_before_requesting_refresh(self):
         h = self.prepare()
         h.co.async_request_refresh = AsyncMock()

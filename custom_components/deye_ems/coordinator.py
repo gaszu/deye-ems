@@ -1417,9 +1417,37 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 and not gc.attributes.get("restored", False) and attempt is not None
                 and (not attempt["ordinary"] and value < current
                      or attempt["ordinary"] and current < value
-                     and self._measurement("soc", now, unit="%", low=0, high=100, exact=True) < goal
+                     and (self._measurement("soc", now, unit="%", low=0, high=100, exact=True) < goal
+                          or value <= self._top_balance_resume_limit(session, inputs, now))
                      and self._top_balance_dispatch_ready(inputs, now, own_attempt=attempt)
                      and value <= calculate_grid_charge_increase_cap(grid)["increase_cap_a"]))
+
+    def _top_balance_resume_limit(self, session, inputs, now):
+        # At exactly the target, a protective pause may restore only the
+        # previously authorized ceiling, never start a new higher request.
+        previous = _number(session.get("resume_current_a"))
+        actual_soc = self._measurement("soc", now, unit="%", low=0, high=100, exact=True)
+        return (previous if session.get("grid_taper_blocked") is True
+                and previous is not None and 0 < previous <= 1000
+                and inputs["current_a"] == 0 and actual_soc == session["target"] else 0)
+
+    async def _top_balance_hold_taper(self, session, current):
+        # Invalidate the evidence BEFORE issuing a protective zero or switch
+        # off. Even a failed/uncertain write cannot authorize completion.
+        previous = dict(session)
+        if "charge_confirmed_at" in session and current is not None and current > 0:
+            session["resume_current_a"] = current
+        session["grid_taper_blocked"] = True
+        session.pop("charge_request", None)
+        session.pop("charge_confirmed_at", None)
+        session.pop("continue_charge", None)
+        if session != previous:
+            try:
+                await self._save()
+            except Exception:
+                # Keep the in-memory hold; the actuator attempt journals its
+                # state before dispatch as well. Never roll back to armed.
+                self._last_error = "top_balance_hold_store_failed"
 
     async def _top_balance_tick(self, inputs, now):
         session = self._memory["top_balance"]
@@ -1469,47 +1497,57 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                            and module_currents is not None and max(module_currents) < limits["end_current_a"])
         safe_target_readback = (self._measurement(f"tou_soc_{slot}", now, unit="%", low=0, high=100) == goal
                                 and grid["grid_charge_active"])
+        safe = (inputs["soc_valid"] and cap["telemetry_ok"]
+                and cap["grid_within_limits"] and self._hardware_modes_ok() and self._clocks_ok(now))
+        positive = (current is not None and current > 0 and safe_target_readback
+                    and grid["current_intent_known"] and grid["pending_current_a"] in (None, 0)
+                    and (grid["current_intent_virgin"] or grid["last_possible_current_a"] == current))
+        # A genuine taper at the ceiling can complete before any protective
+        # action, but a missing voltage or a charge interrupted by EMS cannot.
+        tapered = (confirmed and slot == active_slot and safe and limits is not None
+                   and voltage is not None and cap["cap_a"] > 0 and positive
+                   and tapered_now and not grid_taper_blocked
+                   and self._top_balance_reports_after(confirmed_at, now, power_sources))
         if session.get("enabled") is True:
-            # Journal the hold before an artificial current drop has a chance
-            # to look like taper. Require actual charging above the threshold
-            # again; positive readback alone may precede the BMS measurements.
-            # Reports older than the session's positive command or adopted
-            # readback can still describe tariff charging.
-            start_confirmed = (not confirmed and slot == active_slot and charging_now and matching_start
-                               and safe_target_readback
+            interrupted = (not safe or voltage is None or cap["cap_a"] <= 0
+                           or not below_ceiling and not tapered
+                           or confirmed and (not safe_target_readback or current is None or current <= 0
+                                             or grid["last_possible_current_a"] == 0
+                                             and not grid["current_intent_virgin"]))
+            if interrupted:
+                await self._top_balance_hold_taper(session, current)
+                grid_taper_blocked = True
+                confirmed = tapered = False
+            elif grid_taper_blocked and confirmed:
+                # Older persisted GRID holds used to keep the confirmation.
+                # Require a completely new confirmation after upgrading.
+                await self._top_balance_hold_taper(session, current)
+                confirmed = False
+                matching_start = False
+            # A new command (or uninterrupted start adoption) and subsequent
+            # reports must establish physical charging. After a hold at least
+            # one module must genuinely charge at/above the taper threshold.
+            start_confirmed = (not interrupted and not confirmed and slot == active_slot
+                               and charging_now and matching_start and positive and below_ceiling
+                               and (not grid_taper_blocked or armed_now and current <= cap["cap_a"])
                                and (session.get("continue_charge") is not True
-                                    or below_ceiling and self._top_balance_continuation_safe(inputs, grid, now)
+                                    or self._top_balance_continuation_safe(inputs, grid, now)
                                     and current <= cap["cap_a"])
                                and self._top_balance_reports_after(start_requested_at, now,
                                    [self._sources["grid_current_number"], *power_sources]))
-            resumed = (grid_taper_blocked and slot == active_slot and (current or 0) > 0
-                       and (confirmed and armed_now or start_confirmed))
-            blocked_now = grid_limited or grid_taper_blocked and not resumed
-            confirmed_now = start_confirmed and not blocked_now
-            if blocked_now != grid_taper_blocked or confirmed_now:
-                session["grid_taper_blocked"] = blocked_now
-                had_continuation = session.get("continue_charge") is True
-                if confirmed_now:
-                    session["charge_confirmed_at"] = now.timestamp()
-                    session.pop("continue_charge", None)
+            if start_confirmed:
+                previous = dict(session)
+                session["grid_taper_blocked"] = False
+                session["charge_confirmed_at"] = now.timestamp()
+                session.pop("continue_charge", None)
+                session.pop("resume_current_a", None)
                 try:
                     await self._save()
                 except Exception:
-                    # A storage fault must not suppress a safety reduction or
-                    # allow completion without durable confirmation.
-                    session["grid_taper_blocked"] = grid_taper_blocked or blocked_now
-                    if confirmed_now:
-                        session.pop("charge_confirmed_at", None)
-                        if had_continuation:
-                            session["continue_charge"] = True
-                        confirmed_now = False
-                    blocked_now = session["grid_taper_blocked"]
+                    session.clear()
+                    session.update(previous)
                     self._last_error = "top_balance_hold_store_failed"
-            grid_taper_blocked = blocked_now
-        # Voltage protection still applies independently. A GRID pause must
-        # never be mistaken for natural taper, even after the readings settle.
-        tapered = (confirmed and slot == active_slot and tapered_now and not grid_taper_blocked
-                   and self._top_balance_reports_after(confirmed_at, now, power_sources))
+                grid_taper_blocked = session.get("grid_taper_blocked") is True
         confirmed = confirmed or session.get("charge_confirmed_at") == now.timestamp()
         # Legacy sessions have no operator-approved ceiling. Restore their
         # original settings before allowing a new, voltage-limited session.
@@ -1530,8 +1568,6 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         restoring = session.get("enabled") is not True or slot != active_slot
         zero = self._top_balance_zero(inputs, grid)
         control = {**cap, "next_a": 0, "runtime_reason": "top_balance_restoring" if restoring else "top_balance_active"}
-        safe = (inputs["soc_valid"] and cap["telemetry_ok"]
-                and cap["grid_within_limits"] and self._hardware_modes_ok() and self._clocks_ok(now))
         # Report the step reached by this check. A prepared session can still
         # be waiting for readback before it is safe to send positive current.
         control["top_balance_phase"] = ("restoring" if restoring else
@@ -1661,8 +1697,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         wanted = upper // QUANTUM_A * QUANTUM_A if upper >= QUANTUM_A else upper
         if reached:
             # At the SoC target maintain or reduce the current ceiling while
-            # the battery tapers. Do not send a new upward request.
-            wanted = min(wanted, current)
+            # the battery tapers. Only a bounded post-hold restoration may
+            # re-enable a previous ceiling at the exact target.
+            wanted = min(wanted, max(current, self._top_balance_resume_limit(session, inputs, now)))
         control["next_a"] = wanted
         control["top_balance_phase"] = ("waiting_for_grid_headroom" if grid_limited else
                                         "waiting_for_taper" if reached and confirmed and not grid_taper_blocked else
@@ -2421,6 +2458,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         if not session or session.get("settings_hold") is True:
             return
         previous = dict(session)
+        current = self._read_inputs(self._now())["current_a"]
+        if "charge_confirmed_at" in session and current is not None and current > 0:
+            session["resume_current_a"] = current
         session["settings_hold"] = True
         session["grid_taper_blocked"] = True
         # A forced 0 A must not complete the session. A later positive write
@@ -3292,6 +3332,10 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                    "initial_start": initial, "initial_permission": initial_dispatch_ready(initial_grid),
                    "initial_deadline": initial_grid["policy_deadline"] if initial else None,
                    "positive_deadline": initial_grid["policy_deadline"] if value > 0 and initial_grid["cheap_window"] and not top_balance and not handoff else None}
+        if value == 0 and top_balance:
+            session = self._memory["top_balance"]
+            if session.get("enabled") is True and ("charge_confirmed_at" in session or "charge_request" in session):
+                await self._top_balance_hold_taper(session, before["current_a"])
         if value <= 0:
             self._pending_grid_reduction = None
         self._current_grid_attempt = context
