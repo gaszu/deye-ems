@@ -1,16 +1,16 @@
 # Instalacja i obsługa Deye EMS
 
-W **Konfiguracja → Źródła danych → Wybierz profil** wybierz **YamBMS** lub przypisanie ręczne w trybie obserwacji. Sprawdź [cztery przypisania dla jednego magazynu](preview/screenshots/4.2.11/technical/kreator-yambms.png). W YamBMS są to czujniki z końcówkami `battery_soc` (%), `total_voltage` (V), `max_charge_current` (A) i `bms_blocking_charge` (liczba blokujących BMS). Prąd żądany i nastawa maksymalna falownika to inne wartości.
+W **Konfiguracja → Źródła danych → Wybierz profil** wybierz **YamBMS** lub przypisanie ręczne w trybie obserwacji. Sprawdź [cztery przypisania dla jednego magazynu](preview/screenshots/4.2.12/technical/kreator-yambms.png). W YamBMS są to czujniki z końcówkami `battery_soc` (%), `total_voltage` (V), `max_charge_current` (A) i `bms_blocking_charge` (liczba blokujących BMS). Prąd żądany i nastawa maksymalna falownika to inne wartości.
 
 Licznik znalezionych encji potwierdza ich obecność w HA. Sprawdź też jednostki i aktualność. W **Pozostałych źródłach** są inne edytowalne przypisania. Zapis następuje po **Zapisz profil i przypisania**. Gdy HA wskaże błędne pole, popraw jego identyfikator. Przy braku potwierdzenia najpierw sprawdź zapisany stan. Porównaj wersję uruchomionego EMS i panelu z wersją pobraną przez HACS.
 
 EMS sprawdza lokalne automatyzacje sterowania magazynem i TOU oraz wcześniejsze sterowniki EMHASS według wzorców nazw. W razie konfliktu sprawdź automatyzacje w HA. EMS nie wyłączy ich sam.
 
-Po aktualizacji otwórz **Taryfa → Plan do 07:00**. Sprawdź bieżący odczyt, rozwiń szczegóły i kliknij procent, aby przejść do historii. Jeśli brakuje wcześniejszych pomiarów, sprawdź w Recorder historię wybranego źródła SoC. Brak danych nie zmienia sterowania. [Przykładowa noc](preview/screenshots/4.2.11/technical/plan.png).
+Po aktualizacji otwórz **Taryfa → Plan do 07:00**. Sprawdź bieżący odczyt, rozwiń szczegóły i kliknij procent, aby przejść do historii. Jeśli brakuje wcześniejszych pomiarów, sprawdź w Recorder historię wybranego źródła SoC. Brak danych nie zmienia sterowania. [Przykładowa noc](preview/screenshots/4.2.12/technical/plan.png).
 
 W **Konfiguracja → Źródła danych** wybierz grupę. **Pokaż encje** rozwija identyfikatory. Kliknij wynik lub identyfikator, aby otworzyć historię. „Nie przypisano” oznacza puste pole. „Niedostępna” oznacza brak dostępu do stanu przypisanej encji.
 
-W trybie **Obserwacja** wybierz grupę i [Edytuj encje](preview/screenshots/4.2.11/technical/edycja-encji.png). Każde pole możesz zastąpić bez zmiany profilu lub prefiksu. **Zmień przypisania** otwiera wszystkie pola, a **Wybierz profil** jedynie proponuje wartości. Wskaż istniejącą encję tej samej domeny. Puste pole usuwa przypisanie. Wybierz [Sprawdź zmiany](preview/screenshots/4.2.11/technical/potwierdzenie-encji.png). Zweryfikuj każdą parę identyfikatorów, szczególnie nastawy falownika i harmonogram TOU. Kliknij **Potwierdź i zapisz** albo **Wróć do edycji**. Po zapisie EMS sprawdza aktualne pomiary, plan i zabezpieczenia przed automatycznym włączeniem sterowania.
+W trybie **Obserwacja** wybierz grupę i [Edytuj encje](preview/screenshots/4.2.12/technical/edycja-encji.png). Każde pole możesz zastąpić bez zmiany profilu lub prefiksu. **Zmień przypisania** otwiera wszystkie pola, a **Wybierz profil** jedynie proponuje wartości. Wskaż istniejącą encję tej samej domeny. Puste pole usuwa przypisanie. Wybierz [Sprawdź zmiany](preview/screenshots/4.2.12/technical/potwierdzenie-encji.png). Zweryfikuj każdą parę identyfikatorów, szczególnie nastawy falownika i harmonogram TOU. Kliknij **Potwierdź i zapisz** albo **Wróć do edycji**. Po zapisie EMS sprawdza aktualne pomiary, plan i zabezpieczenia przed automatycznym włączeniem sterowania.
 
 Jeśli w międzyczasie zmieniono przypisania w tej grupie, otwórz ją ponownie. W grupie **Odbiorniki** wybierz **Edytuj odbiorniki**, a następnie konkretny odbiornik. W kreatorze profilu odświeżanie pomiarów zachowuje stan rozwinięcia **Pozostałych źródeł** i wprowadzone identyfikatory.
 
@@ -20,7 +20,7 @@ W **Sezonach** sprawdź bieżący okres i następny termin. **Zmień daty** otwi
 
 W sekcji **Limity ładowania i parametry falownika** ustaw **Zimowy cel przy słabym PV (%)** i **Maksymalny cel ładowania z sieci (%)**. Zakres obu pól to 45–100%. Domyślne wartości wynoszą odpowiednio 75% i 95%. Kliknij **Zapisz** przy zmienionym polu. EMS respektuje niższy limit z sieci, ograniczenia falownika i BMS.
 
-Po aktualizacji do 4.2.11 sprawdź **Konfiguracja → Magazyn energii**. Aktywne sterowanie może dostosować Battery Low SOC do zachowanej rezerwy. Przykładowo wcześniejsze 25% przy ustawionej rezerwie 30% oznacza nastawę 30%. Przed zmianą zachowaj dane do powrotu zgodnie z [instrukcją migracji](MIGRATION.md).
+Po aktualizacji do 4.2.12 sprawdź **Konfiguracja → Magazyn energii**. Aktywne sterowanie może dostosować Battery Low SOC do zachowanej rezerwy. Przykładowo wcześniejsze 25% przy ustawionej rezerwie 30% oznacza nastawę 30%. Przed zmianą zachowaj dane do powrotu zgodnie z [instrukcją migracji](MIGRATION.md).
 
 W **Prognozie modelu** kliknij godzinę na wykresie lub użyj strzałek w lewo i w prawo. Po lewej odczytasz moc w kW, po prawej SoC w procentach. Kreska oznacza brak prognozy. W sekcji **Plan wpisów TOU falownika** sprawdź oznaczenie godzin zimowych lub letnich według programu taryfy.
 
@@ -36,7 +36,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 4.2.11](https://github.com/gaszu/deye-ems/releases/tag/v4.2.11).
+Instrukcja dla wydania [Deye EMS 4.2.12](https://github.com/gaszu/deye-ems/releases/tag/v4.2.12).
 
 Pomocnicze encje tabel i wykresów nie zajmują listy głównego urządzenia Deye EMS i są domyślnie ukryte. Główne pomiary, liczniki i nastawy pozostają widoczne. Historia wartości jest dostępna po kliknięciu ich w panelu. Widoczność pojedynczej encji możesz przywrócić w jej ustawieniach w HA.
 
@@ -344,7 +344,7 @@ z wewnętrznego CT falownika. W Zero Export To CT osobna encja zewnętrznego CT
 mierzy przyłącze. W kolumnie **Wynik kontroli** pozycja „Starszy odczyt
 uwzględniony” oznacza, że EMS użył zachowanej wartości. Kolumna **Wiek przy
 sprawdzeniu** nadal pokazuje jej rzeczywisty wiek.
-[Przykład diagnostyki z danymi syntetycznymi](preview/screenshots/4.2.11/technical/diagnostyka-baterii.png)
+[Przykład diagnostyki z danymi syntetycznymi](preview/screenshots/4.2.12/technical/diagnostyka-baterii.png)
 
 #### Gdy brakuje nowych raportów mocy
 
@@ -377,7 +377,7 @@ Górne pole komunikatów informuje o wyłączonym Solar Sell. Ta opcja służy d
 
 Ostrzeżenie o wyłączonym Solar Sell pozostaje widoczne po przeładowaniu i restarcie integracji. Usuwa je potwierdzony odczyt włączonej opcji.
 
-EMS sprawdza wszystkie sześć godzin TOU przed korektą i po niej. Brak odczytu, czas raportu z przyszłości lub nieprawidłowa kolejność godzin blokują doładowanie. Gdy stan encji „Komunikat silnika” przekroczyłby 255 znaków, EMS pokazuje skrót i zapisuje pełne teksty w atrybucie `komunikaty`. W Narzędziach deweloperskich HA sprawdź stan i atrybuty encji. Strzałka w skrócie TOU prowadzi od odczytu do oczekiwanej godziny. Porównaj znaczniki czasu z zegarem HA. Po przywróceniu prawidłowych danych EMS ponownie ocenia warunki.
+EMS sprawdza wszystkie sześć godzin TOU przed korektą i po niej. Brak odczytu, czas raportu z przyszłości lub nieprawidłowa kolejność godzin blokują doładowanie. Gdy stan encji „Komunikat silnika” przekroczyłby 255 znaków, EMS pokazuje skrót i zapisuje pełne teksty w atrybucie `komunikaty`. Panel pokazuje czas ostatniego stanu silnika, aktualizuje komunikaty bez ręcznego F5 i ponawia odczyt po utracie połączenia. W Narzędziach deweloperskich HA sprawdź stan i atrybuty encji. Strzałka w skrócie TOU prowadzi od odczytu do oczekiwanej godziny. Porównaj znaczniki czasu z zegarem HA. Po przywróceniu prawidłowych danych EMS ponownie ocenia warunki.
 
 Podczas aktywnego sterowania EMS uzgadnia System Work Mode, Time of Use, Load First, zapisany próg Battery Low SOC oraz program TOU. Przed zapisem podstawowych ustawień czeka na odczyt 0 A i wyłączenie doładowania we wszystkich slotach. W górnym komunikacie sprawdzisz wartość odczytaną, oczekiwaną i potwierdzenie w Home Assistant. Tekst otwiera historię encji. Ostrzeżenie o godzinie startu slotu TOU znika po zgodnym odczycie z HA, także po przerwie w komunikacji. Każdy slot jest sprawdzany oddzielnie. Przycisk **×** ukrywa bieżący komunikat. Jeżeli ostrzeżenie wróci, porównaj historię encji godziny z zapisaną taryfą. Obserwacja pokazuje odczyty bez automatycznych zapisów.
 

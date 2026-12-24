@@ -173,7 +173,7 @@
     example.mode="active";
     example.options.grid_import_limit_kw=15;
     const now=new Date().toISOString();
-    example.data.runtime_activity="Pomiar potwierdza ładowanie baterii. Moc ładowania: 8,6 kW.";
+    example.data.runtime_activity="Pomiar potwierdza ładowanie baterii: 8,6 kW.";
     example.data.inputs={...example.data.inputs,soc:67,voltage:54,grid_charge_limit_valid:true,
       deye_max_charge_current_a:180,deye_grid_charge_limit_a:171,current_a:160,battery_power:-8640,
       grid_power:11260,grid_port_power:11260,load_power:1660,raw_load_power:1660};
@@ -386,7 +386,7 @@
   }
   if(globalThis.location?.search?.includes("ladowanie=pomiar")){
     example.mode="active";
-    example.data.runtime_activity="Pomiar potwierdza ładowanie baterii. Moc ładowania: 4,8 kW.";
+    example.data.runtime_activity="Pomiar potwierdza ładowanie baterii: 4,8 kW.";
   }
   let previewActivationTimer=null;
   function previewActivateAfterSave(){
@@ -666,7 +666,7 @@
     // a real household or a protective stop. Both aggregate readings agree.
     example.mode="active";
     example.options.topology="load_with_external_ct";
-    example.data.runtime_activity="Pomiar potwierdza ładowanie baterii. Moc ładowania: 3,8 kW.";
+    example.data.runtime_activity="Pomiar potwierdza ładowanie baterii: 3,8 kW.";
     const issue={source:"ct_balance",reason:"time_skew",ct_detail:{
       code:"ct_phase_reports_asynchronous",phase:"L1",ct_w:1600,grid_w:2200,difference_w:-600,
       seconds:6,total_ct_w:4800,total_grid_w:4760}};

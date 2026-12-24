@@ -99,6 +99,27 @@ class CurrentWaitStatus(unittest.TestCase):
         self.assertNotIn("potwierdza ładowanie", activity(
             "active", control, {"telemetry_valid": False, "battery_power": -4800}))
 
+    def test_planning_and_waiting_for_next_command_do_not_hide_actual_charge(self):
+        control = {"grid_charge_enabled": True, "current_hold_reason": "waiting_retry",
+                   "next_current_change_at": "2026-12-24T13:40:00+01:00"}
+        inputs = {"telemetry_valid": True, "battery_power": -4800}
+        message = runtime.runtime_activity("active", control, inputs, planning=True)
+        self.assertIn("4,8 kW", message)
+        self.assertIn("13:40:00", message)
+        self.assertNotIn("przelicza plan", message)
+        control["current_hold_reason"] = "ready"
+        self.assertIn("4,8 kW", runtime.runtime_activity("active", control, inputs, planning=True))
+        inputs["telemetry_valid"] = False
+        self.assertNotIn("4,8 kW", runtime.runtime_activity("active", control, inputs, planning=True))
+
+    def test_live_notice_distinguishes_limiting_from_zero_charge(self):
+        inputs = {"telemetry_valid": True, "battery_power": -4800}
+        for reason in ("grid_headroom", "inverter_grid_headroom"):
+            control = {"reason": reason}
+            self.assertIn("ogranicza doładowanie", runtime.runtime_notice("active", control, inputs))
+            self.assertIn("wstrzymane", runtime.runtime_notice("active", control,
+                {**inputs, "battery_power": 0}))
+
     def test_no_prediction_across_protected_tariff_deadline(self):
         g = self.sample(started=True)
         g["ordinary_last_positive_possible_ts"] = g["now_ts"]-500

@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "4.2.11";
+const PANEL_VERSION = "4.2.12";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
   ["G12",[["low","Tania"],["high","Droga"]]],
@@ -391,9 +391,39 @@ class DeyeEMSPanel extends HTMLElement {
   hardwareDraft={};hardwareError="";hardwareNotice="";hardwareSequence=0;
   storeSyncSequence=0;storeSyncFlight=null;storeSyncAttempts=new Map();storeSyncTimer=null;storeRequestCancel=null;storeSyncStatus="";
   constructor(){super();this.attachShadow({mode:"open"});this.busy=false;this.error="";this.payload=null;this.drafts={};this.requestSequence=0;this.loadDraft=null;this.loadDelete=null;this.loadError="";this.solcastOpen=false;this.solcastBusy=false;this.solcastCommitting=false;this.solcastFlow=null;this.solcastDraft={};this.solcastSecret="";this.solcastError="";this.solcastNotice="";this.solcastSequence=0;this.solcastConfirmDisable=false;this.solcastRefreshTimer=null;this.solcastSavedAt=0;this.updatesBusy=false;this.updatesError="";this.updatesSequence=0;this.sourceOpen=false;this.sourceBusy=false;this.sourceCommitting=false;this.sourceFlow=null;this.sourceDraft={};this.sourceError="";this.sourceNotice="";this.sourceSequence=0;}
-  set hass(value){this._hass=value;if(this.isConnected){this.syncDashboardBackground();if(!this.started){this.started=true;this.refresh();this.timer=setInterval(()=>this.refresh(),10000);}}}
-  connectedCallback(){void this.applyPanelAppearance();this.syncDashboardBackground();if(this._hass&&!this.started){this.started=true;this.refresh();this.timer=setInterval(()=>this.refresh(),10000);}else this.render();}
-  disconnectedCallback(){this.costSeq=(this.costSeq??0)+1;this.costSignature=null;this.tariffCostBusy=false;this.dashboardBackgroundRequest=null;this.dashboardTabsObserver?.disconnect();this.panelScrollListeners?.abort();this.panelScrollListeners=null;++this.updatesSequence;this.updatesBusy=false;this.cancelStoreSync();clearInterval(this.timer);this.started=false;void this.cancelSolcast(false,true);void this.cancelSources(false,true);void this.cancelHardware(false,true);void this.cancelTariff(false,true);}
+  set hass(value){
+    this._hass=value;
+    if(!this.isConnected)return;
+    this.syncDashboardBackground();
+    if(!this.started){this.startStatusRefresh();return;}
+    // HA pushes native entity changes. Refresh on EMS state changes, not on
+    // every unrelated sensor report; actual decisions still come from status.
+    const signature=this.statusEntitySignature();
+    if(signature!==this.statusSignature){
+      this.statusSignature=signature;
+      if(this.statusFlight||this.busy)this.statusRefreshQueued=true;
+      else void this.refresh();
+    }
+  }
+  statusEntitySignature(){
+    const ids=this.payload?.history_entities||{};
+    return JSON.stringify(["runtime_message","engine_mode"].map(key=>{
+      const state=this._hass?.states?.[ids[key]];
+      return [ids[key],state?.state,state?.last_updated,state?.attributes?.komunikaty];
+    }));
+  }
+  startStatusRefresh(){
+    this.started=true;this.statusSignature=this.statusEntitySignature();
+    void this.refresh();
+    // Read-only fallback also works if a native entity was disabled or renamed.
+    this.timer=setInterval(()=>void this.refresh(),5000);
+    this.statusVisibility=new AbortController();
+    globalThis.document?.addEventListener("visibilitychange",()=>{
+      if(globalThis.document.visibilityState==="visible")void this.refresh();
+    },{signal:this.statusVisibility.signal});
+  }
+  connectedCallback(){void this.applyPanelAppearance();this.syncDashboardBackground();if(this._hass&&!this.started)this.startStatusRefresh();else this.render();}
+  disconnectedCallback(){this.costSeq=(this.costSeq??0)+1;this.costSignature=null;this.tariffCostBusy=false;this.dashboardBackgroundRequest=null;this.dashboardTabsObserver?.disconnect();this.panelScrollListeners?.abort();this.panelScrollListeners=null;++this.updatesSequence;this.updatesBusy=false;this.cancelStoreSync();clearInterval(this.timer);this.statusVisibility?.abort();this.started=false;++this.requestSequence;this.statusRefreshQueued=false;this.statusFlight=null;void this.cancelSolcast(false,true);void this.cancelSources(false,true);void this.cancelHardware(false,true);void this.cancelTariff(false,true);}
   syncDashboardBackground(){
     if(this.dashboardEmbedded)return;
     const hass=this._hass, themes=hass?.themes;
@@ -439,12 +469,67 @@ class DeyeEMSPanel extends HTMLElement {
     const pending=sheets.filter(sheet=>!existing.includes(sheet));
     if(pending.length)this.shadowRoot.adoptedStyleSheets=[...existing,...pending];
   }
-  async refresh(){if(!this._hass||this.busy||this.shadowRoot.activeElement?.closest?.("#tariff-cost-form"))return;const request=++this.requestSequence;try{const payload=await this._hass.callWS({type:"deye_ems/status"});if(request!==this.requestSequence||this.busy)return;this.payload=this.mergeUpdateStatus(payload);this.error="";}catch{if(request!==this.requestSequence||this.busy)return;this.error="Nie udało się odczytać stanu Deye EMS. Spróbuj ponownie.";}void this.syncStoreMetadata();this.render();}
+  async refresh(){
+    if(!this._hass||this.busy||this.statusFlight)return;
+    const request=++this.requestSequence;
+    const flight={};this.statusFlight=flight;
+    let timeout;
+    try{
+      // Do not start overlapping polls or let a slow response invalidate every
+      // earlier response. A lost WebSocket response must not freeze the panel.
+      const payload=await Promise.race([
+        this._hass.callWS({type:"deye_ems/status"}),
+        new Promise((_,reject)=>{timeout=setTimeout(()=>reject(new Error("status_timeout")),8000);})
+      ]);
+      if(request!==this.requestSequence||this.busy)return;
+      this.payload=this.mergeUpdateStatus(payload);this.error="";this.statusReadFailed=false;
+    }catch{
+      if(request!==this.requestSequence||this.busy)return;
+      this.statusReadFailed=true;this.error="Brak połączenia ze stanem EMS. Ponawiam odczyt automatycznie.";
+    }finally{
+      clearTimeout(timeout);
+      if(this.statusFlight===flight)this.statusFlight=null;
+    }
+    void this.syncStoreMetadata();
+    // The tariff calculator has unsaved form values. Keep its DOM intact but
+    // do not stop the live message and mode header while editing those fields.
+    if(this.shadowRoot.activeElement?.closest?.("#tariff-cost-form"))this.refreshLiveHeader();
+    else this.render();
+    if(this.statusRefreshQueued&&!this.busy){
+      this.statusRefreshQueued=false;void this.refresh();
+    }
+  }
+  refreshLiveHeader(){
+    const messages=this.shadowRoot.querySelector(".ems-current-message");
+    const mode=this.shadowRoot.querySelector(".mode-controls");
+    if(!messages||!mode)return;
+    messages.innerHTML=this.hardwareNoticesHtml()+this.runtimeMessagesHtml()+this.seasonStatusHtml();
+    mode.innerHTML=this.modeControlsHtml();
+    this.bindLiveControls(messages,mode);
+  }
+  modeControlsHtml(){
+    const d=this.payload?.data||{},active=this.payload?.mode==="active",pending=this.postSavePending();
+    const owners=d.owner?.conflicts||d.owner?.blocking||d.conflicts||[];
+    const style=active&&this.snapshotFresh()&&d.inputs?.telemetry_valid===true&&!owners.length?"status-good":"status-info";
+    const mode=active?"Sterowanie aktywne":"Obserwacja";
+    return '<div class="pill '+style+(active?'':' shadow')+'">'+this.historyValue('engine_mode',mode,'Tryb pracy EMS')+'</div><button id="mode" '+(this.busy?'disabled':'')+'>'+(active||pending?'Zatrzymaj i obserwuj':'Włącz sterowanie')+'</button>';
+  }
+  bindLiveControls(root=this.shadowRoot,modeRoot=root){
+    root.querySelectorAll("[data-dismiss-hardware-notice]").forEach(button=>button.addEventListener("click",()=>
+      this.command({command:"dismiss_hardware_notice",notice_id:button.dataset.dismissHardwareNotice},null,
+        "Nie udało się zamknąć komunikatu o ustawieniu falownika.")));
+    root.querySelectorAll("[data-history-entity]").forEach(button=>button.addEventListener("click",()=>
+      this.openEntityHistory(button.dataset.historyEntity)));
+    if(modeRoot!==root)modeRoot.querySelectorAll("[data-history-entity]").forEach(button=>button.addEventListener("click",()=>
+      this.openEntityHistory(button.dataset.historyEntity)));
+    (modeRoot.getElementById?.("mode")??modeRoot.querySelector?.("#mode"))?.addEventListener("click",()=>
+      this.command({command:"mode",mode:this.payload?.mode==="active"||this.postSavePending()?"shadow":"active"}));
+  }
   async command(args,draftKey=null,errorMessage=null){
     if(this.busy)return false;
     const kind=args.command==="option"?"option:"+String(args.key):String(args.command);
     ++this.requestSequence;this.busy=true;this.error="";this.render();
-    try{this.payload=this.mergeUpdateStatus(await this._hass.callWS({type:"deye_ems/command",...args}));
+    try{this.payload=this.mergeUpdateStatus(await this._hass.callWS({type:"deye_ems/command",...args}));this.statusReadFailed=false;
       if(draftKey!==null)delete this.drafts[draftKey];
       if(this.actionError?.kind===kind)this.actionError=null;
       return true;
@@ -454,7 +539,7 @@ class DeyeEMSPanel extends HTMLElement {
       this.error=configurationMessage||errorMessage||(kind==="mode"&&args.mode==="active"?"EMS odmówił włączenia sterowania. Sprawdź komunikaty i diagnostykę."
       :kind.startsWith("option:")?"Home Assistant odrzucił zmianę ustawienia. Sprawdź wartość i limity w konfiguracji."
       :"Home Assistant nie potwierdził wykonania polecenia. Sprawdź stan w panelu.");this.actionError={kind,message:this.error};return false;}
-    finally{this.busy=false;this.render();}
+    finally{this.busy=false;this.render();if(this.started&&this.statusRefreshQueued){this.statusRefreshQueued=false;void this.refresh();}}
   }
   savedWizard(kind,label){
     this[kind+"Open"]=false;this[kind+"Draft"]={};this[kind+"Notice"]="";
@@ -905,7 +990,10 @@ class DeyeEMSPanel extends HTMLElement {
       fresh?this.currentStatusText(reason):"Oczekiwanie na aktualny stan silnika.";
     const warning=message=>this.runtimeNoticeHtml("warning",message);
     const error=message=>this.runtimeNoticeHtml("error",message);
-    const activityHtml=this.runtimeNoticeHtml("info",activity,"activity");
+    const timestamp=data.updated_at&&Number.isFinite(new Date(data.updated_at).getTime())
+      ?new Date(data.updated_at).toLocaleString("pl-PL",{timeZone:"Europe/Warsaw",...(fresh?{}:{day:"2-digit",month:"2-digit"}),hour:"2-digit",minute:"2-digit",second:"2-digit"}):null;
+    const activityHtml=this.runtimeNoticeHtml("info",activity,"activity")+
+      (timestamp?'<small class="sub">'+(fresh?'Stan silnika z ':'Ostatni odczyt: ')+esc(timestamp)+'</small>':"");
     const runtime=this.runtimeErrorHtml();
     const runtimeAlert=runtime.includes("runtime-idle")||(!fresh&&runtime.includes("Oczekiwanie na aktualny stan silnika."))?"":runtime;
     // Keep a concurrent safety limit visible even when the last command failed.
@@ -913,7 +1001,7 @@ class DeyeEMSPanel extends HTMLElement {
       ?warning(data.runtime_notice):"";
     const owners=data.owner?.conflicts||data.owner?.blocking||data.conflicts||[];
     const ownerNotice=owners.length?this.runtimeNoticeHtml("blocking","Przejęcie sterowania blokują: "+owners.join(", ")+"."):"";
-    const stale=this.payload&&!fresh?warning("Brak aktualnego odczytu silnika. Pomiary wymagają aktualizacji z ostatnich 30 sekund."):"";
+    const stale=this.payload&&!fresh?warning("Brak aktualnego odczytu silnika. Oczekiwanie na świeży stan z Home Assistanta."):"";
     const important=ownerNotice+stale+runtimeAlert+capNotice;
     const rejected=this.actionError?.message?error(this.actionError.message):!this.actionError&&this.error?error(this.error):"";
     const code=Object.hasOwn(data,"current_error")?data.current_error:data.error;
@@ -953,7 +1041,7 @@ class DeyeEMSPanel extends HTMLElement {
     if(typeof issue!=="string"||!issue)return "";
     return '<div role="status" class="notice warning" data-severity="warning">'+this.noticeSeverityLabel("warning")+'Sterowanie jest włączone. EMS czeka, aż kontrola startowa dopuści wysyłanie poleceń. '+esc(issue)+'</div>';
   }
-  snapshotFresh(){const at=this.payload?.data?.updated_at;if(!at)return false;const age=Date.now()-new Date(at).getTime();return Number.isFinite(age)&&age>=0&&age<=30000;}
+  snapshotFresh(){if(this.statusReadFailed)return false;const at=this.payload?.data?.updated_at;if(!at)return false;const age=Date.now()-new Date(at).getTime();return Number.isFinite(age)&&age>=0&&age<=30000;}
   deyeBatteryReadings(){
     // The Deye ESPHome package gives battery power, voltage and current the
     // same device prefix. The EMS voltage source may instead point to a BMS.
@@ -3403,7 +3491,7 @@ class DeyeEMSPanel extends HTMLElement {
     const hardwareNotices=JSON.stringify(this.payload?.hardware_notices??this.payload?.data?.hardware_notices);
     const hardwareNoticesChanged=hardwareNotices!==this.renderedHardwareNotices;
     const urgent=this.renderedPostSave!==JSON.stringify(this.payload?.post_save_activation)||this.renderedSavedNotice!==this.savedWizardNotice||this.renderedTariffStage!==tariffStage||this.renderedActionError!==this.actionError?.message||this.renderedRuntimeError!==this.payload?.data?.error||this.renderedCurrentError!==this.payload?.data?.current_error||this.renderedRuntimeActivity!==this.payload?.data?.runtime_activity||this.renderedRuntimeNotice!==this.payload?.data?.runtime_notice||this.renderedTouSwitchNotice!==this.payload?.data?.tou_switch_notice||this.renderedConfigurationNotice!==this.payload?.data?.configuration_notice||this.renderedMode!==this.payload?.mode||this.renderedError!==this.error||this.renderedLoadsReady!==Array.isArray(this.payload?.effective_loads)||this.renderedSolcastStage!==solcastStage||sourceStageChanged||this.renderedSolcastError!==this.solcastError||this.renderedSolcastNotice!==this.solcastNotice||this.renderedHardwareStage!==hardwareStage||this.renderedTelemetryStage!==telemetryStage;
-    if(!urgent&&!hardwareNoticesChanged&&!this.busy&&this.shadowRoot.activeElement?.matches?.("input[data-key],input[data-top-balance-field],input[data-load-field],input[data-source-field],select[data-source-field],input[data-hardware-field],select[data-hardware-field],input[data-tariff-field],select[data-tariff-field],input[data-solcast-field],select[data-solcast-field],select[data-topology],select[data-season-day],select[data-season-month]"))return;
+    if(!urgent&&!hardwareNoticesChanged&&!this.busy&&this.shadowRoot.activeElement?.matches?.("input[data-key],input[data-top-balance-field],input[data-load-field],input[data-source-field],select[data-source-field],input[data-hardware-field],select[data-hardware-field],input[data-tariff-field],select[data-tariff-field],input[data-solcast-field],select[data-solcast-field],select[data-topology],select[data-season-day],select[data-season-month]")){this.refreshLiveHeader();return;}
     this.renderedHardwareNotices=hardwareNotices;
     this.renderedMode=this.payload?.mode;this.renderedError=this.error;this.renderedLoadsReady=Array.isArray(this.payload?.effective_loads);
     this.renderedSolcastStage=solcastStage;this.renderedSolcastError=this.solcastError;this.renderedSolcastNotice=this.solcastNotice;
@@ -3454,9 +3542,6 @@ class DeyeEMSPanel extends HTMLElement {
     const sourceNames={own_plan:"bieżący plan",dated_cache:"ostatni poprawny plan",dated_cache_with_retained_raise:"plan z dodatkowym zapasem",unreachable_plan_raise:"podwyższony zapas",winter_fallback:"zapas na zimę",summer_emergency_fallback:"awaryjne doładowanie",own_deterministic_planner:"bieżący plan"};
     const selectedSource=Object.hasOwn(sourceNames,c.target_source)?sourceNames[c.target_source]:"oczekiwanie na plan";
     // Green requires fresh validated measurements and an active regulator; a mode flag alone is insufficient.
-    const owners=d.owner?.conflicts||d.owner?.blocking||d.conflicts||[];
-    const modeStyle=active&&fresh&&d.inputs?.telemetry_valid===true&&!owners.length?"status-good":"status-info";
-    const mode=active?"Sterowanie aktywne":"Obserwacja";
     const phaseModel=c.phase_model==="aggregate_ct"?"Budżet sumaryczny w trybie Zero Export To CT":c.phase_model==="aggregate_load"?"Budżet sumaryczny w trybie Zero Export To Load":o.hardware_profile?.phases===1?"Falownik jednofazowy — faza "+(o.hardware_profile.inverter_phase||"niepotwierdzona"):fresh&&d.inputs?.grid_charge_balanced===true?"Bilansowanie poboru GRID potwierdzone":"Wariant zachowawczy — bilansowanie GRID niepotwierdzone";
     const basicField=(key,button)=>{const r=key==="min_soc_percent"&&reserveWritable?[reserveMin,reserveMax,reserveStep]:ranges[key],value=Object.hasOwn(this.drafts,key)?this.drafts[key]:(key==="min_soc_percent"?(floor??40):o[key]??"");return '<label>'+esc(labels[key])+'<input data-key="'+key+'" type="number" min="'+r[0]+'" max="'+r[1]+'" step="'+r[2]+'" value="'+esc(value)+'"><button data-save="'+key+'" '+(this.busy||key==="min_soc_percent"&&!reserveWritable?'disabled':'')+'>'+esc(button)+'</button>'+this.settingHistory(key,labels[key])+'</label>';};
     const focusOtherSources=this.shadowRoot.activeElement?.id==="sources-other-toggle";
@@ -3495,7 +3580,7 @@ class DeyeEMSPanel extends HTMLElement {
       '.pv-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}.pv-metrics.pv-energy{grid-template-columns:repeat(2,minmax(0,1fr))}.pv-metrics div{--pv-accent:#d9e3ff;--pv-border:#8caaff;--pv-start:#3559aa;--pv-end:#263c74;min-width:0;padding:8px 10px 6px;border:1px solid var(--pv-border);border-radius:5px;background:linear-gradient(135deg,var(--pv-start),var(--pv-end));box-shadow:inset 0 2px var(--pv-border)}.pv-metrics:not(.pv-energy) div:first-child{--pv-accent:#bcffe9;--pv-border:#6de3c0;--pv-start:#176a59;--pv-end:#204b5a}.pv-metrics dt{font-size:12px;font-weight:650;color:var(--pv-accent);line-height:1.25}.pv-metrics dd{margin:2px 0 0;font-weight:750;font-size:clamp(15px,2.1vw,21px);font-variant-numeric:tabular-nums}.pv-metrics .history-value{display:inline}.pv-metrics small{font-size:.77em}.ems-controls .pv-metrics{margin-bottom:0}@media(max-width:540px){.solcast-panel .solcast-forecast-grid{grid-template-columns:1fr}}@media(max-width:420px){.pv-metrics div{padding:6px 5px 5px}.pv-metrics dt{font-size:11px}.grid.stats strong{font-size:clamp(19px,5.6vw,23px)!important}}'+
       '.charge-stop-list{display:grid;gap:12px}.charge-stop-list summary{cursor:pointer;padding:6px 0}.charge-stop-list table td:first-child{white-space:normal;overflow-wrap:anywhere}'+
       '.hardware-notices{display:grid;gap:6px;margin-block:6px}.hardware-notice{display:flex;align-items:center;justify-content:space-between;gap:8px}.hardware-notice [data-dismiss-hardware-notice]{min-width:32px;min-height:32px;padding:0;flex:none;font-size:20px;line-height:1}'+
-      '</style>'+this.homeAssistantBarHtml()+'<main'+(this.dashboardEmbedded?'':' data-ems-section="'+this.activePanelSection+'"')+'><div class="ems-controls"><header class="ems-header" aria-label="Sterowanie EMS"><div class="mode-controls"><div class="pill '+modeStyle+(active?'':' shadow')+'">'+this.historyValue('engine_mode',mode,'Tryb pracy EMS')+'</div><button id="mode" '+(this.busy?'disabled':'')+'>'+(active||pendingStart?'Zatrzymaj i obserwuj':'Włącz sterowanie')+'</button></div>' +(this.dashboardEmbedded?'<button class="secondary ems-menu-toggle" id="ems-menu-toggle" aria-controls="ems-section-menu" aria-expanded="'+Boolean(this.sectionMenuOpen)+'">Sekcje</button>':'')+'</header><div class="ems-current-message">'+this.hardwareNoticesHtml()+this.runtimeMessagesHtml()+this.seasonStatusHtml()+'</div>'+this.pvMetricsHtml()+'</div>'+
+      '</style>'+this.homeAssistantBarHtml()+'<main'+(this.dashboardEmbedded?'':' data-ems-section="'+this.activePanelSection+'"')+'><div class="ems-controls"><header class="ems-header" aria-label="Sterowanie EMS"><div class="mode-controls">'+this.modeControlsHtml()+'</div>' +(this.dashboardEmbedded?'<button class="secondary ems-menu-toggle" id="ems-menu-toggle" aria-controls="ems-section-menu" aria-expanded="'+Boolean(this.sectionMenuOpen)+'">Sekcje</button>':'')+'</header><div class="ems-current-message">'+this.hardwareNoticesHtml()+this.runtimeMessagesHtml()+this.seasonStatusHtml()+'</div>'+this.pvMetricsHtml()+'</div>'+
       '<div class="ems-layout">'+(this.dashboardEmbedded?'<nav id="ems-section-menu" aria-label="Sekcje Deye EMS" class="ems-side-nav'+(this.sectionMenuOpen?' menu-open':'')+'">'+
       this.navigationHtml(this.panelSections())+'</nav>':'')+'<div class="ems-content">'+
       (this.actionError?'<div role="alert" class="notice error" data-action-error="true" data-severity="error">'+this.noticeSeverityLabel("error")+'<p><b>Ostatnia nieudana akcja</b></p><p>'+esc(this.actionError.message)+'</p><button id="action-error-dismiss" class="secondary">Zamknij komunikat</button></div>':'')+
@@ -3583,9 +3668,7 @@ class DeyeEMSPanel extends HTMLElement {
     this.bindHardware();
     this.bindTariff();
     this.shadowRoot.getElementById("action-error-dismiss")?.addEventListener("click",()=>this.dismissActionError());
-    this.shadowRoot.querySelectorAll("[data-dismiss-hardware-notice]").forEach(button=>button.addEventListener("click",()=>
-      this.command({command:"dismiss_hardware_notice",notice_id:button.dataset.dismissHardwareNotice},null,
-        "Nie udało się zamknąć komunikatu o ustawieniu falownika.")));
+    this.bindLiveControls();
     if(focusOtherSources)this.shadowRoot.getElementById("sources-other-toggle")?.focus({preventScroll:true});
     if(focusedSourceGroup)this.shadowRoot.getElementById("source-choice-"+focusedSourceGroup)?.focus({preventScroll:true});
     this.bindUpdates();
@@ -3593,11 +3676,7 @@ class DeyeEMSPanel extends HTMLElement {
     // Bubble through both shadow roots to Home Assistant's native entity dialog.
     this.bindFlowChart();
     this.bindTariffCosts();
-    this.shadowRoot.querySelectorAll("[data-history-entity]").forEach(button=>button.addEventListener("click",()=>{
-      this.openEntityHistory(button.dataset.historyEntity);
-    }));
     this.shadowRoot.getElementById("recalculate")?.addEventListener("click",()=>this.command({command:"recalculate"}));
-    this.shadowRoot.getElementById("mode")?.addEventListener("click",()=>this.command({command:"mode",mode:active||pendingStart?"shadow":"active"}));
     const balanceInput=this.shadowRoot.getElementById("top-balance-target");
     balanceInput?.addEventListener("input",()=>{this.drafts.topBalance=balanceInput.value;});
     const voltageInput=this.shadowRoot.getElementById("top-balance-voltage");

@@ -179,8 +179,15 @@ def runtime_activity(mode, control, inputs, *, planning=False):
     # Invalid clocks block the whole schedule, even during a retry or TOP BALANCE.
     if reason == "invalid_tou_clock_readback":
         return "Doładowanie wstrzymane. Sprawdź dostępność i kolejność sześciu godzin TOU w Home Assistant."
+    battery_w = control.get("actual_battery_w", inputs.get("battery_power"))
+    measured = None
+    if (inputs.get("telemetry_valid") is True
+            and isinstance(battery_w, (int, float)) and isfinite(battery_w)
+            and battery_w <= -100):
+        power = f"{-battery_w / 1000:.1f}".replace(".", ",")
+        measured = f"Pomiar potwierdza ładowanie baterii: {power} kW."
     if phase in TOP_BALANCE_ACTIVITY:
-        return f"TOP BALANCE · {TOP_BALANCE_ACTIVITY[phase]}."
+        return " ".join(filter(None, (f"TOP BALANCE · {TOP_BALANCE_ACTIVITY[phase]}.", measured)))
     tou_activity = {
         "waiting_tou_charge_off_readback": "EMS czeka na potwierdzenie wyłączenia Grid Charge przed zmianą godzin TOU.",
         "waiting_tou_zero_current_readback": "EMS czeka na potwierdzenie 0 A przed synchronizacją TOU.",
@@ -190,44 +197,54 @@ def runtime_activity(mode, control, inputs, *, planning=False):
     }
     if reason in tou_activity:
         return tou_activity[reason]
-    if planning:
-        return "EMS przelicza plan ładowania."
+    # A new forecast runs in the background. It must not replace the status of
+    # the regulator or a real battery measurement while the plan is calculated.
+    if reason in ("hardware_mode_mismatch", "correcting_inverter_settings"):
+        return "EMS wstrzymuje doładowanie do uzgodnienia ustawień falownika."
     if inputs.get("telemetry_valid") is not True:
-        return "Regulator czeka na prawidłowe pomiary."
+        return "EMS czeka na świeże pomiary przed następną decyzją o ładowaniu."
     hold = control.get("current_hold_reason")
     if hold == "waiting_retry":
         retry_at = control.get("next_current_change_at")
         if isinstance(retry_at, str):
-            local_time = datetime.fromisoformat(retry_at)
-            return f"Kolejna próba zmiany nastawy możliwa od {local_time:%H:%M:%S}."
+            try:
+                local_time = datetime.fromisoformat(retry_at)
+                message = f"Kolejna zmiana prądu możliwa najwcześniej o {local_time:%H:%M:%S}."
+                return " ".join(filter(None, (measured, message)))
+            except ValueError:
+                pass
     activities = {
-        "batch_wait": "Regulator czeka na końcową część taniego okna.",
-        "tariff_window_closed": "Regulator czeka na okno taryfy z dozwolonym ładowaniem.",
-        "charging_conditions_unconfirmed": "Regulator czeka na potwierdzenie warunków falownika i harmonogramu TOU.",
-        "policy_blocked": "Regulator wstrzymał zwykłe doładowanie zgodnie z bieżącymi warunkami sterowania.",
-        "target_reached": "Regulator utrzymuje osiągnięty cel SoC.",
+        "batch_wait": "EMS czeka na końcową część taniego okna.",
+        "tariff_window_closed": "EMS czeka na okno taryfy z dozwolonym ładowaniem.",
+        "charging_conditions_unconfirmed": "EMS czeka na potwierdzenie ustawień falownika i harmonogramu TOU.",
+        "policy_blocked": "EMS nie może teraz doładowywać z sieci.",
+        "target_reached": "Cel SoC osiągnięty.",
         "maximum_soc_reached": "Osiągnięto maksymalny SoC ładowania z sieci.",
-        "pv_covers_charge_need": "Regulator uwzględnia ładowanie pokrywane przez PV.",
-        "waiting_readback": "Regulator czeka na odczyt nastawy z falownika.",
-        "waiting_retry": "Regulator czeka na możliwość ponowienia polecenia.",
-        "initial_start": "Regulator przygotowuje start doładowania z sieci.",
+        "pv_covers_charge_need": "Produkcja PV wystarcza do ładowania baterii.",
+        "waiting_readback": "EMS czeka na potwierdzenie nastawy z falownika.",
+        "waiting_retry": "EMS czeka na możliwość ponowienia polecenia.",
+        "waiting_valid_measurements": "EMS czeka na pomiary potrzebne do zmiany prądu.",
+        "initial_start": "EMS przygotowuje start doładowania z sieci.",
+        "connection_headroom_blocked": "EMS czeka na wolną moc na przyłączu.",
+        "inverter_grid_headroom_blocked": "EMS czeka na wolną moc na porcie GRID falownika.",
+        "scheduled_regular": "EMS utrzymuje nastawę do kolejnej dozwolonej korekty.",
     }
-    if hold in activities:
-        return activities[hold]
+    message = activities.get(hold)
+    if message:
+        # A pause in changing the current or in grid charging does not prove a
+        # physical stop. PV and an earlier accepted setting can still charge.
+        return " ".join(filter(None, (measured, message)))
+    if measured:
+        return measured
     if control.get("grid_charge_enabled") is True:
-        # Ignore near-zero readings. Battery power confirms direction, but not the source.
-        battery_w = control.get("actual_battery_w", inputs.get("battery_power"))
-        if isinstance(battery_w, (int, float)) and isfinite(battery_w) and battery_w <= -100:
-            power = f"{-battery_w / 1000:.1f}".replace(".", ",")
-            return f"Pomiar potwierdza ładowanie baterii. Moc ładowania: {power} kW."
         setting_a = control.get("read_setting_a", inputs.get("current_a"))
         if isinstance(setting_a, (int, float)) and isfinite(setting_a) and setting_a > 0:
             setting = f"{setting_a:.2f}".rstrip("0").rstrip(".").replace(".", ",")
             return f"Odczyt nastawy ładowania z sieci: {setting} A. Oczekiwanie na pomiar ładowania."
         return "Grid Charge jest włączone. Oczekiwanie na pomiar ładowania."
-    if hold == "scheduled_regular":
-        return "Regulator utrzymuje nastawę do kolejnej dozwolonej korekty."
-    return "Regulator nadzoruje plan i limity instalacji."
+    if planning:
+        return "EMS przelicza plan ładowania."
+    return "EMS nadzoruje plan i limity instalacji."
 
 
 def runtime_notice(mode, control, inputs):
@@ -245,13 +262,18 @@ def runtime_notice(mode, control, inputs):
         return "Brak poprawnych, świeżych pomiarów."
     cap_reason = control.get("reason")
     if cap_reason in ("bms_blocked", "safety_bms_blocked"):
-        return "BMS wstrzymał ładowanie baterii."
+        return "BMS nie zezwala na ładowanie baterii."
     # TOP BALANCE publishes its direct cap rather than the ordinary
     # scheduling hold. Use the same descriptions for either source.
+    battery_w = control.get("actual_battery_w", inputs.get("battery_power"))
+    charging = (isinstance(battery_w, (int, float)) and isfinite(battery_w)
+                and battery_w <= -100)
     if cap_reason in ("grid_headroom", "connection_other_phase_headroom"):
-        return CHARGE_HOLD_MESSAGES["connection_headroom_blocked"]
+        return ("EMS ogranicza doładowanie z sieci — limit mocy na przyłączu."
+                if charging else CHARGE_HOLD_MESSAGES["connection_headroom_blocked"])
     if cap_reason == "inverter_grid_headroom":
-        return CHARGE_HOLD_MESSAGES["inverter_grid_headroom_blocked"]
+        return ("EMS ogranicza doładowanie z sieci — limit mocy portu GRID falownika."
+                if charging else CHARGE_HOLD_MESSAGES["inverter_grid_headroom_blocked"])
     phase = control.get("top_balance_phase")
     if phase in TOP_BALANCE_MESSAGES:
         return TOP_BALANCE_MESSAGES[phase]
