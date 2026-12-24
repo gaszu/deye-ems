@@ -1,16 +1,16 @@
 """CT metering separates public-grid exchange from the inverter GRID port."""
 from copy import deepcopy
-from datetime import timedelta
+from datetime import datetime, timedelta
 import unittest
 from unittest.mock import AsyncMock, patch
 
-from test_runtime import Harness, SOURCES, runtime
+from test_runtime import Harness, SOURCES, TZ, runtime
 import test_runtime as fixtures
 import test_installable as boundary
 
 
-def ct_harness(**options):
-    h = Harness(options={"topology": "load_with_external_ct", "inverter_max_power_kw": 10,
+def ct_harness(*, when=None, **options):
+    h = Harness(when=when, options={"topology": "load_with_external_ct", "inverter_max_power_kw": 10,
                          "extra_loads_managed": True, "extra_loads": [], **options})
     h.set("work_mode", "Zero Export To CT")
     h.set("load_power", 5000, "W")
@@ -267,6 +267,139 @@ class CTTopology(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(caught.exception.reason, "negative_outside_load_check_ct_direction")
         self.assertEqual(caught.exception.details,
                          dict(phase="L1", ct_w=0, grid_w=500, difference_w=-500))
+
+    def _staggered_ct(self, h, gap=6):
+        # Synthetic rapid redistribution across phases. Separate report groups
+        # are individually coherent; their aggregate import is nearly equal.
+        h.set("load_power", 4400, "W")
+        h.set("grid_power", 7760, "W")
+        h.set("ct_grid_power", 7800, "W", age=gap)
+        h.set("battery_power", -4400, "W")
+        for i, load, port in ((1, 100, 3200), (2, 2300, 3200), (3, 2000, 1360)):
+            h.set(f"load_l{i}_power", load, "W")
+            h.set(f"grid_l{i}_power", port, "W")
+            h.set(f"ct_grid_l{i}_power", 2600, "W", age=gap)
+
+    def test_ct_disjoint_phase_reports_preserve_independent_three_phase_budgets(self):
+        h = ct_harness()
+        self._staggered_ct(h)
+        h.set("grid_current_number", 70, "A")
+        inputs = h.co._read_inputs(h.now)
+        self.assertTrue(inputs["telemetry_valid"])
+        self.assertIsNone(inputs["topology_error"])
+        self.assertEqual(inputs["grid_port_power"], 7760)
+        self.assertEqual(inputs["grid_power"], 7800)
+        self.assertEqual(inputs["outside_load_w"], 40)
+        self.assertEqual(inputs["raw_load_power"], 4360)
+        self.assertEqual(inputs["raw_load_l1_power"], 100)  # no unverified branch subtraction
+        detail = next(i["ct_detail"] for i in inputs["telemetry_issues"] if i["source"] == "ct_balance")
+        self.assertEqual(detail["code"], "ct_phase_reports_asynchronous")
+        self.assertEqual(detail["seconds"], 6)
+        self.assertEqual(detail["difference_w"], -600)
+        self.assertFalse(inputs["last_telemetry_fault"]["blocks_control"])
+        grid = h.co._grid_input(inputs, h.now, 85, False)
+        cap = runtime.calculate_grid_charge_cap(grid)
+        self.assertTrue(cap["grid_within_limits"])
+        self.assertGreaterEqual(cap["cap_a"], 70)
+        for limit in ("total_limit_w", "inverter_grid_import_limit_w"):
+            reduced = runtime.calculate_grid_charge_cap({**grid, limit: 5000})
+            self.assertFalse(reduced["grid_within_limits"])
+            self.assertLess(reduced["cap_a"], 70)
+        self.assertEqual(runtime.calculate_grid_charge_cap({**grid, "bms_cap_a": 0})["cap_a"], 0)
+
+    def test_ct_disagreement_still_blocks_when_totals_or_report_groups_are_invalid(self):
+        for fault in ("simultaneous", "overlapping", "too_old", "incoherent_group",
+                      "negative_total", "bad_sum", "missing", "single_phase"):
+            with self.subTest(fault=fault):
+                if fault == "single_phase":
+                    with self.assertRaises(runtime.CTBalanceError):
+                        runtime.ct_load_balance(3000, [1000]*3, 0, [500,-500,0],
+                                                2000, [0,2000,0], phase_report_gap_seconds=6)
+                    continue
+                h = ct_harness()
+                self._staggered_ct(h, gap={"simultaneous":0,"overlapping":1,"too_old":21}.get(fault, 6))
+                if fault == "incoherent_group":
+                    h.set("ct_grid_l3_power", 2600, "W", age=2)
+                elif fault == "negative_total":
+                    h.set("ct_grid_power", 7200, "W", age=6)
+                    for i in range(1,4):
+                        h.set(f"ct_grid_l{i}_power", 2400, "W", age=6)
+                elif fault == "bad_sum":
+                    h.set("ct_grid_power", 9800, "W", age=6)
+                elif fault == "missing":
+                    del h.states[h.co._sources["ct_grid_l1_power"]]
+                self.assertFalse(h.co._read_inputs(h.now)["telemetry_valid"])
+
+    async def test_staggered_ct_reports_do_not_zero_running_grid_charge(self):
+        from test_tariff_runtime import options
+        h = ct_harness(when=datetime(2026, 12, 22, 13, 30, tzinfo=TZ),
+                       winter_weather_soc_percent=85, **options("tauron_g13_2026"))
+        h.set("soc", 25, "%")
+        h.set("load_power", 1800, "W")
+        h.set("grid_power", 1800, "W")
+        h.set("ct_grid_power", 1800, "W")
+        for i in range(1,4):
+            h.set(f"load_l{i}_power", 600, "W")
+            h.set(f"grid_l{i}_power", 600, "W")
+            h.set(f"ct_grid_l{i}_power", 600, "W")
+        for row in h.co._tou_program(h.now)["rows"]:
+            h.set(f"tou_time_{row['slot']}", row["time"])
+            h.set(f"tou_gc_{row['slot']}", "on" if row["grid_charge_allowed"] else "off")
+            h.set(f"tou_soc_{row['slot']}", 95, "%", attributes={"max": 100})
+        await h.tick()
+        h.active()
+        await h.tick()
+        for i in range(3):
+            h.advance(10)
+            await h.tick()
+        self.assertGreater(h.current_calls()[-1], 0)
+        before = len(h.current_calls())
+        for _ in range(6):
+            h.advance(10)
+            self._staggered_ct(h)
+            await h.tick()
+            self.assertTrue(h.co.data["inputs"]["telemetry_valid"])
+            self.assertFalse(h.co.data["inputs"]["last_telemetry_fault"]["blocks_control"])
+        self.assertTrue(all(value > 0 for value in h.current_calls()[before:]))
+        self.assertGreater(float(h.co._state("grid_current_number").state), 0)
+
+        # A true coherent total overload must still cause a protective reduction.
+        h.advance(10)
+        self._staggered_ct(h)
+        h.set("ct_grid_power", 13700, "W", age=6)
+        for i in range(1,4):
+            h.set(f"ct_grid_l{i}_power", 13700/3, "W", age=6)
+        h.set("load_power", 10000, "W")
+        for i in range(1,4):
+            h.set(f"load_l{i}_power", 10000/3, "W")
+        previous = float(h.co._state("grid_current_number").state)
+        await h.tick()
+        self.assertLess(float(h.co._state("grid_current_number").state), previous)
+
+        # Real BMS prohibition still stops; after recovery, even consistently
+        # staggered phase reports must allow autonomous restart in this window.
+        h.advance(10)
+        self._staggered_ct(h)
+        h.set("bms_charge_current", 0, "A")
+        await h.tick()
+        self.assertEqual(float(h.co._state("grid_current_number").state), 0)
+        h.set("bms_charge_current", 108, "A")
+        for _ in range(24):
+            h.advance(10)
+            h.set("load_power", 2000, "W")
+            h.set("grid_power", 2100, "W")
+            h.set("ct_grid_power", 2140, "W", age=6)
+            h.set("battery_power", 0, "W")
+            for i, load, port, ct in ((1,100,1200,700), (2,1200,600,700), (3,700,300,740)):
+                h.set(f"load_l{i}_power", load, "W")
+                h.set(f"grid_l{i}_power", port, "W")
+                h.set(f"ct_grid_l{i}_power", ct, "W", age=6)
+            await h.tick()
+            self.assertTrue(h.co.data["inputs"]["telemetry_valid"])
+            if float(h.co._state("grid_current_number").state) > 0:
+                break
+        self.assertGreater(float(h.co._state("grid_current_number").state), 0)
+        self.assertEqual(h.co.mode, "active")
 
     async def test_profile_does_not_add_external_branch_to_deye_total(self):
         h = ct_harness()

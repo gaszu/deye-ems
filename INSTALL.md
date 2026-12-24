@@ -1,16 +1,16 @@
 # Instalacja i obsługa Deye EMS
 
-W **Konfiguracja → Źródła danych → Wybierz profil** wybierz **YamBMS** lub przypisanie ręczne w trybie obserwacji. Sprawdź [cztery przypisania dla jednego magazynu](preview/screenshots/4.2.10/technical/kreator-yambms.png). W YamBMS są to czujniki z końcówkami `battery_soc` (%), `total_voltage` (V), `max_charge_current` (A) i `bms_blocking_charge` (liczba blokujących BMS). Prąd żądany i nastawa maksymalna falownika to inne wartości.
+W **Konfiguracja → Źródła danych → Wybierz profil** wybierz **YamBMS** lub przypisanie ręczne w trybie obserwacji. Sprawdź [cztery przypisania dla jednego magazynu](preview/screenshots/4.2.11/technical/kreator-yambms.png). W YamBMS są to czujniki z końcówkami `battery_soc` (%), `total_voltage` (V), `max_charge_current` (A) i `bms_blocking_charge` (liczba blokujących BMS). Prąd żądany i nastawa maksymalna falownika to inne wartości.
 
 Licznik znalezionych encji potwierdza ich obecność w HA. Sprawdź też jednostki i aktualność. W **Pozostałych źródłach** są inne edytowalne przypisania. Zapis następuje po **Zapisz profil i przypisania**. Gdy HA wskaże błędne pole, popraw jego identyfikator. Przy braku potwierdzenia najpierw sprawdź zapisany stan. Porównaj wersję uruchomionego EMS i panelu z wersją pobraną przez HACS.
 
 EMS sprawdza lokalne automatyzacje sterowania magazynem i TOU oraz wcześniejsze sterowniki EMHASS według wzorców nazw. W razie konfliktu sprawdź automatyzacje w HA. EMS nie wyłączy ich sam.
 
-Po aktualizacji otwórz **Taryfa → Plan do 07:00**. Sprawdź bieżący odczyt, rozwiń szczegóły i kliknij procent, aby przejść do historii. Jeśli brakuje wcześniejszych pomiarów, sprawdź w Recorder historię wybranego źródła SoC. Brak danych nie zmienia sterowania. [Przykładowa noc](preview/screenshots/4.2.10/technical/plan.png).
+Po aktualizacji otwórz **Taryfa → Plan do 07:00**. Sprawdź bieżący odczyt, rozwiń szczegóły i kliknij procent, aby przejść do historii. Jeśli brakuje wcześniejszych pomiarów, sprawdź w Recorder historię wybranego źródła SoC. Brak danych nie zmienia sterowania. [Przykładowa noc](preview/screenshots/4.2.11/technical/plan.png).
 
 W **Konfiguracja → Źródła danych** wybierz grupę. **Pokaż encje** rozwija identyfikatory. Kliknij wynik lub identyfikator, aby otworzyć historię. „Nie przypisano” oznacza puste pole. „Niedostępna” oznacza brak dostępu do stanu przypisanej encji.
 
-W trybie **Obserwacja** wybierz grupę i [Edytuj encje](preview/screenshots/4.2.10/technical/edycja-encji.png). Każde pole możesz zastąpić bez zmiany profilu lub prefiksu. **Zmień przypisania** otwiera wszystkie pola, a **Wybierz profil** jedynie proponuje wartości. Wskaż istniejącą encję tej samej domeny. Puste pole usuwa przypisanie. Wybierz [Sprawdź zmiany](preview/screenshots/4.2.10/technical/potwierdzenie-encji.png). Zweryfikuj każdą parę identyfikatorów, szczególnie nastawy falownika i harmonogram TOU. Kliknij **Potwierdź i zapisz** albo **Wróć do edycji**. Po zapisie EMS sprawdza aktualne pomiary, plan i zabezpieczenia przed automatycznym włączeniem sterowania.
+W trybie **Obserwacja** wybierz grupę i [Edytuj encje](preview/screenshots/4.2.11/technical/edycja-encji.png). Każde pole możesz zastąpić bez zmiany profilu lub prefiksu. **Zmień przypisania** otwiera wszystkie pola, a **Wybierz profil** jedynie proponuje wartości. Wskaż istniejącą encję tej samej domeny. Puste pole usuwa przypisanie. Wybierz [Sprawdź zmiany](preview/screenshots/4.2.11/technical/potwierdzenie-encji.png). Zweryfikuj każdą parę identyfikatorów, szczególnie nastawy falownika i harmonogram TOU. Kliknij **Potwierdź i zapisz** albo **Wróć do edycji**. Po zapisie EMS sprawdza aktualne pomiary, plan i zabezpieczenia przed automatycznym włączeniem sterowania.
 
 Jeśli w międzyczasie zmieniono przypisania w tej grupie, otwórz ją ponownie. W grupie **Odbiorniki** wybierz **Edytuj odbiorniki**, a następnie konkretny odbiornik. W kreatorze profilu odświeżanie pomiarów zachowuje stan rozwinięcia **Pozostałych źródeł** i wprowadzone identyfikatory.
 
@@ -20,7 +20,7 @@ W **Sezonach** sprawdź bieżący okres i następny termin. **Zmień daty** otwi
 
 W sekcji **Limity ładowania i parametry falownika** ustaw **Zimowy cel przy słabym PV (%)** i **Maksymalny cel ładowania z sieci (%)**. Zakres obu pól to 45–100%. Domyślne wartości wynoszą odpowiednio 75% i 95%. Kliknij **Zapisz** przy zmienionym polu. EMS respektuje niższy limit z sieci, ograniczenia falownika i BMS.
 
-Po aktualizacji do 4.2.10 sprawdź **Konfiguracja → Magazyn energii**. Aktywne sterowanie może dostosować Battery Low SOC do zachowanej rezerwy. Przykładowo wcześniejsze 25% przy ustawionej rezerwie 30% oznacza nastawę 30%. Przed zmianą zachowaj dane do powrotu zgodnie z [instrukcją migracji](MIGRATION.md).
+Po aktualizacji do 4.2.11 sprawdź **Konfiguracja → Magazyn energii**. Aktywne sterowanie może dostosować Battery Low SOC do zachowanej rezerwy. Przykładowo wcześniejsze 25% przy ustawionej rezerwie 30% oznacza nastawę 30%. Przed zmianą zachowaj dane do powrotu zgodnie z [instrukcją migracji](MIGRATION.md).
 
 W **Prognozie modelu** kliknij godzinę na wykresie lub użyj strzałek w lewo i w prawo. Po lewej odczytasz moc w kW, po prawej SoC w procentach. Kreska oznacza brak prognozy. W sekcji **Plan wpisów TOU falownika** sprawdź oznaczenie godzin zimowych lub letnich według programu taryfy.
 
@@ -36,7 +36,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 4.2.10](https://github.com/gaszu/deye-ems/releases/tag/v4.2.10).
+Instrukcja dla wydania [Deye EMS 4.2.11](https://github.com/gaszu/deye-ems/releases/tag/v4.2.11).
 
 Pomocnicze encje tabel i wykresów nie zajmują listy głównego urządzenia Deye EMS i są domyślnie ukryte. Główne pomiary, liczniki i nastawy pozostają widoczne. Historia wartości jest dostępna po kliknięciu ich w panelu. Widoczność pojedynczej encji możesz przywrócić w jej ustawieniach w HA.
 
@@ -201,7 +201,7 @@ W **Źródłach** przypisz niezależne pomiary CT przy przyłączu i portu GRID 
 
 Moc odbiorów między CT a GRID = CT − GRID. Przykład: CT0W i GRID−2000W oznaczają2kW zasilania odbiorów przed falownikiem przy zerowej wymianie z siecią. Deye Load Power zawiera już tę moc. EMS odejmuje różnicę CT − GRID od odczytu Deye, żeby oszacować moc wyjścia LOAD/UPS. Historia prognozy korzysta z godzinowych średnich Deye Load Power.
 
-Do bilansu EMS potrzebuje świeżych, spójnych pomiarów CT i portu GRID, z poprawnymi jednostkami, znakami i wartościami poszczególnych faz. Wspólny budżet mocy falownika obejmuje sumę faz oraz odbiorniki uwzględnione w bilansie. Regulator sprawdza zapas przyłącza i odczyty GRID przed zwiększeniem prądu. Tryb falownika **Zero Export To CT** możesz ustawić z panelu EMS w obserwacji.
+Do bilansu EMS potrzebuje świeżych, spójnych pomiarów CT i portu GRID, z poprawnymi jednostkami, znakami i wartościami poszczególnych faz. Wspólny budżet mocy falownika obejmuje sumę faz oraz odbiorniki uwzględnione w bilansie. W układzie trójfazowym Zero Export To CT chwilowe rozbieżności faz z osobnych, świeżych i wewnętrznie spójnych raportów o poprawnych sumach nie przerywają doładowania. Diagnostyka wskazuje odstęp czasowy i obie sumy; sprawdź przypisania, jeżeli podobny problem występuje także przy odczytach z tej samej chwili. Błędne sumy, zbyt stare raporty, nieprawidłowa orientacja CT i faktyczne przekroczenia limitów nadal blokują lub ograniczają ładowanie. Regulator sprawdza zapas przyłącza i odczyty GRID przed zwiększeniem prądu. Tryb falownika **Zero Export To CT** możesz ustawić z panelu EMS w obserwacji.
 
 Zmiana topologii lub przypisań unieważnia stary plan i cache celu. Zapis kreatora lub zmienionych opcji, także selektora trybu Zero Export To Load lub Zero Export To CT w panelu, może wznowić sterowanie dopiero po ponownym sprawdzeniu warunków. Panel pokazuje osobno sieć mierzoną na CT, łączny pobór domu, oszacowaną moc wyjścia LOAD, odbiory przed falownikiem i port GRID. Sekcja pomiarów pod podsumowaniem nosi nazwę zapisanego trybu, **Zero Export To Load** lub **Zero Export To CT**, i wyjaśnia znaczenie odczytów. W trybie Zero Export To Load odbiory między GRID a CT są nieobliczane. Nieaktualny lub niezgodny odczyt jest oznaczony jako brak danych. Testy offline nie potwierdzają kierunków rzeczywistych czujników ani reakcji sprzętu.
 
@@ -344,7 +344,7 @@ z wewnętrznego CT falownika. W Zero Export To CT osobna encja zewnętrznego CT
 mierzy przyłącze. W kolumnie **Wynik kontroli** pozycja „Starszy odczyt
 uwzględniony” oznacza, że EMS użył zachowanej wartości. Kolumna **Wiek przy
 sprawdzeniu** nadal pokazuje jej rzeczywisty wiek.
-[Przykład diagnostyki z danymi syntetycznymi](preview/screenshots/4.2.10/technical/diagnostyka-baterii.png)
+[Przykład diagnostyki z danymi syntetycznymi](preview/screenshots/4.2.11/technical/diagnostyka-baterii.png)
 
 #### Gdy brakuje nowych raportów mocy
 

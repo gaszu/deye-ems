@@ -661,6 +661,32 @@
       Object.assign(row,{age_seconds:3,last_reported:new Date(Date.now()-3000).toISOString(),older_reading_accepted:false});
     }
   }
+  if(globalThis.location?.search?.includes("diagnostyka=ct-rozne-czasy")){
+    // Synthetic independent meter batches show a benign redistribution, not
+    // a real household or a protective stop. Both aggregate readings agree.
+    example.mode="active";
+    example.options.topology="load_with_external_ct";
+    example.data.runtime_activity="Pomiar potwierdza ładowanie baterii. Moc ładowania: 3,8 kW.";
+    const issue={source:"ct_balance",reason:"time_skew",ct_detail:{
+      code:"ct_phase_reports_asynchronous",phase:"L1",ct_w:1600,grid_w:2200,difference_w:-600,
+      seconds:6,total_ct_w:4800,total_grid_w:4760}};
+    const readings=[
+      ["grid_power",4760,1],["grid_l1_power",2200,1],["grid_l2_power",2000,1],["grid_l3_power",560,1],
+      ["ct_grid_power",4800,7],["ct_grid_l1_power",1600,7],["ct_grid_l2_power",1600,7],["ct_grid_l3_power",1600,7]];
+    Object.assign(example.data.inputs,{topology:"load_with_external_ct",inverter_work_mode:"Zero Export To CT",
+      telemetry_valid:true,soc_valid:true,bms_valid:true,outside_power_valid:true,topology_error:null,
+      battery_power:-3800,current_a:70,grid_port_power:4760,grid_power:4800,load_power:1520,
+      raw_load_power:1480,outside_load_w:40,telemetry_issues:[issue],
+      telemetry_details:readings.map(([source,value,age_seconds])=>({source,
+        entity_id:"sensor.demo_"+source,value,unit:"W",last_reported:new Date(Date.now()-age_seconds*1000).toISOString(),
+        age_seconds,max_age_seconds:30,valid:true,platform:"esphome"})).concat([
+          {source:"ct_balance",entity_id:null,value:null,unit:null,last_reported:null,age_seconds:null,
+            max_age_seconds:null,valid:false,reason:"time_skew"}]),
+      last_telemetry_fault:{kind:"runtime",blocks_control:false,at:new Date().toISOString(),issues:[issue]}});
+    Object.assign(example.data.control,{phase_model:"aggregate_ct",grid_charge_enabled:true,next_a:70,read_setting_a:70,
+      cap_a:85,current_hold_reason:null,next_current_change_at:null});
+    previewPanel.pendingDashboardSection="ems-diagnostics";
+  }
   previewPanel.hass=previewHass;
   function updatePreviewScenario(){
     const selection=document.getElementById("preview-quality").value;

@@ -2107,6 +2107,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             inputs[f"grid_port_l{i}_power"] = powers[f"grid_l{i}_power"]
             inputs[f"raw_load_l{i}_power"] = powers[f"load_l{i}_power"]
         ct_fault = None
+        ct_phase_warning = None
         inputs["topology_error"] = None
         inputs["load_and_grid_output_w"] = None
         if self._options["topology"] == "load_with_external_ct":
@@ -2134,6 +2135,19 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                                          limit_seconds=POWER_TIME_SKEW_SECONDS,
                                          sources=[meter_keys[reports.index(min(reports))],
                                                   meter_keys[reports.index(max(reports))]])
+                aggregate_ct = inputs["inverter_phases"] == inputs["connection_phases"] == 3
+                phase_report_gap = None
+                if aggregate_ct:
+                    # Each meter group must itself be a tight, fresh batch.
+                    # Only disjoint batches justify treating cross-meter phase
+                    # differences as asynchronous; coherent-time direction
+                    # faults and skew beyond the normal 20 s gate stay fatal.
+                    ct_reports, port_reports = reports[:len(keys)], reports[len(keys):]
+                    if (all(0 <= now.timestamp() - at <= 30 for at in reports)
+                            and max(ct_reports) - min(ct_reports) <= 1
+                            and max(port_reports) - min(port_reports) <= 1):
+                        phase_report_gap = max(min(ct_reports) - max(port_reports),
+                                               min(port_reports) - max(ct_reports), 0)
                 load_phases = [powers[f"load_l{i}_power"] for i in (1, 2, 3)]
                 if inputs["inverter_phases"] == 1 and inputs["connection_phases"] == 3:
                     # A single-phase inverter reports consumption on its own
@@ -2148,7 +2162,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 balance = ct_load_balance(raw_load, load_phases,
                     powers["grid_power"], [powers[f"grid_l{i}_power"] for i in (1, 2, 3)],
                     ct["ct_grid_power"], [ct[f"ct_grid_l{i}_power"] for i in (1, 2, 3)],
-                    aggregate=inputs["inverter_phases"] == inputs["connection_phases"] == 3)
+                    aggregate=aggregate_ct, phase_report_gap_seconds=phase_report_gap)
+                ct_phase_warning = balance["phase_warning"]
                 inputs.update(outside_load_w=balance["outside_load_w"],
                     load_power=balance["total_load_w"], total_load_with_outside_w=balance["total_load_w"],
                     grid_power=balance["grid_w"], raw_load_power=balance["backup_load_w"],
@@ -2224,6 +2239,10 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             issues.append(dict(source="charge_power", reason="time_skew"))
         if inputs["topology_error"]:
             issues.append(dict(source="ct_balance", reason="invalid", ct_detail=ct_fault))
+        elif ct_phase_warning:
+            # Inform the operator that the cross-meter phase comparison was
+            # skipped. Individual fresh readings and both sums stay valid.
+            issues.append(dict(source="ct_balance", reason="time_skew", ct_detail=ct_phase_warning))
         if bound is None or self._effective_min_soc() > self._options["grid_max_soc_percent"]:
             issues.append(dict(source="reserve", reason="invalid"))
         if not hardware_valid:

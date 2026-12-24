@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "4.2.10";
+const PANEL_VERSION = "4.2.11";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
   ["G12",[["low","Tania"],["high","Droga"]]],
@@ -996,6 +996,7 @@ class DeyeEMSPanel extends HTMLElement {
       case "inconsistent_phase_totals": return "Zero Export To CT — bilans odrzucony. "+meter+" zgłosił "+watts(d.total_w)+", a suma faz wyniosła "+watts(d.sum_w)+". Dopuszczalna różnica to "+watts(d.limit_w);
       case "ct_branch_exceeds_total_load": return "Zero Export To CT — odbiory między GRID a CT ("+watts(d.branch_w)+") przekraczają moc całego domu ("+watts(d.total_w)+"). Sprawdź przypisanie Deye Load Power i pomiarów CT.";
       case "negative_outside_load_check_ct_direction": return "Zero Export To CT — bilans odrzucony ("+phase+"). CT "+watts(d.ct_w)+", GRID "+watts(d.grid_w)+". Różnica "+watts(d.difference_w)+" poniżej progu −200 W";
+      case "ct_phase_reports_asynchronous": return "Zero Export To CT — odczyty faz z różnych chwil ("+phase+", odstęp "+num(d.seconds,1)+" s). CT "+watts(d.ct_w)+", GRID "+watts(d.grid_w)+". Sumy pozostają zgodne: CT "+watts(d.total_ct_w)+", GRID "+watts(d.total_grid_w)+". Sterowanie korzysta z osobnych sum";
       default: return "Zero Export To CT — bilans odrzucony. Brak szczegółów tej kontroli";
     }
   }
