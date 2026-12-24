@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "4.2.12";
+const PANEL_VERSION = "4.2.13";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
   ["G12",[["low","Tania"],["high","Droga"]]],
@@ -381,7 +381,7 @@ button,.button-link{border-radius:5px!important}
 `;
 
 class DeyeEMSPanel extends HTMLElement {
-  telemetryExpanded=false;
+  telemetryExpanded=false;telemetryFaultExpanded=false;telemetryFaultAt=null;
   activePanelSection="ems-overview";
   settingsExpanded=false;settingsElement=null;
   actionError=null;savedWizardNotice="";
@@ -416,7 +416,7 @@ class DeyeEMSPanel extends HTMLElement {
     this.started=true;this.statusSignature=this.statusEntitySignature();
     void this.refresh();
     // Read-only fallback also works if a native entity was disabled or renamed.
-    this.timer=setInterval(()=>void this.refresh(),5000);
+    this.timer=setInterval(()=>void this.refresh(),3000);
     this.statusVisibility=new AbortController();
     globalThis.document?.addEventListener("visibilitychange",()=>{
       if(globalThis.document.visibilityState==="visible")void this.refresh();
@@ -538,18 +538,22 @@ class DeyeEMSPanel extends HTMLElement {
       const configurationMessage=Object.hasOwn(configurationMessages,error?.code)?configurationMessages[error.code]:null;
       this.error=configurationMessage||errorMessage||(kind==="mode"&&args.mode==="active"?"EMS odmówił włączenia sterowania. Sprawdź komunikaty i diagnostykę."
       :kind.startsWith("option:")?"Home Assistant odrzucił zmianę ustawienia. Sprawdź wartość i limity w konfiguracji."
-      :"Home Assistant nie potwierdził wykonania polecenia. Sprawdź stan w panelu.");this.actionError={kind,message:this.error};return false;}
+      :"Home Assistant nie potwierdził wykonania polecenia. Sprawdź stan w panelu.");this.actionError={kind,message:this.error,at:Date.now()};return false;}
     finally{this.busy=false;this.render();if(this.started&&this.statusRefreshQueued){this.statusRefreshQueued=false;void this.refresh();}}
   }
   savedWizard(kind,label){
     this[kind+"Open"]=false;this[kind+"Draft"]={};this[kind+"Notice"]="";
-    this.savedWizardNotice="Zapisano "+label+". Silnik sprawdza warunki automatycznego włączenia; wynik jest widoczny poniżej.";
+    this.savedWizardNotice="Zapisano "+label+". Silnik sprawdza warunki automatycznego włączenia; wynik jest widoczny poniżej.";this.savedWizardNoticeAt=Date.now();
   }
   postSaveState(){
     const value=this.payload?.post_save_activation;
     return value&&typeof value==="object"&&!Array.isArray(value)&&["idle","waiting","checking","active","blocked","cancelled"].includes(value.status)?value:{status:"idle",reason:null,issues:[]};
   }
   postSavePending(){return ["waiting","checking"].includes(this.postSaveState().status);}
+  // One-off messages age out; actual safety conditions never use this timer.
+  recentNotice(at){return !Number.isFinite(at)||Date.now()-at<10000;}
+  actionErrorVisible(){return !!this.actionError&&this.recentNotice(this.actionError.at);}
+  savedNoticeVisible(){return !!this.savedWizardNotice&&this.recentNotice(this.savedWizardNoticeAt);}
   planReasonText(reason){
     const messages={
       incomplete_24h_forecast:"Brak kompletnej prognozy produkcji i zużycia na 24 godziny.",
@@ -740,7 +744,9 @@ class DeyeEMSPanel extends HTMLElement {
   }
   postSaveHtml(compact=false){
     const state=this.postSaveState();
-    if(state.status==="idle")return !compact&&this.savedWizardNotice?'<div role="status" class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+esc(this.savedWizardNotice)+'</div>':"";
+    if(state.status==="idle")return !compact&&this.savedNoticeVisible()?'<div role="status" class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+esc(this.savedWizardNotice)+'</div>':"";
+    const recent=this.recentNotice(updateTimestamp(state.updated_at)??undefined);
+    if(["active","cancelled"].includes(state.status)&&!recent)return "";
     const messages={configuration_pause_failed:"Nie udało się przejść do obserwacji przed przeładowaniem konfiguracji. Sprawdź diagnostykę i ponów zapis.",waiting_for_reload:"Oczekiwanie na załadowanie zapisanej konfiguracji.",waiting_for_measurements:"Oczekiwanie na poprawne, świeże pomiary.",waiting_for_plan:"Oczekiwanie na zakończenie obliczania planu.",activation_conditions_failed:"Warunki automatycznego włączenia nie są spełnione. EMS pozostaje w obserwacji.",activation_cancelled:"Automatyczne włączenie anulowano. EMS pozostaje w obserwacji.",configuration_changed:"Konfiguracja zmieniła się w trakcie sprawdzania. Sprawdź aktualne ustawienia.",configuration_reload_failed:"Nie udało się załadować zapisanej konfiguracji. EMS pozostaje w obserwacji.",activation_failed:"Nie udało się bezpiecznie włączyć sterowania. Sprawdź diagnostykę.",activation_completed:"Po sprawdzeniu warunków włączono sterowanie."};
     const fallback={waiting:"Oczekiwanie na sprawdzenie zapisanej konfiguracji.",checking:"Sprawdzanie warunków automatycznego włączenia.",active:this.payload?.mode==="active"?"Sterowanie zostało włączone.":"Odczyt trybu po sprawdzeniu wymaga odświeżenia.",blocked:"Nie można automatycznie włączyć sterowania. EMS pozostaje w obserwacji.",cancelled:"Automatyczne włączenie zostało anulowane."};
     let message=Object.hasOwn(configurationMessages,state.reason)?configurationMessages[state.reason]:
@@ -750,6 +756,13 @@ class DeyeEMSPanel extends HTMLElement {
     const names={...sourceLabels,reserve:"Rezerwa SoC",forecast:"Prognoza",plan:"Plan",hardware:"Model falownika",battery_alarm:"Alarm baterii",battery_fault:"Błąd baterii",topology:"Układ pomiarowy",grid_setting:"Nastawa ładowania",tariff:"Profil taryfy"};
     for(const kind of ["grid","load","ct_grid"])for(let i=1;i<=3;i++)names[kind+"_l"+i+"_power"]=(kind==="ct_grid"?"CT":kind.toUpperCase())+" L"+i;
     const issues=(Array.isArray(state.issues)?state.issues:[]).slice(0,24).filter(issue=>issue&&typeof issue==="object"&&Object.hasOwn(names,issue.source)&&Object.hasOwn(issueNames,issue.reason));
+    // After 10 seconds show only the unresolved instruction up top, not
+    // the historical failure narrative. The full result remains in settings.
+    if(compact&&!recent){
+      return this.runtimeNoticeHtml("warning",["configuration_pause_failed","configuration_reload_failed","waiting_for_reload"].includes(state.reason)
+        ?"Nowe ustawienia nie zostały załadowane. Ponów zapis lub przeładuj EMS."
+        :"Automatyczne włączenie nie powiodło się. Sprawdź Konfigurację EMS.");
+    }
     if(compact)return [message,...issues.map(issue=>names[issue.source]+": "+issueNames[issue.reason]+".")]
       .map((line,index)=>this.runtimeNoticeHtml(index===0?"error":"warning",line)).join("");
     const level=state.status==="blocked"?"blocking":"info";
@@ -1003,7 +1016,7 @@ class DeyeEMSPanel extends HTMLElement {
     const ownerNotice=owners.length?this.runtimeNoticeHtml("blocking","Przejęcie sterowania blokują: "+owners.join(", ")+"."):"";
     const stale=this.payload&&!fresh?warning("Brak aktualnego odczytu silnika. Oczekiwanie na świeży stan z Home Assistanta."):"";
     const important=ownerNotice+stale+runtimeAlert+capNotice;
-    const rejected=this.actionError?.message?error(this.actionError.message):!this.actionError&&this.error?error(this.error):"";
+    const rejected=this.actionErrorVisible()?error(this.actionError.message):this.error&&this.error!==this.actionError?.message?error(this.error):"";
     const code=Object.hasOwn(data,"current_error")?data.current_error:data.error;
     const actions={
       ownership_conflict:"Sprawdź, który sterownik ma zarządzać falownikiem.",
@@ -1188,7 +1201,8 @@ class DeyeEMSPanel extends HTMLElement {
     return heading+this.infoListHtml("Raporty ESPHome",values)+'<p class="legend">Dodatkowe połączenie tylko do odczytu. Dwa zgodne raporty potwierdzają odbiór, nie czas odczytu Modbus. Limity świeżości: moc 30 s, napięcie 240 s.</p></div>';
   }
   telemetryDiagnosticStage(){
-    return [this.snapshotFresh(),this.payload?.data?.inputs?.telemetry_valid,this.telemetryExpanded,
+    return [this.snapshotFresh(),this.payload?.data?.inputs?.telemetry_valid,this.payload?.data?.inputs?.soc_valid,this.payload?.data?.inputs?.bms_valid,this.telemetryExpanded,this.telemetryFaultExpanded,
+      (Array.isArray(this.payload?.data?.inputs?.telemetry_issues)?this.payload.data.inputs.telemetry_issues:[]).filter(Boolean).map(issue=>issue.source+":"+issue.reason+":"+String(issue.ct_detail?.code)).join("|"),
       this.telemetryDetailRows().filter(row=>!this.telemetryRowValid(row)).map(row=>row.source+":"+String(row.reason)+":"+String(row.timestamp_source)).join("|")].join(":");
   }
   telemetryDiagnosticsHtml(){
@@ -1259,18 +1273,24 @@ class DeyeEMSPanel extends HTMLElement {
     const stamp=updateTimestamp(fault?.at);
     // A cold-start gap remains visible until every source, SoC and BMS
     // have recovered. Keep genuine runtime incidents available for diagnosis.
-    const recoveredStartup=fault?.kind==="startup"&&!current&&validNow&&healthy>0&&failed.length===0;
-    const lastFault=faultDetail&&!recoveredStartup?'<div class="notice ems-message" data-severity="warning">'+this.noticeSeverityLabel("warning")+'<b>Ostatnio wykryty problem pomiarów</b><p>'+esc(faultDetail)+'.</p>'+
+    const recovered=!current&&validNow&&healthy>0&&failed.length===0;
+    const recoveredStartup=fault?.kind==="startup"&&recovered;
+    const historical=recovered&&!recoveredStartup;
+    if(this.telemetryFaultAt!==fault?.at||!historical){this.telemetryFaultExpanded=false;this.telemetryFaultAt=fault?.at;}
+    const faultBody=faultDetail&&!recoveredStartup?'<div class="'+(historical?'':'notice ems-message')+'"'+(historical?'':' data-severity="warning"')+'>'+(historical?'':this.noticeSeverityLabel("warning"))+'<b>Ostatnio wykryty problem pomiarów</b><p>'+esc(faultDetail)+'.</p>'+
       this.infoListHtml("Czas i wpływ problemu",[
         ["read","Wykryto",stamp===null?"Brak zapisanego czasu":'<time datetime="'+esc(fault.at)+'">'+esc(reported(fault.at))+'</time>'+(faultKind?' · '+faultKind:'')],
         ["warning","Ważność",importance],
         [current?"warning":"source","Wpływ na silnik",(current?"Problem aktywny":"Wcześniejsza kontrola")+" · "+impact]
       ])+'</div>':'';
+    const lastFault=historical&&faultBody?'<button id="telemetry-fault-toggle" class="secondary" aria-expanded="'+this.telemetryFaultExpanded+'" aria-controls="telemetry-fault-history">Historia ostatniego problemu pomiarów'+(this.telemetryFaultExpanded?' · zwiń':' · rozwiń')+'</button>'+
+      (this.telemetryFaultExpanded?'<div id="telemetry-fault-history">'+faultBody+'</div>':''):faultBody;
     const button=healthy?'<button id="telemetry-diagnostics-toggle" class="secondary" aria-expanded="'+(this.telemetryExpanded?'true':'false')+'" aria-controls="telemetry-diagnostics-table">'+(this.telemetryExpanded?'Ukryj prawidłowe pomiary':failed.length?'Pokaż także prawidłowe pomiary ('+healthy+')':'Pokaż pomiary ('+healthy+')')+'</button>':'';
     return heading+this.infoListHtml("Wynik kontroli pomiarów",summary)+lastFault+stream+button+table+(!rows.length?'<p>Brak szczegółów pomiarów w bieżącym odczycie silnika.</p>':'')+(failed.length||!proven?[...new Set(hints)].join(""):'')+'</section>';
   }
   bindTelemetryDiagnostics(){
     this.shadowRoot.getElementById("telemetry-diagnostics-toggle")?.addEventListener("click",()=>{this.telemetryExpanded=!this.telemetryExpanded;this.render();});
+    this.shadowRoot.getElementById("telemetry-fault-toggle")?.addEventListener("click",()=>{this.telemetryFaultExpanded=!this.telemetryFaultExpanded;this.render();});
   }
   commandReadback(trace){
     const read=trace?.readback,now=Date.now(),since=updateTimestamp(trace?.since);
@@ -3490,12 +3510,13 @@ class DeyeEMSPanel extends HTMLElement {
     const telemetryStage=this.telemetryDiagnosticStage();
     const hardwareNotices=JSON.stringify(this.payload?.hardware_notices??this.payload?.data?.hardware_notices);
     const hardwareNoticesChanged=hardwareNotices!==this.renderedHardwareNotices;
-    const urgent=this.renderedPostSave!==JSON.stringify(this.payload?.post_save_activation)||this.renderedSavedNotice!==this.savedWizardNotice||this.renderedTariffStage!==tariffStage||this.renderedActionError!==this.actionError?.message||this.renderedRuntimeError!==this.payload?.data?.error||this.renderedCurrentError!==this.payload?.data?.current_error||this.renderedRuntimeActivity!==this.payload?.data?.runtime_activity||this.renderedRuntimeNotice!==this.payload?.data?.runtime_notice||this.renderedTouSwitchNotice!==this.payload?.data?.tou_switch_notice||this.renderedConfigurationNotice!==this.payload?.data?.configuration_notice||this.renderedMode!==this.payload?.mode||this.renderedError!==this.error||this.renderedLoadsReady!==Array.isArray(this.payload?.effective_loads)||this.renderedSolcastStage!==solcastStage||sourceStageChanged||this.renderedSolcastError!==this.solcastError||this.renderedSolcastNotice!==this.solcastNotice||this.renderedHardwareStage!==hardwareStage||this.renderedTelemetryStage!==telemetryStage;
+    const noticeStage=JSON.stringify([this.postSaveHtml(true),this.postSaveHtml(),this.actionErrorVisible(),this.savedNoticeVisible()]);
+    const urgent=this.renderedNoticeStage!==noticeStage||this.renderedPostSave!==JSON.stringify(this.payload?.post_save_activation)||this.renderedSavedNotice!==this.savedWizardNotice||this.renderedTariffStage!==tariffStage||this.renderedActionError!==this.actionError?.message||this.renderedRuntimeError!==this.payload?.data?.error||this.renderedCurrentError!==this.payload?.data?.current_error||this.renderedRuntimeActivity!==this.payload?.data?.runtime_activity||this.renderedRuntimeNotice!==this.payload?.data?.runtime_notice||this.renderedTouSwitchNotice!==this.payload?.data?.tou_switch_notice||this.renderedConfigurationNotice!==this.payload?.data?.configuration_notice||this.renderedMode!==this.payload?.mode||this.renderedError!==this.error||this.renderedLoadsReady!==Array.isArray(this.payload?.effective_loads)||this.renderedSolcastStage!==solcastStage||sourceStageChanged||this.renderedSolcastError!==this.solcastError||this.renderedSolcastNotice!==this.solcastNotice||this.renderedHardwareStage!==hardwareStage||this.renderedTelemetryStage!==telemetryStage;
     if(!urgent&&!hardwareNoticesChanged&&!this.busy&&this.shadowRoot.activeElement?.matches?.("input[data-key],input[data-top-balance-field],input[data-load-field],input[data-source-field],select[data-source-field],input[data-hardware-field],select[data-hardware-field],input[data-tariff-field],select[data-tariff-field],input[data-solcast-field],select[data-solcast-field],select[data-topology],select[data-season-day],select[data-season-month]")){this.refreshLiveHeader();return;}
     this.renderedHardwareNotices=hardwareNotices;
     this.renderedMode=this.payload?.mode;this.renderedError=this.error;this.renderedLoadsReady=Array.isArray(this.payload?.effective_loads);
     this.renderedSolcastStage=solcastStage;this.renderedSolcastError=this.solcastError;this.renderedSolcastNotice=this.solcastNotice;
-    this.renderedPostSave=JSON.stringify(this.payload?.post_save_activation);this.renderedSavedNotice=this.savedWizardNotice;
+    this.renderedNoticeStage=noticeStage;this.renderedPostSave=JSON.stringify(this.payload?.post_save_activation);this.renderedSavedNotice=this.savedWizardNotice;
     this.renderedTouSwitchNotice=this.payload?.data?.tou_switch_notice;
     this.renderedTariffStage=tariffStage;this.renderedActionError=this.actionError?.message;this.renderedRuntimeError=this.payload?.data?.error;this.renderedCurrentError=this.payload?.data?.current_error;this.renderedRuntimeActivity=this.payload?.data?.runtime_activity;this.renderedRuntimeNotice=this.payload?.data?.runtime_notice;this.renderedConfigurationNotice=this.payload?.data?.configuration_notice;
     this.renderedSourceStage=sourceStage;this.renderedHardwareStage=hardwareStage;this.renderedTelemetryStage=telemetryStage;
@@ -3583,7 +3604,7 @@ class DeyeEMSPanel extends HTMLElement {
       '</style>'+this.homeAssistantBarHtml()+'<main'+(this.dashboardEmbedded?'':' data-ems-section="'+this.activePanelSection+'"')+'><div class="ems-controls"><header class="ems-header" aria-label="Sterowanie EMS"><div class="mode-controls">'+this.modeControlsHtml()+'</div>' +(this.dashboardEmbedded?'<button class="secondary ems-menu-toggle" id="ems-menu-toggle" aria-controls="ems-section-menu" aria-expanded="'+Boolean(this.sectionMenuOpen)+'">Sekcje</button>':'')+'</header><div class="ems-current-message">'+this.hardwareNoticesHtml()+this.runtimeMessagesHtml()+this.seasonStatusHtml()+'</div>'+this.pvMetricsHtml()+'</div>'+
       '<div class="ems-layout">'+(this.dashboardEmbedded?'<nav id="ems-section-menu" aria-label="Sekcje Deye EMS" class="ems-side-nav'+(this.sectionMenuOpen?' menu-open':'')+'">'+
       this.navigationHtml(this.panelSections())+'</nav>':'')+'<div class="ems-content">'+
-      (this.actionError?'<div role="alert" class="notice error" data-action-error="true" data-severity="error">'+this.noticeSeverityLabel("error")+'<p><b>Ostatnia nieudana akcja</b></p><p>'+esc(this.actionError.message)+'</p><button id="action-error-dismiss" class="secondary">Zamknij komunikat</button></div>':'')+
+      (this.actionErrorVisible()?'<div role="alert" class="notice error" data-action-error="true" data-severity="error">'+this.noticeSeverityLabel("error")+'<p><b>Ostatnia nieudana akcja</b></p><p>'+esc(this.actionError.message)+'</p><button id="action-error-dismiss" class="secondary">Zamknij komunikat</button></div>':'')+
       view('ems-overview','<div class="grid stats" id="ems-overview" tabindex="-1" aria-label="Podsumowanie">'+card("Akumulator",num(batterySoc),"%","",batterySoc===null?"info":batterySoc<floor?"alert":"good","measurement_soc",null,this.historyValue("min_soc_percent","Rezerwa EMS "+num(floor)+"%","Rezerwa EMS")+'<br>'+batteryDetails)+
       card("Sieć / dom",num(this.topologyKw("grid_power"))+' / '+num(this.topologyKw("load_power")),"kW",ctTopology?"Sieć mierzona na CT · dom: łączny odczyt Deye Load Power":loadTopology?"Sieć na porcie GRID: + pobór, − eksport · dom: pomiar LOAD":"Oczekiwanie na rozpoznanie zapisanego układu","load",null,this.historyValue("measurement_grid_power",num(this.topologyKw("grid_power")),"Moc sieci")+" / "+this.historyValue("measurement_load_power",num(this.topologyKw("load_power")),"Moc domu")+" <small>kW</small>")+
       card("Następny cel baterii",num(fresh?c.target_soc:null),"%",time(fresh?c.target_deadline:null)+' · '+selectedSource,'target','selected_soc',null,this.historyValue('selected_soc_deadline',esc(time(fresh?c.target_deadline:null)),'Termin następnego celu')+' · '+esc(selectedSource))+
@@ -3601,7 +3622,7 @@ class DeyeEMSPanel extends HTMLElement {
       (this.dashboardEmbedded?settingsDisclosure:'<div class="ems-section-content">')+
       // Standalone tabs isolate the calendar; the embedded card keeps it with settings.
       (this.dashboardEmbedded?"":view("ems-seasons",this.seasonSettingsHtml()))+
-      view('ems-settings',this.startupControlHtml()+this.postSaveHtml()+'<section id="ems-settings" tabindex="-1" aria-label="O panelu"><div><h2>Konfiguracja EMS</h2></div></section>'+(this.dashboardEmbedded?this.seasonSettingsHtml():""))+
+      view('ems-settings',this.startupControlHtml()+this.postSaveHtml()+(this.actionError&&!this.actionErrorVisible()?'<details><summary>Ostatnia nieudana akcja · historia</summary><p>'+esc(this.actionError.message)+'</p><button id="action-error-dismiss" class="secondary">Usuń wpis</button></details>':'')+'<section id="ems-settings" tabindex="-1" aria-label="O panelu"><div><h2>Konfiguracja EMS</h2></div></section>'+(this.dashboardEmbedded?this.seasonSettingsHtml():""))+
       view('ems-tariff','<section><h2'+(this.dashboardEmbedded?' id="ems-tariff" tabindex="-1"':'')+
         '>Taryfa energii</h2>'+this.tariffSelectionHtml()+this.tariffEditorHtml()+'</section>'+this.physicalTariffHtml())+
       view('ems-settings',this.hardwareHtml()+this.updatesHtml()+

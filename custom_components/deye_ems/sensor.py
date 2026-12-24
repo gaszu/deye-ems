@@ -78,8 +78,9 @@ class DeyeEMSSensor(DeyeEMSEntity, SensorEntity):
         save = data.get("post_save_activation", {})
         blocked = save.get("status") == "blocked"
         activity = data.get("runtime_activity")
+        save_notice = None
         if blocked:
-            activity = {
+            save_notice = {
                 **CONFIGURATION_MESSAGES,
                 "configuration_pause_failed": "Nie udało się przejść do obserwacji przed przeładowaniem konfiguracji. Sprawdź diagnostykę i ponów zapis.",
                 "configuration_reload_failed": "Nie udało się załadować zapisanej konfiguracji. EMS pozostaje w obserwacji.",
@@ -88,9 +89,10 @@ class DeyeEMSSensor(DeyeEMSEntity, SensorEntity):
             }.get(save.get("reason"), "Nie można automatycznie włączyć sterowania. EMS pozostaje w obserwacji.")
         rows = data.get("hardware_notices", [])
         runtime = runtime_message(code)[1] if code else data.get("runtime_notice")
-        other = list(filter(None, (data.get("tou_switch_notice"), data.get("configuration_notice"), runtime)))
+        # Keep the current activity even if a separate settings operation failed.
+        other = list(filter(None, (save_notice, data.get("tou_switch_notice"), data.get("configuration_notice"), runtime)))
         details = [row["message"] for row in rows] + other
-        full = (" " if blocked else " | ").join(filter(None, (activity, " ".join(details))))
+        full = " | ".join(filter(None, (activity, " ".join(details))))
         if len(full) <= 255:
             return full or "Brak komunikatów", None
 

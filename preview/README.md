@@ -1,42 +1,42 @@
 # Podgląd panelu Deye EMS
 
-W **Konfiguracja → Źródła danych → Bateria** otwórz [Edytuj encje](screenshots/4.2.12/technical/edycja-encji.png). Zmień napięcie na `sensor.deye_inverter_battery_voltage`, [sprawdź różnice](screenshots/4.2.12/technical/potwierdzenie-encji.png) i wróć do edycji albo potwierdź. Symulacja zmienia tylko dane strony.
+W **Konfiguracja → Źródła danych → Bateria** otwórz [Edytuj encje](screenshots/4.2.13/technical/edycja-encji.png). Zmień napięcie na `sensor.deye_inverter_battery_voltage`, [sprawdź różnice](screenshots/4.2.13/technical/potwierdzenie-encji.png) i wróć do edycji albo potwierdź. Symulacja zmienia tylko dane strony.
 
-W [podglądzie panelu](index.html?styl=techniczny) otwórz **Konfiguracja → Źródła danych → Wybierz profil**. W polu **Źródło danych baterii** wybierz **YamBMS** i kliknij **Pokaż przypisania dla prefiksu**. Porównaj [cztery encje przykładowego magazynu nr 2 w wersji 4.2.12](screenshots/4.2.12/technical/kreator-yambms.png). Rozwiń [Pozostałe źródła](screenshots/4.2.12/technical/kreator-zwiniety.png) i odczekaj co najmniej 10 sekund. Formularz pozostaje rozwinięty. Zapisz, wybierz źródło ręczne i zmień napięcie. Odświeżenie strony przywraca przykład.
+W [podglądzie panelu](index.html?styl=techniczny) otwórz **Konfiguracja → Źródła danych → Wybierz profil**. W polu **Źródło danych baterii** wybierz **YamBMS** i kliknij **Pokaż przypisania dla prefiksu**. Porównaj [cztery encje przykładowego magazynu nr 2 w wersji 4.2.13](screenshots/4.2.13/technical/kreator-yambms.png). Rozwiń [Pozostałe źródła](screenshots/4.2.13/technical/kreator-zwiniety.png) i odczekaj co najmniej 10 sekund. Formularz pozostaje rozwinięty. Zapisz, wybierz źródło ręczne i zmień napięcie. Odświeżenie strony przywraca przykład.
 
-[Plan do 07:00](index.html?styl=techniczny&plan=noc#ems-tariff) · [komputer](screenshots/4.2.12/technical/plan.png) · [telefon](screenshots/4.2.12/technical/plan-telefon.png). Przykładowa noc używa zegara przeglądarki przed 07:00 czasu polskiego. Zrzuty przedstawiają godzinę 02:15 w stylu Technicznym i motywie ios-dark-mode-blue-red.
+[Plan do 07:00](index.html?styl=techniczny&plan=noc#ems-tariff) · [komputer](screenshots/4.2.13/technical/plan.png) · [telefon](screenshots/4.2.13/technical/plan-telefon.png). Przykładowa noc używa zegara przeglądarki przed 07:00 czasu polskiego. Zrzuty przedstawiają godzinę 02:15 w stylu Technicznym i motywie ios-dark-mode-blue-red.
 
-W [konfiguracji](index.html?styl=techniczny#ems-settings) sprawdź [zapisany model](screenshots/4.2.12/technical/falownik.png), [przypisania i odczyty](screenshots/4.2.12/technical/zrodla.png), [połączenie Solcast](screenshots/4.2.12/technical/solcast.png) i [oba cele 100%](screenshots/4.2.12/technical/limit-soc.png). Domyślnie zimowy cel wynosi 75%, a maksymalny cel z sieci 95%. Zobacz [komunikaty dla falownika jednofazowego](screenshots/4.2.12/technical/zrodla-komunikaty.png). Porównaj z [widokiem na telefonie](screenshots/4.2.12/technical/zrodla-telefon.png) i [źródłem prognozy PV](screenshots/4.2.12/technical/zrodla-pv.png).
+W [konfiguracji](index.html?styl=techniczny#ems-settings) sprawdź [zapisany model](screenshots/4.2.13/technical/falownik.png), [przypisania i odczyty](screenshots/4.2.13/technical/zrodla.png), [połączenie Solcast](screenshots/4.2.13/technical/solcast.png) i [oba cele 100%](screenshots/4.2.13/technical/limit-soc.png). Domyślnie zimowy cel wynosi 75%, a maksymalny cel z sieci 95%. Zobacz [komunikaty dla falownika jednofazowego](screenshots/4.2.13/technical/zrodla-komunikaty.png). Porównaj z [widokiem na telefonie](screenshots/4.2.13/technical/zrodla-telefon.png) i [źródłem prognozy PV](screenshots/4.2.13/technical/zrodla-pv.png).
 
-[Wykres przepływów](screenshots/4.2.12/technical/przeplywy.png) · [Automatyczne porównanie G13](index.html?styl=techniczny&koszt=auto#ems-tariff). Wybierz odpowiednią sekcję w górnym menu. Dane są syntetyczne.
+[Wykres przepływów](screenshots/4.2.13/technical/przeplywy.png) · [Automatyczne porównanie G13](index.html?styl=techniczny&koszt=auto#ems-tariff). Wybierz odpowiednią sekcję w górnym menu. Dane są syntetyczne.
 
-[Zima 22 grudnia](index.html?styl=techniczny&sezony=zima#ems-seasons) · [kalendarz](screenshots/4.2.12/technical/sezony.png). Rozwiń analizę PV lub wybierz **Zmień daty**.
+[Zima 22 grudnia](index.html?styl=techniczny&sezony=zima#ems-seasons) · [kalendarz](screenshots/4.2.13/technical/sezony.png). Rozwiń analizę PV lub wybierz **Zmień daty**.
 
-[Adaptacja terminu](index.html?styl=techniczny&sezony=adaptacja#ems-seasons) · [zrzut 4.2.12](screenshots/4.2.12/technical/sezony-pv.png). Dane syntetyczne pokazują przesunięcie o 14 dni na 18 marca i udział zimowy 50%. [Wariant bez korekty](index.html?styl=techniczny&sezony=przejscie#ems-seasons) pokazuje połowę przejścia 1 kwietnia. Dokładne obliczenia czasu i zapasu wykonuje silnik w HA.
+[Adaptacja terminu](index.html?styl=techniczny&sezony=adaptacja#ems-seasons) · [zrzut 4.2.13](screenshots/4.2.13/technical/sezony-pv.png). Dane syntetyczne pokazują przesunięcie o 14 dni na 18 marca i udział zimowy 50%. [Wariant bez korekty](index.html?styl=techniczny&sezony=przejscie#ems-seasons) pokazuje połowę przejścia 1 kwietnia. Dokładne obliczenia czasu i zapasu wykonuje silnik w HA.
 
-Kreator taryfy rozdziela bieżący wybór i zapisaną taryfę na danych syntetycznych. [Zrzut sekcji Taryfa energii](screenshots/4.2.12/technical/taryfa.png).
+Kreator taryfy rozdziela bieżący wybór i zapisaną taryfę na danych syntetycznych. [Zrzut sekcji Taryfa energii](screenshots/4.2.13/technical/taryfa.png).
 
-[Podgląd limitów modelu trójfazowego w motywie iOS](screenshots/4.2.12/technical/falownik.png).
+[Podgląd limitów modelu trójfazowego w motywie iOS](screenshots/4.2.13/technical/falownik.png).
 
 Menu boczne EMS zawiera odnośniki do sekcji. Na telefonie jest dostępne pod przyciskiem „Sekcje”.
 
 Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID, a w trybie Zero Export To CT także przyłącza. Odczyty faz są na tych samych kafelkach. Zielony oznacza poprawny stan, czerwony błąd, żółty informację, a niebieski grupuje odczyty odbiorów.
 
-Podgląd dokumentuje wydanie **4.2.12** i ładuje panel z bieżącego drzewa kodu. Wyśrodkowane zakładki mają zielono-turkusowy gradient i jasną ramkę aktywnej sekcji. Nagłówek korzysta z motywu Home Assistanta. Na wąskim ekranie strzałki przewijają zakładki w obie strony. Kliknięcie zakładki przełącza zawartość panelu.
+Podgląd dokumentuje wydanie **4.2.13** i ładuje panel z bieżącego drzewa kodu. Wyśrodkowane zakładki mają zielono-turkusowy gradient i jasną ramkę aktywnej sekcji. Nagłówek korzysta z motywu Home Assistanta. Na wąskim ekranie strzałki przewijają zakładki w obie strony. Kliknięcie zakładki przełącza zawartość panelu.
 
 Podgląd dobiera identyfikator i wersję z załadowanego komponentu panelu, więc pokazuje interfejs z bieżącego drzewa kodu.
 
-[Nieprawidłowe godziny TOU](index.html?styl=techniczny&diagnostyka=tou-invalid) · [komunikat o przyczynie wstrzymania](screenshots/4.2.12/technical/tou-invalid.png).
+[Nieprawidłowe godziny TOU](index.html?styl=techniczny&diagnostyka=tou-invalid) · [komunikat o przyczynie wstrzymania](screenshots/4.2.13/technical/tou-invalid.png).
 
-[Przykład ostrzeżenia startowego TOU](screenshots/4.2.12/technical/start-tou.png) pokazuje syntetyczny odczyt 07:05 przy wymaganej 07:00. Ostrzeżenie o godzinie startu slotu TOU znika po zgodnym odczycie z HA, także po przerwie w komunikacji. Każdy slot jest sprawdzany oddzielnie. Porównaj [stan przed korektą](index.html?styl=techniczny&diagnostyka=tou) i [stan po korekcie](index.html?styl=techniczny&diagnostyka=tou-ok).
+[Przykład ostrzeżenia startowego TOU](screenshots/4.2.13/technical/start-tou.png) pokazuje syntetyczny odczyt 07:05 przy wymaganej 07:00. Ostrzeżenie o godzinie startu slotu TOU znika po zgodnym odczycie z HA, także po przerwie w komunikacji. Każdy slot jest sprawdzany oddzielnie. Porównaj [stan przed korektą](index.html?styl=techniczny&diagnostyka=tou) i [stan po korekcie](index.html?styl=techniczny&diagnostyka=tou-ok).
 
-[Podgląd zatrzymania doładowania po osiągnięciu maksymalnego SoC](index.html?styl=techniczny&diagnostyka=zatrzymanie) · [ostatnie zdarzenie i dostęp do historii](screenshots/4.2.12/technical/zatrzymanie-doladowania.png).
+[Podgląd zatrzymania doładowania po osiągnięciu maksymalnego SoC](index.html?styl=techniczny&diagnostyka=zatrzymanie) · [ostatnie zdarzenie i dostęp do historii](screenshots/4.2.13/technical/zatrzymanie-doladowania.png).
 
-[Podgląd komunikatu o uzgodnieniu nastaw w aktywnym EMS](index.html?styl=techniczny&diagnostyka=uzgodnienie) · [zrzut z przyciskiem zamknięcia](screenshots/4.2.12/technical/uzgadnianie-ustawien.png).
+[Podgląd komunikatu o uzgodnieniu nastaw w aktywnym EMS](index.html?styl=techniczny&diagnostyka=uzgodnienie) · [zrzut z przyciskiem zamknięcia](screenshots/4.2.13/technical/uzgadnianie-ustawien.png).
 
-[Przykład wykorzystania mocy w aktywnym doładowaniu](index.html?styl=techniczny&diagnostyka=moc-ladowania) · [zrzut z dostępnym i żądanym prądem](screenshots/4.2.12/technical/dostepna-moc-ladowania.png).
+[Przykład wykorzystania mocy w aktywnym doładowaniu](index.html?styl=techniczny&diagnostyka=moc-ladowania) · [zrzut z dostępnym i żądanym prądem](screenshots/4.2.13/technical/dostepna-moc-ladowania.png).
 
-[Przykład uzgadniania ustawień falownika podczas TOP BALANCE](index.html?styl=techniczny&diagnostyka=uzgodnienie-top-balance) · [zrzut z zachowaną sesją](screenshots/4.2.12/technical/uzgadnianie-top-balance.png).
+[Przykład uzgadniania ustawień falownika podczas TOP BALANCE](index.html?styl=techniczny&diagnostyka=uzgodnienie-top-balance) · [zrzut z zachowaną sesją](screenshots/4.2.13/technical/uzgadnianie-top-balance.png).
 
 Podgląd uruchamia ten sam komponent interfejsu co integracja, z przykładowymi
 danymi i symulowanymi odpowiedziami. Nie łączy się z Home Assistantem,
@@ -71,57 +71,57 @@ Kafelki limitów i bieżącego prądu ładowania są pod pomiarami instalacji. W
 
 [Aktualne zrzuty strony głównej](../README.md#panel-w-home-assistant) przedstawiają styl Techniczny panelu w motywie `ios-dark-mode-blue-red` i korzystają z danych syntetycznych. Przy zmianie interfejsu odśwież dotknięte zrzuty i oba opisy w głównym README.
 
-Zrzuty planu i ustawień w [motywie iOS](screenshots/4.2.12/technical/plan.png) korzystają z danych syntetycznych.
+Zrzuty planu i ustawień w [motywie iOS](screenshots/4.2.13/technical/plan.png) korzystają z danych syntetycznych.
 
 Podgląd używa stałego układu Technicznego. Selektor motywu symuluje jasny i ciemny motyw Home Assistanta. Tło zrzutów pochodzi ze zmiennych CSS motywu.
 
-W polu **Jakość planu** wybierz **Trwały niedobór PV** lub **Noc po niedoborze PV**, potem otwórz **Prognozę modelu**. Oba przykłady pokazują źródłowe P10 i P50 obok pomiaru w widoku prognozy i w górnej belce. Komunikat objaśnia wpływ wcześniejszego niedoboru na plan. [Górna belka w podsumowaniu](screenshots/4.2.12/technical/podsumowanie-pv.png) · [Zrzut w dzień](screenshots/4.2.12/technical/niedobor-pv.png) · [Zrzut w nocy](screenshots/4.2.12/technical/prognoza-pv-noca.png).
+W polu **Jakość planu** wybierz **Trwały niedobór PV** lub **Noc po niedoborze PV**, potem otwórz **Prognozę modelu**. Oba przykłady pokazują źródłowe P10 i P50 obok pomiaru w widoku prognozy i w górnej belce. Komunikat objaśnia wpływ wcześniejszego niedoboru na plan. [Górna belka w podsumowaniu](screenshots/4.2.13/technical/podsumowanie-pv.png) · [Zrzut w dzień](screenshots/4.2.13/technical/niedobor-pv.png) · [Zrzut w nocy](screenshots/4.2.13/technical/prognoza-pv-noca.png).
 
-[Diagnostyka różnoczasowych raportów CT i GRID](index.html?styl=techniczny&diagnostyka=ct-rozne-czasy#ems-diagnostics) pokazuje ostrzeżenie bez zerowania ładowania przy poprawnych sumach. [Zrzut](screenshots/4.2.12/technical/diagnostyka-ct-rozne-czasy.png).
+[Diagnostyka różnoczasowych raportów CT i GRID](index.html?styl=techniczny&diagnostyka=ct-rozne-czasy#ems-diagnostics) pokazuje ostrzeżenie bez zerowania ładowania przy poprawnych sumach. [Zrzut](screenshots/4.2.13/technical/diagnostyka-ct-rozne-czasy.png).
 
-[Diagnostyka GRID](index.html?pomiary=grid) pokazuje dwie starsze fazy z potwierdzoną sumą. [Zrzut danych syntetycznych w motywie iOS](screenshots/4.2.12/technical/diagnostyka-grid.png).
+[Diagnostyka GRID](index.html?pomiary=grid) pokazuje dwie starsze fazy z potwierdzoną sumą. [Zrzut danych syntetycznych w motywie iOS](screenshots/4.2.13/technical/diagnostyka-grid.png).
 
-[Diagnostyka starszych odczytów napięcia przy bieżących pomiarach mocy](screenshots/4.2.12/technical/diagnostyka-baterii.png).
+[Diagnostyka starszych odczytów napięcia przy bieżących pomiarach mocy](screenshots/4.2.13/technical/diagnostyka-baterii.png).
 
-[Blokada przeładowania konfiguracji na danych syntetycznych](screenshots/4.2.12/technical/konfiguracja.png).
+[Blokada przeładowania konfiguracji na danych syntetycznych](screenshots/4.2.13/technical/konfiguracja.png).
 
 [Komunikat o wyłączonym Solar Sell](index.html?styl=techniczny&konfiguracja=solar-sell) na danych syntetycznych.
 
-[Podsumowanie z bieżącym stanem sterowania](screenshots/4.2.12/technical/podsumowanie.png).
+[Podsumowanie z bieżącym stanem sterowania](screenshots/4.2.13/technical/podsumowanie.png).
 
 [Podgląd bieżącego etapu TOP BALANCE i ostrzeżenia](index.html?styl=techniczny&komunikaty=top-balance).
 
-[Podgląd TOP BALANCE z modułami](index.html?styl=techniczny&top-balance=moduly) pokazuje syntetyczny odczyt przełącznika slotu i listę encji prądu modułów. [Podsumowanie](screenshots/4.2.12/technical/podsumowanie.png) · [TOP BALANCE](screenshots/4.2.12/technical/top-balance.png).
+[Podgląd TOP BALANCE z modułami](index.html?styl=techniczny&top-balance=moduly) pokazuje syntetyczny odczyt przełącznika slotu i listę encji prądu modułów. [Podsumowanie](screenshots/4.2.13/technical/podsumowanie.png) · [TOP BALANCE](screenshots/4.2.13/technical/top-balance.png).
 
-[Podgląd komunikatu w otwartym oknie](index.html?styl=techniczny&komunikaty=otwarte-okno) · [zrzut](screenshots/4.2.12/technical/okno-taryfy.png).
+[Podgląd komunikatu w otwartym oknie](index.html?styl=techniczny&komunikaty=otwarte-okno) · [zrzut](screenshots/4.2.13/technical/okno-taryfy.png).
 
 W podglądzie TOP BALANCE można dodawać, edytować i usuwać syntetyczne encje modułów.
 
-[Podgląd ręcznej zmiany Grid Charge](index.html?styl=techniczny&tou=rozbieznosc) · [plan godzin zimowych](screenshots/4.2.12/technical/tou.png).
+[Podgląd ręcznej zmiany Grid Charge](index.html?styl=techniczny&tou=rozbieznosc) · [plan godzin zimowych](screenshots/4.2.13/technical/tou.png).
 
-[Bilans portu GRID i wyjścia LOAD](screenshots/4.2.12/technical/grid-load.png).
-[Bilans z zewnętrznym CT](screenshots/4.2.12/technical/grid-ct.png).
+[Bilans portu GRID i wyjścia LOAD](screenshots/4.2.13/technical/grid-load.png).
+[Bilans z zewnętrznym CT](screenshots/4.2.13/technical/grid-ct.png).
 
-[Podgląd wyniku TOP BALANCE z czasem zakończenia](index.html?styl=techniczny&top-balance=zakonczony) · [zrzut](screenshots/4.2.12/technical/top-balance.png).
+[Podgląd wyniku TOP BALANCE z czasem zakończenia](index.html?styl=techniczny&top-balance=zakonczony) · [zrzut](screenshots/4.2.13/technical/top-balance.png).
 
-[Podgląd potwierdzania ładowania w sesji TOP BALANCE](index.html?styl=techniczny&top-balance=start) · [zrzut](screenshots/4.2.12/technical/top-balance-start.png).
+[Podgląd potwierdzania ładowania w sesji TOP BALANCE](index.html?styl=techniczny&top-balance=start) · [zrzut](screenshots/4.2.13/technical/top-balance-start.png).
 
-[Podgląd oczekiwania na zapas mocy w TOP BALANCE](index.html?styl=techniczny&top-balance=grid-hold) · [zrzut](screenshots/4.2.12/technical/top-balance-hold.png).
+[Podgląd oczekiwania na zapas mocy w TOP BALANCE](index.html?styl=techniczny&top-balance=grid-hold) · [zrzut](screenshots/4.2.13/technical/top-balance-hold.png).
 
 [Podgląd komunikatu o zmierzonej mocy ładowania](index.html?styl=techniczny&ladowanie=pomiar).
 
-[Podsumowanie w osadzonej karcie Lovelace](screenshots/4.2.12/technical/summary-lovelace.png) korzysta z tych samych kart stanu silnika.
+[Podsumowanie w osadzonej karcie Lovelace](screenshots/4.2.13/technical/summary-lovelace.png) korzysta z tych samych kart stanu silnika.
 
-[Ustawienia magazynu w zakładce Konfiguracja](screenshots/4.2.12/technical/konfiguracja.png) pokazują zapis rezerwy EMS i progu Battery Low SOC. Podgląd symuluje zgodny odczyt encji.
+[Ustawienia magazynu w zakładce Konfiguracja](screenshots/4.2.13/technical/konfiguracja.png) pokazują zapis rezerwy EMS i progu Battery Low SOC. Podgląd symuluje zgodny odczyt encji.
 
 W obserwacji przycisk zapisu zmienia syntetyczne wartości trybu falownika i układu pomiarowego.
 
-[Bilans w trybie Zero Export To CT](screenshots/4.2.12/technical/bilans-zero-export-to-ct.png) pokazuje łączny pobór z Deye oraz wyjście LOAD oszacowane z bilansu.
+[Bilans w trybie Zero Export To CT](screenshots/4.2.13/technical/bilans-zero-export-to-ct.png) pokazuje łączny pobór z Deye oraz wyjście LOAD oszacowane z bilansu.
 
-Syntetyczne cele w tanich slotach pokazują zrzuty [G12](screenshots/4.2.12/technical/rezerwa-g12.png), [G12w](screenshots/4.2.12/technical/rezerwa-g12w.png) i [G13](screenshots/4.2.12/technical/rezerwa-g13.png).
+Syntetyczne cele w tanich slotach pokazują zrzuty [G12](screenshots/4.2.13/technical/rezerwa-g12.png), [G12w](screenshots/4.2.13/technical/rezerwa-g12w.png) i [G13](screenshots/4.2.13/technical/rezerwa-g13.png).
 
-[Porównanie kosztów taryf](screenshots/4.2.12/technical/koszty-taryf.png) używa danych syntetycznych. Porównanie stosuje stawki za energię pobraną po wyczerpaniu wirtualnego magazynu w systemie opustów. Zrzut pokazuje ponowne przeliczenie po odświeżeniu, ze zwiniętymi stawkami.
+[Porównanie kosztów taryf](screenshots/4.2.13/technical/koszty-taryf.png) używa danych syntetycznych. Porównanie stosuje stawki za energię pobraną po wyczerpaniu wirtualnego magazynu w systemie opustów. Zrzut pokazuje ponowne przeliczenie po odświeżeniu, ze zwiniętymi stawkami.
 
-[Po rozruchu](index.html?styl=techniczny&diagnostyka=po-starcie#ems-diagnostics) · [diagnostyka 4.2.12](screenshots/4.2.12/technical/po-starcie.png). Przykład przedstawia osiągnięty cel planu, wcześniejszy pomiar PV i poprawne źródła po rozruchu.
+[Po rozruchu](index.html?styl=techniczny&diagnostyka=po-starcie#ems-diagnostics) · [diagnostyka 4.2.13](screenshots/4.2.13/technical/po-starcie.png). Przykład przedstawia osiągnięty cel planu, wcześniejszy pomiar PV i poprawne źródła po rozruchu.
 
-[Tryby po usunięciu niezgodności](index.html?styl=techniczny&diagnostyka=zatrzymanie-tryby#ems-diagnostics) · [zrzut](screenshots/4.2.12/technical/tryby-falownika.png)
+[Tryby po usunięciu niezgodności](index.html?styl=techniczny&diagnostyka=zatrzymanie-tryby#ems-diagnostics) · [zrzut](screenshots/4.2.13/technical/tryby-falownika.png)

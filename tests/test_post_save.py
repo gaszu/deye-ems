@@ -109,6 +109,39 @@ class PostSaveTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(ticket.task)
             self.assertEqual(h.manager.get_status("synthetic")["reason"], "configuration_reload_failed")
 
+    async def test_blocked_reload_notice_clears_only_with_confirmed_replacement(self):
+        for reason in ("pause", "reload"):
+            h = Harness()
+            ticket = h.manager.begin(h.entry)
+            if reason == "pause":
+                h.manager.pause_failed(ticket)
+            else:
+                h.manager.after_reload(ticket, False)
+            h.old.mode = "active"
+            h.elapsed = 600
+            self.assertEqual(h.manager.get_status("synthetic")["status"], "blocked")
+            self.assertTrue(h.manager.requires_reload("synthetic", h.old))
+            h.entry.runtime_data = Authority()
+            h.entry.state.value = "setup_in_progress"
+            self.assertEqual(h.manager.get_status("synthetic")["status"], "blocked")
+            h.entry.state.value = "loaded"
+            h.entry.options["capacity_kwh"] = 20
+            self.assertEqual(h.manager.get_status("synthetic")["status"], "blocked")
+            del h.entry.options["capacity_kwh"]
+            self.assertEqual(h.manager.get_status("synthetic")["status"], "idle")
+            self.assertEqual(ticket.status["status"], "blocked")
+            self.assertTrue(h.manager.requires_reload("synthetic", h.old))
+            self.assertEqual(h.entry.runtime_data.activations, 0)
+
+    async def test_manual_success_supersedes_failed_automatic_activation(self):
+        h = Harness(timeout=5)
+        co = Authority([{"ready": False, "reason": "waiting_for_measurements"}])
+        ticket = h.start(co)
+        self.assertEqual((await h.finish(ticket))["status"], "blocked")
+        co.mode = "active"
+        self.assertEqual(h.manager.get_status("synthetic")["status"], "idle")
+        self.assertEqual(ticket.status["status"], "blocked")
+
     async def test_wait_timeout_is_bounded_and_does_not_grant_mode(self):
         h = Harness(timeout=12)
         co = Authority([{"ready": False, "reason": "waiting_for_plan", "recalculated": True}])

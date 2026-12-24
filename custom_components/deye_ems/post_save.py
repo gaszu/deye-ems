@@ -132,9 +132,27 @@ class PostSaveActivationManager:
 
     def get_status(self, entry_id):
         ticket = self._tickets.get(entry_id)
-        return deepcopy(ticket.status) if ticket else {
-            "status": "idle", "reason": None, "issues": [], "updated_at": None,
-            "plan_source": None, "plan_reason": None}
+        if ticket:
+            status = ticket.status
+            entry = self._entry(ticket)
+            runtime = getattr(entry, "runtime_data", None)
+            loaded_replacement = (
+                runtime is not None and runtime is not ticket.previous_runtime
+                and entry is not None and not getattr(entry, "disabled_by", None)
+                and getattr(getattr(entry, "state", None), "value", getattr(entry, "state", None)) == "loaded"
+                and ticket.fingerprint is not None and _fingerprint(entry) == ticket.fingerprint)
+            # A failed pause/reload remains actionable while the old runtime
+            # owns the previous settings. A confirmed replacement (including
+            # manual reload) supersedes that failure; successful explicit
+            # activation supersedes a failed automatic activation as well.
+            # Do not mutate the ticket or release the stale-runtime fence.
+            recovered = status["status"] == "blocked" and loaded_replacement and (
+                status["reason"] in ("configuration_pause_failed", "configuration_reload_failed")
+                or getattr(runtime, "mode", None) == "active")
+            if not recovered:
+                return deepcopy(status)
+        return {"status": "idle", "reason": None, "issues": [], "updated_at": None,
+                "plan_source": None, "plan_reason": None}
 
     def cancel(self, entry_id, reason="manual_stop"):
         ticket = self._tickets.get(entry_id)

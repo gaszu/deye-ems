@@ -239,6 +239,19 @@ class CurrentLimitInterface(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(item.native_value, "Brak komunikatów")
         self.assertIsNone(item.extra_state_attributes)
 
+    def test_configuration_failure_does_not_replace_current_activity_in_native_message(self):
+        bindings = {"datetime": datetime, "DeyeEMSEntity": Base, "SensorEntity": type("SensorEntity", (), {}),
+                    "EntityCategory": SimpleNamespace(DIAGNOSTIC="diagnostic")}
+        bindings["CONFIGURATION_MESSAGES"] = load("runtime_messages.py", {})["CONFIGURATION_MESSAGES"]
+        diagnostic = load("sensor.py", bindings)["DeyeEMSSensor"]
+        coordinator = SimpleNamespace(data={"post_save_activation": {"status": "blocked",
+            "reason": "configuration_pause_failed"}, "runtime_activity": "EMS czeka na okno taryfy."})
+        item = diagnostic(coordinator, object(), "runtime_message", "Komunikat", None)
+        self.assertIn("EMS czeka na okno taryfy.", item.native_value)
+        self.assertIn("Nie udało się przejść do obserwacji", item.native_value)
+        coordinator.data["post_save_activation"] = {"status": "idle"}
+        self.assertEqual(item.native_value, "EMS czeka na okno taryfy.")
+
     def test_numeric_precision_is_never_declared_for_text_or_timestamp(self):
         bindings = {"datetime": datetime, "DeyeEMSEntity": Base, "SensorEntity": type("SensorEntity", (), {}),
                     "EntityCategory": SimpleNamespace(DIAGNOSTIC="diagnostic")}
