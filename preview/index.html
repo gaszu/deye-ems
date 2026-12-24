@@ -108,7 +108,7 @@
   if (/[?&]diagnostyka=tou(-ok)?(&|$)/.test(globalThis.location?.search||"")) {
     example.mode="active";
     example.hardware_notices=globalThis.location.search.includes("diagnostyka=tou-ok") ? [] : [{
-      id:"1234567890abcdef1234567890abcdef",entity:"time.demo_tou_3",at:new Date().toISOString(),
+      id:"1234567890abcdef1234567890abcdef",entity:"time.demo_tou_3",status:"pending",at:new Date().toISOString(),
       message:"Slot TOU 3 · godzina startu. Odczytano 07:05:00, ustawienie EMS to 07:00:00. Oczekiwanie na zgodny odczyt Deye."
     }];
   }
@@ -132,7 +132,7 @@
     example.mode="active";
     example.data.runtime_activity="Osiągnięto maksymalny SoC ładowania z sieci.";
     example.data.charge_stop_events=[{
-      at:iso(30),reason:"Osiągnięto maksymalny SoC ładowania z sieci",action:"setpoint",outcome:"accepted",
+      at:iso(30),reason_code:"maximum_soc_reached",reason:"Osiągnięto maksymalny SoC ładowania z sieci",action:"setpoint",outcome:"accepted",
       slot:6,slot_clock:"21:00:00",slot_confirmed:true,soc:75,soc_entity:"sensor.demo_soc",requested_a:0,before_a:155,
       read_a:0,read_at:iso(27),setpoint_entity:"number.demo_grid_charge_current",
       reports:[
@@ -153,7 +153,7 @@
     example.mode="active";
     example.options.topology=example.data.inputs.topology="load_with_external_ct";
     example.data.inputs.inverter_work_mode="Zero Export To CT";
-    example.hardware_notices=[{id:"1234567890abcdef1234567890abcdef",entity:"select.demo_work_mode",at:new Date().toISOString(),
+    example.hardware_notices=[{id:"1234567890abcdef1234567890abcdef",entity:"select.demo_work_mode",status:"confirmed",at:new Date().toISOString(),
       message:"Tryb pracy falownika. Odczytano Zero Export To Load, ustawienie EMS to Zero Export To CT. Home Assistant zgłosił zgodną nastawę."}];
   }
   if(/(?:^\?|&)diagnostyka=uzgodnienie-top-balance(?:&|$)/.test(globalThis.location?.search||"")){
@@ -166,7 +166,7 @@
       read_setting_a:0,grid_charge_enabled:false};
     example.data.top_balance={enabled:true,target:100,max_voltage_v:56,end_current_a:2};
     example.data.runtime_activity="TOP BALANCE · czeka na potwierdzenie ustawień falownika.";
-    example.hardware_notices=[{id:"1234567890abcdef1234567890abcdef",entity:"select.demo_work_mode",at:new Date().toISOString(),
+    example.hardware_notices=[{id:"1234567890abcdef1234567890abcdef",entity:"select.demo_work_mode",status:"pending",at:new Date().toISOString(),
       message:"Tryb pracy falownika. Odczytano Zero Export To Load, ustawienie EMS to Zero Export To CT. Oczekiwanie na zgodny odczyt Deye."}];
   }
   if(/(?:^\?|&)diagnostyka=moc-ladowania(?:&|$)/.test(globalThis.location?.search||"")){
@@ -305,6 +305,34 @@
           row.projected_soc_end_percent=level(minutes(Date.parse(row.end)));
           if(row.grid_charge_allowed)row.charge_target_soc_percent=85;
         }
+      }
+    }
+    // Synthetic evening reserve in G13. The battery stops at 30%, while
+    // metered grid imports cover demand until the next cheap tariff interval.
+    if(globalThis.location?.search?.includes("plan=prog")&&kind==="g13"&&quality==="forecast"){
+      const now=Date.now(),begin=wallTime(0,16).getTime(),finish=wallTime(1,7).getTime();
+      if(now>=begin&&now<wallTime(0,21).getTime()){
+        const at=t=>new Date(t).toISOString();
+        const level=t=>Math.max(30,75-(t-begin)/60000/4.5);
+        Object.assign(example.options,{min_soc_percent:30,min_soc_lower_bound:30,min_soc_inverter_threshold:30,effective_min_soc_percent:30});
+        Object.assign(example.data.inputs,{soc:30,soc_valid:true,telemetry_valid:true,effective_min_soc_percent:30,
+          battery_power:0,grid_power:2800,grid_port_power:2800,load_power:2800,raw_load_power:2800,current_a:0});
+        Object.assign(example.data.control,{grid_charge_enabled:false,target_soc:85,next_a:0,read_setting_a:0,target_deadline:at(finish)});
+        example.data.pv_observation={actual_kw:0,expected_kw:0,expected_p10_kw:0,night:true};
+        example.mode="active";
+        example.data.runtime_activity="Regulator czeka na okno taryfy z dozwolonym ładowaniem.";
+        example.data.plan.soc_trace=[];
+        for(let t=begin;t<now;t+=900000)example.data.plan.soc_trace.push({at:at(t),soc:level(t)});
+        const projection=[],cheap=wallTime(0,21).getTime(),done=cheap+2.75*3600000;
+        const futureLevel=t=>Math.min(85,30+Math.max(0,t-cheap)/3600000*20);
+        for(let t=now;t<finish;){
+          const n=Math.min(t+1800000,finish,t<cheap?cheap:t<done?done:Infinity),charging=t>=cheap&&t<done;
+          projection.push({timestamp:at(t),end:at(n),duration_h:(n-t)/3600000,soc_percent:futureLevel(n),pv_kw:0,load_kw:2.8,
+            grid_import_kw:charging?7.6:2.8,grid_charge_kw:charging?4.8:0,pv_charge_kw:0,battery_discharge_kw:0});
+          t=n;
+        }
+        example.data.plan.rows=projection;
+        example.data.plan.generated_at=at(now);
       }
     }
     if(refresh)previewPanel.refresh();

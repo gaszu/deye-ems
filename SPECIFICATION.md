@@ -16,9 +16,9 @@ Kontrola wyłączności odczytuje indeks automatyzacji HA. Rozpoznaje starsze ro
 
 ## Plan do najbliższej 07:00
 
-W czasie Europe/Warsaw od 07:00 widok zaczyna się o 07:00, a od 16:00 o 16:00. Do 07:00 następnego dnia zachowuje wieczór. Oś używa czasu rzeczywistego, także w obie noce zmiany czasu. Kolory pokazują strefy z kalendarza operatora, osobno od nastaw TOU.
+W czasie Europe/Warsaw od 07:00 widok zaczyna się o 07:00, a od 16:00 o 16:00. Do 07:00 następnego dnia zachowuje wieczór. Oś używa czasu rzeczywistego, także w obie noce zmiany czasu. Kolory pokazują strefy z kalendarza operatora, osobno od nastaw TOU. W osobnym panelu wszystkie zakładki wracają do wspólnego początku panelu; górny margines pierwszej karty nie kumuluje się z odstępem paska sterowania. Zwykłe zatrzymania zależne od celu i taryfy mają styl Info, ochronne i niepotwierdzone polecenia styl ostrzeżenia; historia nie jest aktywnym alarmem.
 
-Odczyt Recorder w tle obejmuje od północy lub od wczoraj od 16:00. Wykres pobiera stan zapisany na granicach kwadransów i na końcu odczytu. Przerwa w dostępności rozdziela linię. Zmiana źródła odcina poprzednią historię. Bieżące wskazanie pochodzi wyłącznie ze świeżych danych. Prognoza P50 używa końców przedziałów modelu. Po pięciu minutach lub przy braku aktualnego planu nie zastępujemy jej celem. Zmiana SoC w historii opisuje wyłącznie kierunek. Oznaczenie bieżącego ładowania z sieci wymaga ujemnej mocy baterii, importu, ważnych pomiarów, włączonego Grid Charge, dodatniej nastawy i odczytu zerowej mocy PV.
+Odczyt Recorder w tle obejmuje od północy lub od wczoraj od 16:00. Wykres pobiera stan zapisany na granicach kwadransów i na końcu odczytu. Przerwa w dostępności rozdziela linię. Zmiana źródła odcina poprzednią historię. Bieżące wskazanie pochodzi wyłącznie ze świeżych danych. Prognoza P50 używa końców przedziałów modelu. Po pięciu minutach lub przy braku aktualnego planu nie zastępujemy jej celem. Zmiana SoC w historii opisuje wyłącznie kierunek. Oznaczenie bieżącego ładowania z sieci wymaga ujemnej mocy baterii, importu, ważnych pomiarów, włączonego Grid Charge, dodatniej nastawy i odczytu zerowej mocy PV. Osiągnięcie dolnego progu porównuje aktualny SoC z faktyczną rezerwą używaną przez EMS; nie z celem prognozy. Pobór sieci jest odrębnym pomiarem z GRID w Zero Export To Load lub CT w Zero Export To CT. Strefa pochodzi z przedziału kalendarza zawierającego aktualny czas, nie z fizycznych nastaw TOU. Brak lub nieaktualność danych nie potwierdza importu ani osiągnięcia progu.
 
 ## Źródła i kalendarz
 
@@ -32,7 +32,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów.
 
-Specyfikacja wydania [Deye EMS 4.2.13](https://github.com/gaszu/deye-ems/releases/tag/v4.2.13). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
+Specyfikacja wydania [Deye EMS 4.2.14](https://github.com/gaszu/deye-ems/releases/tag/v4.2.14). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
 
 Ręczny zapis trybu w obserwacji używa `select.select_option` na przypisanej encji **System Work Mode**. EMS zapisuje układ po odczycie zgodnego stanu encji. Gdy stan już odpowiada żądanemu trybowi, polecenie jest zbędne. Potwierdzeniem jest stan encji w HA. Fizyczny tryb można dodatkowo sprawdzić w odczycie rejestru falownika.
 
@@ -42,13 +42,13 @@ Zakres pola w panelu, kreatorze i encji liczbowej to 45–100% z krokiem 1 p.p. 
 
 Panel pobiera przypisania używane przez silnik i stany tych encji w HA. Formularz edycji przechowuje propozycje oddzielnie. Informacja o konfiguracji Solcast pochodzi z zapisanych ustawień. Wynik pobierania i czas prognozy pochodzą z danych klienta. Dla kilku instalacji wyświetlany czas odpowiada najstarszemu pobraniu użytemu we wspólnej prognozie. Otwieranie sekcji nie wywołuje zapytania do Solcast.
 
-## Rezerwa i prezentacja planu w 4.2.13
+## Rezerwa i prezentacja planu w 4.2.14
 
 Dla rezerwy 30% silnik żąda Battery Low SOC 30%. Zakres rezerwy EMS to 5–90%, ograniczony dodatkowo przez zakres i krok encji oraz maksymalny cel. Dolna granica 5% jest absolutna. Do odczytu nie dodajemy punktów procentowych. W czasie niepotwierdzonego zapisu zachowujemy wcześniejszą granicę. Nowe cele P10, korekty pogodowe, cele awaryjne i obliczenia energii wystarczającej do odłożenia ładowania pomijają dawny bufor. Przed uruchomieniem koordynatora integracja usuwa stare ustawienie bufora. Platforma liczbowa usuwa własny wpis bufora po sprawdzeniu identyfikatora integracji i właściciela. Po zmianie polityki odrzucamy wcześniejsze cele. Histereza restartu i ograniczenia prądu działają niezależnie.
 
 Wykres przepływów zachowuje dotychczasowe próbki godzinowe z pierwszych 24 godzin planu. Braki przerywają linię. Okres godzin TOU pochodzi z szablonu taryfy. Historia HA przechowuje okres TOU oraz ostatnie udane porównania kosztów miesięcznych i rocznych. Odczyty kosztów są oddzielone od regulatora. Panel pokazuje tylko ostatni poprawny wpis zatrzymania, a encja historii zachowuje kolejne zdarzenia w zakresie retencji Recorder.
 
-## Sterowanie sezonowe w 4.2.13
+## Sterowanie sezonowe w 4.2.14
 
 W zakładce **Sezony** ustaw początek zimy i wiosny. Domyślnie zima trwa od 15 listopada do 14 lutego włącznie. Poza nią EMS zachowuje wcześniejsze sterowanie, które od października do marca również stosuje reguły zimowe. Przy ustawieniach domyślnych bez korekt PV udział tych reguł zmienia się wokół 1 kwietnia i 1 października. Przejście trwa 7 dni przed zmianą i 7 dni po niej. Krótsze okresy mogą skrócić przejście. Wskaźnik udziału reguł zimowych w górnym pasku pokazuje wpływ na planowany zapas energii. Harmonogram taryfy i minimalny SoC pozostają niezależne.
 
@@ -76,7 +76,7 @@ Recorder przechowuje kolejne wersje w atrybutach encji **Sezony · prognoza PV n
 
 ### Decyzja o terminie
 
-Poniższe progi są ustawieniami algorytmu 4.2.13, bez kalibracji dla konkretnego domu. L oznacza średnią energię z ostatniego tygodnia podzieloną przez R, a T zmianę tygodniową jako ułamek R. Dodatni wynik oznacza wcześniejszy termin, ujemny późniejszy.
+Poniższe progi są ustawieniami algorytmu 4.2.14, bez kalibracji dla konkretnego domu. L oznacza średnią energię z ostatniego tygodnia podzieloną przez R, a T zmianę tygodniową jako ułamek R. Dodatni wynik oznacza wcześniejszy termin, ujemny późniejszy.
 
 | Początek | Sygnał |
 | --- | --- |

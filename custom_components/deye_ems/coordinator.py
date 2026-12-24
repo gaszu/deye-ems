@@ -2446,7 +2446,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                      f"Slot TOU {key[-1]} · " + ("godzina startu" if key.startswith("tou_time_") else "doładowanie z sieci"))
             message = f"{label}. Odczytano {display(actual)}, ustawienie EMS to {display(row['wanted'])}. "
             notices.append({"id": row["id"], "entity": row["entity"], "at": row["at"],
-                            "message": message + statuses[row["status"]]})
+                            "message": message + statuses[row["status"]],
+                            "status": row["status"]})
             if key.startswith("tou_time_"):
                 # Preserve all six clock differences in the short Recorder state
                 # without asking the sensor to parse a translated sentence.

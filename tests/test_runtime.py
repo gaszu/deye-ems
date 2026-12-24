@@ -234,6 +234,7 @@ class RuntimeSafety(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(h.co.hardware_notices), 4)
         mode = next(row for row in h.co.hardware_notices if row["entity"] == SOURCES["work_mode"])
         self.assertIn("Home Assistant zgłosił zgodną nastawę.", mode["message"])
+        self.assertEqual(mode["status"], "confirmed")
         await h.co.async_dismiss_hardware_notice(mode["id"])
         self.assertEqual(len(h.co.hardware_notices), 3)
         self.assertTrue(h.store.saved["hardware_reconciliation"]["work_mode"]["dismissed"])
@@ -250,6 +251,7 @@ class RuntimeSafety(unittest.IsolatedAsyncioTestCase):
         h.set("tou_time_3", "07:05:00")
         h.co._watch_setting("tou_time_3", "07:00:00", h.now)
         old_notice = h.co.hardware_notices[0]
+        self.assertEqual(old_notice["status"], "pending")
         await h.co._save()
         h.set("tou_time_3", "07:05:00", attributes={"restored": True})
         h.co = type(h.co)(h.hass, h.entry, store=h.store, clock=lambda: h.now,

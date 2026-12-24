@@ -8,6 +8,16 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class GalleryTest(unittest.TestCase):
+    def test_current_repository_contains_only_technical_views(self):
+        # The first historical Technical capture predates the technical folder.
+        root = ROOT / "preview" / "screenshots"
+        for path in root.rglob("*"):
+            if path.suffix.lower() not in (".png", ".jpg", ".jpeg", ".webp"):
+                continue
+            relative = path.relative_to(root)
+            with self.subTest(path=relative):
+                self.assertTrue("technical" in relative.parts or relative.as_posix() == "2.8.13/styl-techniczny.png")
+
     def test_gallery_matches_release(self):
         manifest = ROOT / "custom_components/deye_ems/manifest.json"
         version = json.loads(manifest.read_text(encoding="utf-8"))["version"]
