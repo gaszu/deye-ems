@@ -16,11 +16,11 @@ In **Model forecast**, select an hour on the flow chart to read PV, household de
 
 W **Sezonach** widać bieżący okres, następny okres z datą po korekcie i udział reguł zimowych. **Zmień daty** otwiera edycję terminów bazowych. Domyślnie to 15 lutego, 1 kwietnia, 1 października i 15 listopada. Historia produkcji i prognoza PV mogą przesunąć termin o maksymalnie 21 dni w każdą stronę. Pojemność magazynu nie wpływa na daty.
 
-Zapas zimowy zmienia się płynnie przez 14 dni wokół rzeczywistej granicy, krócej przy bliskich datach. Nadal obowiązują wspólne ograniczenia, minimalny SoC i godziny taryfy. Poza zimą zachowano wcześniejsze sterowanie. Trzy osobne strategie dla pozostałych pór roku są w przygotowaniu.
+Zapas zimowy zmienia się płynnie przez 14 dni wokół rzeczywistej granicy, krócej przy bliskich datach. Nadal obowiązują wspólne ograniczenia, minimalny SoC i godziny taryfy. W pełnym okresie letnim działa osobny regulator podziału energii PV między magazyn i eksport. W okresach przejściowych zachowano wcześniejsze sterowanie; szczegółowe strategie wiosenna i jesienna pozostają w przygotowaniu.
 
 **Seasons** shows the current period, the next period with its adjusted start date and the winter rule weight. **Change dates** edits the base dates. The defaults are 15 February, 1 April, 1 October and 15 November. Local PV production and forecasts can move a boundary by up to 21 days either way, independently of battery capacity.
 
-The winter reserve changes gradually over 14 days around an effective boundary, with shorter transitions for closely spaced dates. Minimum SoC, safeguards and tariff hours stay in force. Existing control continues outside winter while three separate seasonal strategies remain under development.
+The winter reserve changes gradually over 14 days around an effective boundary, with shorter transitions for closely spaced dates. Minimum SoC, safeguards and tariff hours stay in force. The full summer period uses a separate PV allocation controller for battery charging and export. The existing control remains in force during the transition periods; dedicated spring and autumn strategies remain under development.
 
 ![Zima i następny okres od 15 lutego / Winter and the next period starting on 15 February](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.3.0/technical/sezony.png)
 
@@ -83,7 +83,7 @@ W trybie **Obserwacja** wybierz **Edytuj encje** w grupie **Bateria**, **Falowni
 
 [Pełna edycja przypisań](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.3.0/technical/zrodla-pelna-edycja.png) · [Komunikat o nieistniejącej encji](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.3.0/technical/zrodla-blad-encji.png).
 
-W sekcji **Limity ładowania i parametry falownika** oba cele można ustawić od **45 do 100%**. Domyślne wartości to 75% dla słabego PV zimą i 95% dla maksymalnego celu z sieci. Przy zimowym celu 100% i limicie z sieci 85% EMS zaplanuje najwyżej 85%. Aktualizacja zachowuje Twoje ustawienia.
+W sekcji **Limity ładowania i parametry falownika** zimowy cel i maksymalny cel z sieci można ustawić od **45 do 100%** (domyślnie 75% i 95%). Letni cel przed produkcją PV można ustawić od **5 do 100%** (domyślnie 40%); nadrzędna jest rezerwa użytkownika. Przy zimowym celu 100% i limicie z sieci 85% EMS zaplanuje najwyżej 85%. Aktualizacja zachowuje Twoje ustawienia.
 
 Ustawienie rezerwy 30% w EMS oznacza 30% dla **Battery Low SOC** w Deye. Po aktualizacji aktywny silnik może wyrównać wcześniejszy, niższy próg do zapisanej rezerwy. Planista i mechanizm odkładania ładowania korzystają z tej rezerwy bez dodatkowego bufora. Aktualizacja usuwa stare ustawienie bufora prognozy i jego encję EMS. Histereza ponownego startu nadal wynosi 5 p.p. EMS przyjmuje nową rezerwę po zgodnym odczycie encji w Home Assistant.
 
@@ -351,7 +351,7 @@ In **Observation** mode, choose **Edit entities** under **Battery**, **Inverter*
 
 ![Battery group with current Home Assistant readings and the Edit entities button](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.3.0/technical/zrodla.png)
 
-Under **Charging limits and inverter settings**, both targets range from **45 to 100%**. The weak-PV winter target defaults to 75% and the grid charging ceiling to 95%. A winter target of 100% with an 85% grid ceiling allows a plan of at most 85%. Upgrades keep your settings.
+Under **Charging limits and inverter settings**, the winter target and grid charging ceiling range from **45 to 100%** (75% and 95% by default). The summer pre-PV target ranges from **5 to 100%** (40% by default), subject to the user's reserve. A winter target of 100% with an 85% grid ceiling allows a plan of at most 85%. Upgrades keep your settings.
 
 A 30% EMS reserve means 30% **Battery Low SOC** on Deye. After an upgrade, active control can align an older, lower threshold with the saved reserve. Planning and charge deferral use the reserve directly. Upgrading removes the old forecast margin and its EMS entity. Restart hysteresis remains five percentage points. EMS applies the new reserve once the Home Assistant entity reports the requested value.
 
