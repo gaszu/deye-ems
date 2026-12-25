@@ -71,7 +71,7 @@
     grid_import_limit_kw:12,grid_phase_limit_kw:5,inverter_max_power_kw:12,inverter_phase_max_power_kw:4,tariff_contract_confirmed:true,pv_peak_kwp:8,
     hardware_profile:{model_id:"custom",label:"Własny / dotychczasowe parametry",phases:3,connection_phases:3,battery_min_v:40,battery_max_v:65},
     effective_hardware_limits:{inverter_max_power_kw:12,inverter_phase_max_power_kw:4},
-    winter_weather_soc_percent:75,topology:"load_only",
+    winter_weather_soc_percent:75,summer_morning_soc_percent:40,summer_export_limit_kw:9,topology:"load_only",
     // This example opts into 100%. The real installation keeps its saved ceiling.
     discharge_max_kw:10,grid_max_soc_percent:100,entity_prefix:"demo_",battery_source_profile:"deye",wizard_sources:["voltage","battery_power","battery_low_soc","grid_power","load_power","pv_power"],
     extra_loads:[]},sources:{soc:"sensor.demo_battery_soc",voltage:"sensor.demo_battery_voltage",
@@ -125,6 +125,25 @@
       ...Object.keys(example.season_calendar.adaptation||{}).map(k=>"season_"+k)]){
     example.history_entities[key]="sensor.demo_"+key;
   }
+  if(globalThis.location?.search?.includes("letni=plan")){
+    example.mode="active";
+    example.data.runtime_activity="Letni eksport · limit ładowania PV 38 A.";
+    example.data.pv_observation={actual_kw:8,expected_p10_kw:6.4,expected_kw:8,night:false,significant:true};
+    Object.assign(example.data.inputs,{battery_power:-2000,grid_power:-4000,load_power:2000,
+      telemetry_valid:true,soc_valid:true,bms_valid:true,deye_max_charge_current_a:38});
+    Object.assign(example.data.control,{next_a:0,read_setting_a:0,grid_charge_enabled:false});
+    example.season_calendar={...example.season_calendar,period:"summer",winter_percent:0};
+    example.data.inputs.effective_min_soc_percent=20;
+    example.options.min_soc_percent=20;example.options.summer_export_limit_kw=5;
+    const dawn=new Date();dawn.setHours(6,0,0,0);if(dawn<=new Date())dawn.setDate(dawn.getDate()+1);
+    example.data.plan.summer_strategy={mode:"simulation",status:"ready",generated_at:example.data.updated_at,
+      configured_morning_soc_percent:40,effective_morning_soc_percent:40,reserve_soc_percent:20,export_limit_kw:5,recommended_pv_charge_kw:1.96,
+      morning_deadline:dawn.toISOString(),
+      p10:{morning_soc_percent:47.37,import_kwh:0,export_kwh:45,curtailed_kwh:7.10},
+      p50:{morning_soc_percent:47.37,import_kwh:0,export_kwh:45,curtailed_kwh:25.10},
+      baseline_p50:{export_kwh:40,curtailed_kwh:30.31}};
+    example.data.summer_control={status:"active",baseline_a:120,requested_a:38,read_a:38};
+  }
   const stopDiagnostics=globalThis.location?.search?.includes("diagnostyka=zatrzymanie");
   if(stopDiagnostics){
     example.history_entities.charge_stop_event="sensor.demo_charge_stop";
@@ -142,6 +161,23 @@
         {source:"soc",entity_id:"sensor.demo_soc",value:75,unit:"%",last_reported:iso(31)}
       ]
     }];
+    if(globalThis.location?.search?.includes("diagnostyka=zatrzymanie-odzyskane")){
+      // Synthetic recovery after a protective stop: the saved journal is not
+      // an active warning once the next measurement set permits charging.
+      Object.assign(example.data.charge_stop_events[0],{at:iso(450),read_at:iso(448),
+        reason_code:"telemetry_invalid",reason:"Brak poprawnych, świeżych pomiarów",
+        reports:[{source:"grid_power",entity_id:"sensor.demo_grid_power",value:10200,unit:"W",
+          last_reported:iso(500),reason:"stale"}]});
+      example.data.runtime_activity="Pomiar potwierdza ładowanie baterii: 6,7 kW.";
+      Object.assign(example.data.inputs,{telemetry_valid:true,soc_valid:true,bms_valid:true,
+        telemetry_issues:[],last_telemetry_fault:null,battery_power:-6700});
+      Object.assign(example.data.control,{next_a:130,read_setting_a:130,grid_charge_enabled:true});
+      example.data.pv_observation={night:true,actual_kw:null,last_kw:0,last_at:iso(180),
+        expected_p10_kw:0,expected_kw:0,significant:false};
+      for(const row of example.data.inputs.telemetry_details){
+        Object.assign(row,{age_seconds:3,last_reported:iso(3),older_reading_accepted:false,valid:true,reason:null});
+      }
+    }
     if(globalThis.location?.search?.includes("diagnostyka=zatrzymanie-tryby")){
       example.data.current_mode_issues=[];
       Object.assign(example.data.charge_stop_events[0],{reason_code:"hardware_mode_mismatch",

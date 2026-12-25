@@ -935,7 +935,7 @@ class ProfilesAndCache(unittest.IsolatedAsyncioTestCase):
         h.co._memory["plan"] = plan
         self.assertEqual(h.co._target(h.now), (40, False, "own_plan"))
         h.co._memory["target_cache"]["night"]["source"] = "foreign"
-        self.assertEqual(h.co._target(h.now), (95, True, "summer_emergency_fallback"))
+        self.assertEqual(h.co._target(h.now), (40, True, "summer_emergency_fallback"))
 
     async def test_fresh_unreachable_raises_older_cache_without_overriding_cap(self):
         h = Harness()
@@ -988,7 +988,7 @@ class ProfilesAndCache(unittest.IsolatedAsyncioTestCase):
         h.set("grid_current_number", 20, "A")
         h.set("tou_gc_3", "on")
         result = await h.tick()
-        self.assertEqual(result["control"]["target_soc"], 95)
+        self.assertEqual(result["control"]["target_soc"], 40)
         self.assertEqual(result["control"]["next_a"], 0)
         self.assertEqual(h.states[SOURCES["tou_gc_3"]].state, "off")
 

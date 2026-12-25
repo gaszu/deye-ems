@@ -155,8 +155,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                         "metering_context": {}, "soc_floor_guard": {}, "reserve_write_guard": {},
                         "tariff_slot_history": {}, "season_context": {}, "season_adaptation": {},
                         "top_balance": {}, "top_balance_result": {}, "top_balance_modules": {}, "applied_tou_defaults": {},
-                        "solar_sell_notice": {}, "hardware_reconciliation": {},
+                        "solar_sell_notice": {}, "hardware_reconciliation": {}, "summer_pv_limit": {},
                         "runtime_error_history": {"events": []}, "charge_stop_history": {"events": []}}
+        self._summer_status = {"status": "inactive"}
         self._soc_history = {}
         self._last_save_ts = 0
         self._runtime_history_dirty = False
@@ -481,6 +482,10 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         view["adaptation"] = seasonal.describe(self._memory["season_adaptation"], self._season_dates,
                                                now.astimezone(_TZ).date(), self._adaptive_shifts)
         return view
+
+    def _summer_policy(self, now):
+        return (self._winter_share(now) == 0 and
+                season_calendar(self._season_dates, now, self._adaptive_shifts)["period"] == "summer")
 
     def _winter_share(self, now):
         return winter_share(self._season_dates, now, self._adaptive_shifts)
@@ -968,6 +973,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 now = self._now()
                 if await self._top_balance_tick(self._read_inputs(now), now) is not None:
                     raise ValueError("EMS przywraca nastawy TOP BALANCE. Spróbuj ponownie po zakończeniu.")
+            if mode == "shadow" and self.mode == "active" and self._summer_record_active():
+                now = self._now()
+                await self._summer_tick(now, self._read_inputs(now), restore=True)
             if mode == "shadow" and activation_guard is not None and not permitted():
                 raise ValueError("activation_cancelled")
             if mode == "active":
@@ -1159,6 +1167,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     raise ValueError("TOP BALANCE wymaga aktywnego EMS bez konfliktów.")
                 if target is None or not 1 <= target <= 100 or target != int(target):
                     raise ValueError("Wpisz całkowity docelowy SoC od 1 do 100%.")
+                if self._summer_record_active() and await self._summer_tick(now, self._read_inputs(now), restore=True):
+                    raise ValueError("EMS przywraca ogólny limit ładowania. Spróbuj TOP BALANCE po potwierdzeniu nastawy.")
                 limits = self._top_balance_limits(max_voltage_v, end_current_a)
                 if limits is None:
                     raise ValueError("Wpisz maksymalne napięcie w zakresie modelu baterii i dodatni prąd końcowy.")
@@ -3007,6 +3017,309 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             possible_at = None
         return dispatch_ready(now.timestamp(), possible_at, history.get("not_sent_at"), None, fast=True)
 
+    def _summer_limit_sample(self, now):
+        """Read the real Deye total-current number, never the GRID actuator."""
+        entity = self._sources.get("max_charge_current_number")
+        state = self._state("max_charge_current_number")
+        if (not isinstance(entity, str) or not entity.startswith("number.")
+                or entity == self._sources.get("grid_current_number") or state is None):
+            return None
+        value = self._measurement("max_charge_current_number", now, unit="A", low=0, high=1000, exact=True)
+        minimum, maximum, step = (_number(state.attributes.get(k)) for k in ("min", "max", "step"))
+        report = _stamp(getattr(state, "last_reported", None) or getattr(state, "last_updated", None))
+        if (None in (value, minimum, maximum, step, report) or minimum < 0 or step <= 0
+                or not minimum <= value <= maximum <= 1000 or report > now.timestamp()
+                or abs((value-minimum)/step-round((value-minimum)/step)) > 1e-6):
+            return None
+        return dict(entity=entity, value=value, minimum=minimum, maximum=maximum, step=step, report=report)
+
+    def _summer_saved_baseline(self, sample):
+        record = self._memory.get("summer_pv_limit", {})
+        if not record or record.get("external") is True or sample is None:
+            return None
+        baseline, confirmed, pending = (_number(record.get(k)) for k in ("baseline_a", "confirmed_a", "pending_a"))
+        if (record.get("entity") != sample["entity"] or baseline is None or confirmed is None
+                or not sample["minimum"] <= confirmed <= baseline <= min(sample["maximum"], self._catalog_battery_cap())
+                or pending is not None and not sample["minimum"] <= pending <= baseline
+                or sample["value"] not in (confirmed, pending, _number(record.get("superseded_a")))):
+            return None
+        return baseline
+
+    def _summer_planning_ceiling(self, now, actual):
+        # The register we temporarily reduce is not its own independent
+        # ceiling. Use the captured, validated original setting only while
+        # this journal still owns the register.
+        sample = self._summer_limit_sample(now)
+        baseline = self._summer_saved_baseline(sample)
+        return baseline if baseline is not None else actual
+
+    def _summer_live_request(self, now, inputs, sample, baseline):
+        """Desired PV charging cap from the current reserve path and live power.
+
+        No grid charging or battery export is requested here. Preserve only
+        energy needed by the conservative forecast, plus otherwise clipped PV.
+        An invalid/missing plan means release the temporary cap, not zero PV.
+        """
+        if (not self._summer_policy(now) or self.mode != "active" or self._memory["top_balance"]
+                or self._startup_control_issue is not None or not self._hardware_modes_ok()
+                or not self._tariff_control_ok(now) or self._owner_conflicts()):
+            return None
+        if not (inputs.get("telemetry_valid") and inputs.get("soc_valid") and inputs.get("bms_valid")):
+            return None
+        solar = self._state("solar_sell")
+        if solar is None or solar.state != "on" or solar.attributes.get("restored", False):
+            return None
+        # The existing driver must retain unmodified priority and power limits
+        # whenever a positive GRID request or TOP BALANCE needs the battery.
+        if inputs.get("current_a") != 0:
+            return None
+        target, emergency, _ = self._target(now)
+        grid = self._grid_input(inputs, now, target, emergency)
+        if calculate_grid_charge_demand(grid).get("need_a", 0) > 0 and grid.get("cheap_window") and emergency:
+            return None
+        soc, voltage, bms, grid_w, load_w = (_number(inputs.get(k)) for k in
+            ("soc", "voltage", "bms_cap_a", "grid_power", "load_power"))
+        if None in (soc, voltage, bms, grid_w, load_w) or voltage <= 0 or bms <= 0 or grid_w > 100:
+            return None
+        if soc <= self._effective_min_soc() + .1:
+            return None
+        pv, pv_report = self._pv_observation(now)
+        actual = _number(pv.get("actual_kw"))
+        if (actual is None or actual < .1 or pv.get("night") is True or pv_report is None
+                or not 0 <= now.timestamp()-pv_report <= 30):
+            return None
+        plan = self._memory.get("plan", {})
+        summer = plan.get("summer_strategy", {})
+        if not isinstance(summer, dict) or summer.get("status") != "ready" or plan.get("quality") != "valid":
+            return None
+        generated = _stamp(summer.get("generated_at"))
+        if generated is None or not 0 <= now.timestamp()-generated <= 300:
+            return None
+        rows, central = summer.get("risk_rows"), summer.get("rows")
+        if not isinstance(rows, list) or not rows or not isinstance(central, list) or not central:
+            return None
+        first, expected = rows[0], central[0]
+        if not isinstance(first, dict) or not isinstance(expected, dict):
+            return None
+        start, end = _stamp(first.get("start")), _stamp(first.get("end"))
+        reserve, export_kw = _number(first.get("reserve_at_end_percent")), _number(summer.get("export_limit_kw"))
+        if (None in (start, end, reserve, export_kw) or not start <= now.timestamp() < end
+                or not 0 <= reserve <= 100 or export_kw <= 0):
+            return None
+        hours = max((end-now.timestamp())/3600, 1/60)
+        required = max(0., reserve-soc)/100*self._options["capacity_kwh"]/.95/hours
+        # Actual household load has priority. Capture only power which cannot
+        # otherwise be sent to the grid. If the meter already sees the export
+        # ceiling, the forecast may reveal clipped PV invisible to the meter.
+        rated = self._effective_hardware_limits()["inverter_max_power_kw"]
+        if self._options["topology"] == "load_with_external_ct":
+            rated = min(rated, self._effective_hardware_limits()["combined_output_limit_kw"])
+        load_kw = max(load_w/1000, 0)
+        room = min(export_kw, max(rated-load_kw, 0))
+        clipping = max(actual-(load_kw+room)/.96, 0.)
+        forecast = _number(expected.get("pv_kw"))
+        if forecast is not None and room > .1 and -grid_w/1000 >= .95*room:
+            clipping = max(clipping, forecast-(load_kw+room)/.96)
+        wanted = max(required, clipping)*1000/voltage
+        cap = min(baseline, bms, self._catalog_battery_cap(), sample["maximum"])
+        if cap < sample["minimum"]:
+            return None
+        # Round demand up to avoid undercharging, then independently cap it
+        # down to the actual legal setting. The two bounds cannot cross.
+        step, minimum = sample["step"], sample["minimum"]
+        lower = minimum+math.ceil(max(0., wanted-minimum)/step-1e-9)*step
+        upper = minimum+math.floor((cap-minimum)/step+1e-9)*step
+        return round(min(lower, upper), 6)
+
+    def _summer_record_active(self):
+        record = self._memory.get("summer_pv_limit", {})
+        return bool(record and record.get("external") is not True)
+
+    async def _summer_observe_limit(self, now, sample):
+        """Close a pending command only after a real matching HA report."""
+        record = self._memory["summer_pv_limit"]
+        if not record or sample is None or record.get("external") is True:
+            return
+        if record.get("entity") != sample["entity"]:
+            record["external"] = True
+            await self._save()
+            return
+        value, previous, pending = sample["value"], _number(record.get("confirmed_a")), _number(record.get("pending_a"))
+        superseded = _number(record.get("superseded_a"))
+        if pending is not None and value == pending and sample["report"] >= (_number(record.get("pending_at")) or float("inf")):
+            record["confirmed_a"] = pending
+            record.pop("pending_a", None)
+            record.pop("pending_at", None)
+            record.pop("restore", None)
+            if value == _number(record.get("baseline_a")):
+                if superseded is not None:
+                    # An earlier write may still arrive late. Keep ownership
+                    # and the original limit until a later report settles it.
+                    record["settle_until"] = now.timestamp()+120
+                else:
+                    self._memory["summer_pv_limit"] = {}
+                self._plan_due = 0
+            await self._save()
+        elif superseded is not None and value == superseded:
+            record["confirmed_a"] = value
+            record.pop("settle_until", None)
+            await self._save()
+        elif value == previous == _number(record.get("baseline_a")) and pending is None and superseded is not None:
+            settled = _number(record.get("settle_until"))
+            if settled is not None and sample["report"] >= settled and now.timestamp() >= settled:
+                self._memory["summer_pv_limit"] = {}
+                await self._save()
+        elif value not in (previous, pending, superseded):
+            # External operator/BMS configuration changes are not silently
+            # overwritten or mistaken for our independently captured limit.
+            record["external"] = True
+            await self._save()
+
+    def _summer_limit_write_ok(self, now, inputs, sample, value):
+        record = self._memory.get("summer_pv_limit", {})
+        baseline = self._summer_saved_baseline(sample)
+        if (self._stopped or self.mode != "active" or self._startup_control_issue is not None
+                or self._owner_conflicts() or baseline is None or sample is None
+                or not inputs.get("telemetry_valid") or not inputs.get("bms_valid")
+                or record.get("pending_a") != value or not sample["minimum"] <= value <= baseline
+                or sample["value"] != record.get("confirmed_a")):
+            return False
+        if record.get("restore") is True:
+            # Restore the original static hardware limit, not a grid demand;
+            # BMS and the separate live GRID cap keep their existing authority.
+            return value == baseline
+        request = self._summer_live_request(now, inputs, sample, baseline)
+        return request is not None and value == request
+
+    async def _summer_write_limit(self, now, sample, baseline, desired, *, restore=False):
+        entity = sample["entity"]
+        old = deepcopy(self._memory["summer_pv_limit"])
+        previous = deepcopy(self._memory["ledger"].get(entity))
+        record = {**old, "entity": entity, "baseline_a": baseline,
+                  "confirmed_a": sample["value"], "pending_a": desired,
+                  "pending_at": now.timestamp(), "last_at": now.timestamp(), "restore": restore}
+        self._memory["summer_pv_limit"] = record
+        # Own persistent journal plus the common command journal BEFORE dispatch.
+        self._memory["ledger"][entity] = {"at": now.timestamp(), "a": desired, "action": "set_value"}
+        try:
+            await self._save()
+        except Exception:
+            self._memory["summer_pv_limit"] = old
+            if previous is None:
+                self._memory["ledger"].pop(entity, None)
+            else:
+                self._memory["ledger"][entity] = previous
+            return False
+        current = self._now()
+        if not self._summer_limit_write_ok(current, self._read_inputs(current),
+                                           self._summer_limit_sample(current), desired):
+            # No service was sent. The old state and its journal still own the
+            # register; persisted pending state is safe across a failed Store.
+            self._memory["summer_pv_limit"] = old
+            try:
+                await self._save()
+            except Exception:
+                self._memory["summer_pv_limit"] = record
+            return False
+        await self._send_service(entity, "set_value", desired)
+        # Service acceptance is not register confirmation. Only an observed
+        # report can settle even when the transport raised an exception.
+        prepared = deepcopy(record)
+        try:
+            await self._summer_observe_limit(self._now(), self._summer_limit_sample(self._now()))
+        except Exception:
+            self._memory["summer_pv_limit"] = prepared
+        return True
+
+    async def _summer_tick(self, now, inputs, *, restore=False):
+        """Reconcile the temporary PV cap, returning True while handoff waits."""
+        sample = self._summer_limit_sample(now)
+        saved = deepcopy(self._memory["summer_pv_limit"])
+        try:
+            await self._summer_observe_limit(now, sample)
+        except Exception:
+            self._memory["summer_pv_limit"] = saved
+            self._summer_status = {"status": "restore_wait" if saved else "unavailable"}
+            return bool(saved)
+        record = self._memory["summer_pv_limit"]
+        if record.get("external") is True:
+            # Give the operator their new limit; don't recapture in this season.
+            if not self._summer_policy(now):
+                self._memory["summer_pv_limit"] = {}
+                try:
+                    await self._save()
+                except Exception:
+                    self._memory["summer_pv_limit"] = record
+            self._summer_status = {"status": "external_override"}
+            return False
+        if self.mode != "active" or self._startup_control_issue is not None or self._owner_conflicts():
+            self._summer_status = {"status": "restore_wait" if record else "inactive"}
+            return bool(record)
+        if sample is None:
+            self._summer_status = {"status": "restore_wait" if record else "unavailable"}
+            return bool(record)
+        baseline = self._summer_saved_baseline(sample) if record else sample["value"]
+        if baseline is None or baseline <= 0 or baseline > self._catalog_battery_cap():
+            self._summer_status = {"status": "restore_wait" if record else "unavailable"}
+            return bool(record)
+        desired = None if restore else self._summer_live_request(now, inputs, sample, baseline)
+        releasing = desired is None or desired >= baseline
+        if releasing:
+            desired = baseline
+        if record.get("settle_until") is not None and sample["value"] == baseline:
+            self._summer_status = {"status": "restore_wait", "baseline_a": baseline, "read_a": sample["value"]}
+            return True
+        if record.get("pending_a") is not None:
+            pending, at = _number(record.get("pending_a")), _number(record.get("pending_at"))
+            if (releasing and pending != baseline and at is not None and now.timestamp()-at >= 60
+                    and sample["report"] >= at+60 and sample["value"] == record.get("confirmed_a")):
+                # A restore may supersede an unacknowledged lower cap. Retain
+                # the possible late value and confirm the original cap again.
+                record["superseded_a"] = pending
+                await self._summer_write_limit(now, sample, baseline, baseline, restore=True)
+                self._summer_status = {"status": "restore_wait", "baseline_a": baseline,
+                                       "requested_a": baseline, "read_a": sample["value"]}
+                return self._summer_record_active()
+            if (pending == desired and at is not None and
+                    now.timestamp()-at >= 60 and sample["report"] >= at+60
+                    and sample["value"] == record.get("confirmed_a")):
+                await self._summer_write_limit(now, sample, baseline, desired, restore=releasing)
+                if self._memory["summer_pv_limit"].get("pending_a") is None:
+                    self._summer_status = {"status": "inactive" if releasing else "active",
+                                           "baseline_a": baseline,
+                                           "read_a": self._summer_limit_sample(self._now())["value"]}
+                    return False
+            self._summer_status = {"status": "restore_wait" if releasing else "readback_wait",
+                                   "baseline_a": baseline, "requested_a": record.get("pending_a"),
+                                   "read_a": sample["value"]}
+            return releasing
+        if desired == sample["value"]:
+            if releasing and record and record.get("superseded_a") is None:
+                self._memory["summer_pv_limit"] = {}
+                try:
+                    await self._save()
+                except Exception:
+                    self._memory["summer_pv_limit"] = record
+                    self._summer_status = {"status": "restore_wait", "baseline_a": baseline, "read_a": sample["value"]}
+                    return True
+            self._summer_status = {"status": "inactive" if releasing else "active",
+                                   "baseline_a": baseline, "read_a": sample["value"]}
+            return False
+        # Restore immediately when the reserve/season/ownership path requires
+        # it. Ordinary changes are rate-limited to avoid register chatter.
+        last = _number(record.get("last_at"))
+        if not releasing and last is not None and now.timestamp()-last < 60:
+            self._summer_status = {"status": "active", "baseline_a": baseline, "read_a": sample["value"]}
+            return False
+        sent = await self._summer_write_limit(now, sample, baseline, desired, restore=releasing)
+        current = self._summer_limit_sample(self._now())
+        self._summer_status = {"status": "restore_wait" if releasing and self._summer_record_active() else
+                               "readback_wait" if self._memory["summer_pv_limit"].get("pending_a") is not None else
+                               "inactive" if releasing or not sent and not self._summer_record_active() else "active",
+                               "baseline_a": baseline, "requested_a": desired,
+                               "read_a": current["value"] if current else None}
+        return releasing and self._summer_record_active()
+
     def _observation_grid_limit(self, now):
         source = self._sources["max_charge_current_number"]
         destination = self._sources["grid_current_number"]
@@ -3082,6 +3395,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             # This one write transfers the configured limit to the user. Recheck
             # the physical limit after journaling, independently of tariff demand.
             if (action == "set_value" and not self._memory["top_balance"]
+                    and not self._summer_record_active()
                     and value == self._observation_grid_limit(now)):
                 return await self._send_service(entity_id, action, value)
             self._last_error = "observation_grid_limit_unavailable"
@@ -3103,6 +3417,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         taper = tapering(live_grid)
         hardware_target = self._charge_slot_soc(target)
         if entity_id == self._sources["grid_current_number"] and value > 0:
+            if self._summer_record_active():
+                return False  # Restore and confirm the independent total-current ceiling first.
             # Even a correct HH:MM cannot authorize charging with a future
             # or restored report. Protective zero and manual handoff stay independent.
             if not self._clocks_ok(now):
@@ -4479,7 +4795,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             rows.append({"timestamp": when.isoformat(), "pv_p10_kw": point.get("p10"),
                          "pv_p50_kw": point.get("p50"), "load_kw": profile[when.hour]})
         config = {key: self._options.get(key) for key in (
-                    "capacity_kwh", "winter_weather_soc_percent",
+                    "capacity_kwh", "winter_weather_soc_percent", "summer_morning_soc_percent",
                     "discharge_max_kw", "grid_max_soc_percent",
                     "pv_peak_kwp", "pv_forecast_reference_kwp", "pv_forecast_mode",
                     "tariff_profile", "tariff_clock_basis", "tariff_contract_confirmed")}
@@ -4495,15 +4811,24 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         charging_inputs = await self._read_planning_inputs()
         # General Deye/BMS current limits cover PV and grid together. The
         # grid-only register and its 95% ceiling must not cap PV a second time.
-        total_caps = [charging_inputs["bms_cap_a"], charging_inputs["deye_max_charge_current_a"], self._catalog_battery_cap()]
-        grid_caps = [charging_inputs["bms_cap_a"], charging_inputs["deye_grid_charge_limit_a"],
-                     charging_inputs["grid_charge_actuator_max_a"], self._catalog_battery_cap()]
+        total_caps = [charging_inputs["bms_cap_a"], self._summer_planning_ceiling(
+            self._now(), charging_inputs["deye_max_charge_current_a"]), self._catalog_battery_cap()]
+        grid_plan_cap = charging_inputs["deye_grid_charge_limit_a"]
+        grid_plan_actuator_cap = charging_inputs["grid_charge_actuator_max_a"]
+        baseline = self._summer_saved_baseline(self._summer_limit_sample(self._now()))
+        if baseline is not None:
+            grid_plan_cap = math.floor(baseline * .95)
+            actuator = self._state("grid_current_number")
+            actuator_max = _number(actuator.attributes.get("max")) if actuator is not None else None
+            grid_plan_actuator_cap = min(grid_plan_cap, math.floor(actuator_max)) if actuator_max is not None else grid_plan_cap
+        grid_caps = [charging_inputs["bms_cap_a"], grid_plan_cap, grid_plan_actuator_cap, self._catalog_battery_cap()]
         valid = charging_inputs["telemetry_valid"] and charging_inputs["bms_valid"]
         config["battery_charge_max_a"] = (min(total_caps) if valid
                                            and all(value is not None for value in total_caps) else None)
         config["grid_current_max_a"] = (min(grid_caps) if valid
                                         and all(value is not None for value in grid_caps) else None)
         config["winter_share"] = share
+        config["summer_period"] = self._summer_policy(now)
         config["battery_voltage_v"] = charging_inputs["voltage"]
         # Match the live controller's AC/DC and stored-energy assumptions.
         config["eta_ac_dc"] = .9
@@ -4513,7 +4838,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 "grid_max_soc_percent": self._options["grid_max_soc_percent"],
                   "minimum_soc_lower_bound": self._soc_lower_bound() if self._soc_lower_bound() is not None else 40,
                   "grid_import_max_kw": self._options["grid_import_limit_kw"],
-                  "inverter_max_kw": rated, "grid_export_max_kw": min(9, rated)})
+                  "inverter_max_kw": rated, "grid_export_max_kw": min(
+                      self._options["summer_export_limit_kw"] if config["summer_period"] else 9, rated)})
         soc_inputs = inputs if inputs["soc_valid"] else charging_inputs
         shortfall = self._memory["pv_shortfall"]
         pv_shortfall = (shortfall.get("active") is True
@@ -4619,8 +4945,10 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 and self._pv_metadata_matches(saved)
                 and isinstance(saved.get("emergency"), bool) and isinstance(saved.get("grid_charge_allowed"), bool)
                 and (winter or saved["emergency"] is (not summer_normal)))
-        # TOU now stores the hard charge ceiling, not the planned SoC target.
-        fallback = seasonal_fallback(self._winter_share(now),
+        # Without a verified forecast, a summer preference cannot justify
+        # grid charging. The existing reserve remains the emergency floor.
+        # TOU stores the hard charge ceiling, not the planned SoC target.
+        fallback = floor if self._summer_policy(now) else seasonal_fallback(self._winter_share(now),
             self._options["grid_max_soc_percent"], self._options["winter_weather_soc_percent"], floor)
         selected, emergency, source = (value, saved.get("emergency") is True, "dated_cache") if valid_cache else (
             fallback, not winter, "winter_fallback" if winter else "summer_emergency_fallback")
@@ -4684,7 +5012,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                  and isinstance(cache.get("emergency"), bool) and isinstance(cache.get("grid_charge_allowed"), bool)
                  and self._pv_metadata_matches(cache) and self._tariff_metadata_matches(cache, now))
         live = self._live_record(self._memory.get("plan", {}), key, now) if key is not None else None
-        fallback = seasonal_fallback(self._winter_share(now),
+        fallback = floor if self._summer_policy(now) else seasonal_fallback(self._winter_share(now),
             self._options["grid_max_soc_percent"], self._options["winter_weather_soc_percent"], floor)
         # A live record at the same deadline does not prove it supplied the cached target.
         live_accepted = (live is not None and live.get("unreachable") is False
@@ -4797,7 +5125,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                                     for key, wanted in self._expected_hardware_settings().items()]
                 if any(hardware_changes):
                     await self._save()
-            if self._memory["top_balance"]:
+            if self._memory["top_balance"] and active and self._summer_record_active():
+                await self._summer_tick(now, inputs, restore=True)
+            if self._memory["top_balance"] and self._summer_record_active():
+                top_control = {"runtime_reason": "summer_limit_restoring", "next_a": 0}
+            elif self._memory["top_balance"]:
                 top_control = (await self._top_balance_with_reconciliation(inputs, now) if active
                                else {"runtime_reason": "top_balance_restoring", "next_a": 0,
                                      "top_balance_phase": "waiting_for_safety"})
@@ -4850,6 +5182,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             control = self._controller(request_grid)
             control.update(describe_current_wait(request_grid))
             modes_ok = self._hardware_modes_ok()
+            if top_control is not None or reconciling or not modes_ok:
+                if active and self._summer_record_active():
+                    await self._summer_tick(now, inputs, restore=True)
+                elif not self._summer_record_active():
+                    self._summer_status = {"status": "inactive"}
             if top_control is not None:
                 # TOP BALANCE supplies its own decision, while the shared input
                 # still has the validated switch readback for the current slot.
@@ -4864,10 +5201,16 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 await self._grid_attempt(0, now.timestamp(), force=True, reason="hardware_mode_mismatch")
                 control["runtime_reason"] = "hardware_mode_mismatch"
             elif active:
-                await self._run_driver(inputs, control, target, emergency, now)
+                releasing = await self._summer_tick(now, inputs, restore=control.get("next_a", 0) > 0)
+                if not releasing:
+                    await self._run_driver(inputs, control, target, emergency, now)
+                else:
+                    control["runtime_reason"] = "summer_limit_restoring"
                 observed_at = self._now()
                 if self._watch_tou_settings(self._tou_program(observed_at), observed_at, detect=False):
                     await self._save()
+            if not active and self._summer_record_active():
+                await self._summer_tick(self._now(), self._read_inputs(self._now()), restore=True)
             active = self.mode == "active" and self._startup_control_issue is None
             target_key = self._target_key(now)
             target_deadline = (datetime.fromtimestamp(self._deadlines(now)[target_key], _TZ).isoformat()
@@ -4912,6 +5255,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             current_error = self._last_error if (
                 ongoing or sequence != getattr(self, "_published_error_sequence", 0)) else None
             self._published_error_sequence = sequence
+            control["summer_control"] = deepcopy(self._summer_status)
             return {"mode": self.mode, "owner": {"active": active, "conflicts": self._owner_conflicts()},
                     "status": control.get("runtime_reason", "active" if active else "shadow"),
                     "error": self._last_error, "conflicts": conflicts,
@@ -4926,6 +5270,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     "top_balance_completed": self._memory["top_balance_result"].get("completed") is True,
                     "top_balance_ended_at": self._memory["top_balance_result"].get("ended_at"),
                     "inputs": inputs, "plan": public_plan, "pv_observation": pv_observation,
+                    "summer_control": deepcopy(self._summer_status),
                     "tariff_calendar": panel_options["tariff_calendar"],
                     "physical_tou": panel_options.get("physical_tou", {}),
                     "tou_switch_mismatches": tou_mismatches,

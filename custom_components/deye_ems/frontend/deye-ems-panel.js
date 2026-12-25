@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "4.2.14";
+const PANEL_VERSION = "4.3.0";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
   ["G12",[["low","Tania"],["high","Droga"]]],
@@ -101,6 +101,8 @@ const labels = {
   inverter_max_power_kw: "Moc falownika łącznie (kW)",
   inverter_phase_max_power_kw: "Dopuszczalna moc na fazę (kW)",
   winter_weather_soc_percent: "Zimowy cel przy słabym PV (%)",
+  summer_morning_soc_percent: "Letni cel SoC przed produkcją PV (%)",
+  summer_export_limit_kw: "Modelowy letni limit eksportu PV (kW)",
   discharge_max_kw: "Modelowy limit rozładowania (kW)",
   grid_max_soc_percent: "Maksymalny cel ładowania z sieci (%)"
 };
@@ -109,7 +111,7 @@ const ranges = {
   pv_peak_kwp:[.1,1000,.1],pv_forecast_reference_kwp:[.1,1000,.1],
   grid_import_limit_kw:[1,30,.1],grid_phase_limit_kw:[.5,15,.1],
   inverter_max_power_kw:[.1,1000,.1],inverter_phase_max_power_kw:[.1,500,.1],
-  winter_weather_soc_percent:[45,100,1],
+  winter_weather_soc_percent:[45,100,1],summer_morning_soc_percent:[5,100,1],summer_export_limit_kw:[.1,100,.1],
   discharge_max_kw:[.1,12,.1],grid_max_soc_percent:[45,100,1]
 };
 const reasons = {
@@ -878,6 +880,54 @@ class DeyeEMSPanel extends HTMLElement {
     return '<span class="ems-message-row" data-message-row="'+name+'"><span class="ems-message-label">'+label+
       '</span><span class="ems-message-body">'+body+'</span></span>';
   }
+  summerControlHtml(){
+    const state=this.payload?.data?.summer_control;
+    if(state?.status==="active"&&this.payload?.mode!=="active")return "";
+    const fullSummer=this.payload?.season_calendar?.period==="summer"&&this.payload?.season_calendar?.winter_percent===0;
+    if(!this.snapshotFresh()||!state||!(["active","readback_wait","restore_wait","external_override"].includes(state.status)||fullSummer&&state.status==="unavailable"))return "";
+    const messages={active:"Letni podział PV: regulacja aktywna.",readback_wait:"Oczekiwanie na potwierdzenie letniej nastawy.",
+      restore_wait:"Przywracanie ogólnego limitu ładowania. Sprawdź odczyt, jeśli oczekiwanie się przedłuża.",
+      external_override:"Wykryto ręczną zmianę limitu. EMS nie nadpisuje nastawy.",
+      unavailable:"Letnia regulacja czeka na prawidłowy odczyt ogólnego limitu ładowania."};
+    const level=state.status==="active"?"info":"warning";
+    const values=[["source","Pierwotny limit baterii",num(numeric(state.baseline_a),1)+" A"],
+      ["forecast","Żądana nastawa",num(numeric(state.requested_a),1)+" A"],
+      ["read","Potwierdzony odczyt HA",num(numeric(state.read_a),1)+" A"]];
+    return '<div class="summer-control"><p class="notice ems-message" data-severity="'+level+'">'+this.noticeSeverityLabel(level)+
+      esc(messages[state.status])+'</p>'+this.infoListHtml("Letnia regulacja falownika",values)+'</div>';
+  }
+  summerStrategyHtml(){
+    const plan=this.payload?.data?.plan?.summer_strategy;
+    const calendar=this.payload?.season_calendar;
+    if(calendar?.period!=="summer"||calendar?.winter_percent!==0)return "";
+    const heading='<section aria-label="Letni plan energii"><h2>Letni plan energii</h2>';
+    const configured=numeric(this.payload?.options?.summer_morning_soc_percent);
+    const floor=numeric(this.payload?.data?.inputs?.effective_min_soc_percent??this.payload?.options?.min_soc_percent);
+    const target=configured!==null&&floor!==null?Math.max(configured,floor):null;
+    const controls=this.infoListHtml("Cele letnie",[
+      ["forecast","Cel przed produkcją PV",num(configured)+"%"],
+      ["source","Cel z uwzględnieniem rezerwy",num(target)+"%"],
+      ["forecast","Limit eksportu w modelu",num(numeric(plan?.export_limit_kw??this.payload?.options?.summer_export_limit_kw),1)+" kW"]]);
+    // Forecasts remain a simulation. The real readback is displayed separately
+    // from calculated flows, never presented as a verified inverter response.
+    const note='<p class="legend">Prognoza podziału PV. Priorytet: dom i rezerwa, następnie eksport nadwyżek PV. Odczyt regulacji jest pokazywany oddzielnie.</p>'+this.summerControlHtml();
+    const at=updateTimestamp(plan?.generated_at),engineAt=updateTimestamp(this.payload?.data?.updated_at);
+    if(!this.snapshotFresh()||at===null||engineAt===null||at>engineAt||engineAt-at>300000||plan?.mode!=="simulation")
+      return heading+controls+'<p>Oczekiwanie na aktualną prognozę letnią.</p>'+note+'</section>';
+    if(!["ready","reserve_priority"].includes(plan.status))
+      return heading+controls+'<p>Brak potwierdzonego terminu kolejnej produkcji PV.</p>'+note+'</section>';
+    const kwh=value=>num(numeric(value),1)+" kWh";
+    const p10=plan.p10||{},p50=plan.p50||{},baseline=plan.baseline_p50||{};
+    const status=plan.status==="ready"?"Plan chroni rezerwę i ogranicza niepotrzebne ładowanie PV.":"Priorytet rezerwy: wykorzystanie całej dostępnej nadwyżki PV.";
+    return heading+controls+this.infoListHtml("Prognoza do początku PV",[
+      ["read","Początek produkcji PV",updateTimestamp(plan.morning_deadline)===null?"—":esc(time(plan.morning_deadline))],
+      ["forecast","Poranny SoC P10 / P50",num(numeric(p10.morning_soc_percent))+"% / "+num(numeric(p50.morning_soc_percent))+"%"],
+      ["forecast","Proponowana moc PV do magazynu teraz",num(numeric(plan?.recommended_pv_charge_kw),2)+" kW"],
+      ["forecast","Pobór z sieci P10 / P50",kwh(p10.import_kwh)+" / "+kwh(p50.import_kwh)],
+      ["source","Eksport P50: zwykły / letni",kwh(baseline.export_kwh)+" / "+kwh(p50.export_kwh)],
+      ["forecast","Nadwyżka obcięta P50: zwykły / letni",kwh(baseline.curtailed_kwh)+" / "+kwh(p50.curtailed_kwh)]
+    ])+'<p class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+esc(status)+'</p>'+note+'</section>';
+  }
   seasonOverviewHtml(calendar){
     // Use the server's next *calendar* event. The PV report may refer to a
     // reserve-only boundary or still cover the first week of the current season.
@@ -1383,6 +1433,7 @@ class DeyeEMSPanel extends HTMLElement {
     const events=this.payload?.data?.charge_stop_events;
     if(!Array.isArray(events))return section+'<p>Oczekiwanie na historię z silnika EMS.</p></section>';
     if(!events.length)return section+'<p>Brak zarejestrowanych zatrzymań.</p></section>';
+    const openStops=new Set([...this.shadowRoot.querySelectorAll("details[data-stop-event][open]")].map(row=>row.dataset.stopEvent));
     const openReports=new Set([...this.shadowRoot.querySelectorAll("details[data-stop-reports][open]")].map(row=>row.dataset.stopReports));
     const clock=value=>{
       const at=updateTimestamp(value);
@@ -1391,8 +1442,10 @@ class DeyeEMSPanel extends HTMLElement {
     const quantity=(value,unit,precision)=>typeof value==="number"&&Number.isFinite(value)?num(value,precision)+" "+unit:"—";
     const outcomes={accepted:"HA przyjął polecenie",uncertain:"Brak potwierdzenia przyjęcia",not_sent:"Polecenie nie zostało wysłane",observed:"Odczyt zmiany w HA"};
     const issues={missing:"brak odczytu",stale:"odczyt starszy od limitu",time_skew:"odczyty z różnych chwil",restored:"odczyt przywrócony po uruchomieniu",invalid:"nieprawidłowy odczyt",wrong_unit:"nieprawidłowa jednostka",future:"czas odczytu w przyszłości",alias:"wspólne przypisanie encji"};
-    // Only the latest complete record is expanded. The journal and the
-    // Recorder entity still receive all successive stop events.
+    // A recorded stop is not the current engine state, even after a restart.
+    // Keep the latest record collapsed by default; live problems are shown by
+    // the current engine/measurement diagnostics, not by an old stop. Preserve
+    // a user-opened record across polling, but never expand a new one implicitly.
     const cards=events.filter(row=>row&&updateTimestamp(row.at)!==null).slice(-1).map(row=>{
       const event=(value,label)=>this.historyValue("charge_stop_event",esc(value),label);
       const setting=(value,label)=>this.entityHistoryValue(row.setpoint_entity,esc(value),label);
@@ -1426,8 +1479,9 @@ class DeyeEMSPanel extends HTMLElement {
           'Wymagają sprawdzenia.':'Zgodne z konfiguracją EMS.')+'</p>'+
         (Array.isArray(current)&&current.length?list(current):""):"";
       const level=this.chargeStopSeverity(row);
-      return '<article class="command-attempt"><h3>Ostatnie zatrzymanie · historia</h3><p class="notice ems-message" data-severity="'+level+'">'+
-        this.noticeSeverityLabel(level)+event(mismatch?"EMS nie potwierdził zgodności trybów falownika.":reason,"Przyczyna zatrzymania")+'</p>'+past+
+      return '<details class="command-attempt" data-stop-event="'+esc(row.at)+'"'+(openStops.has(row.at)?' open':'')+
+        '><summary>Ostatnie zatrzymanie · historia · '+esc(clock(row.at))+'</summary><p class="notice ems-message" data-severity="'+level+'">'+
+        this.noticeSeverityLabel(level)+'W chwili zdarzenia: '+event(mismatch?"EMS nie potwierdził zgodności trybów falownika.":reason,"Przyczyna zatrzymania")+'</p>'+past+
         this.infoListHtml("Dane zatrzymania",[
           ["read","Czas zdarzenia",event(clock(row.at),"Czas zatrzymania")],
           ["source","Aktywny slot TOU",event(slot,"Aktywny slot TOU")],
@@ -1438,7 +1492,7 @@ class DeyeEMSPanel extends HTMLElement {
           ["forecast","Wynik",event(outcome,"Wynik polecenia")],...gridOff
         ])+(reports?'<details data-stop-reports="'+esc(row.at)+'"'+(openReports.has(row.at)?" open":"")+
           '><summary>Czasy pomiarów przy zdarzeniu</summary><div class="table"><table><thead><tr><th>Źródło</th><th>Odczyt</th><th>Raport</th><th>Kontrola</th></tr></thead><tbody>'+
-          reports+'</tbody></table></div></details>':"")+modes+'</article>';
+          reports+'</tbody></table></div></details>':"")+'</details>'+modes;
     }).join("");
     return section+(!this.snapshotFresh()?'<p>Ostatni zapisany odczyt historii.</p>':"")+
       '<div class="charge-stop-list">'+cards+'</div>'+this.historyValue("charge_stop_event","Historia zatrzymań","Historia zatrzymań doładowania")+'</section>';
@@ -3738,8 +3792,8 @@ class DeyeEMSPanel extends HTMLElement {
         const reference=key==="pv_forecast_reference_kwp";
         const defaultHint=reference?' placeholder="'+esc(this.drafts.pv_peak_kwp??o.pv_peak_kwp??"")+'"':'';
         return '<label>'+esc(label)+(reference?' <small>(domyślnie moc paneli PV)</small>':'')+'<input'+defaultHint+' data-key="'+key+'" type="number" min="'+r[0]+'" max="'+r[1]+'" step="'+r[2]+'" value="'+esc(value)+'"'+(locked?' disabled':'')+'><button data-save="'+key+'" class="secondary" '+(locked||this.busy?'disabled':'')+'>Zapisz</button>'+this.settingHistory(key,label)+'</label>';
-      }).join("")+'</div><p class="legend">Oba cele można ustawić od 45 do 100%. Limit ładowania z sieci ma pierwszeństwo, nawet gdy cel zimowy jest wyższy.</p><button id="recalculate" class="secondary" '+(this.busy?'disabled':'')+'>Przelicz plan</button></section>')+
-      view('ems-diagnostics',this.telemetryDiagnosticsHtml()+this.chargeStopsHtml()+this.commandDiagnosticsHtml())+
+      }).join("")+'</div><p class="legend">Cele zimowy i ładowania z sieci: 45–100%. Letni cel przed produkcją PV: 5–100%, z nadrzędną rezerwą. Letni cel sam nie zezwala na pobór z sieci.</p><button id="recalculate" class="secondary" '+(this.busy?'disabled':'')+'>Przelicz plan</button></section>')+
+      view('ems-diagnostics',this.telemetryDiagnosticsHtml()+this.summerControlHtml()+this.chargeStopsHtml()+this.commandDiagnosticsHtml())+
       view('ems-meters','<section aria-label="Regulacja ładowania"><h2>Regulacja ładowania</h2>'+this.infoListHtml("Nastawy ładowania",[
         ["forecast","Żądany limit ładowania",this.historyValue("charge_request",num(request,2)+" A","Żądany limit ładowania")],
         ["read","Odczyt nastawy",num(readSetting,2)+" A"],
@@ -3748,7 +3802,7 @@ class DeyeEMSPanel extends HTMLElement {
         ["forecast","Moc baterii",this.historyValue("measurement_battery_power",num(this.kw("battery_power"))+" kW","Moc baterii")],
         ["read","Tryb bilansowania",esc(phaseModel)]
       ])+'<p class="legend">'+this.gridPhaseReadoutHtml()+'</p><p class="legend">Zwykła korekta: do 10 A co 10 min. Termin kolejnej próby nie gwarantuje wysłania polecenia. Redukcje ochronne i zakończenie ładowania działają od razu. <a href="https://github.com/gaszu/deye-ems/blob/main/SPECIFICATION.md" target="_blank" rel="noopener noreferrer">Reguły ładowania</a>.</p></section>')+
-      view('ems-forecast',this.flowChartHtml(rows))+(this.dashboardEmbedded?'</details>':'</div>')+'<footer>Własny silnik Deye EMS · Plan '+esc(time(plan.generated_at))+
+      view('ems-forecast',this.summerStrategyHtml()+this.flowChartHtml(rows))+(this.dashboardEmbedded?'</details>':'</div>')+'<footer>Własny silnik Deye EMS · Plan '+esc(time(plan.generated_at))+
       ' · Wersja '+PANEL_VERSION+'.</footer></div></div></main>';
     const details=this.dashboardEmbedded
       ? this.shadowRoot.getElementById("settings-toggle")?.parentElement??this.shadowRoot.querySelector("details")

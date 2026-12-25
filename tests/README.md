@@ -1,4 +1,4 @@
-# Testy Deye EMS 4.2.14
+# Testy Deye EMS 4.3.0
 
 [Testy grup](test_entity_prefix.py) sprawdzają zakres pól, edycję encji dobranych przez kreator, ochronę innych grup i odrzucanie nieaktualnych zmian. [Testy panelu](test_frontend.cjs) sprawdzają rozwinięcie „Pozostałych źródeł”, kursor, powrót do edycji i potwierdzanie zmian.
 
@@ -12,7 +12,7 @@ Testy wyłączności używają fikcyjnych nazw sterowników i sprawdzają blokad
 
 [Testy planowania](test_tariff_runtime.py) i [regulatora](test_scheduled_current.py) sprawdzają cel 100% i histerezę. [Testy panelu](test_frontend.cjs) sprawdzają odczyty źródeł, Solcast i edycję już zapisanych ustawień. [Historia](test_panel_history.py) rozróżnia zapis ustawień i czas pobrania.
 
-W 4.2.14 [testy rezerwy](test_dynamic_soc.py) sprawdzają przypisanie Battery Low SOC w stosunku 1:1, zachowanie starej rezerwy do czasu potwierdzenia, migrację i granice nastawy. Testy panelu obejmują wykres, koszt G13, sezon TOU i zachowanie historii zatrzymań.
+W 4.3.0 [testy rezerwy](test_dynamic_soc.py) sprawdzają przypisanie Battery Low SOC w stosunku 1:1, zachowanie starej rezerwy do czasu potwierdzenia, migrację i granice nastawy. Testy panelu obejmują wykres, koszt G13, sezon TOU i zachowanie historii zatrzymań.
 
 [Testy adaptacji](test_season_adaptation.py) sprawdzają godzinowe pomiary, pełne dni prognozy, zmianę czasu, zgodność kierunku, krótkie zachmurzenie, potwierdzanie i blokadę terminu, restart oraz niezależność od pojemności baterii. [Testy Solcast](test_solcast.py) oddzielają horyzont sezonowy od 72 godzin planisty. [Testy panelu](test_frontend.cjs) sprawdzają encje historii i brakujące wartości.
 
@@ -34,3 +34,5 @@ Test `test_runtime_tou_reconnection_clears_only_recovered_clocks` sprawdza stopn
 Testy diagnostyki odróżniają zakończony rozruch od bieżącego problemu i zapisu awarii w trakcie pracy. Obejmują też różnicę między celem TOU a limitem sieci oraz datowany ostatni pomiar PV.
 
 W podglądzie sprawdź zapis wyłączonego TOU po powrocie do prawidłowych ustawień oraz brak potwierdzenia przy nieaktualnych danych.
+
+Letnia prognoza i podział PV: [test_summer_strategy.py](test_summer_strategy.py) oraz [test_summer_control.py](test_summer_control.py). Testy działają na syntetycznych danych i koordynatorze, bez dostępu do realnej instalacji.

@@ -1,6 +1,6 @@
 """User-editable defaults for the independent Deye EMS engine."""
 DOMAIN = "deye_ems"
-VERSION = "4.2.14"
+VERSION = "4.3.0"
 CONFIG_ENTRY_MINOR_VERSION = 2
 PANEL_TAG = "deye-ems-panel-standalone"
 PANEL_MODULE_PATH = "/deye_ems_static/deye-ems-panel.js"
@@ -27,6 +27,8 @@ DEFAULT_OPTIONS = {
     "pv_forecast_mode": "whole_system",
     "min_soc_percent": 40.0,
     "winter_weather_soc_percent": 75.0,
+    "summer_morning_soc_percent": 40.0,
+    "summer_export_limit_kw": 9.0,
     "grid_import_limit_kw": 12.0,
     "grid_phase_limit_kw": 5.0,
     "inverter_max_power_kw": 12.0,
@@ -48,6 +50,8 @@ OPTION_RANGES = {
     "inverter_max_power_kw": (.1, 1000, .1, "kW"),
     "inverter_phase_max_power_kw": (.1, 500, .1, "kW"),
     "winter_weather_soc_percent": (45, 100, 1, "%"),
+    "summer_morning_soc_percent": (5, 100, 1, "%"),
+    "summer_export_limit_kw": (.1, 100, .1, "kW"),
     "discharge_max_kw": (.1, 12, .1, "kW"),
     # The grid ceiling may reach full SoC. The weather target and saved
     # installation defaults remain independent of this selectable upper bound.
@@ -64,6 +68,8 @@ OPTION_LABELS = {
     "inverter_max_power_kw": "Moc falownika — łącznie",
     "inverter_phase_max_power_kw": "Dopuszczalna moc falownika na fazę",
     "winter_weather_soc_percent": "Zimowy cel przy słabej prognozie PV",
+    "summer_morning_soc_percent": "Letni cel SoC przed produkcją PV",
+    "summer_export_limit_kw": "Modelowy letni limit eksportu PV",
     "discharge_max_kw": "Modelowy limit rozładowania baterii",
     "grid_max_soc_percent": "Maksymalny cel doładowania z sieci",
 }

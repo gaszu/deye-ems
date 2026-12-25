@@ -56,6 +56,7 @@ DEFAULTS = {
     "minimum_soc_percent": 40.0,
     "minimum_soc_lower_bound": 40.0,
     "winter_weather_soc_percent": 75.0,
+    "summer_morning_soc_percent": 40.0,
     "grid_max_soc_percent": 95.0,
     "battery_charge_max_a": None, "grid_current_max_a": None,
     "battery_voltage_v": None,
@@ -113,6 +114,7 @@ def _settings(raw, *, target_only=False):
             and 5 <= cfg["minimum_soc_lower_bound"] <= cfg["minimum_soc_percent"] <= 90
             and cfg["minimum_soc_percent"] <= cfg["grid_max_soc_percent"] <= 100
             and 45 <= cfg["winter_weather_soc_percent"] <= 100
+            and 5 <= cfg["summer_morning_soc_percent"] <= 100
             and (target_only and cfg["battery_charge_max_a"] is None
                  or cfg["battery_charge_max_a"] is not None and 0 <= cfg["battery_charge_max_a"] <= 1000)
             and (target_only and cfg["grid_current_max_a"] is None
@@ -140,6 +142,7 @@ def _settings(raw, *, target_only=False):
     cfg["grid_charge_max_kw"] = (min(cfg["battery_charge_max_kw"],
                                      cfg["battery_voltage_v"] * cfg["grid_current_max_a"] / 1000)
                                  if cfg["battery_voltage_v"] is not None and cfg["grid_current_max_a"] is not None else 0.)
+    cfg["summer_period"] = raw.get("summer_period") is True
     if "winter_share" in raw:
         cfg["winter_share"] = _value(raw["winter_share"], "winter_share", 0, 1)
     return cfg
@@ -157,6 +160,141 @@ def _share(dt, cfg):
 
 def _winter_policy(dt, cfg):
     return _share(dt, cfg) > 0
+
+
+def _summer_enabled(now, cfg):
+    # The calendar period and winter weight are distinct; never apply summer
+    # export priorities during a spring/autumn transition or winter ramp.
+    return cfg.get("summer_period") is True and _share(now, cfg) == 0
+
+
+def _summer_rows(rows, now, cfg):
+    """Select the remaining forecast up to the next evidenced PV start.
+
+    Do not invent a sunrise from a fixed tariff clock or from a flat/missing
+    forecast. A sustained low-production interval must precede the next rise.
+    """
+    darkness = 0.
+    threshold = max(.05, cfg["pv_peak_kwp"] * .005)
+    selected = []
+    for row in rows:
+        start = max(now.timestamp(), row["epoch"])
+        end = row.get("end_epoch", row["epoch"] + 1800)
+        if end <= start:
+            continue
+        hours = (end - start) / 3600
+        if row["pv_p50_kw"] > threshold and darkness >= 1.:
+            return selected, datetime.fromtimestamp(start, cfg["zone"])
+        darkness = darkness + hours if row["pv_p50_kw"] <= threshold else 0.
+        selected.append((row, start, end, hours))
+    return [], None
+
+
+def _summer_flows(row, cfg, quantile):
+    pv = row[quantile]
+    served = min(row["load_kw"], pv * cfg["eta_dc_ac"], cfg["inverter_max_kw"])
+    surplus = max(pv - served / cfg["eta_dc_ac"], 0.)
+    deficit = max(row["load_kw"] - served, 0.)
+    discharge = min(deficit / cfg["eta_dc_ac"], cfg["discharge_max_kw"],
+                    max(cfg["inverter_max_kw"] - served, 0.) / cfg["eta_dc_ac"])
+    export_limit = min(cfg["grid_export_max_kw"], max(cfg["inverter_max_kw"] - served, 0.))
+    return served, surplus, deficit, discharge, export_limit
+
+
+def _summer_projection(selected, soc, cfg, needs, quantile, *, optimize):
+    """Evaluate one PV-only scenario, preserving power and energy balances.
+
+    Use the conservative backward reserve for both quantiles; surplus which
+    cannot be exported is captured before deferring discretionary charging.
+    Never discharge to export or schedule grid charging to reach morning SoC.
+    """
+    capacity = cfg["capacity_kwh"]
+    floor = cfg["minimum_soc_percent"] / 100 * capacity
+    energy = soc / 100 * capacity
+    totals = dict(import_kwh=0., export_kwh=0., curtailed_kwh=0., throughput_kwh=0.,
+                  grid_charge_kwh=0., minimum_soc_percent=soc)
+    output = []
+    for i, (row, start, end, hours) in enumerate(selected):
+        served, surplus, deficit, discharge_max, export_limit = _summer_flows(row, cfg, quantile)
+        available = min(surplus, cfg["battery_charge_max_kw"],
+                        max(capacity - energy, 0.) / cfg["eta_charge"] / hours)
+        if optimize:
+            # Required energy at the end of this interval includes future P10
+            # demand. Clipping is captured without reducing feasible PV export.
+            needed = max(needs[i+1] - energy, 0.) / cfg["eta_charge"] / hours
+            clipped = max(surplus - export_limit / cfg["eta_dc_ac"], 0.)
+            pv_charge = min(available, max(needed, clipped))
+        else:
+            pv_charge = available
+        energy += pv_charge * cfg["eta_charge"] * hours
+        discharge = min(discharge_max, max(energy - floor, 0.) * cfg["eta_discharge"] / hours)
+        energy -= discharge / cfg["eta_discharge"] * hours
+        imported = max(deficit - discharge * cfg["eta_dc_ac"], 0.)
+        exported = min(max(surplus - pv_charge, 0.) * cfg["eta_dc_ac"], export_limit)
+        curtailed = max(surplus - pv_charge - exported / cfg["eta_dc_ac"], 0.)
+        totals["import_kwh"] += imported * hours
+        totals["export_kwh"] += exported * hours
+        totals["curtailed_kwh"] += curtailed * hours
+        totals["throughput_kwh"] += (pv_charge + discharge) * hours
+        final_soc = energy / capacity * 100
+        totals["minimum_soc_percent"] = min(totals["minimum_soc_percent"], final_soc)
+        output.append(dict(start=datetime.fromtimestamp(start, cfg["zone"]).isoformat(),
+                           end=datetime.fromtimestamp(end, cfg["zone"]).isoformat(),
+                           duration_h=hours, pv_kw=row[quantile], load_kw=row["load_kw"],
+                           soc_percent=final_soc, reserve_at_end_percent=needs[i+1] / capacity * 100,
+                           pv_charge_kw=pv_charge, battery_discharge_kw=discharge,
+                           grid_import_kw=imported, grid_export_kw=exported, curtailed_kw=curtailed))
+    totals["morning_soc_percent"] = energy / capacity * 100
+    return totals, output
+
+
+def _summer_strategy(rows, now, soc, cfg):
+    """Forecast PV allocation; live coordinator independently enacts it.
+
+    The planner cannot assume that writing a Deye grid-current register limits
+    solar charging, or use a mutable total charge register as its own safety
+    ceiling. Forecast flows remain a simulation, separate from actual register readbacks.
+    """
+    if not _summer_enabled(now, cfg):
+        return None
+    target = max(cfg["minimum_soc_percent"], cfg["summer_morning_soc_percent"])
+    base = dict(status="unavailable", configured_morning_soc_percent=cfg["summer_morning_soc_percent"],
+                effective_morning_soc_percent=target, reserve_soc_percent=cfg["minimum_soc_percent"],
+                export_limit_kw=cfg["grid_export_max_kw"],
+                mode="simulation", generated_at=now.isoformat())
+    selected, dawn = _summer_rows(rows, now, cfg)
+    if not selected or dawn is None:
+        return {**base, "reason": "summer_dawn_not_confirmed"}
+    capacity = cfg["capacity_kwh"]
+    floor = cfg["minimum_soc_percent"] / 100 * capacity
+    needs = [0.] * (len(selected)+1)
+    needs[-1] = target / 100 * capacity
+    for i in range(len(selected)-1, -1, -1):
+        row, _, _, hours = selected[i]
+        _, surplus, _, discharge, _ = _summer_flows(row, cfg, "pv_p10_kw")
+        debit = discharge / cfg["eta_discharge"] * hours
+        credit = min(surplus, cfg["battery_charge_max_kw"]) * cfg["eta_charge"] * hours
+        needs[i] = max(floor, needs[i+1] + debit - credit)
+    base10, _ = _summer_projection(selected, soc, cfg, needs, "pv_p10_kw", optimize=False)
+    base50, _ = _summer_projection(selected, soc, cfg, needs, "pv_p50_kw", optimize=False)
+    p10, risk_rows = _summer_projection(selected, soc, cfg, needs, "pv_p10_kw", optimize=True)
+    p50, projection = _summer_projection(selected, soc, cfg, needs, "pv_p50_kw", optimize=True)
+    # Reserve and zero-import priorities outrank extra export. If the cautious
+    # scenario cannot reach the target, keep all available PV instead of
+    # pretending a discretionary allocation is physically possible.
+    reachable = p10["morning_soc_percent"] + .01 >= target
+    safe = (reachable and p10["import_kwh"] <= base10["import_kwh"] + TOLERANCE_KWH
+            and p50["import_kwh"] <= base50["import_kwh"] + TOLERANCE_KWH
+            and p10["minimum_soc_percent"] + .01 >= cfg["minimum_soc_percent"])
+    if not safe:
+        p10, risk_rows = _summer_projection(selected, soc, cfg, needs, "pv_p10_kw", optimize=False)
+        p50, projection = _summer_projection(selected, soc, cfg, needs, "pv_p50_kw", optimize=False)
+    return {**base, "status": "ready" if safe else "reserve_priority",
+            "reason": "summer_export_plan" if safe else "summer_reserve_priority",
+            "morning_deadline": dawn.isoformat(), "p10": p10, "p50": p50,
+            "baseline_p10": base10, "baseline_p50": base50, "rows": projection,
+            "risk_rows": risk_rows, "target_reachable_p10": p10["morning_soc_percent"] + .01 >= target,
+            "recommended_pv_charge_kw": risk_rows[0]["pv_charge_kw"] if safe else None}
 
 
 def seasonal_fallback(share, maximum, weather, minimum):
@@ -432,7 +570,7 @@ def _fallback(now, cfg, inputs, reason):
             prior = None
         if isinstance(prior, bool) or not isinstance(prior, (int, float)) or not math.isfinite(prior):
             prior = 0
-        percent = seasonal_fallback(_share(now, cfg), cfg["grid_max_soc_percent"],
+        percent = cfg["minimum_soc_percent"] if _summer_enabled(now, cfg) else seasonal_fallback(_share(now, cfg), cfg["grid_max_soc_percent"],
             max(cfg["winter_weather_soc_percent"], prior), cfg["minimum_soc_percent"])
         targets[key] = dict(soc_percent=percent, deadline=item["at"].isoformat(),
                             protected_until=item["end"].isoformat(), emergency=not winter,
@@ -486,6 +624,8 @@ def plan_energy(inputs: dict) -> dict:
                     if (not isinstance(value, bool) and isinstance(value, (float, int))
                             and math.isfinite(value) and lo <= value <= hi):
                         safe_config[name] = value
+            if isinstance(raw_config, dict):
+                safe_config["summer_period"] = raw_config.get("summer_period") is True
             cfg = _settings(safe_config, target_only=True)
             now = _time(inputs.get("now"), cfg["zone"])
         except ValueError:
@@ -572,6 +712,7 @@ def plan_energy(inputs: dict) -> dict:
                               if cfg["pv_forecast_mode"] == "whole_system" and cfg["pv_forecast_reference_kwp"] is not None
                               and cfg["pv_forecast_reference_kwp"] != cfg["pv_peak_kwp"] else []),
                     baseline_p10=base10, baseline_p50=base50,
+                    summer_strategy=_summer_strategy(rows, now, soc, cfg),
                     unreachable=unreachable, summer_emergency_window=None if season_winter else dict(
                         active=not _protected(now) and nearest["emergency"],
                         deadline=nearest["deadline"], soc_percent=nearest["soc_percent"],
@@ -832,7 +973,7 @@ def _plan_tariff(inputs):
         if context.get("valid") is True:
             for item in tariff_target_items(now, raw):
                 cached = _tariff_cache(inputs.get("retained_targets", {}).get(item["key"]), item, now, cfg, identity)
-                targets[item["key"]] = cached or dict(soc_percent=seasonal_fallback(_share(now, cfg),
+                targets[item["key"]] = cached or dict(soc_percent=cfg["minimum_soc_percent"] if _summer_enabled(now, cfg) else seasonal_fallback(_share(now, cfg),
                     cfg["grid_max_soc_percent"], cfg["winter_weather_soc_percent"],
                     cfg["minimum_soc_percent"]), deadline=item["at"].isoformat(),
                     protected_until=item["end"].isoformat(), virtual_checkpoint=item["virtual_checkpoint"],
@@ -905,6 +1046,7 @@ def _plan_tariff(inputs):
             source="own_deterministic_planner", generated_at=now.isoformat(), season="winter" if _winter_policy(now, cfg) else "summer",
             targets=public, target_summary={"night": summary[0], "peak": summary[min(1,len(summary)-1)]} if summary else {},
             rows=projection, p10=risk, p50=central, baseline_p10=base10, baseline_p50=base50,
+            summer_strategy=_summer_strategy(rows, now, soc, cfg),
             unreachable=bool(unreachable), summer_emergency_window=None,
             assumptions=["Tariff eligibility is separate from BMS, reserve and physical device acknowledgement",
                          "A virtual weather checkpoint is a planning boundary, not an operator tariff slot"], **identity)

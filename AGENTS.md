@@ -1,11 +1,12 @@
 # Deye EMS — development guidance
 
-Current Deye EMS release: **4.2.14**.
+Current Deye EMS release: **4.3.0**.
 
 - Maintain an independently installable Home Assistant custom integration with a local engine. Runtime must not depend on EMHASS, auxiliary helpers or user automations.
 - Preserve the engine contract documented in SPECIFICATION.md. Treat source mappings, safety settings, capacity and power ratings as private configuration. Do not change live settings as part of interface work.
 - New installations start in observation while the wizard checks current measurements, plan and safeguards. Enable automatic control after a successful new installation only when all checks pass. Preserve existing modes on upgrades and respect a manual stop. Source changes require observation and explicit resumption after validation. Never automatically disable another controller.
 - Preserve ownership checks, BMS restrictions, actual grid limits, telemetry freshness and fail-closed behavior. Distinguish a calculation, a service attempt, register readback and physical response.
+- The summer PV allocator may reduce the total charging register only during the full adapted summer period. Persist its original independent limit before the first write; retain that original during planning, recheck measurements, respect external changes and restore the original before TOP BALANCE or normal handoff. Never claim a forecast is a hardware readback.
 - Use total LOAD once. Optional receiver channels model the SoC forecast; do not add their energy or power a second time to total demand.
 - Keep slow forecast and history requests outside the immediate control path. Preserve durable request accounting across restarts and configuration changes.
 - Keep credentials in Home Assistant configuration. Never expose stored keys through status, diagnostics, plans, cache, logs or public files. A newly entered wizard key may exist only in transient form memory; clear it on completion, cancellation or disconnect.
@@ -40,7 +41,7 @@ Review comments and docstrings recursively across all project files, including s
 
 Use MAJOR.MINOR.PATCH versioning for new releases without zero-padding. Bump MINOR and reset PATCH for backward-compatible, substantial engine changes. Use PATCH for smaller fixes. Preserve published tags and assets.
 
-- Show engine messages and diagnostic reasons in plain Polish using the shared severity labels and tinted fields throughout the dashboard: green Info, orange Warning, red Error or Blocking. Historical normal stops are Info, protective stops are warnings, and history is not a live alarm. Keep raw identifiers out of displayed text. Use the same padding, border and typography in all sections, including history and tables. The idle message area is light blue. Clicking the message area opens the native Home Assistant entity dialog. Link values to the history of their own entities without visual underlining. Keep keyboard focus visible.
+- Show engine messages and diagnostic reasons in plain Polish using the shared severity labels and tinted fields throughout the dashboard: green Info, orange Warning, red Error or Blocking. Historical normal stops are Info and protective stops record the warning at the event time. The latest stop is a collapsed dated record by default, not a live alarm. Keep actual current warnings independent of history. Keep raw identifiers out of displayed text. Use the same padding, border and typography in all sections, including history and tables. The idle message area is light blue. Clicking the message area opens the native Home Assistant entity dialog. Link values to the history of their own entities without visual underlining. Keep keyboard focus visible.
 
 Use the full mode names Zero Export To Load and Zero Export To CT in all user-facing labels, messages, instructions and screenshot captions. LOAD, GRID and CT denote the physical output, port or meter when used on their own. Preserve stored topology identifiers.
 

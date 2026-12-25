@@ -176,6 +176,8 @@ def runtime_activity(mode, control, inputs, *, planning=False):
                 else "Obserwacja · EMS odczytuje dane instalacji.")
     if reason == "waiting_for_startup_control":
         return "EMS sprawdza warunki wznowienia sterowania."
+    if reason == "summer_limit_restoring":
+        return "EMS przywraca ogólny limit ładowania baterii po letniej regulacji PV."
     # Invalid clocks block the whole schedule, even during a retry or TOP BALANCE.
     if reason == "invalid_tou_clock_readback":
         return "Doładowanie wstrzymane. Sprawdź dostępność i kolejność sześciu godzin TOU w Home Assistant."
@@ -188,6 +190,11 @@ def runtime_activity(mode, control, inputs, *, planning=False):
         measured = f"Pomiar potwierdza ładowanie baterii: {power} kW."
     if phase in TOP_BALANCE_ACTIVITY:
         return " ".join(filter(None, (f"TOP BALANCE · {TOP_BALANCE_ACTIVITY[phase]}.", measured)))
+    summer = control.get("summer_control", {})
+    if isinstance(summer, dict) and summer.get("status") == "active":
+        limit = summer.get("read_a")
+        if isinstance(limit, (int, float)) and not isinstance(limit, bool) and isfinite(limit):
+            return " ".join(filter(None, (f"Letni eksport · limit ładowania PV {limit:g} A.", measured)))
     tou_activity = {
         "waiting_tou_charge_off_readback": "EMS czeka na potwierdzenie wyłączenia Grid Charge przed zmianą godzin TOU.",
         "waiting_tou_zero_current_readback": "EMS czeka na potwierdzenie 0 A przed synchronizacją TOU.",
@@ -258,6 +265,8 @@ def runtime_notice(mode, control, inputs):
         return "Doładowanie wstrzymane. Ustawienia falownika nie odpowiadają konfiguracji EMS."
     if reason == "correcting_inverter_settings":
         return "EMS wstrzymał doładowanie na czas uzgadniania ustawień falownika."
+    if reason == "summer_limit_restoring":
+        return "EMS czeka na przywrócenie pierwotnego limitu ładowania po regulacji letniej."
     if inputs.get("telemetry_valid") is not True:
         return "Brak poprawnych, świeżych pomiarów."
     cap_reason = control.get("reason")

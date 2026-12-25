@@ -123,6 +123,8 @@
           "inverter_max_power_kw": "Total inverter power",
           "inverter_phase_max_power_kw": "Inverter power per phase",
           "winter_weather_soc_percent": "Winter target with poor PV forecast",
+          "summer_morning_soc_percent": "summer morning soc percent",
+          "summer_export_limit_kw": "summer export limit kw",
           "discharge_max_kw": "Model battery discharge limit",
           "grid_max_soc_percent": "Maximum grid charging target",
           "pv_forecast_mode": "PV forecast interpretation"

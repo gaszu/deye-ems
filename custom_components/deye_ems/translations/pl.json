@@ -123,6 +123,8 @@
           "inverter_max_power_kw": "Moc falownika — łącznie",
           "inverter_phase_max_power_kw": "Dopuszczalna moc falownika na fazę",
           "winter_weather_soc_percent": "Zimowy cel przy słabej prognozie PV",
+          "summer_morning_soc_percent": "Letni cel SoC przed produkcją PV",
+          "summer_export_limit_kw": "Modelowy letni limit eksportu PV",
           "discharge_max_kw": "Modelowy limit rozładowania baterii",
           "grid_max_soc_percent": "Maksymalny cel doładowania z sieci",
           "pv_forecast_mode": "Sposób interpretacji prognozy PV"

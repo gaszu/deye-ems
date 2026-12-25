@@ -32,7 +32,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów.
 
-Specyfikacja wydania [Deye EMS 4.2.14](https://github.com/gaszu/deye-ems/releases/tag/v4.2.14). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
+Specyfikacja wydania [Deye EMS 4.3.0](https://github.com/gaszu/deye-ems/releases/tag/v4.3.0). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
 
 Ręczny zapis trybu w obserwacji używa `select.select_option` na przypisanej encji **System Work Mode**. EMS zapisuje układ po odczycie zgodnego stanu encji. Gdy stan już odpowiada żądanemu trybowi, polecenie jest zbędne. Potwierdzeniem jest stan encji w HA. Fizyczny tryb można dodatkowo sprawdzić w odczycie rejestru falownika.
 
@@ -42,13 +42,13 @@ Zakres pola w panelu, kreatorze i encji liczbowej to 45–100% z krokiem 1 p.p. 
 
 Panel pobiera przypisania używane przez silnik i stany tych encji w HA. Formularz edycji przechowuje propozycje oddzielnie. Informacja o konfiguracji Solcast pochodzi z zapisanych ustawień. Wynik pobierania i czas prognozy pochodzą z danych klienta. Dla kilku instalacji wyświetlany czas odpowiada najstarszemu pobraniu użytemu we wspólnej prognozie. Otwieranie sekcji nie wywołuje zapytania do Solcast.
 
-## Rezerwa i prezentacja planu w 4.2.14
+## Rezerwa i prezentacja planu w 4.3.0
 
 Dla rezerwy 30% silnik żąda Battery Low SOC 30%. Zakres rezerwy EMS to 5–90%, ograniczony dodatkowo przez zakres i krok encji oraz maksymalny cel. Dolna granica 5% jest absolutna. Do odczytu nie dodajemy punktów procentowych. W czasie niepotwierdzonego zapisu zachowujemy wcześniejszą granicę. Nowe cele P10, korekty pogodowe, cele awaryjne i obliczenia energii wystarczającej do odłożenia ładowania pomijają dawny bufor. Przed uruchomieniem koordynatora integracja usuwa stare ustawienie bufora. Platforma liczbowa usuwa własny wpis bufora po sprawdzeniu identyfikatora integracji i właściciela. Po zmianie polityki odrzucamy wcześniejsze cele. Histereza restartu i ograniczenia prądu działają niezależnie.
 
 Wykres przepływów zachowuje dotychczasowe próbki godzinowe z pierwszych 24 godzin planu. Braki przerywają linię. Okres godzin TOU pochodzi z szablonu taryfy. Historia HA przechowuje okres TOU oraz ostatnie udane porównania kosztów miesięcznych i rocznych. Odczyty kosztów są oddzielone od regulatora. Panel pokazuje tylko ostatni poprawny wpis zatrzymania, a encja historii zachowuje kolejne zdarzenia w zakresie retencji Recorder.
 
-## Sterowanie sezonowe w 4.2.14
+## Sterowanie sezonowe w 4.3.0
 
 W zakładce **Sezony** ustaw początek zimy i wiosny. Domyślnie zima trwa od 15 listopada do 14 lutego włącznie. Poza nią EMS zachowuje wcześniejsze sterowanie, które od października do marca również stosuje reguły zimowe. Przy ustawieniach domyślnych bez korekt PV udział tych reguł zmienia się wokół 1 kwietnia i 1 października. Przejście trwa 7 dni przed zmianą i 7 dni po niej. Krótsze okresy mogą skrócić przejście. Wskaźnik udziału reguł zimowych w górnym pasku pokazuje wpływ na planowany zapas energii. Harmonogram taryfy i minimalny SoC pozostają niezależne.
 
@@ -76,7 +76,7 @@ Recorder przechowuje kolejne wersje w atrybutach encji **Sezony · prognoza PV n
 
 ### Decyzja o terminie
 
-Poniższe progi są ustawieniami algorytmu 4.2.14, bez kalibracji dla konkretnego domu. L oznacza średnią energię z ostatniego tygodnia podzieloną przez R, a T zmianę tygodniową jako ułamek R. Dodatni wynik oznacza wcześniejszy termin, ujemny późniejszy.
+Poniższe progi są ustawieniami algorytmu 4.3.0, bez kalibracji dla konkretnego domu. L oznacza średnią energię z ostatniego tygodnia podzieloną przez R, a T zmianę tygodniową jako ułamek R. Dodatni wynik oznacza wcześniejszy termin, ujemny późniejszy.
 
 | Początek | Sygnał |
 | --- | --- |
@@ -219,4 +219,12 @@ Panel i osadzona karta pobierają arkusz z paczki integracji pod `/deye_ems_stat
 
 Techniczne encje poszczególnych komórek i punktów wykresów pozostają źródłami historii Recorder. Ich ustawienie widoczności nie uczestniczy w obliczeniach ani w sterowaniu.
 
-W **Diagnostyka → Zatrzymania doładowania** wpis „Ostatnie zatrzymanie · historia” opisuje zdarzenie z podanego czasu. Gdy EMS nie potwierdzi zgodności trybów, zapisuje nazwę ustawienia, encję, odczyt i wymaganą wartość. Sekcja „Tryby falownika teraz” pokazuje osobno aktualny wynik kontroli Time of Use, priorytetu energii i trybu pracy. Brak świeżych danych nie oznacza potwierdzenia zgodności. Starsze wpisy mogą nie zawierać szczegółów.
+W **Diagnostyka → Zatrzymania doładowania** wpis „Ostatnie zatrzymanie · historia” jest domyślnie zwinięty i opisuje zdarzenie z podanego czasu, a nie aktualny stan silnika. Zachowuje ręczne rozwinięcie podczas odświeżania tego samego zdarzenia. Gdy EMS nie potwierdzi zgodności trybów, zapisuje nazwę ustawienia, encję, odczyt i wymaganą wartość. Sekcja „Tryby falownika teraz” pokazuje osobno aktualny wynik kontroli Time of Use, priorytetu energii i trybu pracy. Brak świeżych danych nie oznacza potwierdzenia zgodności. Starsze wpisy mogą nie zawierać szczegółów.
+
+## Algorytm letni – ustalona zasada 4.3.0
+
+- Celem nadrzędnym jest możliwie mały rzeczywisty pobór z sieci przez całą dobę, nie tylko w drogich godzinach. Dom ma pierwszeństwo, a energia z PV nie jest kupowana z sieci w celu eksportu.
+- Operator ustawia poranny cel SoC, domyślnie 40%, osiągany przed początkiem kolejnej produkcji PV, po pokryciu nocnego zużycia. Rezerwa bezpiecznego SoC użytkownika i niezależne limity sprzętu są nadrzędne; plan nie zaniża rezerwy do celu.
+- Na podstawie prognoz PV i zużycia EMS wylicza potrzebną energię przez noc. Za dnia przyjmuje do magazynu tyle nadwyżki, ile potrzeba do zabezpieczenia domu i celu porannego, zachowując możliwość przejęcia nadwyżki, która w przeciwnym razie zostałaby obcięta przez limit eksportu. Pozostałe nadwyżki PV oddaje do sieci (stary prosument). Nie eksportuje energii z magazynu celowo.
+- Cel poranny nie jest nakazem ładowania z sieci. Gdy PV i dostępna energia nie wystarczą, wykorzystujemy istniejące awaryjne doładowanie tylko dla ochrony rezerwy, wyłącznie w dozwolonych oknach. Braki prognozy i niezależnych pomiarów nie uzasadniają agresywnej optymalizacji.
+- Regulacja podziału PV nie może używać własnej zmienianej nastawy Max A Charge jako niezależnego limitu bezpieczeństwa, ingerować w TOP BALANCE ani wymuszać Selling First. EMS przejmuje ogólną nastawę tylko w pełnym letnim okresie z adaptowanymi datami, w aktywnym sterowaniu, przy potwierdzonym Load First i Solar Sell, świeżych danych SoC/BMS/produkcji i prawidłowej encji liczbowej. Przed pierwszą zmianą zapisuje pierwotny limit i ostatni potwierdzony odczyt. Planowanie korzysta z zapisanego limitu, a zwykły regulator nadal respektuje rzeczywisty odczyt i BMS. Regulacja ogranicza prąd według bieżącej potrzeby energii i potencjału obciętych nadwyżek; odczyt i polecenie są rozróżniane. Przed zakończeniem letnich warunków, w nocy, przy ryzyku importu, braku świeżej prognozy lub TOP BALANCE przywraca pierwotną nastawę. Nie nadpisuje ręcznych zmian; nie wydaje poleceń w obserwacji. Niepotwierdzony zapis nie staje się nowym limitem i jest jawnie sygnalizowany. Przed trwałym usunięciem integracji przejdź do obserwacji i sprawdź przywróconą wartość. Testy offline nie potwierdzają fizycznej pracy konkretnego firmware.
