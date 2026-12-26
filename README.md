@@ -1,6 +1,6 @@
 # Deye EMS
 
-[Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases)
+[Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases) · [Licencja / License](#licencja--license)
 
 **Aktualne wydanie / Current release:** [Deye EMS 4.3.1](https://github.com/gaszu/deye-ems/releases/tag/v4.3.1)
 
@@ -598,3 +598,10 @@ Poniższy przewodnik opisuje wydanie **4.3.1**. The layout below describes relea
 | [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **4.3.1** |
 
 Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Pełny opis zmian / Full changelog: [4.3.1](release-notes/4.3.1.md).
+
+
+## Licencja / License
+
+**PL:** Deye EMS jest projektem open source, udostępnianym na licencji [MIT](LICENSE). Możesz korzystać z kodu, modyfikować go i rozpowszechniać zgodnie z jej warunkami, zachowując informację o prawach autorskich i treść licencji. Oprogramowanie jest udostępniane bez gwarancji.
+
+**EN:** Deye EMS is open-source software released under the [MIT License](LICENSE). You may use, modify, and redistribute it under the MIT terms, retaining the copyright notice and license text. The software is provided without warranty.
