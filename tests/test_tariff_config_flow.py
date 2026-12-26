@@ -120,9 +120,9 @@ class TariffWizard(unittest.IsolatedAsyncioTestCase):
 
     async def test_date_expiry_is_rechecked_at_save(self):
         flow = options_flow()
-        flow._tariff_time = lambda: datetime(2026, 12, 31, 12, tzinfo=timezone.utc)
+        flow._tariff_time = lambda: datetime(2027, 12, 31, 12, tzinfo=timezone.utc)
         await preview(flow)
-        flow._tariff_time = lambda: datetime(2027, 1, 1, 12, tzinfo=timezone.utc)
+        flow._tariff_time = lambda: datetime(2028, 1, 1, 12, tzinfo=timezone.utc)
         result = await flow.async_step_tariff_confirm({"confirm_tariff": True})
         self.assertEqual(result, {"type": "abort", "reason": "tariff_outside_validity"})
 

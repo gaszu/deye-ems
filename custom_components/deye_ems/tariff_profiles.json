@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog_version": "2026-reviewed-2026-11-13",
+  "catalog_version": "2027-tauron-reviewed-2026-12-26",
   "operators": [
     {
       "operator_id": "tauron_dystrybucja",
@@ -76,38 +76,53 @@
       "publisher": "ENEA Operator sp. z o.o.",
       "title": "Pytania i odpowiedzi: Zasady rozliczen G12/G12p",
       "url": "https://www.operator.enea.pl/obsluga-klienta/pytania-i-odpowiedzi"
+    },
+    "TAURON-2027": {
+      "url": "https://www.tauron-dystrybucja.pl/-/media/offer-documents/dystrybucja/aktualna-taryfa/wyciag-dla-odbiorcow-g-z-taryfy-td-sa-2027.ashx",
+      "operator": "TAURON Dystrybucja",
+      "pages": [
+        1,
+        2,
+        4
+      ],
+      "valid_year": 2027,
+      "decision": "DRE.WRE.4211.30.2026.ASa1"
     }
   },
   "profiles": [
     {
       "operator": "tauron_dystrybucja",
       "tariff": "G11",
-      "source": "TAURON-2026",
+      "source": "TAURON-2027",
       "source_pages": [
-        9
+        1
       ],
       "default_zone": "flat",
       "holiday_rule": "same_as_every_day",
-      "schedule_status": "verified_2026_document",
+      "schedule_status": "verified_2026_2027_documents",
       "profile_id": "tauron_g11_2026",
-      "label": "TAURON Dystrybucja — G11 (2026)",
-      "version": "2026-reviewed-2026-11-13",
+      "label": "TAURON Dystrybucja — G11 (2026–2027)",
+      "version": "2027-reviewed-2026-12-26",
       "valid_from": "2026-01-01",
-      "valid_until": "2026-12-31",
-      "source_url": "https://www.tauron-dystrybucja.pl/-/media/offer-documents/dystrybucja/aktualna-taryfa/taryfa-tauron-dystrybucja-2026_ocr.ashx",
+      "valid_until": "2027-12-31",
+      "source_url": "https://www.tauron-dystrybucja.pl/-/media/offer-documents/dystrybucja/aktualna-taryfa/wyciag-dla-odbiorcow-g-z-taryfy-td-sa-2027.ashx",
       "supported": true,
       "runtime_allowed": true,
       "preview_only": false,
       "clock_confirmation_required": true,
       "requires_contract_confirmation": false,
-      "description": "Zweryfikowany kalendarz stref OSD; cele SoC i dopuszczenie ładowania podlegają osobnej polityce EMS."
+      "description": "Zweryfikowany kalendarz stref OSD; cele SoC i dopuszczenie ładowania podlegają osobnej polityce EMS.",
+      "previous_source": "TAURON-2026",
+      "previous_source_pages": [
+        9
+      ]
     },
     {
       "operator": "tauron_dystrybucja",
       "tariff": "G12",
-      "source": "TAURON-2026",
+      "source": "TAURON-2027",
       "source_pages": [
-        12
+        2
       ],
       "default_zone": "high",
       "low_windows": [
@@ -121,27 +136,31 @@
         ]
       ],
       "holiday_rule": "same_as_every_day",
-      "schedule_status": "verified_2026_document",
+      "schedule_status": "verified_2026_2027_documents",
       "meter_confirmation": "Older unadapted meter may retain previous zone hours; verify settings.",
       "profile_id": "tauron_g12_2026",
-      "label": "TAURON Dystrybucja — G12 (2026)",
-      "version": "2026-reviewed-2026-11-13",
+      "label": "TAURON Dystrybucja — G12 (2026–2027)",
+      "version": "2027-reviewed-2026-12-26",
       "valid_from": "2026-01-01",
-      "valid_until": "2026-12-31",
-      "source_url": "https://www.tauron-dystrybucja.pl/-/media/offer-documents/dystrybucja/aktualna-taryfa/taryfa-tauron-dystrybucja-2026_ocr.ashx",
+      "valid_until": "2027-12-31",
+      "source_url": "https://www.tauron-dystrybucja.pl/-/media/offer-documents/dystrybucja/aktualna-taryfa/wyciag-dla-odbiorcow-g-z-taryfy-td-sa-2027.ashx",
       "supported": true,
       "runtime_allowed": true,
       "preview_only": false,
       "clock_confirmation_required": true,
       "requires_contract_confirmation": false,
-      "description": "Zweryfikowany kalendarz stref OSD; cele SoC i dopuszczenie ładowania podlegają osobnej polityce EMS."
+      "description": "Zweryfikowany kalendarz stref OSD; cele SoC i dopuszczenie ładowania podlegają osobnej polityce EMS.",
+      "previous_source": "TAURON-2026",
+      "previous_source_pages": [
+        12
+      ]
     },
     {
       "operator": "tauron_dystrybucja",
       "tariff": "G12w",
-      "source": "TAURON-2026",
+      "source": "TAURON-2027",
       "source_pages": [
-        12
+        2
       ],
       "default_zone": "high",
       "low_windows": [
@@ -159,26 +178,30 @@
         "sunday",
         "statutory_holiday"
       ],
-      "schedule_status": "verified_2026_document",
+      "schedule_status": "verified_2026_2027_documents",
       "profile_id": "tauron_g12w_2026",
-      "label": "TAURON Dystrybucja — G12w (2026)",
-      "version": "2026-reviewed-2026-11-13",
+      "label": "TAURON Dystrybucja — G12w (2026–2027)",
+      "version": "2027-reviewed-2026-12-26",
       "valid_from": "2026-01-01",
-      "valid_until": "2026-12-31",
-      "source_url": "https://www.tauron-dystrybucja.pl/-/media/offer-documents/dystrybucja/aktualna-taryfa/taryfa-tauron-dystrybucja-2026_ocr.ashx",
+      "valid_until": "2027-12-31",
+      "source_url": "https://www.tauron-dystrybucja.pl/-/media/offer-documents/dystrybucja/aktualna-taryfa/wyciag-dla-odbiorcow-g-z-taryfy-td-sa-2027.ashx",
       "supported": true,
       "runtime_allowed": true,
       "preview_only": false,
       "clock_confirmation_required": true,
       "requires_contract_confirmation": false,
-      "description": "Zweryfikowany kalendarz stref OSD; cele SoC i dopuszczenie ładowania podlegają osobnej polityce EMS."
+      "description": "Zweryfikowany kalendarz stref OSD; cele SoC i dopuszczenie ładowania podlegają osobnej polityce EMS.",
+      "previous_source": "TAURON-2026",
+      "previous_source_pages": [
+        12
+      ]
     },
     {
       "operator": "tauron_dystrybucja",
       "tariff": "G13",
-      "source": "TAURON-2026",
+      "source": "TAURON-2027",
       "source_pages": [
-        11
+        2
       ],
       "default_zone": "low",
       "seasonal_high_windows": {
@@ -211,25 +234,29 @@
         "other"
       ],
       "profile_id": "tauron_g13_2026",
-      "label": "TAURON Dystrybucja — G13 (2026)",
-      "version": "2026-ems-every-day-2026-11-16",
+      "label": "TAURON Dystrybucja — G13 (2026–2027)",
+      "version": "2027-ems-every-day-2026-12-26",
       "valid_from": "2026-01-01",
-      "valid_until": "2026-12-31",
-      "source_url": "https://www.tauron-dystrybucja.pl/-/media/offer-documents/dystrybucja/aktualna-taryfa/taryfa-tauron-dystrybucja-2026_ocr.ashx",
+      "valid_until": "2027-12-31",
+      "source_url": "https://www.tauron-dystrybucja.pl/-/media/offer-documents/dystrybucja/aktualna-taryfa/wyciag-dla-odbiorcow-g-z-taryfy-td-sa-2027.ashx",
       "supported": true,
       "runtime_allowed": true,
       "preview_only": false,
       "clock_confirmation_required": true,
       "requires_contract_confirmation": false,
-      "description": "Harmonogram sterowania EMS: wszystkie dni jednakowe, bez wyjątków weekendowych i świątecznych; sezonowe godziny G13 zachowane. Nie zmienia rozliczenia operatora."
+      "description": "Harmonogram sterowania EMS: wszystkie dni jednakowe, bez wyjątków weekendowych i świątecznych; sezonowe godziny G13 zachowane. Nie zmienia rozliczenia operatora.",
+      "previous_source": "TAURON-2026",
+      "previous_source_pages": [
+        11
+      ]
     },
     {
       "operator": "tauron_dystrybucja",
       "tariff": "G13s",
-      "source": "TAURON-2026",
+      "source": "TAURON-2027",
       "source_pages": [
-        11,
-        44
+        2,
+        4
       ],
       "default_zone": "night",
       "seasonal_zones": {
@@ -295,24 +322,29 @@
         ]
       },
       "holiday_rule": "same_time_zones_with_distinct_rates",
-      "schedule_status": "verified_2026_document",
+      "schedule_status": "verified_2026_2027_documents",
       "requirements": [
         "remote_meter",
         "monthly_settlement",
         "contract_group_confirmation"
       ],
       "profile_id": "tauron_g13s_2026",
-      "label": "TAURON Dystrybucja — G13s (2026)",
-      "version": "2026-reviewed-2026-11-13",
+      "label": "TAURON Dystrybucja — G13s (2026–2027)",
+      "version": "2027-reviewed-2026-12-26",
       "valid_from": "2026-01-01",
-      "valid_until": "2026-12-31",
-      "source_url": "https://www.tauron-dystrybucja.pl/-/media/offer-documents/dystrybucja/aktualna-taryfa/taryfa-tauron-dystrybucja-2026_ocr.ashx",
+      "valid_until": "2027-12-31",
+      "source_url": "https://www.tauron-dystrybucja.pl/-/media/offer-documents/dystrybucja/aktualna-taryfa/wyciag-dla-odbiorcow-g-z-taryfy-td-sa-2027.ashx",
       "supported": true,
       "runtime_allowed": true,
       "preview_only": false,
       "clock_confirmation_required": true,
       "requires_contract_confirmation": true,
-      "description": "Zweryfikowany kalendarz stref OSD; cele SoC i dopuszczenie ładowania podlegają osobnej polityce EMS."
+      "description": "Zweryfikowany kalendarz stref OSD; cele SoC i dopuszczenie ładowania podlegają osobnej polityce EMS.",
+      "previous_source": "TAURON-2026",
+      "previous_source_pages": [
+        11,
+        44
+      ]
     },
     {
       "operator": "energa_operator",
@@ -1179,19 +1211,16 @@
       "profile_id": "tauron_g12as_2026",
       "operator": "tauron_dystrybucja",
       "tariff": "G12as",
-      "label": "TAURON Dystrybucja — G12as (2026)",
-      "version": "2026-reviewed-2026-11-13",
+      "label": "TAURON Dystrybucja — G12as (2026–2027)",
+      "version": "2027-reviewed-2026-12-26",
       "valid_from": "2026-01-01",
-      "valid_until": "2026-12-31",
-      "source_url": "https://www.tauron-dystrybucja.pl/-/media/offer-documents/dystrybucja/aktualna-taryfa/taryfa-tauron-dystrybucja-2026_ocr.ashx",
+      "valid_until": "2027-12-31",
+      "source_url": "https://www.tauron-dystrybucja.pl/-/media/offer-documents/dystrybucja/aktualna-taryfa/wyciag-dla-odbiorcow-g-z-taryfy-td-sa-2027.ashx",
       "source_pages": [
-        9,
-        11,
-        12,
-        13,
-        44
+        2,
+        4
       ],
-      "source": "TAURON-2026",
+      "source": "TAURON-2027",
       "default_zone": "high",
       "low_windows": [
         [
@@ -1200,14 +1229,22 @@
         ]
       ],
       "holiday_rule": "same_as_every_day",
-      "schedule_status": "verified_2026_document",
+      "schedule_status": "verified_2026_2027_documents",
       "supported": true,
       "runtime_allowed": true,
       "preview_only": false,
       "clock_confirmation_required": true,
       "requires_contract_confirmation": true,
       "notice": "Godziny są potwierdzone; niższa opłata zależy od przyrostu zużycia względem okresu bazowego. Kalendarz nie potwierdza przyznania ulgi ani jej wielkości. Potwierdź własną umowę.",
-      "description": "Kalendarz stref G12as bez kalkulatora ulg wolumenowych."
+      "description": "Kalendarz stref G12as bez kalkulatora ulg wolumenowych.",
+      "previous_source": "TAURON-2026",
+      "previous_source_pages": [
+        9,
+        11,
+        12,
+        13,
+        44
+      ]
     },
     {
       "profile_id": "tauron_g14dynamic_2026",

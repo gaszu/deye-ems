@@ -4,6 +4,8 @@ from hashlib import sha256
 import json
 
 
+# Keep the persisted IDs across years when verified operating hours are unchanged.
+# Extending validity preserves the six-slot and reserve mappings without migration.
 SELECTABLE_TARIFF_PROFILES = ("tauron_g11_2026", "tauron_g13_2026",
                               "tauron_g12w_2026", "tauron_g12_2026")
 

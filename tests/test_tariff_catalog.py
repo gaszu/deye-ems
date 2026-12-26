@@ -44,7 +44,12 @@ class CatalogTests(unittest.TestCase):
             with self.subTest(profile=profile["profile_id"]):
                 self.assertTrue(profile["source_url"].startswith("https://"))
                 self.assertTrue(profile["source_pages"])
-                self.assertEqual(profile["valid_until"], "2026-12-31")
+                renewed = profile["profile_id"] in {"tauron_g11_2026", "tauron_g12_2026",
+                    "tauron_g12w_2026", "tauron_g13_2026", "tauron_g13s_2026", "tauron_g12as_2026"}
+                self.assertEqual(profile["valid_until"], "2027-12-31" if renewed else "2026-12-31")
+                if renewed:
+                    self.assertEqual(profile["source"], "TAURON-2027")
+                    self.assertEqual(profile["previous_source"], "TAURON-2026")
                 self.assertTrue(profile["requires_contract_confirmation"])
                 self.assertTrue(profile["clock_confirmation_required"])
 

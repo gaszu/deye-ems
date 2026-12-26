@@ -157,7 +157,7 @@ class TariffCalendarTests(unittest.TestCase):
         self.assertEqual(json.loads(json.dumps(result)), result)
 
     def test_validity_explicitly_expires_instead_of_claiming_future_tariff(self):
-        result = describe("2027-01-04T08:00:00+01:00", "tauron_g13_2026")
+        result = describe("2028-01-04T08:00:00+01:00", "tauron_g13_2026")
         self.assertFalse(result["within_validity"])
         self.assertTrue(result["preview_only"])
         self.assertFalse(result["runtime_allowed"])
