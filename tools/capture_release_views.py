@@ -1,6 +1,7 @@
 """Capture the current offline technical EMS panel; no HA credentials or network data."""
 from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from http.server import ThreadingHTTPServer
+from capture_gallery import PreviewHandler
 import json
 from pathlib import Path
 from threading import Thread
@@ -13,7 +14,7 @@ VERSION = json.loads((ROOT / "custom_components/deye_ems/manifest.json").read_te
 SECTIONS = ("overview", "meters", "balance", "forecast", "tariff", "seasons", "settings", "diagnostics")
 OUTPUT = ROOT / "dist" / f"ems-screenshots-{VERSION}"
 OUTPUT.mkdir(parents=True, exist_ok=True)
-server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=ROOT))
+server = ThreadingHTTPServer(("127.0.0.1", 0), partial(PreviewHandler, directory=ROOT))
 Thread(target=server.serve_forever, daemon=True).start()
 url = f"http://127.0.0.1:{server.server_port}/preview/?styl=techniczny&sezony=zima&diagnostyka=zatrzymanie&planista=48h"
 
@@ -25,6 +26,7 @@ try:
             page.goto(url)
             page.locator('[data-panel-section="ems-overview"]').first.wait_for()
             page.locator("#preview-theme-mode").select_option("dark")
+            page.locator(".ems-brand img").evaluate("el=>el.decode()")
             for section in SECTIONS:
                 tab = page.locator(f'.ems-dashboard-links [data-panel-section="ems-{section}"]')
                 tab.click()

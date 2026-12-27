@@ -45,7 +45,11 @@ plan|tariff|plan=noc|||1200
 po-starcie|diagnostics|diagnostyka=po-starcie|||1200
 podsumowanie-pv|overview||||1200
 podsumowanie-telefon|overview||||412
-podsumowanie|overview||||1200
+podsumowanie|overview|top-balance=moduly|||1200
+podsumowanie-ct|overview||ct||1200
+podsumowanie-ct-telefon|overview||ct||412
+podsumowanie-ct-waski-telefon|overview||ct||320
+podsumowanie-waski-telefon|overview||||320
 potwierdzenie-encji|settings||review_battery|Źródła danych|1200
 prognoza-pv-noca|forecast||pv-shortfall-night||1200
 przeplywy|forecast|planista=48h||Prognozowane przepływy · 24 h|1200

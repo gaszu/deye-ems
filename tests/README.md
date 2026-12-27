@@ -1,4 +1,4 @@
-# Testy Deye EMS 4.6.3
+# Testy Deye EMS 5.0.0
 
 [Testy grup](test_entity_prefix.py) sprawdzają zakres pól, edycję encji dobranych przez kreator, ochronę innych grup i odrzucanie nieaktualnych zmian. [Testy panelu](test_frontend.cjs) sprawdzają rozwinięcie „Pozostałych źródeł”, kursor, powrót do edycji i potwierdzanie zmian.
 
@@ -12,7 +12,7 @@ Testy wyłączności używają fikcyjnych nazw sterowników i sprawdzają blokad
 
 [Testy planowania](test_tariff_runtime.py) i [regulatora](test_scheduled_current.py) sprawdzają cel 100% i histerezę. [Testy panelu](test_frontend.cjs) sprawdzają odczyty źródeł, Solcast i edycję już zapisanych ustawień. [Historia](test_panel_history.py) rozróżnia zapis ustawień i czas pobrania.
 
-W 4.6.3 [testy rezerwy](test_dynamic_soc.py) sprawdzają przypisanie Battery Low SOC w stosunku 1:1, zachowanie starej rezerwy do czasu potwierdzenia, migrację i granice nastawy. Testy panelu obejmują wykres, koszt G13, sezon TOU i zachowanie historii zatrzymań.
+W 5.0.0 [testy rezerwy](test_dynamic_soc.py) sprawdzają przypisanie Battery Low SOC w stosunku 1:1, zachowanie starej rezerwy do czasu potwierdzenia, migrację i granice nastawy. Testy panelu obejmują wykres, koszt G13, sezon TOU i zachowanie historii zatrzymań.
 
 [Testy adaptacji](test_season_adaptation.py) sprawdzają także rotację dat w archiwum Recorder, symulację 15-dniowego purge i restart, niekompletne doby, zamrożenie prognoz i retencję bez wywołań falownika. Sprawdzają godzinowe pomiary, pełne dni prognozy, zmianę czasu, zgodność kierunku, krótkie zachmurzenie, potwierdzanie i blokadę terminu, restart oraz niezależność od pojemności baterii. [Testy Solcast](test_solcast.py) oddzielają horyzont sezonowy od 72 godzin planisty. [Testy panelu](test_frontend.cjs) sprawdzają encje historii i brakujące wartości.
 
@@ -40,3 +40,5 @@ Letnia prognoza i podział PV: [test_summer_strategy.py](test_summer_strategy.py
 [Regresje przełomu lat](test_tariff_rollover.py) sprawdzają ważność 24-godzinnej prognozy i bieżącej taryfy, ciągłość okna G13, kalendarz świąt G12w oraz ścisłe wygaśnięcie niezweryfikowanych profili.
 
 [Roczne odnowienie kalendarza](test_tariff_annual_calendar.py) i [weryfikator oficjalnych danych](test_tariff_annual_verifier.py) korzystają z syntetycznych, jawnie oznaczonych dowodów przyszłych lat, nie z nieistniejącej taryfy. Sprawdzają przełom roku, blokadę niezweryfikowanego okresu, zapis cache, błędy źródła i zachowanie planisty.
+
+GASZU Royal: `python tools/verify_royal_ui.py` sprawdza realny panel na 1200, 412 i 320 px, wszystkie osiem sekcji, oba układy i zmianę kierunku przepływu. Dane są syntetyczne.

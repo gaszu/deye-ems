@@ -1,8 +1,8 @@
 # Aktualizacja, migracja i powrót do poprzedniej wersji
 
-## Aktualizacja do 4.6.3
+## Aktualizacja do 5.0.0
 
-Wydanie 4.6.3 wprowadza wspólny znak GASZU w zasobach graficznych i dokumentacji. Nie zmienia silnika, konfiguracji, przypisań encji ani ustawień. Do poprzedniej wersji można wrócić z [wydania 4.6.2](https://github.com/gaszu/deye-ems/releases/tag/v4.6.2).
+Wydanie 5.0.0 wprowadza wspólny znak GASZU, motyw GASZU Royal i żywy diagram przepływu energii dla obu topologii. Nie zmienia silnika, konfiguracji, przypisań encji ani ustawień. Do poprzedniej wersji można wrócić z [wydania 4.6.2](https://github.com/gaszu/deye-ems/releases/tag/v4.6.2).
 
 ## Aktualizacja do 4.6.2
 
@@ -23,7 +23,7 @@ Przejście z 4.2.14 do 4.3.0 zachowuje tryb, przypisania, cele, rezerwę i taryf
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Jeżeli zmieniły się efektywne źródła, EMS przechodzi do obserwacji. Przed ponowną aktywacją sprawdź przypisania i bilans mocy.
 
-Instrukcja dla wydania [Deye EMS 4.6.3](https://github.com/gaszu/deye-ems/releases/tag/v4.6.3). Wybierz niżej procedurę odpowiednią do tego, czy aktualizujesz istniejący Deye EMS, przechodzisz z innego sterownika, czy wracasz do poprzedniej wersji.
+Instrukcja dla wydania [Deye EMS 5.0.0](https://github.com/gaszu/deye-ems/releases/tag/v5.0.0). Wybierz niżej procedurę odpowiednią do tego, czy aktualizujesz istniejący Deye EMS, przechodzisz z innego sterownika, czy wracasz do poprzedniej wersji.
 
 W 4.3.0 pozostają zapisane limity, rezerwa, tryb pracy, ręcznie dodane odbiorniki i ustawienia Solcast. Przed aktualizacją zachowaj kopię ustawień bez danych dostępu. Przy powrocie do 4.2.1 obniż zimowy cel do najwyżej 95%, jeśli wybrano więcej. Przed powrotem do 4.2.0 przywróć poprzedni maksymalny cel ładowania z sieci, jeśli wybrano powyżej 95%. Starsza wersja dopuszcza najwyżej 95%. Sprawdź plan i odczyty po zmianie.
 

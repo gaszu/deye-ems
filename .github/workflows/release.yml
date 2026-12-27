@@ -1,5 +1,5 @@
 name: Test and release integration
-# Deye EMS release: 4.6.3
+# Deye EMS release: 5.0.0
 
 on:
   push:
@@ -93,6 +93,7 @@ jobs:
           python -m pip install playwright
           python -m playwright install --with-deps chromium
           python tools/capture_gallery.py --verify-only
+          python tools/verify_royal_ui.py
           python tools/capture_release_views.py
       - name: Publish new version once
         env:

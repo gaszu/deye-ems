@@ -347,7 +347,7 @@ with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
     for path in sorted(COMPONENT.rglob("*")):
         if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc":
             z.write(path, path.relative_to(ROOT).as_posix())
-    for name in ("README.md","INSTALL.md","MIGRATION.md","VALIDATION.md","SPECIFICATION.md","TARIFFS.md","LICENSE"):
+    for name in ("README.md","INSTALL.md","MIGRATION.md","VALIDATION.md","SPECIFICATION.md","TARIFFS.md","LICENSE","docs/GASZU-Royal.md","docs/GASZU-Royal.css"):
         if (ROOT/name).is_file():
             z.write(ROOT/name,name)
 with zipfile.ZipFile(archive) as z:
