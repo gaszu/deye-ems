@@ -189,6 +189,50 @@ def verify_interactions(browser,port):
         try:
             for name in ("overview","meters","balance","forecast","tariff","seasons","settings","diagnostics"):
                 tab(page,name);verify_button_style(page);verify_section_headers(page)
+            # Real F5 equivalent: verify visible section and the active link
+            # after a complete navigation/recreation, including narrow phones.
+            for name in ("diagnostics","balance","tariff","settings"):
+                tab(page,name)
+                original_url=page.url
+                page.reload()
+                active=page.locator(f'.ems-dashboard-links [data-panel-section="ems-{name}"][aria-current="location"]')
+                active.wait_for(timeout=10000)
+                page.locator(f'main[data-ems-section="ems-{name}"]').wait_for()
+                assert page.url==original_url
+                assert active.evaluate("""el=>{
+                    const a=el.getBoundingClientRect(),s=el.parentElement.getBoundingClientRect();
+                    return a.left>=s.left-1&&a.right<=s.right+1;
+                }"""),(width,name)
+                verify_button_style(page);verify_section_headers(page)
+            # Section notices must precede data, and the seasonal chart
+            # must be usable without horizontal page overflow on small screens.
+            tab(page,"seasons")
+            page.evaluate("""() => {
+              example.season_calendar.adaptation={
+                nominal:"Wiosna · 15.02.2027",effective:"15.02.2027",shift:0,
+                evaluated:"2026-12-22",previous_kwh:7.3,recent_kwh:2,
+                reference_kwh:6.1,trend_percent:-88.1,forecast_days:1,complete_days:42,
+                matches:3,forecast_error_kwh:-2.4,correction:.75,status:"Brak pełnej prognozy."
+              };
+              example.season_calendar.archive_recording="excluded";previewPanel.refresh();
+            }""")
+            page.locator("#season-evidence").wait_for()
+            assert page.locator(".season-adjust").first.evaluate("""el=>{
+                const children=[...el.children];return children[0].tagName==="H3"&&
+                children[1].querySelector("[data-severity]")!==null&&children[2].tagName==="UL";
+            }"""),width
+            assert page.locator("#season-edit").evaluate("""button=>{
+              const header=button.closest('.ems-section-heading'),summary=header.previousElementSibling;
+              return summary.classList.contains('season-summary')&&header.getBoundingClientRect().top-summary.getBoundingClientRect().bottom>=17;
+            }"""),(width,"season header spacing")
+            graph=page.locator("#season-evidence .season-chart")
+            initial=graph.locator("[data-season-chart-day]").count()
+            assert initial==14,(width,initial)
+            graph.locator("#season-chart-window").select_option("all")
+            assert graph.locator("[data-season-chart-day]").count()==42
+            graph.locator("#season-chart-window").select_option("14")
+            assert graph.locator("[data-season-chart-day]").count()==14
+            assert graph.evaluate("""el=>el.getBoundingClientRect().right<=innerWidth+1"""),width
             tab(page,"settings")
             for group in ("battery","inverter","power","solar","tou"):
                 page.locator("#source-choice-"+group).click()

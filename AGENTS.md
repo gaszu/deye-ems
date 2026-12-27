@@ -1,6 +1,6 @@
 # Deye EMS — development guidance
 
-Current Deye EMS release: **4.6.1**.
+Current Deye EMS release: **4.6.2**.
 
 - Maintain an independently installable Home Assistant custom integration with a local engine. Runtime must not depend on EMHASS, auxiliary helpers or user automations.
 - Preserve the engine contract documented in SPECIFICATION.md. Treat source mappings, safety settings, capacity and power ratings as private configuration. Do not change live settings as part of interface work.
@@ -53,6 +53,8 @@ When the standalone sidebar panel opens, keep the configured Home Assistant dash
 
 - Place essential section-specific information and current warnings immediately below the section heading, before tables, fields and detailed records. Omit repetitive explanations. Preserve historical status as informational rather than live alerts.
 
+- Mandatory acceptance rule for EVERY section and sub-section, including Seasons → PV date correction and retention, measurement grids, PV/forecast, hardware and configuration wizards: the current informational message, warning or error is rendered immediately after its own heading/action row and before any data rows, chart, field, or editor. Do not move historical records or selected chart values outside their own context. Test representative positive, warning and error paths in rendered desktop/mobile views; a failing order blocks release. This is a project invariant, not an optional styling preference.
+
 - Use the same Technical action-button geometry as the main Start/Stop control throughout all sections: 13px, 8 × 12px padding, 5px radius, one-pixel border and a consistent minimum height. Match the actual computed Start/Stop fill, text color, font weight, border, padding, minimum height, radius and hover appearance for every enabled operational button, including secondary actions, edit/remove, save/cancel and TOP BALANCE. Distinguish meaning by label and disabled/focus states. Data/history links, navigation, icon-only dismissal and chart hit targets are not action buttons. Verify computed styles against Start/Stop in rendered desktop and phone layouts.
 
 - HACS reads documentation from the installed or selected release tag, not merely main. Before every release generate the complete current Technical gallery using `tools/capture_gallery.py` and commit the images and capture manifest under `preview/screenshots/<manifest-version>/technical/` in the exact commit tagged for installation. All active README, INSTALL and preview documentation screenshot paths must reference the same version and existing PNGs. The capture manifest must match the current panel, fixture and stylesheet hashes. Never fall back to old screenshots, never relabel older PNGs, and never rely on a separately attached ZIP. A failing gallery check blocks publication. Historical releases remain untouched.
@@ -60,3 +62,7 @@ When the standalone sidebar panel opens, keep the configured Home Assistant dash
 - Every section or subcard with a primary action uses the same shared section-header component: title on the left, action on the right, vertically aligned in the same row, including narrow phones. Keep essential active warnings immediately below the heading, editor below it, and per-field save buttons beside their fields. Do not scatter primary actions beneath lists or tables. Verify real DOM positions on 1200, 412 and 320 px alongside Start/Stop computed style. Add at least 10px of clearance below the source group Edit entities action before measurement rows.
 
 - Prepare the explicit release-candidate/<version> branch when local screenshot transfer is expensive. The gallery workflow renders and validates it, then commits only the verified gallery folder to that branch. Inspect the completed candidate commit before advancing main. Do not tag or publish until the exact candidate tree contains the verified current gallery.
+
+- Missing or uncomputable results must have an explicit human-readable cause (e.g. unavailable measurement, insufficient complete days, no valid forecast/measurement pair, stale input) in the result's own context. Do not silently display a dash or treat missing data as zero. Use the actual backend evidence and prerequisites; do not invent a cause. Keep real zero values. Apply this standard to new and changed screens and audit existing screens; regression tests must distinguish unknown, unavailable and zero.
+
+- Keep an explicit 18px clearance between the season overview and the entire Daty bazowe / Zmień daty header row at every viewport. Verify the actual rendered gap, not only CSS declarations.

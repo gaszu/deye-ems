@@ -1,6 +1,7 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "4.6.1";
+const PANEL_VERSION = "4.6.2";
+const PANEL_SECTION_STORAGE = "deye_ems:last-panel-section";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
   ["G12",[["low","Tania"],["high","Droga"]]],
@@ -257,6 +258,7 @@ const TECHNICAL_PANEL_CSS = `
 .season-share strong{margin:0;color:#9ddcff}
 .season-share>div{grid-column:1/-1;background:#58729570;border-radius:4px}
 .season-share i{background:#8ad6ff;display:block;height:7px;border-radius:4px}
+#ems-seasons>.ems-section-heading{margin-block-start:18px}
 .season-heading{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 18px;margin:18px 0 10px}
 #ems-seasons .season-section-heading{font-size:19px!important;font-weight:650!important;line-height:1.35;color:var(--primary-text-color);margin:0 0 8px!important}.season-heading h3{margin:0!important}
 #season-edit{border-color:#7896bc;background:#19355b;color:var(--console-ink);padding:7px 14px}
@@ -1003,31 +1005,31 @@ class DeyeEMSPanel extends HTMLElement {
     const note='<p class="legend">Prognoza podziału PV. Priorytet: dom i rezerwa, następnie eksport nadwyżek PV. Odczyt regulacji jest pokazywany oddzielnie.</p>'+this.summerControlHtml();
     const at=updateTimestamp(plan?.generated_at),engineAt=updateTimestamp(this.payload?.data?.updated_at);
     if(!this.snapshotFresh()||at===null||engineAt===null||at>engineAt||engineAt-at>300000||plan?.mode!=="simulation")
-      return heading+note+controls+'<p>Oczekiwanie na aktualną prognozę letnią.</p>'+'</section>';
+      return heading+this.runtimeNoticeHtml("info","Oczekiwanie na aktualną prognozę letnią.")+note+controls+'</section>';
     if(!["ready","reserve_priority"].includes(plan.status))
-      return heading+note+controls+'<p>Brak potwierdzonego terminu kolejnej produkcji PV.</p>'+'</section>';
+      return heading+this.runtimeNoticeHtml("info","Brak potwierdzonego terminu kolejnej produkcji PV.")+note+controls+'</section>';
     const kwh=value=>num(numeric(value),1)+" kWh";
     const p10=plan.p10||{},p50=plan.p50||{},baseline=plan.baseline_p50||{};
     const status=plan.status==="ready"?"Plan chroni rezerwę i ogranicza niepotrzebne ładowanie PV.":"Priorytet rezerwy: wykorzystanie całej dostępnej nadwyżki PV.";
-    return heading+note+controls+this.infoListHtml("Prognoza do początku PV",[
+    return heading+this.runtimeNoticeHtml("info",status)+note+controls+this.infoListHtml("Prognoza do początku PV",[
       ["read","Początek produkcji PV",updateTimestamp(plan.morning_deadline)===null?"—":esc(time(plan.morning_deadline))],
       ["forecast","Poranny SoC P10 / P50",num(numeric(p10.morning_soc_percent))+"% / "+num(numeric(p50.morning_soc_percent))+"%"],
       ["forecast","Proponowana moc PV do magazynu teraz",num(numeric(plan?.recommended_pv_charge_kw),2)+" kW"],
       ["forecast","Pobór z sieci P10 / P50",kwh(p10.import_kwh)+" / "+kwh(p50.import_kwh)],
       ["source","Eksport P50: zwykły / letni",kwh(baseline.export_kwh)+" / "+kwh(p50.export_kwh)],
       ["forecast","Nadwyżka obcięta P50: zwykły / letni",kwh(baseline.curtailed_kwh)+" / "+kwh(p50.curtailed_kwh)]
-    ])+'<p class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+esc(status)+'</p>'+'</section>';
+    ])+'</section>';
   }
   seasonOverviewHtml(calendar){
     // Use the server's next *calendar* event. The PV report may refer to a
     // reserve-only boundary or still cover the first week of the current season.
-    const name=key=>Object.hasOwn(seasonNames,key)?seasonNames[key]:"—";
+    const name=key=>Object.hasOwn(seasonNames,key)?seasonNames[key]:"Brak odczytu okresu";
     const date=calendar.next_date;
     const valid=typeof date==="string"&&/^\d{4}-\d\d-\d\d$/.test(date)&&Number.isFinite(Date.parse(date));
     const next=valid?new Intl.DateTimeFormat("pl-PL",{timeZone:"UTC",day:"numeric",month:"long",year:"numeric"}).format(new Date(date)):"—";
     const weight=calendar.winter_percent;
     const known=calendar.control_enabled===true&&Number.isFinite(weight)&&weight>=0&&weight<=100;
-    const share=known?weight.toLocaleString("pl-PL",{maximumFractionDigits:1})+"%":"—";
+    const share=known?weight.toLocaleString("pl-PL",{maximumFractionDigits:1})+"%":calendar.control_enabled===false?"Sterowanie sezonowe wyłączone":"Brak odczytu udziału";
     const current=Object.hasOwn(seasonNames,calendar.period)?calendar.period:"";
     return '<div class="season-summary">'+
       '<div class="season-now" data-period="'+current+'">'+(current?panelLineIcon(seasonIcons[current]):"")+
@@ -1044,31 +1046,55 @@ class DeyeEMSPanel extends HTMLElement {
     return '<div class="season-base">'+keys.slice(start).concat(keys.slice(0,start)).map(key=>{
       const md=calendar.dates[key];
       const day=new Date("2001-"+md+"T00:00:00Z");
-      const date=Number.isFinite(+day)?new Intl.DateTimeFormat("pl-PL",{timeZone:"UTC",day:"numeric",month:"long"}).format(day):"—";
+      const date=Number.isFinite(+day)?new Intl.DateTimeFormat("pl-PL",{timeZone:"UTC",day:"numeric",month:"long"}).format(day):"Brak poprawnej daty";
       return '<div data-period="'+key+'">'+panelLineIcon(seasonIcons[key])+'<div><span>'+seasonNames[key]+'</span><strong>'+
         this.historyValue("season_start_"+key,date,"Data bazowa · "+seasonNames[key])+'</strong></div></div>';
     }).join("")+'</div>';
   }
   seasonArchiveChartHtml(archive){
-    const rows=Array.isArray(archive?.days)?archive.days.slice(-42).filter(row=>/^\d{4}-\d{2}-\d{2}$/.test(row?.date)):[];
+    const all=Array.isArray(archive?.days)?archive.days.slice(-42).filter(row=>/^\d{4}-\d{2}-\d{2}$/.test(row?.date)):[];
     const valid=value=>Number.isFinite(value)&&value>=0;
-    if(!rows.some(row=>[row.actual_kwh,row.p50_kwh].some(valid)))return '<p class="legend">Brak pełnych dni do porównania. Wykres pojawi się wraz z danymi archiwum.</p>';
-    // A common kWh axis compares only saved daily totals; holes are not zeroes.
-    const max=Math.max(1,...rows.flatMap(row=>[row.actual_kwh,row.p50_kwh].filter(valid)));
+    if(!all.some(row=>[row.actual_kwh,row.p50_kwh,row.p10_kwh].some(valid)))return '<p class="legend">Brak pełnych dni do porównania. Wykres pojawi się wraz z danymi archiwum.</p>';
+    const window=this.seasonArchiveWindow==="all"?"all":"14",rows=window==="all"?all:all.slice(-14);
+    // Derive the trend only from seven consecutive, complete measured days,
+    // including the earlier days outside a shorter visible range.
+    const trend=all.map((row,index)=>{
+      const week=all.slice(Math.max(0,index-6),index+1);
+      if(week.length!==7||!week.every((d,i)=>valid(d.actual_kwh)&&Date.parse(row.date)-Date.parse(d.date)===(6-i)*86400000))return null;
+      return week.reduce((sum,d)=>sum+d.actual_kwh,0)/7;
+    }).slice(-rows.length);
+    // All series use one daily kWh scale. Missing observations are never zero.
+    const max=Math.max(1,...rows.flatMap(row=>[row.actual_kwh,row.p50_kwh,row.p10_kwh].filter(valid)),...trend.filter(valid));
     const scale=Math.ceil(max/5)*5;
-    const label=(value)=>valid(value)?num(value,1)+" kWh":"brak danych";
+    const label=value=>valid(value)?num(value,1)+" kWh":"brak danych";
     const bar=(kind,value)=>valid(value)?'<i class="season-bar '+kind+(value===0?' zero':'')+'" style="height:'+(100*value/scale)+'%"></i>':'<i class="season-bar missing" aria-hidden="true"></i>';
-    const notes=rows.map(row=>row.date+" · Uzysk: "+label(row.actual_kwh)+" · P50: "+label(row.p50_kwh)+" · P10: "+label(row.p10_kwh));
-    const selected=Math.max(0,rows.findIndex(row=>row.date===this.seasonChartDay));
-    const selectedIndex=this.seasonChartDay&&rows[selected].date===this.seasonChartDay?selected:rows.length-1;
+    const notes=rows.map((row,index)=>row.date+" · Uzysk: "+label(row.actual_kwh)+" · P50: "+label(row.p50_kwh)+" · P10: "+label(row.p10_kwh)+(valid(trend[index])?" · Średnia 7 dni: "+label(trend[index]):""));
+    const selected=rows.findIndex(row=>row.date===this.seasonChartDay),selectedIndex=selected>=0?selected:rows.length-1;
     const columns=rows.map((row,index)=>{
       const date=row.date.slice(8)+"."+row.date.slice(5,7);
       const note=notes[index];
-      const mark=valid(row.p10_kwh)&&valid(row.p50_kwh)&&row.p10_kwh<=row.p50_kwh?'<i class="season-p10" style="bottom:'+(100*row.p10_kwh/scale)+'%"></i>':"";
-      return '<div class="season-day" data-season-chart-day="'+esc(row.date)+'" tabindex="0" aria-label="'+esc(note)+'" title="'+esc(note)+'"><div class="season-bars">'+bar("actual",row.actual_kwh)+bar("p50",row.p50_kwh)+mark+'</div><small>'+((index%7===0||index===rows.length-1)?esc(date):"")+'</small></div>';
+      const mark=valid(row.p10_kwh)?'<i class="season-p10" style="bottom:'+(100*row.p10_kwh/scale)+'%"></i>':"";
+      return '<div class="season-day" data-season-chart-day="'+esc(row.date)+'" tabindex="0" aria-label="'+esc(note)+'" title="'+esc(note)+'"><div class="season-bars">'+bar("actual",row.actual_kwh)+bar("p50",row.p50_kwh)+mark+'</div><small>'+((window==="14"||index%7===0||index===rows.length-1)?esc(date):"")+'</small></div>';
     }).join("");
-    return '<div class="season-chart" aria-label="Dobowy uzysk PV i prognoza z poprzedniego dnia"><h4>Uzysk i prognoza dobowa (kWh)</h4><div class="season-chart-legend"><span><i class="actual"></i>Uzysk rzeczywisty</span><span><i class="p50"></i>P50</span><span><i class="season-p10"></i>P10</span></div><div class="season-chart-grid"><div class="season-chart-axis"><span>'+num(scale,1)+'</span><span>'+num(scale/2,1)+'</span><span>0 kWh</span></div><div class="season-chart-scroll" tabindex="0" aria-label="Przewijany wykres dni"><div class="season-chart-days" style="--season-days:'+rows.length+'">'+columns+'</div></div></div><p class="legend">Prognozy zapisane poprzedniego dnia (D−1). Przerwa oznacza brak pełnego odczytu, kreska — rzeczywiste 0 kWh. Wybierz dzień, aby odczytać wartości.</p><p id="season-chart-readout" role="status" class="legend">'+esc(notes[selectedIndex])+'</p></div>';
+    // Do not draw a line across a missing week. SVG is excluded from pointer
+    // events so every day retains its accessible reading and keyboard focus.
+    let path="",previous=false;
+    const dots=trend.map((value,index)=>{
+      if(!valid(value)){previous=false;return "";}
+      const x=(index+.5)*100,y=100-100*value/scale;
+      path+=(previous?" L":" M")+x+" "+y;previous=true;
+      return '<circle cx="'+x+'" cy="'+y+'" r="1.5" vector-effect="non-scaling-stroke"/>';
+    }).join("");
+    const trendLayer=path?'<svg class="season-trend-line" viewBox="0 0 '+rows.length*100+' 100" preserveAspectRatio="none" aria-hidden="true"><path d="'+path+'" vector-effect="non-scaling-stroke"/>'+dots+'</svg>':"";
+    const paired=rows.filter(row=>valid(row.actual_kwh)&&valid(row.p50_kwh)).length;
+    const coverage='<p class="season-chart-status" role="status">Porównanie z P50: <b>'+paired+' / '+rows.length+' dni</b> · Prognoza zapisana dzień wcześniej. Brak danych nie oznacza 0 kWh.'+(!path?' Średnia: potrzeba 7 kolejnych pełnych dni pomiarów.':'')+'</p>';
+    return '<div class="season-chart" aria-label="Dobowy uzysk PV i prognoza z poprzedniego dnia">'+
+      '<div class="season-chart-heading"><h4>Uzysk i prognoza dobowa (kWh)</h4><label>Zakres<select id="season-chart-window"><option value="14" '+(window==="14"?"selected":"")+'>Ostatnie 14 dni</option><option value="all" '+(window==="all"?"selected":"")+'>Całe archiwum</option></select></label></div>'+coverage+
+      '<div class="season-chart-legend"><span><i class="actual"></i>Uzysk rzeczywisty</span><span><i class="p50"></i>P50</span><span><i class="season-p10"></i>P10</span><span><i class="season-trend-key"></i>Średnia 7 dni</span></div>'+
+      '<div id="season-chart-readout" role="status" class="season-chart-readout">'+esc(notes[selectedIndex])+'</div>'+
+      '<div class="season-chart-grid"><div class="season-chart-axis"><span>'+num(scale,1)+'</span><span>'+num(scale/2,1)+'</span><span>0 kWh</span></div><div class="season-chart-scroll" tabindex="0" aria-label="Przewijany wykres dni"><div class="season-chart-days" data-window="'+window+'" style="--season-days:'+rows.length+'">'+columns+trendLayer+'</div></div></div></div>';
   }
+
   seasonArchiveCompletenessHtml(calendar){
     const archive=calendar.archive_display,retention=calendar.retention??{measurements:42,forecasts:21};
     if(!archive)return '<p class="legend">Kompletność archiwum: oczekiwanie na pierwszy odczyt danych dobowych.</p>';
@@ -1081,13 +1107,36 @@ class DeyeEMSPanel extends HTMLElement {
     // Each number opens the Recorder history for this exact series. An
     // incomplete day has no value and must never render as 0 kWh.
     const retention=this.payload?.season_calendar?.retention??{measurements:42,forecasts:21};
+    const previous=numeric(a.previous_kwh),recent=numeric(a.recent_kwh);
+    const forecastCount=numeric(a.forecast_days),matched=numeric(a.matches);
+    // Report the actual backend prerequisites instead of an unexplained dash.
+    // Unknown counts are not interpreted as zero; the factor 1 with fewer
+    // than three positive forecast pairs is a fallback, not calibration.
+    const unavailable=(key)=>{
+      if(key==="forecast_kwh"&&forecastCount!==null&&forecastCount<2)return "Potrzebne 2 pełne dni prognozy";
+      if(key==="forward_percent"&&forecastCount!==null&&forecastCount<4)return "Potrzebne 4 pełne dni prognozy";
+      if(key==="forecast_error_kwh"&&matched===0)return "Brak porównania uzysku i prognozy";
+      if(key==="matches"||key==="correction"||key==="forecast_error_kwh")return "Brak wyniku kalibracji";
+      if(["previous_kwh","recent_kwh","reference_kwh","trend_percent"].includes(key)){
+        if(typeof a.status==="string"&&a.status.includes("poziomu odniesienia"))return "Brak dodatniego poziomu odniesienia PV";
+        if(typeof a.status==="string"&&a.status.includes("Za mało pełnych dni"))return "Za mało pełnych dni produkcji";
+      }
+      return "Brak odczytu analizy PV";
+    };
     const metric=(key,label,unit="")=>{
       const value=a[key], signed=["trend_percent","forward_percent","forecast_error_kwh"].includes(key);
-      const text=Number.isFinite(value)?(signed&&value>0?"+":"")+value.toLocaleString("pl-PL",{maximumFractionDigits:key==="correction"?3:1})+unit:
-        "—";
-      const trend=["trend_percent","forward_percent"].includes(key)&&Number.isFinite(value)?(value>0?"up":value<0?"down":"flat"):"";
-      return '<div'+(trend?' data-season-trend="'+trend+'"':"")+'><span class="label">'+label+'</span><strong>'+(trend==="up"?'<span aria-hidden="true">↑ </span>':trend==="down"?'<span aria-hidden="true">↓ </span>':"")+this.historyValue("season_"+key,esc(text),label)+'</strong></div>';
+      const text=Number.isFinite(value)?(signed&&value>0?"+":"")+value.toLocaleString("pl-PL",{maximumFractionDigits:key==="correction"?3:1})+unit:unavailable(key);
+      return this.historyValue("season_"+key,esc(text),label);
     };
+    const change=previous!==null&&previous>0&&recent!==null?(recent-previous)*100/previous:null;
+    const trendLabel=change===null?(previous===0?" · poprzedni uzysk 0 – brak zmiany procentowej":""):' · '+(change>0?"+":"")+num(change,1)+"% tydzień do tygodnia";
+    const summary=this.infoListHtml("Najważniejsze dane analizy PV",[
+      ["read","Uzysk dzienny: ostatnie 7 / poprzednie 7 dni",metric("recent_kwh","Ostatnie 7 dni"," kWh")+" / "+metric("previous_kwh","Poprzednie 7 dni"," kWh")+esc(trendLabel)],
+      ["source","Zmiana względem poziomu odniesienia",metric("trend_percent","Zmiana względem poziomu PV","%")+" · poziom odniesienia "+metric("reference_kwh","Poziom odniesienia PV"," kWh")],
+      ["forecast","Prognoza: pełne dni / średnia / trend",metric("forecast_days","Pełne dni prognozy")+" · "+metric("forecast_kwh","Prognoza · średnia dzienna"," kWh")+" · "+metric("forward_percent","Trend w prognozie","%")],
+      ["read","Kalibracja: pary dni / średni błąd / mnożnik P50",metric("matches","Dni użyte do kalibracji")+" · "+metric("forecast_error_kwh","Średni błąd (uzysk − P50)"," kWh")+" · "+metric("correction","Współczynnik kalibracji P50","×")+(matched!==null&&matched<3?" (bez kalibracji: potrzeba 3 dni z dodatnią prognozą)":"")],
+      ["read","Pełne dni pomiarów",metric("complete_days","Pełne dni pomiarów")+" / "+esc(retention.measurements)]
+    ]);
     const rawStatus=typeof a.status==="string"&&!a.status.includes("_")?a.status:"Oczekiwanie na dzienną analizę PV.";
     // The seasonal fallback uses history when fewer than two complete future
     // days are available. It is not a failure of the ordinary energy plan.
@@ -1095,33 +1144,31 @@ class DeyeEMSPanel extends HTMLElement {
       "Mniej niż 2 kolejne pełne dni prognozy PV. Analiza sezonu korzysta z historii produkcji.");
     const correction=a.shift===0?"Bez przesunięcia":Number.isFinite(a.shift)?
       Math.abs(a.shift)+(Math.abs(a.shift)===1?" dzień":" dni")+(a.shift<0?" wcześniej":" później"):"Brak oceny";
-    const dateValue=key=>typeof a[key]==="string"&&!a[key].includes("_")?esc(a[key]):"—";
+    const dateValue=key=>typeof a[key]==="string"&&!a[key].includes("_")?esc(a[key]):"Brak wyznaczonego terminu";
     return '<div class="season-adjust"><h3 class="season-section-heading">Korekta terminu na podstawie PV</h3>'+
+      '<div class="ems-current-message ems-message-body">'+this.historyValue("season_status",this.runtimeNoticeHtml("info",status),"Historia oceny terminu")+'</div>'+
       this.infoListHtml("Korekta terminu",[
         ["read","Oceniany termin bazowy",this.historyValue("season_nominal",dateValue("nominal"),"Oceniany termin bazowy")],
         ["read","Termin według EMS",this.historyValue("season_effective",dateValue("effective"),"Termin według EMS")],
         ["source","Przesunięcie terminu",this.historyValue("season_shift",correction,"Korekta terminu")],
         ["read","Dzień analizy",this.historyValue("season_evaluated",dateValue("evaluated"),"Dzień analizy")]
       ])+
-      '<div class="ems-current-message ems-message-body">'+this.historyValue("season_status",this.runtimeNoticeHtml("info",status),"Historia oceny terminu")+'</div></div>'+
+      '</div>'+
       '<div id="season-evidence" role="region" aria-labelledby="season-evidence-heading"><h3 id="season-evidence-heading" class="season-section-heading">Analiza produkcji i prognozy PV</h3>'+
-      this.seasonArchiveChartHtml(this.payload?.season_calendar?.archive_display)+
-      '<div class="season-data season-indicators">'+metric("previous_kwh","Poprzednie 7 dni · średnia"," kWh")+metric("recent_kwh","Ostatnie 7 dni · średnia"," kWh")+
-      metric("trend_percent","Zmiana względem poziomu PV","%")+metric("complete_days","Pełne dni pomiarów z "+esc(retention.measurements))+
-      metric("reference_kwh","Poziom odniesienia PV"," kWh")+metric("forecast_kwh","Prognoza · średnia dzienna"," kWh")+
-      metric("forecast_days","Pełne dni prognozy")+metric("forward_percent","Trend w prognozie","%")+
-      metric("matches","Dni użyte do kalibracji")+metric("forecast_error_kwh","Średni błąd (uzysk − P50)"," kWh")+metric("correction","Współczynnik kalibracji P50","×")+'</div></div>';
+      summary+this.seasonArchiveChartHtml(this.payload?.season_calendar?.archive_display)+'</div>';
   }
+
   seasonRetentionHtml(calendar){
     const value=calendar.retention??{measurements:42,forecasts:21},draft=this.drafts.seasonRetention??{};
     const field=(key,label,min,max)=>'<label>'+label+'<input data-season-retention="'+key+'" type="number" min="'+min+'" max="'+max+'" step="1" required value="'+esc(draft[key]??value[key])+'"'+(this.busy?' disabled':'')+'></label>';
     return '<div class="season-adjust">'+this.sectionHeaderHtml("Retencja danych sezonowych",'<button class="secondary" id="season-retention-save" '+(this.busy||!Object.keys(draft).length?'disabled':'')+'>Zapisz retencję</button>',3,"season-section-heading")+
+      (calendar.archive_recording==="excluded"?this.runtimeNoticeHtml("warning","Recorder nie zapisuje encji archiwum PV. Włącz jej zapis, aby zachować dane po restarcie."):"")+
       '<div class="season-retention-form">'+field("measurements","Pomiary (dni)",21,42)+field("forecasts","Porównania prognoz (dni)",3,21)+'</div>'+
       this.infoListHtml("Archiwum sezonowe",[
         ["read","Retencja danych EMS",esc(value.measurements)+" dni pomiarów · "+esc(value.forecasts)+" dni prognoz"],
         ["read","Ostatnia tabela dobowa w EMS",this.historyValue("season_archive",esc(calendar.archive_date??"Oczekiwanie na zapis"),"Archiwum PV")]
       ])+
-      (calendar.archive_recording==="excluded"?this.runtimeNoticeHtml("warning","Recorder nie zapisuje encji archiwum PV. Włącz jej zapis, aby zachować dane po restarcie."):"")+this.seasonArchiveCompletenessHtml(calendar)+'</div>';
+      this.seasonArchiveCompletenessHtml(calendar)+'</div>';
   }
   seasonSettingsHtml(){
     const calendar=this.payload?.season_calendar;
@@ -1139,19 +1186,27 @@ class DeyeEMSPanel extends HTMLElement {
         options(months.map((name,index)=>[String(index+1).padStart(2,"0"),name]),month)+'</select></label></div></fieldset>';
     }).join("");
     const editing=this.seasonEditing||Object.keys(draft).length>0;
-    return heading+this.seasonOverviewHtml(calendar)+
+    return heading+(calendar.period!=="winter"&&calendar.control_enabled===true&&calendar.winter_percent>0?
+        '<p class="season-note">Reguły zimowe obowiązują też od października do marca. Ich udział zmienia się stopniowo.</p>':"")+this.seasonOverviewHtml(calendar)+
       this.sectionHeaderHtml("Daty bazowe",'<button type="button" class="secondary" id="season-edit" '+(this.busy?'disabled':'')+' aria-controls="season-editor" aria-expanded="'+editing+'">'+(editing?"Anuluj":"Zmień daty")+'</button>',3,"season-section-heading")+
+      (this.seasonSaved?'<div id="season-dates-saved" class="ems-current-message ems-message-body">'+this.runtimeNoticeHtml("info","Zapisano daty okresów.")+'</div>':'')+
       this.seasonBaseHtml(calendar)+
       '<div id="season-editor"'+(editing?'':' hidden')+'><div class="season-dates">'+controls+'</div>'+
       '<button class="secondary" id="season-dates-save" '+(this.busy||!Object.keys(draft).length?'disabled':'')+'>Zapisz daty okresów</button></div>'+
-      (this.seasonSaved?'<div id="season-dates-saved" class="ems-current-message ems-message-body">'+this.runtimeNoticeHtml("info","Zapisano daty okresów.")+'</div>':'')+
-      (calendar.period!=="winter"&&calendar.control_enabled===true&&calendar.winter_percent>0?
-        '<p class="season-note">Reguły zimowe obowiązują też od października do marca. Ich udział zmienia się stopniowo.</p>':"")+
       (calendar.adaptation?this.adaptationHtml(calendar.adaptation):'<div id="season-evidence" role="region" aria-labelledby="season-evidence-heading"><h3 id="season-evidence-heading" class="season-section-heading">Analiza produkcji i prognozy PV</h3>'+this.seasonArchiveChartHtml(calendar.archive_display)+'</div>')+this.seasonRetentionHtml(calendar)+
       '</section>';
   }
-  bindSeasonSettings(){
+  bindSeasonSettings(archiveScroll){
     const root=this.shadowRoot;
+    const scroller=root.querySelector(".season-chart-scroll");
+    if(scroller&&scroller.clientWidth>0){
+      // Start on the newest days on narrow phones; preserve deliberate
+      // horizontal scrolling during live status updates.
+      scroller.scrollLeft=archiveScroll?.atEnd!==false?scroller.scrollWidth:archiveScroll.left;
+    }
+    root.getElementById("season-chart-window")?.addEventListener("change",event=>{
+      this.seasonArchiveWindow=event.target.value==="all"?"all":"14";this.seasonChartResetScroll=true;this.render();
+    });
     for(const day of root.querySelectorAll("[data-season-chart-day]")){
       const select=()=>{
         this.seasonChartDay=day.dataset.seasonChartDay;
@@ -1543,7 +1598,7 @@ class DeyeEMSPanel extends HTMLElement {
     const lastFault=historical&&faultBody?'<button id="telemetry-fault-toggle" class="secondary" aria-expanded="'+this.telemetryFaultExpanded+'" aria-controls="telemetry-fault-history">Historia ostatniego problemu pomiarów'+(this.telemetryFaultExpanded?' · zwiń':' · rozwiń')+'</button>'+
       (this.telemetryFaultExpanded?'<div id="telemetry-fault-history">'+faultBody+'</div>':''):faultBody;
     const button=healthy?'<button id="telemetry-diagnostics-toggle" class="secondary" aria-expanded="'+(this.telemetryExpanded?'true':'false')+'" aria-controls="telemetry-diagnostics-table">'+(this.telemetryExpanded?'Ukryj prawidłowe pomiary':failed.length?'Pokaż także prawidłowe pomiary ('+healthy+')':'Pokaż pomiary ('+healthy+')')+'</button>':'';
-    return heading+this.infoListHtml("Wynik kontroli pomiarów",summary)+lastFault+stream+button+table+(!rows.length?'<p>Brak szczegółów pomiarów w bieżącym odczycie silnika.</p>':'')+(failed.length||!proven?[...new Set(hints)].join(""):'')+'</section>';
+    return heading+lastFault+stream+this.infoListHtml("Wynik kontroli pomiarów",summary)+button+table+(!rows.length?'<p>Brak szczegółów pomiarów w bieżącym odczycie silnika.</p>':'')+(failed.length||!proven?[...new Set(hints)].join(""):'')+'</section>';
   }
   bindTelemetryDiagnostics(){
     this.shadowRoot.getElementById("telemetry-diagnostics-toggle")?.addEventListener("click",()=>{this.telemetryExpanded=!this.telemetryExpanded;this.render();});
@@ -1941,8 +1996,8 @@ class DeyeEMSPanel extends HTMLElement {
       [mismatch||u.status==="error"?"warning":"source","Stan aktualizacji",'<span role="status">'+esc(message)+'</span>']];
     if(knownCheck)rows.push(["read","Ostatnia próba sprawdzenia",esc(time(u.checked_at))+(u.stale===true?" · wynik nieaktualny":"")]);
     const check='<button id="updates-check" class="secondary" '+(disabled?'disabled':'')+'>'+(pending?'Sprawdzanie…':'Sprawdź aktualizacje')+'</button>';
-    return '<section aria-label="Wersja i aktualizacje">'+this.sectionHeaderHtml("Wersja i aktualizacje",check)+warning+this.infoListHtml("Wersje",rows)+lastKnown+
-      (retry?'<p class="legend">Ponowne sprawdzenie za '+retry+' s.</p>':'')+automaticNote+this.storeSyncHtml()+
+    return '<section aria-label="Wersja i aktualizacje">'+this.sectionHeaderHtml("Wersja i aktualizacje",check)+warning+this.storeSyncHtml()+lastKnown+this.infoListHtml("Wersje",rows)+
+      (retry?'<p class="legend">Ponowne sprawdzenie za '+retry+' s.</p>':'')+automaticNote+
       '<div class="actions"><a class="button-link secondary" href="/marketplace">Otwórz Marketplace</a>'+releaseLink+
       '<button id="updates-reload" class="secondary" '+(this.busy||this.hasUnsavedChanges()?'disabled':'')+'>Odśwież interfejs</button></div><p class="legend">Aktualizacje instalujesz w Marketplace. Przed odświeżeniem zapisz lub anuluj zmiany.</p></section>';
   }
@@ -2034,6 +2089,29 @@ class DeyeEMSPanel extends HTMLElement {
       ["ems-diagnostics","Diagnostyka"],
     ];
   }
+  restorePanelSection(){
+    if(this.dashboardEmbedded||this.panelSectionRestored)return;
+    this.panelSectionRestored=true;
+    // Store only the section identifier, per origin and browser tab. Never
+    // persist a configuration draft or change HA's route/engine state.
+    try{
+      const saved=globalThis.sessionStorage?.getItem(PANEL_SECTION_STORAGE);
+      if(this.panelSections().some(([id])=>id===saved)){
+        this.activePanelSection=saved;
+        this.pendingRestoredTab=true;
+      }
+    }catch{
+      // Private/restricted browsers can deny storage; keep the in-memory view.
+    }
+  }
+  selectPanelSection(id){
+    if(!this.panelSections().some(([section])=>section===id))return false;
+    this.activePanelSection=id;
+    if(!this.dashboardEmbedded){
+      try{globalThis.sessionStorage?.setItem(PANEL_SECTION_STORAGE,id);}catch{}
+    }
+    return true;
+  }
   homeAssistantBarHtml(){
     if(this.dashboardEmbedded)return "";
     const label="Przełącz menu boczne Home Assistant";
@@ -2120,6 +2198,17 @@ class DeyeEMSPanel extends HTMLElement {
     const tabs=this.shadowRoot.querySelector(".ems-dashboard-links");
     if(tabs){
       tabs.scrollLeft=tabScroll;
+      if(this.pendingRestoredTab){
+        // On narrow screens reveal the restored active tab horizontally,
+        // without moving the HA page or stealing keyboard focus.
+        this.pendingRestoredTab=false;
+        const selected=tabs.querySelector('[aria-current="location"]');
+        if(selected){
+          const strip=tabs.getBoundingClientRect(),active=selected.getBoundingClientRect();
+          if(active.left<strip.left)tabs.scrollLeft+=active.left-strip.left;
+          else if(active.right>strip.right)tabs.scrollLeft+=active.right-strip.right;
+        }
+      }
       const back=this.shadowRoot.getElementById("ems-views-back");
       const forward=this.shadowRoot.getElementById("ems-views-forward");
       const direction=getComputedStyle(tabs).direction==="rtl"?-1:1;
@@ -2155,12 +2244,16 @@ class DeyeEMSPanel extends HTMLElement {
       const target=this.shadowRoot.getElementById(link.dataset.panelSection);
       if(!target)return;
       event.preventDefault();
-      // Keep selection across telemetry refreshes. The route and sidebar
-      // selection belong to the standalone EMS panel throughout the jump.
-      this.activePanelSection=link.dataset.panelSection;
+      // Keep selection across telemetry refreshes and F5 on this browser tab.
+      // The HA route and sidebar selection remain unchanged.
+      if(!this.selectPanelSection(link.dataset.panelSection))return;
       if(this.activePanelSection==="ems-tariff")void this.calculateTariffCost(this.costInputs);
       const main=this.shadowRoot.querySelector("main[data-ems-section]");
       if(main)main.dataset.emsSection=this.activePanelSection;
+      if(this.activePanelSection==="ems-seasons"){
+        const chart=this.shadowRoot.querySelector(".season-chart-scroll");
+        if(chart&&!this.seasonChartVisited){chart.scrollLeft=chart.scrollWidth;this.seasonChartVisited=true;}
+      }
       this.shadowRoot.querySelectorAll("[data-panel-section]").forEach(item=>{
         if(item===link)item.setAttribute?.("aria-current","location");
         else item.removeAttribute?.("aria-current");
@@ -2193,6 +2286,8 @@ class DeyeEMSPanel extends HTMLElement {
       :"Brak poprawnych pomiarów układu. Nieprawidłowe odczyty są pokazane jako —.";
     else if(ct&&input.outside_power_valid!==true)notice="Zero Export To CT — brak poprawnego bilansu licznika CT i portu GRID. Moc odbiorów między GRID a CT jest nieznana.";
     return '<section aria-label="Układ instalacji"><h2 id="ems-meters" tabindex="-1">'+heading+'</h2>'+
+      (notice?'<p class="notice warning" data-severity="warning">'+this.noticeSeverityLabel("warning")+notice+'</p>':'')+
+      (topologyError?'<p class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+'Błąd pomiarów układu. '+esc(savedMode??"Sprawdź konfigurację pomiarów")+'. '+(ct?'Sprawdź bilans wyjścia LOAD, portu GRID i zewnętrznego licznika CT.':'Sprawdź odczyty wyjścia LOAD i portu GRID.')+'</p>':'')+
       (known?'<div class="meter-grid">'+
         (ct?this.meteringTile("Przyłącze","grid_power","Zewnętrzny CT",this.meteringPhases()):"")+
         this.meteringTile("Port GRID falownika","grid_port_power","Wewnętrzny CT · limit sumaryczny w układzie trójfazowym",this.meteringPhases(true))+
@@ -2201,8 +2296,7 @@ class DeyeEMSPanel extends HTMLElement {
         (ct?this.meteringTile("Odbiory między GRID a CT","outside_load_w","Pobór poza falownikiem"):"")+'</div>':"")+
       (known?'<p class="legend">Fazy: + pobór, − oddawanie.</p>':'')+
       '<p class="legend">Wspólny limit LOAD i oddawania przez GRID: '+this.historyValue("inverter_max_power_kw",num(numeric(o.inverter_max_power_kw))+' kW',"Moc falownika")+'.</p>'+
-      (notice?'<p class="notice warning" data-severity="warning">'+this.noticeSeverityLabel("warning")+notice+'</p>':'')+
-      (topologyError?'<p class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+'Błąd pomiarów układu. '+esc(savedMode??"Sprawdź konfigurację pomiarów")+'. '+(ct?'Sprawdź bilans wyjścia LOAD, portu GRID i zewnętrznego licznika CT.':'Sprawdź odczyty wyjścia LOAD i portu GRID.')+'</p>':'')+'</section>';
+      '</section>';
   }
   topologyEditReady(){
     return ["shadow","active"].includes(this.payload?.mode)&&this.snapshotFresh()&&!this.busy;
@@ -2256,12 +2350,13 @@ class DeyeEMSPanel extends HTMLElement {
     const action=this.hardwareOpen?'<button id="hardware-cancel" type="button" class="secondary" '+(this.hardwareCommitting?'disabled':'')+'>Anuluj zmianę</button>':
       '<button id="hardware-open" type="button" class="secondary" '+(this.busy?'disabled':'')+'>'+(h.model_id?"Zmień model falownika":"Wybierz model falownika")+'</button>';
     // Keep the action and its wizard at the top; selecting a model never implicitly stops control.
-    return '<section aria-label="Falownik i ograniczenia">'+this.sectionHeaderHtml("Falownik i ograniczenia",action)+this.hardwareEditorHtml()+device+
+    return '<section aria-label="Falownik i ograniczenia">'+this.sectionHeaderHtml("Falownik i ograniczenia",action)+
+      (h.control_supported===false?'<p class="notice warning" data-severity="warning">'+this.noticeSeverityLabel("warning")+'Ten profil nie ma potwierdzonej obsługi sterowania. Pozostaw EMS w obserwacji.</p>':'')+
+      this.hardwareEditorHtml()+device+
       '<div class="hardware-summary-grid"><div><h3>Parametry producenta</h3>'+this.infoListHtml("Parametry producenta",catalog)+
       '</div>'+
       '<div><h3>Limity używane przez EMS</h3>'+effective+
       '<p class="legend">Prąd ładowania zależy także od limitów Deye i BMS oraz od bieżących pomiarów.</p></div></div>'+
-      (h.control_supported===false?'<p class="notice warning" data-severity="warning">'+this.noticeSeverityLabel("warning")+'Ten profil nie ma potwierdzonej obsługi sterowania. Pozostaw EMS w obserwacji.</p>':'')+
       (source?'<p class="legend"><a href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Dokumentacja producenta</a></p>':'')+
       '</section>';
   }
@@ -2558,6 +2653,7 @@ class DeyeEMSPanel extends HTMLElement {
         }).join('')+'</ul>';
     };
     return '<section aria-label="Oszczędność na G13">'+this.sectionHeaderHtml("Oszczędność na G13",'<button type="submit" form="tariff-cost-form" '+(this.tariffCostBusy?'disabled':'')+'>'+(this.tariffCostBusy?'Odczytuję historię…':'Odśwież wynik')+'</button>')+
+      '<div id="tariff-cost-notice" aria-live="polite">'+(this.tariffCostError?this.runtimeNoticeHtml("warning",this.tariffCostError):'')+'</div>'+
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px;align-items:start">'+
       '<form id="tariff-cost-form">'+entityField+
       (ratesCollapsed
@@ -2573,7 +2669,7 @@ class DeyeEMSPanel extends HTMLElement {
             }).join('')+'</div></fieldset>').join(''))+
       '<p class="legend">Po wybraniu licznika i stawek koszt aktualizuje się automatycznie po zmianie danych i po każdej pełnej godzinie w otwartej zakładce.</p></form>'+
       '<div aria-label="Wyniki porównania"><p class="legend">Porównanie stosuje stawki za energię pobraną po wyczerpaniu wirtualnego magazynu w systemie opustów. Wszystkie taryfy są liczone dla tych samych zakończonych godzin poboru. Kwoty nie obejmują opłat stałych ani rozliczenia energii oddanej do sieci.</p>'+
-      '<div id="tariff-cost-result" aria-live="polite">'+(this.tariffCostError?this.runtimeNoticeHtml("warning",this.tariffCostError):'')+
+      '<div id="tariff-cost-result" aria-live="polite">'+
       (result?report("Od początku miesiąca",result.month,"month")+report("Od początku roku",result.year,"year"):
         (this.tariffCostBusy?'<p>Odczytuję historię…</p>':this.tariffCostError?'':'<p>Wybierz licznik importu i uzupełnij stawki. Koszt przeliczy się automatycznie.</p>'))+'</div></div></div></section>';
   }
@@ -2671,6 +2767,8 @@ class DeyeEMSPanel extends HTMLElement {
       this.tariffCostEditing=true;
       const output=this.shadowRoot.getElementById("tariff-cost-result");
       if(output)output.textContent="Oczekiwanie na kompletne dane.";
+      const notice=this.shadowRoot.getElementById("tariff-cost-notice");
+      if(notice)notice.textContent="";
     });
     form.addEventListener("change",()=>{void this.calculateTariffCost(read());});
     form.addEventListener("submit",async event=>{
@@ -2813,16 +2911,21 @@ class DeyeEMSPanel extends HTMLElement {
       (message?'<p>'+this.noticeSeverityLabel(severity)+esc(message)+'</p>':'')+
       (correction?'<p>'+esc(correction)+'</p>':'')+'</div>';
   }
-  modelTargetsHtml(){
+  modelTargetNoticesHtml(){
     const plan=this.payload?.data?.plan||{};
     if(plan.quality!=="valid"||!this.snapshotFresh())return "";
-    const targets=Object.values(plan.targets||{}).filter(row=>row&&typeof row==="object"&&updateTimestamp(row.deadline)!==null).sort((a,b)=>updateTimestamp(a.deadline)-updateTimestamp(b.deadline)).slice(0,24);
     const coverage=plan.forecast_coverage,partial=coverage?.partial_protected_window;
-    const floor=soc(this.payload?.options?.effective_min_soc_percent??this.payload?.options?.min_soc_percent);
     const info=coverage?'<div class="notice" data-severity="info">Dane prognozy do '+esc(time(coverage.forecast_until))+
       (partial?' · od '+esc(time(partial.start))+' kolejne okno nie jest objęte w całości. Nie wyliczono dla niego celu.':'')+'</div>':"";
     const maintenance=plan.maintenance_active===true||this.payload?.data?.top_balance?.enabled===true?'<p class="notice" data-severity="info">TOP BALANCE działa. Wykres przewiduje zwykłą pracę EMS, bez założenia kiedy zakończy się wyrównywanie.</p>':"";
-    return info+maintenance+(targets.length?'<div class="grid model-target-grid">'+targets.map((row,index)=>'<article class="meter-tile '+(row.virtual_checkpoint===true?'meter-info':'meter-target')+'"><span class="label">'+(row.virtual_checkpoint===true?'Planistyczny punkt kontrolny':'Modelowy cel SoC')+'</span><strong>'+this.historyValue('target_'+index+'_soc_percent',num(numeric(row.soc_percent)!==null&&numeric(row.soc_percent)>=0&&numeric(row.soc_percent)<=100?row.soc_percent:null)+'<small>%</small>','Cel modelowy SoC')+'</strong><span class="sub">'+this.historyValue('target_'+index+'_deadline',esc(time(row.deadline)),'Termin celu')+(row.virtual_checkpoint===true?' · nie jest granicą strefy operatora':'')+'</span>'+(Number.isFinite(row.maximum_prefix_deficit_kwh)?'<p class="legend">Energia potrzebna na okno: '+esc(num(row.maximum_prefix_deficit_kwh,1))+' kWh z magazynu (P10)'+(floor!==null?' · Rezerwa '+esc(num(floor))+'%':"")+(Number.isFinite(row.weather_target_percent)&&Number.isFinite(row.winter_share)&&row.winter_share>0?' · Cel zimowy '+esc(num(row.weather_target_percent,1))+'%':"")+(Number.isFinite(row.required_soc_percent)&&row.required_soc_percent>row.soc_percent? ' · Zapotrzebowanie przekracza cel ('+esc(num(row.required_soc_percent,1))+'%)':'')+'</p>':"")+this.targetRiskHtml(row,index)+'</article>').join("")+'</div>':"");
+    return info+maintenance;
+  }
+  modelTargetsHtml(includeNotices=true){
+    const plan=this.payload?.data?.plan||{};
+    if(plan.quality!=="valid"||!this.snapshotFresh())return "";
+    const targets=Object.values(plan.targets||{}).filter(row=>row&&typeof row==="object"&&updateTimestamp(row.deadline)!==null).sort((a,b)=>updateTimestamp(a.deadline)-updateTimestamp(b.deadline)).slice(0,24);
+    const floor=soc(this.payload?.options?.effective_min_soc_percent??this.payload?.options?.min_soc_percent);
+    return (includeNotices?this.modelTargetNoticesHtml():"")+(targets.length?'<div class="grid model-target-grid">'+targets.map((row,index)=>'<article class="meter-tile '+(row.virtual_checkpoint===true?'meter-info':'meter-target')+'"><span class="label">'+(row.virtual_checkpoint===true?'Planistyczny punkt kontrolny':'Modelowy cel SoC')+'</span><strong>'+this.historyValue('target_'+index+'_soc_percent',num(numeric(row.soc_percent)!==null&&numeric(row.soc_percent)>=0&&numeric(row.soc_percent)<=100?row.soc_percent:null)+'<small>%</small>','Cel modelowy SoC')+'</strong><span class="sub">'+this.historyValue('target_'+index+'_deadline',esc(time(row.deadline)),'Termin celu')+(row.virtual_checkpoint===true?' · nie jest granicą strefy operatora':'')+'</span>'+(Number.isFinite(row.maximum_prefix_deficit_kwh)?'<p class="legend">Energia potrzebna na okno: '+esc(num(row.maximum_prefix_deficit_kwh,1))+' kWh z magazynu (P10)'+(floor!==null?' · Rezerwa '+esc(num(floor))+'%':"")+(Number.isFinite(row.weather_target_percent)&&Number.isFinite(row.winter_share)&&row.winter_share>0?' · Cel zimowy '+esc(num(row.weather_target_percent,1))+'%':"")+(Number.isFinite(row.required_soc_percent)&&row.required_soc_percent>row.soc_percent? ' · Zapotrzebowanie przekracza cel ('+esc(num(row.required_soc_percent,1))+'%)':'')+'</p>':"")+this.targetRiskHtml(row,index)+'</article>').join("")+'</div>':"");
   }
   tariffNoticeText(value){
     // Older snapshots and config flows may still carry this retired catalog notice.
@@ -2854,7 +2957,7 @@ class DeyeEMSPanel extends HTMLElement {
       ?'<p class="notice warning" data-severity="warning">'+this.noticeSeverityLabel("warning")+'EMS oczekuje na zweryfikowany kalendarz TAURON na '+esc(annual.next_year)+' r. Dotychczasowe reguły obowiązują do '+esc(annual.validated_until)+'.</p>':"";
     const requirements=(Array.isArray(calendar.requirements)?calendar.requirements:[]).filter(value=>typeof value==="string").slice(0,12);
     const notice=this.tariffNoticeText(calendar.notice);
-    const notes=(notice?'<p class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+esc(notice)+'</p>':'')+(requirements.length?'<p class="legend">Warunki profilu: '+requirements.map(esc).join("; ")+'.</p>':'')+(calendar.valid_from||calendar.valid_until?'<p class="legend">Ważność profilu: '+esc(calendar.valid_from||"niepotwierdzona")+' – '+esc(calendar.valid_until||"bez podanej daty końcowej")+'.</p>':'');
+    const noticeHtml=(notice?'<p class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+esc(notice)+'</p>':'');const notes=(requirements.length?'<p class="legend">Warunki profilu: '+requirements.map(esc).join("; ")+'.</p>':'')+(calendar.valid_from||calendar.valid_until?'<p class="legend">Ważność profilu: '+esc(calendar.valid_from||"niepotwierdzona")+' – '+esc(calendar.valid_until||"bez podanej daty końcowej")+'.</p>':'');
     const tariffSummary=this.infoListHtml("Taryfa",[
       ["forecast","Operator i taryfa",esc(operator)+" · "+esc(calendar.tariff||calendar.label||"Zachowany harmonogram")],
       ["source","Aktualna strefa",esc(this.snapshotFresh()?this.tariffZone({zone:calendar.current_zone,zone_label:calendar.current_interval?.zone_label}):"Brak bieżącego odczytu")],
@@ -2866,7 +2969,7 @@ class DeyeEMSPanel extends HTMLElement {
       (calendar.valid===false||calendar.preview_only===true||calendar.runtime_allowed===false||calendar.within_validity===false?'<p class="notice warning" data-severity="warning">'+this.noticeSeverityLabel("warning")+esc(warning)+' Ten podgląd nie potwierdza zgody na sterowanie.</p>':'')+
       (calendar.profile_id==="legacy_g13"?'<p class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+'Zachowany własny harmonogram G13 z wcześniejszej wersji. Reguły operatora zaczną obowiązywać po wyborze i potwierdzeniu taryfy.</p>':'')+
       renewal+this.tariffTimelineHtml(calendar,window)+
-      '<div class="tn-details" role="region" aria-labelledby="tariff-zone-details-heading"><h3 id="tariff-zone-details-heading">Strefy taryfy i szczegóły wyliczeń</h3>'+tariffSummary+
+      '<div class="tn-details" role="region" aria-labelledby="tariff-zone-details-heading"><h3 id="tariff-zone-details-heading">Strefy taryfy i szczegóły wyliczeń</h3>'+noticeHtml+tariffSummary+
       (targetTable||tables)+'<p class="legend">'+esc(this.tariffClock(calendar.clock_basis))+'. Godziny: Europe/Warsaw. Wersja reguł: '+esc(calendar.version||"niepotwierdzona")+'.'+(source?' <a href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Dokument taryfowy</a>.':'')+'</p>'+notes+'</div></section>'+this.tariffCostsHtml();
   }
   solcastForecastHtml(){
@@ -2917,10 +3020,10 @@ class DeyeEMSPanel extends HTMLElement {
     // The limit and usage are informative. Only the remaining budget can warn about exhaustion.
     const card=(name,value,key,tone="info")=>'<article class="meter-tile meter-'+tone+'"><span class="label">'+name+'</span><strong>'+this.historyValue('solcast_quota_'+key,num(value,0),name)+'</strong></article>';
     return '<div class="api-usage" role="group" aria-label="Zapytania API Solcast"><h3>Zapytania API Solcast</h3><p class="legend">'+source+'</p>'+
+      (valid&&(remaining===0||solcast.reason==="daily_quota_exhausted")?'<p class="notice warning" role="status" data-severity="warning">'+this.noticeSeverityLabel("warning")+'Limit zapytań API EMS wyczerpany.</p>':'')+
       '<div class="grid">'+card("Wykorzystano dziś",used,"used")+card("Limit na dobę UTC",limit,"limit")+card("Pozostało",remaining,"remaining",remaining===null?"info":remaining===0||solcast.reason==="daily_quota_exhausted"?"alert":"good")+'</div>'+
       (valid?'<p class="legend">Doba UTC: '+esc(day)+' · Odnowienie limitu: '+esc(time(reset))+' (Europe/Warsaw).</p>':
         '<p class="legend" role="status">'+missing+'</p>')+
-      (valid&&(remaining===0||solcast.reason==="daily_quota_exhausted")?'<p class="notice warning" role="status" data-severity="warning">'+this.noticeSeverityLabel("warning")+'Limit zapytań API EMS wyczerpany.</p>':'')+
       '</div>';
   }
   clearSolcastSecret(){
@@ -3132,8 +3235,8 @@ class DeyeEMSPanel extends HTMLElement {
       rows.push(["read",label,this.historyValue("solcast_source_updated",esc(time(stamp)),label)]);
     }
     const error=fresh&&enabled&&(api.status==="unavailable"||["ok","cached"].includes(api.status)&&api.reason&&!["ok","poll_interval"].includes(api.reason));
-    return this.infoListHtml("Stan konfiguracji Solcast",rows)+(error?this.runtimeNoticeHtml("warning",
-      api.reason==="daily_quota_exhausted"?"Limit zapytań API EMS wyczerpany.":"Nie udało się odświeżyć całej prognozy Solcast. Sprawdź prognozę i limit zapytań."):"");
+    return (error?this.runtimeNoticeHtml("warning",
+      api.reason==="daily_quota_exhausted"?"Limit zapytań API EMS wyczerpany.":"Nie udało się odświeżyć całej prognozy Solcast. Sprawdź prognozę i limit zapytań."):"")+this.infoListHtml("Stan konfiguracji Solcast",rows);
   }
   solcastActionHtml(){
     const api=this.payload?.data?.solcast||{};
@@ -3149,7 +3252,7 @@ class DeyeEMSPanel extends HTMLElement {
     const locked="";
     let body='';
     if(flow?.type==="menu")body='<div class="actions">'+[["solcast_manual",api.api_configured?"Edytuj połączenie":"Wpisz dane połączenia"],["solcast_import","Importuj ustawienia z HA"],["solcast_disable","Wyłącz pobieranie przez EMS"]].filter(([key])=>flow.menu_options.includes(key)).map(([key,label])=>'<button type="button" class="secondary" data-solcast-step="'+key+'" '+(disabled?'disabled':'')+'>'+label+'</button>').join("")+'</div>';
-    if(flow?.type==="form")body='<form id="solcast-form"><fieldset '+(disabled?'disabled':'')+'><div class="fields">'+flow.data_schema.map(field=>this.solcastFieldHtml(field)).join("")+'</div></fieldset>'+flow.errors.map(message=>'<p role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(message)+'</p>').join("")+(flow.note?'<p class="notice solcast-note" data-severity="info">'+this.noticeSeverityLabel("info")+esc(flow.note)+'</p>':'')+'<p class="legend">Pobieranie po zapisie może zużyć limit API. Nieznane wykorzystanie pozostaw jako pełny limit doby UTC. Import nie wyłącza pobierania przez inne integracje.</p><div class="actions"><button type="submit" '+(disabled?'disabled':'')+'>'+(flow.step_id==="solcast_import"?'Wczytaj ustawienia do podglądu':'Zapisz i włącz pobieranie API')+'</button></div></form>';
+    if(flow?.type==="form")body='<form id="solcast-form">'+flow.errors.map(message=>'<p role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(message)+'</p>').join("")+'<fieldset '+(disabled?'disabled':'')+'><div class="fields">'+flow.data_schema.map(field=>this.solcastFieldHtml(field)).join("")+'</div></fieldset>'+(flow.note?'<p class="notice solcast-note" data-severity="info">'+this.noticeSeverityLabel("info")+esc(flow.note)+'</p>':'')+'<p class="legend">Pobieranie po zapisie może zużyć limit API. Nieznane wykorzystanie pozostaw jako pełny limit doby UTC. Import nie wyłącza pobierania przez inne integracje.</p><div class="actions"><button type="submit" '+(disabled?'disabled':'')+'>'+(flow.step_id==="solcast_import"?'Wczytaj ustawienia do podglądu':'Zapisz i włącz pobieranie API')+'</button></div></form>';
     if(this.solcastConfirmDisable)body='<div role="alert" class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+'Wyłączyć pobieranie prognozy przez EMS? Zapisany klucz i kalibracja pozostaną zachowane.<div class="actions"><button id="solcast-disable-confirm" '+(disabled?'disabled':'')+'>Tak, wyłącz pobieranie</button><button id="solcast-disable-back" class="secondary" '+(this.busy?'disabled':'')+'>Wróć</button></div></div>';
     if(flow?.type==="abort")body='<button id="solcast-reopen" class="secondary" '+(disabled?'disabled':'')+'>Otwórz kreator ponownie</button>';
     return '<div class="solcast-editor"><h3>Konfiguracja Solcast</h3>'+locked+(this.solcastError?'<p role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(this.solcastError)+'</p>':'')+(this.solcastNotice?'<p role="status" class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+esc(this.solcastNotice)+'</p>':'')+(this.solcastBusy?'<p role="status">'+(this.solcastCommitting?'Zapisywanie ustawień w HA…':'Łączenie z kreatorem HA…')+'</p>':'')+body+'</div>';
@@ -3297,7 +3400,7 @@ class DeyeEMSPanel extends HTMLElement {
       const fields=flow.fields.map(field=>field.name==="operator_id"?'<p>Operator: <b>TAURON Dystrybucja</b></p>':field.type==="boolean"?'<label class="check"><input type="checkbox" data-tariff-field="'+esc(field.name)+'" '+(this.tariffDraft[field.name]===true?'checked':'')+'>'+esc(tariffLabels[field.name])+'</label>':'<label>'+esc(tariffLabels[field.name])+'<select data-tariff-field="'+esc(field.name)+'" required><option value="" disabled '+(!this.tariffDraft[field.name]?'selected':'')+'>Wybierz…</option>'+field.options.map(option=>'<option value="'+esc(option.value)+'" '+(option.value===this.tariffDraft[field.name]?'selected':'')+'>'+esc(option.label)+'</option>').join("")+'</select></label>').join("");
       const stages={tariff_operator:"Dostępny operator: TAURON Dystrybucja. Wybierz taryfę zgodną z umową.",tariff_plan:"Wybierz taryfę i zegar potwierdzony dla Twojego licznika. Czas lokalny zmienia się lato/zima; stały CET pozostaje czasem zimowym. Podgląd nie zapisuje ustawień.",tariff_confirm:"Sprawdź harmonogram, dni wolne, sezon i zegar. Zapis zmieni wyłącznie profil taryfy i jego potwierdzenia; pozostałe ustawienia zostaną zachowane."};
       const buttons={tariff_operator:"Wybierz taryfę",tariff_plan:"Pokaż harmonogram",tariff_confirm:"Zapisz potwierdzoną taryfę"};
-      body+='<form id="tariff-form">'+(flow.note?'<p class="notice solcast-note" data-severity="info">'+this.noticeSeverityLabel("info")+esc(flow.note)+'</p>':'')+'<fieldset '+(disabled?'disabled':'')+'><div class="fields">'+fields+'</div></fieldset>'+flow.errors.map(error=>'<p role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(error)+'</p>').join("")+'<p class="legend">'+stages[flow.step_id]+'</p><button type="submit" '+(disabled?'disabled':'')+'>'+buttons[flow.step_id]+'</button></form>';
+      body+='<form id="tariff-form">'+(flow.note?'<p class="notice solcast-note" data-severity="info">'+this.noticeSeverityLabel("info")+esc(flow.note)+'</p>':'')+flow.errors.map(error=>'<p role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(error)+'</p>').join("")+'<fieldset '+(disabled?'disabled':'')+'><div class="fields">'+fields+'</div></fieldset>'+'<p class="legend">'+stages[flow.step_id]+'</p><button type="submit" '+(disabled?'disabled':'')+'>'+buttons[flow.step_id]+'</button></form>';
     }
     if(flow?.type==="abort")body+='<button id="tariff-reopen" class="secondary" '+(disabled?'disabled':'')+'>Otwórz kreator ponownie</button>';
     return '<div class="tariff-editor"><h3>Taryfa TAURON</h3><p>Operator: <b>TAURON Dystrybucja</b> · dostępne taryfy: G11, G13, G12w i G12.</p>'+(this.tariffError?'<p role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(this.tariffError)+'</p>':'')+(this.tariffNotice?'<p role="status" class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+esc(this.tariffNotice)+'</p>':'')+(this.tariffBusy?'<p role="status">'+(this.tariffCommitting?'Zapisywanie taryfy w HA…':'Otwieranie podglądu taryfy…')+'</p>':'')+body+'</div>';
@@ -3406,7 +3509,7 @@ class DeyeEMSPanel extends HTMLElement {
     let body="";
     if(flow?.type==="form"){
       const fields=flow.fields.map(field=>field.type==="boolean"?'<label class="check"><input type="checkbox" data-hardware-field="'+esc(field.name)+'" '+(this.hardwareDraft[field.name]===true?'checked':'')+'>'+esc(hardwareLabels[field.name])+'</label>':'<label>'+esc(hardwareLabels[field.name])+'<select data-hardware-field="'+esc(field.name)+'" '+(field.required?'required':'')+'>'+field.options.map(option=>'<option value="'+esc(option.value)+'" '+(option.value===this.hardwareDraft[field.name]?'selected':'')+'>'+esc(option.label)+'</option>').join("")+'</select></label>').join("");
-      body+='<form id="hardware-form">'+(flow.note?'<p class="notice solcast-note" data-severity="info">'+this.noticeSeverityLabel("info")+esc(flow.note)+'</p>':'')+'<fieldset '+(disabled?'disabled':'')+'><div class="fields">'+fields+'</div></fieldset>'+flow.errors.map(error=>'<p role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(error)+'</p>').join("")+'<p class="legend">'+(flow.step_id==="inverter"?'Wybór modelu określa liczbę faz falownika. Dla modelu własnego ustaw ją ręcznie. Dla falownika jednofazowego na przyłączu trójfazowym wybór fazy pojawi się w następnym kroku. Podgląd nie zapisuje konfiguracji.':'Sprawdź model i moc na fazę w podglądzie. Zapis zachowa rezerwę SoC, topologię oraz przypisania encji; po zapisie silnik sprawdzi warunki automatycznego włączenia.')+'</p><button type="submit" '+(disabled?'disabled':'')+'>'+(flow.step_id==="inverter"?'Pokaż parametry modelu':'Zapisz model i ograniczenia')+'</button></form>';
+      body+='<form id="hardware-form">'+(flow.note?'<p class="notice solcast-note" data-severity="info">'+this.noticeSeverityLabel("info")+esc(flow.note)+'</p>':'')+flow.errors.map(error=>'<p role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(error)+'</p>').join("")+'<fieldset '+(disabled?'disabled':'')+'><div class="fields">'+fields+'</div></fieldset>'+'<p class="legend">'+(flow.step_id==="inverter"?'Wybór modelu określa liczbę faz falownika. Dla modelu własnego ustaw ją ręcznie. Dla falownika jednofazowego na przyłączu trójfazowym wybór fazy pojawi się w następnym kroku. Podgląd nie zapisuje konfiguracji.':'Sprawdź model i moc na fazę w podglądzie. Zapis zachowa rezerwę SoC, topologię oraz przypisania encji; po zapisie silnik sprawdzi warunki automatycznego włączenia.')+'</p><button type="submit" '+(disabled?'disabled':'')+'>'+(flow.step_id==="inverter"?'Pokaż parametry modelu':'Zapisz model i ograniczenia')+'</button></form>';
     }
     if(flow?.type==="abort")body+='<button id="hardware-reopen" class="secondary" '+(disabled?'disabled':'')+'>Otwórz kreator ponownie</button>';
     return '<div class="hardware-editor">'+observation+(this.hardwareError?'<p role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(this.hardwareError)+'</p>':'')+(this.hardwareNotice?'<p role="status" class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+esc(this.hardwareNotice)+'</p>':'')+(this.hardwareBusy?'<p role="status">'+(this.hardwareCommitting?'Zapisywanie modelu w HA…':'Łączenie z kreatorem HA…')+'</p>':'')+body+'</div>';
@@ -3733,7 +3836,7 @@ class DeyeEMSPanel extends HTMLElement {
             '<p class="legend">Po zapisie EMS sprawdzi pomiary, plan i zabezpieczenia przed automatycznym włączeniem sterowania.</p>'+
             '<button type="submit" '+(disabled?'disabled':'')+'>Potwierdź i zapisz</button> '+
             '<button type="button" class="secondary" id="sources-back">Wróć do edycji</button></form>';
-        }else body+='<form id="sources-form"><fieldset '+(disabled?'disabled':'')+'>'+fields+[...lists.values()].join("")+'</fieldset>'+flow.errors.map(error=>'<p role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(error)+'</p>').join("")+(flow.note?'<p class="notice solcast-note" data-severity="info">'+this.noticeSeverityLabel("info")+esc(flow.note)+'</p>':'')+'<p class="legend">'+(flow.step_id==="entity_prefix"?'Wpisz prefiks bez sensor., np. deye_dom_. YamBMS jest opcjonalny.':'Sprawdź przypisania. Puste pole wyłącza dane źródło opcjonalne.')+'</p><button type="submit" '+(disabled?'disabled':'')+'>'+(editingGroup?'Sprawdź zmiany':flow.step_id==="entity_prefix"?'Pokaż przypisania dla prefiksu':this.sourceProfileEdit?'Zapisz profil i przypisania':'Zapisz przypisania')+'</button></form>';
+        }else body+='<form id="sources-form">'+flow.errors.map(error=>'<p role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(error)+'</p>').join("")+'<fieldset '+(disabled?'disabled':'')+'>'+fields+[...lists.values()].join("")+'</fieldset>'+(flow.note?'<p class="notice solcast-note" data-severity="info">'+this.noticeSeverityLabel("info")+esc(flow.note)+'</p>':'')+'<p class="legend">'+(flow.step_id==="entity_prefix"?'Wpisz prefiks bez sensor., np. deye_dom_. YamBMS jest opcjonalny.':'Sprawdź przypisania. Puste pole wyłącza dane źródło opcjonalne.')+'</p><button type="submit" '+(disabled?'disabled':'')+'>'+(editingGroup?'Sprawdź zmiany':flow.step_id==="entity_prefix"?'Pokaż przypisania dla prefiksu':this.sourceProfileEdit?'Zapisz profil i przypisania':'Zapisz przypisania')+'</button></form>';
       }
       if(flow?.type==="abort"||this.sourceError)body+='<button id="sources-reopen" class="secondary" '+(disabled?'disabled':'')+'>Otwórz kreator ponownie</button>';
       body=(this.sourceError?'<p role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(this.sourceError)+'</p>':'')+(this.sourceNotice?'<p role="status" class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+esc(this.sourceNotice)+'</p>':'')+(this.sourceBusy?'<p role="status">'+(this.sourceCommitting?'Zapisywanie przypisań w HA…':'Łączenie z kreatorem HA…')+'</p>':'')+body+'<div class="actions"><button id="sources-cancel" type="button" class="secondary" '+(this.sourceCommitting?'disabled':'')+'>'+'Anuluj kreator'+'</button></div>';
@@ -3870,6 +3973,7 @@ class DeyeEMSPanel extends HTMLElement {
     root.getElementById("load-form")?.addEventListener("submit",event=>{event.preventDefault();this.saveLoad();});
   }
   render(){
+    this.restorePanelSection();
     // A polling response must not replace a focused input or its caret. Drafts
     // also survive rendering after blur, failed commands and later refreshes.
     const solcastStage=[this.solcastOpen,this.solcastFlow?.type,this.solcastFlow?.step_id,this.solcastConfirmDisable].join(":");
@@ -3936,6 +4040,10 @@ class DeyeEMSPanel extends HTMLElement {
     const focusOtherSources=this.shadowRoot.activeElement?.id==="sources-other-toggle";
     const focusedSourceGroup=this.shadowRoot.activeElement?.dataset?.sourceGroup;
     const tabScroll=this.shadowRoot.querySelector(".ems-dashboard-links")?.scrollLeft||0;
+    const previousChart=this.shadowRoot.querySelector(".season-chart-scroll");
+    const archiveScroll=!this.seasonChartResetScroll&&previousChart?.clientWidth>0?
+      {left:previousChart.scrollLeft,atEnd:previousChart.scrollLeft+previousChart.clientWidth>=previousChart.scrollWidth-1}:null;
+    this.seasonChartResetScroll=false;
     const settingsDisclosure='<details><summary id="settings-toggle">Ustawienia zaawansowane i szczegóły</summary>';
     const renderedSections=new Set();
     const view=(section,content)=>{
@@ -3955,7 +4063,7 @@ class DeyeEMSPanel extends HTMLElement {
       ":host{display:block;min-height:100vh;background:var(--ha-panel-background,var(--lovelace-background,var(--background-image,var(--ems-dashboard-background,var(--primary-background-color,#fafafa)))));color:var(--primary-text-color,#212121);font:15px var(--primary-font-family,var(--ha-font-family-body,system-ui))}:host([dashboard-embedded]){min-height:0;background:transparent}*{box-sizing:border-box}main{max-width:1180px;margin:auto;padding:32px 24px 64px}header{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:24px}h1{font-size:28px;margin:0}h2{font-size:19px;margin:0 0 16px}.eyebrow{color:var(--secondary-text-color);font-size:12px;letter-spacing:1.7px;text-transform:uppercase;margin-bottom:8px}.pill{padding:9px 14px;border-radius:var(--ha-border-radius-pill,100px);background:var(--label-badge-background-color,var(--secondary-background-color));color:var(--label-badge-text-color,var(--primary-text-color));border:1px solid var(--divider-color);font-weight:650}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.stats{grid-template-columns:repeat(4,minmax(0,1fr))}header,article,section{background:var(--ha-card-background,var(--card-background-color,#fff));backdrop-filter:var(--ha-card-backdrop-filter,none);border-width:var(--ha-card-border-width,1px);border-style:solid;border-color:var(--ha-card-border-color,var(--divider-color,#e0e0e0));border-radius:var(--ha-card-border-radius,var(--ha-border-radius-lg,12px));box-shadow:var(--ha-card-box-shadow,none);color:var(--primary-text-color);padding:22px}.label,.sub{display:block;color:var(--secondary-text-color);font-size:13px}.sub{margin-top:10px;min-height:16px}strong{display:block;font-size:32px;line-height:1.5;letter-spacing:-1px}strong small{font-weight:450;letter-spacing:0;font-size:16px;margin-left:5px}section{margin-top:18px}.notice{padding:14px 18px;background:var(--secondary-background-color);color:var(--primary-text-color);border-radius:var(--ha-card-border-radius,12px);line-height:1.6;margin:18px 0}.warning{border-inline-start:4px solid var(--warning-color)}.error{border-inline-start:4px solid var(--error-color)}.actions{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}"+
       "button,.button-link{font:inherit;display:inline-flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;line-height:normal;cursor:pointer;border:1px solid transparent;border-radius:var(--ha-button-border-radius,var(--ha-border-radius-pill,20px));padding:11px 16px;background:var(--ems-button-background,var(--ha-color-fill-primary-normal-resting,var(--secondary-background-color)));color:var(--ems-button-text,var(--ha-color-on-primary-normal,var(--primary-color)));font-weight:var(--ha-font-weight-medium,600);box-shadow:var(--ha-button-box-shadow,none)}button.secondary,.button-link.secondary{background:transparent;color:var(--primary-color);border-color:var(--divider-color)}button:hover:not(:disabled),.button-link:hover{background:var(--ems-button-hover,var(--ha-color-fill-primary-normal-hover,var(--secondary-background-color)))}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--ha-color-focus,var(--primary-color));outline-offset:3px}button:disabled,input:disabled,select:disabled{opacity:1;color:var(--input-disabled-ink-color,var(--secondary-text-color));background:var(--input-disabled-fill-color,var(--secondary-background-color));border-color:var(--divider-color);cursor:not-allowed} input:is([data-key=inverter_max_power_kw],[data-key=inverter_phase_max_power_kw]):disabled{color:var(--primary-text-color);-webkit-text-fill-color:var(--primary-text-color)} .mode-controls{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;width:100%}.mode-controls button{white-space:normal}svg{width:100%;height:230px;display:block}svg polyline{stroke:var(--primary-color)}svg line{stroke:var(--warning-color,var(--secondary-text-color))}.legend{font-size:12px;color:var(--secondary-text-color)}.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}label{display:block;font-size:13px;color:var(--input-label-ink-color,var(--secondary-text-color))}input,select{margin-top:7px;width:100%;border:1px solid var(--input-idle-line-color,var(--divider-color));border-radius:var(--ha-border-radius-md,8px);background:var(--input-fill-color,var(--ha-color-form-background,var(--secondary-background-color)));color:var(--input-ink-color,var(--primary-text-color));padding:10px;font:inherit;caret-color:var(--primary-color);accent-color:var(--primary-color)}select option,optgroup{background:var(--primary-background-color,Canvas);color:var(--primary-text-color,CanvasText)}select option:disabled{color:var(--secondary-text-color,GrayText)}label button{margin-top:8px;padding:7px 10px;font-size:12px}.table{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px}#telemetry-diagnostics-table td:last-child{white-space:normal;min-width:12ch}th,td{text-align:right;white-space:nowrap;padding:9px 12px;border-bottom:1px solid var(--divider-color)}th:first-child,td:first-child{text-align:left}footer{color:var(--secondary-text-color);font-size:12px;line-height:1.7;margin-top:24px}a{color:var(--primary-color);text-underline-offset:3px}summary{cursor:pointer;padding:18px 2px;font-weight:650}.reserve label{max-width:320px}.loads{display:grid;gap:12px;list-style:none;padding:0}.load-row{display:grid;gap:12px;min-width:0}.load-title{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.load-title h3{margin:0}.load-readings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:8px}.load-reading{display:grid;gap:4px;padding:10px 12px;border-radius:10px;background:var(--secondary-background-color);overflow-wrap:anywhere}.load-reading b{font-size:1.2em}.load-reading small,.load-reading span{color:var(--secondary-text-color)}.load-row .actions{margin:0}.load-switch{display:flex;align-items:center;gap:7px;min-width:65px}.load-switch input{width:20px;height:20px;margin:0}code{overflow-wrap:anywhere}fieldset{border:0;padding:0;margin:0}.check{display:flex;align-items:center;gap:10px;margin-top:20px}.check input{width:auto;margin:0}form,.solcast-editor{border-top:1px solid var(--divider-color);margin-top:18px;padding-top:6px}.solcast-note{white-space:pre-line}"+
       ".hardware-heading{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin-bottom:12px}.hardware-heading h2{flex:1 1 155px;min-width:0;margin:0!important}.hardware-heading button{flex:0 0 auto;margin:0 0 0 auto;max-width:100%;white-space:normal}.hardware-editor{margin:0 0 12px}.hardware-editor .notice:first-child{margin-top:0}@media(max-width:420px){.hardware-heading{gap:6px}.hardware-heading h2{flex-basis:100px}.hardware-heading button{font-size:13px;padding:7px 9px}}"+
-      ".season-chart{margin:12px 0 16px}.season-chart h4{font-size:15px;margin:6px 0;font-weight:650}.season-indicators [data-season-trend=up] strong{color:#43b963}.season-indicators [data-season-trend=down] strong{color:#f4b65b}.season-indicators strong .history-value{color:inherit}.season-chart-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;margin:6px 0 12px}.season-chart-legend span{display:inline-flex;align-items:center;gap:6px}.season-chart-legend i{display:inline-block;width:12px;height:12px;border-radius:2px}.season-chart .actual{background:#43b963}.season-chart .p50{background:#5aa9de}.season-chart .season-p10{background:#f4b65b}.season-chart-grid{display:grid;grid-template-columns:48px minmax(0,1fr);gap:8px}.season-chart-axis{display:flex;flex-direction:column;justify-content:space-between;text-align:right;font-size:12px;height:164px}.season-chart-scroll{min-width:0;overflow-x:auto;padding-bottom:4px}.season-chart-days{display:grid;grid-template-columns:repeat(var(--season-days),minmax(24px,1fr));min-width:calc(var(--season-days)*24px);gap:3px}.season-day{min-width:0;outline-offset:-2px;text-align:center}.season-bars{height:160px;display:flex;justify-content:center;align-items:flex-end;position:relative;background:linear-gradient(to top,var(--divider-color) 1px,transparent 1px 50%,var(--divider-color) 50% calc(50% + 1px),transparent calc(50% + 1px));gap:2px}.season-bar{display:block;width:40%;border-radius:3px 3px 0 0}.season-bar.zero{min-height:2px}.season-bar.missing{background:transparent;height:0}.season-bars .season-p10{position:absolute;width:40%;height:2px;right:5%;z-index:1}.season-day small{display:block;white-space:nowrap;font-size:10px;text-align:center;min-height:16px;margin-top:3px}.season-indicators>div,.season-complete-tile{background:var(--secondary-background-color);border:1px solid var(--divider-color);border-radius:8px;padding:10px;overflow-wrap:anywhere}.season-indicators strong,.season-complete-tile strong{display:block;font-size:1.15em;margin-top:5px}.season-completeness{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px;margin-top:12px}.season-complete-tile small{font-size:.75em;color:var(--secondary-text-color)}.season-complete-track{height:6px;border-radius:4px;background:var(--divider-color);margin-top:8px;overflow:hidden}.season-complete-track i{height:100%;display:block;background:var(--primary-color);border-radius:4px}@media(max-width:420px){.season-chart-grid{grid-template-columns:38px minmax(0,1fr)}.season-chart-legend{gap:4px 10px}.season-indicators>div{padding:8px}}"+
+      ".season-chart{margin:12px 0 16px}.season-chart h4{font-size:15px;margin:6px 0;font-weight:650}.season-indicators [data-season-trend=up] strong{color:#43b963}.season-indicators [data-season-trend=down] strong{color:#f4b65b}.season-indicators strong .history-value{color:inherit}.season-chart-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.season-chart-heading label{display:flex;align-items:center;gap:8px}.season-chart-heading select{margin:0;width:auto;max-width:145px}.season-chart-status,.season-chart-readout{font-size:13px;margin:6px 0 10px;color:var(--primary-text-color)}.season-chart-readout{font-variant-numeric:tabular-nums;padding:7px 10px;background:var(--secondary-background-color);border-radius:5px}.season-trend-line{position:absolute;inset:0 auto auto 0;width:100%;height:220px;pointer-events:none;overflow:visible}.season-trend-line path{fill:none;stroke:#e5a6ff;stroke-width:2.5}.season-trend-line circle{fill:#e5a6ff;stroke:#e5a6ff;stroke-width:1}.season-chart-legend .season-trend-key{background:#e5a6ff}.season-chart-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;margin:6px 0 12px}.season-chart-legend span{display:inline-flex;align-items:center;gap:6px}.season-chart-legend i{display:inline-block;width:12px;height:12px;border-radius:2px}.season-chart .actual{background:#43b963}.season-chart .p50{background:#5aa9de}.season-chart .season-p10{background:#f4b65b}.season-chart-grid{display:grid;grid-template-columns:48px minmax(0,1fr);gap:8px}.season-chart-axis{display:flex;flex-direction:column;justify-content:space-between;text-align:right;font-size:12px;height:224px}.season-chart-scroll{min-width:0;overflow-x:auto;padding-bottom:4px}.season-chart-days{display:grid;grid-template-columns:repeat(var(--season-days),minmax(24px,1fr));min-width:calc(var(--season-days)*34px);gap:3px;position:relative}.season-chart-days[data-window=all]{min-width:calc(var(--season-days)*26px)}.season-day{min-width:0;outline-offset:-2px;text-align:center}.season-bars{height:220px;display:flex;justify-content:center;align-items:flex-end;position:relative;background:linear-gradient(to top,var(--divider-color) 1px,transparent 1px 50%,var(--divider-color) 50% calc(50% + 1px),transparent calc(50% + 1px));gap:2px}.season-bar{display:block;width:40%;border-radius:3px 3px 0 0}.season-bar.zero{min-height:2px}.season-bar.missing{background:transparent;height:0}.season-bars .season-p10{position:absolute;width:40%;height:2px;right:5%;z-index:1}.season-day small{display:block;white-space:nowrap;font-size:12px;text-align:center;min-height:16px;margin-top:3px}.season-indicators>div,.season-complete-tile{background:var(--secondary-background-color);border:1px solid var(--divider-color);border-radius:8px;padding:10px;overflow-wrap:anywhere}.season-indicators strong,.season-complete-tile strong{display:block;font-size:1.15em;margin-top:5px}.season-completeness{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px;margin-top:12px}.season-complete-tile small{font-size:.75em;color:var(--secondary-text-color)}.season-complete-track{height:6px;border-radius:4px;background:var(--divider-color);margin-top:8px;overflow:hidden}.season-complete-track i{height:100%;display:block;background:var(--primary-color);border-radius:4px}@media(max-width:420px){.season-chart-heading{flex-wrap:wrap;gap:6px}.season-chart-heading label{margin-inline-start:auto}.season-chart-grid{grid-template-columns:38px minmax(0,1fr)}.season-chart-legend{gap:4px 10px}.season-indicators>div{padding:8px}}"+
       ".top-balance{margin-bottom:24px}.top-balance .balance-header{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;margin-bottom:12px}.top-balance .balance-heading{font-size:19px!important;font-weight:650!important;color:var(--primary-text-color);line-height:1.35;margin:16px 0 8px!important}.top-balance .balance-header h2{margin:0!important;flex:1 1 270px}.balance-header #top-balance{margin-inline-start:auto;flex:0 0 auto}.top-balance .balance-editor-label{display:block}.top-balance .panel-info-list{margin:8px 0 10px}.top-balance .panel-info-list b{text-align:start}.top-balance .balance-module-row{flex-wrap:nowrap;gap:8px 12px}.balance-module-name{flex:1 1 0;min-width:0;overflow-wrap:anywhere}.top-balance .balance-module-name .history-value{max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:start}.balance-row-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto;margin-inline-start:auto}.balance-row-actions button{padding:7px 10px;white-space:nowrap}.top-balance #top-balance-modules{flex:1 1 0;width:100%;min-width:0;max-width:none}.top-balance .balance-settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));align-items:end;gap:12px;margin:8px 0 0}.balance-settings label{display:grid;gap:4px;font-size:15px;min-width:0}.balance-settings input{width:100%;max-width:none}.top-balance .legend{font-size:15px;line-height:1.4}@media(max-width:420px){.top-balance .balance-module-row{gap:6px}.balance-row-actions{gap:4px}.balance-row-actions button{padding:5px 7px}.top-balance .balance-heading{overflow-wrap:anywhere}}"+
       // Keep each day on one track. Scroll the row when the cards reach their readable minimum.
       ".slot-plan-heading{margin-top:24px}.slot-plan-heading h3{font-size:21px;margin-bottom:6px}.slot-plan-heading p,.slot-plan-note{line-height:1.6;color:var(--secondary-text-color);font-size:13px;max-width:760px}.slot-day{margin-top:22px}.slot-day>h3{font-size:16px;margin:0 0 12px}.slot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}.slot-card{border-top:3px solid var(--divider-color)}.slot-card:has(.charge-allowed){border-top-color:var(--success-color,#4caf85)}.slot-card:has(.charge-protected){border-top-color:var(--info-color,#64a6e8)}.slot-card .charge-allowed{color:var(--success-color,#4caf85)}.slot-card .charge-protected{color:var(--info-color,#64a6e8)}.slot-card{padding:18px 14px;text-align:center;min-width:0;box-shadow:none;border-radius:16px}.slot-card.is-current{border-color:var(--primary-color);background:var(--ha-color-fill-primary-quiet-resting,var(--ha-card-background,var(--card-background-color,#fff)))}.slot-card.is-past{background:var(--secondary-background-color);color:var(--secondary-text-color)}.slot-card-top{display:flex;justify-content:space-between;align-items:center;gap:6px;text-align:left;min-height:26px}.slot-zone{font-size:12px;font-weight:650;color:var(--secondary-text-color)}.slot-card h4{font-size:15px;line-height:1.5;margin:10px 0 6px}.slot-permission{font-size:12px;min-height:36px;line-height:1.5;margin:0 0 10px;color:var(--secondary-text-color)}.slot-badge{display:inline-block;font-size:10px;line-height:1.5;font-weight:650;padding:3px 7px;border-radius:20px;background:var(--secondary-background-color);color:var(--secondary-text-color)}.slot-badge.current{background:var(--ha-color-primary-90,var(--secondary-background-color));color:var(--primary-text-color)}.slot-badge.fallback{background:var(--ha-color-warning-90,var(--secondary-background-color));color:var(--primary-text-color);margin:6px 0}.slot-number{font-size:23px;font-weight:650}.slot-role{font-size:13px;font-weight:650;margin:10px 0 4px}.slot-explanation{font-size:11px;line-height:1.5;color:var(--secondary-text-color);min-height:33px;margin:0}.slot-reserve{font-size:11px;color:var(--secondary-text-color);margin:7px 0}.slot-projection{margin-top:14px;padding-top:12px;border-top:1px solid var(--divider-color)}.slot-projection span,.slot-projection small{display:block;color:var(--secondary-text-color);font-size:11px;line-height:1.5}.slot-projection b{display:block;font-size:15px;line-height:1.7;font-weight:600}.slot-plan-note{margin-bottom:0}.stats article{padding:18px}.stats strong{font-size:28px;overflow-wrap:anywhere}.stats .sub{line-height:1.5}.slot-grid article strong{font-size:28px}details>summary{font-size:17px;line-height:1.5}details{border-top:1px solid var(--divider-color);margin-top:24px}details[open]>summary{margin-bottom:4px}@media(max-width:480px){.slot-card{padding:14px 9px}.slot-card h4{font-size:13px}.slot-zone{font-size:10px}.slot-card-top{align-items:flex-start;flex-direction:column}.slot-explanation{min-height:48px}.stats strong{font-size:24px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}.slot-card .slot-permission,.slot-card .slot-explanation,.slot-card .slot-card-top{min-height:0}.slot-card .slot-projection{margin-top:8px;padding-top:7px}.slot-card .slot-role{margin-top:5px}.slot-badge.current{background:var(--primary-color);color:var(--text-primary-color,#111)}"+
@@ -3991,10 +4099,10 @@ class DeyeEMSPanel extends HTMLElement {
       card("Następny cel baterii",num(fresh?c.target_soc:null),"%",time(fresh?c.target_deadline:null),'target','selected_soc',null,this.historyValue('selected_soc_deadline',esc(time(fresh?c.target_deadline:null)),'Termin następnego celu'))+
       card("Doładowanie z sieci",chargePaused?"Wstrzymane":fresh&&typeof c.grid_charge_enabled==="boolean"?(c.grid_charge_enabled?"Włączone":"Wyłączone"):fresh&&c.top_balance_phase?"Brak potwierdzenia":"—","",fresh?"":"Oczekiwanie na odczyt",chargePaused?"alert":fresh&&c.grid_charge_enabled===true?"good":"info","grid_charge_enabled")+'</div>'+this.pvMetricsHtml()+this.engineOverviewHtml({request,batteryChargeAmps,chargeCurrentHtml}))+
       view('ems-meters',this.topologyHtml()+
-      '<section><h2>Ładowanie akumulatora z sieci</h2><div class="grid stats">'+deyeLimitCard+card(batteryLimit.label,num(fresh&&d.inputs?.bms_valid===true?d.inputs.bms_cap_a:null,2),"A",batteryLimit.note,"info","battery_bms_cap")+card("Bieżący dostępny prąd",num(deyeLimitValid&&d.inputs?.telemetry_valid===true?c.cap_a:null,2),"A","Po uwzględnieniu ograniczeń baterii, falownika i przyłącza.",deyeLimitValid&&d.inputs?.telemetry_valid===true&&c.cap_a>0?"good":"info","charge_cap")+card("Aktualny prąd ładowania baterii",num(batteryChargeAmps,2),"A","Dane pobrane z falownika Deye.",batteryChargeAmps>0?"good":"info",null,chargeCurrentHtml)+'</div><p class="legend">Ładowanie z PV i z sieci korzysta ze wspólnego limitu baterii.</p>'+(!deyeLimitValid?'<p class="notice warning" data-severity="warning">'+this.noticeSeverityLabel("warning")+'EMS czeka na komplet pomiarów, żeby wyznaczyć automatyczny limit i dostępny prąd.</p>':'')+this.observationChargeReadingsHtml()+'</section>')+
+      '<section><h2>Ładowanie akumulatora z sieci</h2>'+(!deyeLimitValid?'<p class="notice warning" data-severity="warning">'+this.noticeSeverityLabel("warning")+'EMS czeka na komplet pomiarów, żeby wyznaczyć automatyczny limit i dostępny prąd.</p>':'')+'<div class="grid stats">'+deyeLimitCard+card(batteryLimit.label,num(fresh&&d.inputs?.bms_valid===true?d.inputs.bms_cap_a:null,2),"A",batteryLimit.note,"info","battery_bms_cap")+card("Bieżący dostępny prąd",num(deyeLimitValid&&d.inputs?.telemetry_valid===true?c.cap_a:null,2),"A","Po uwzględnieniu ograniczeń baterii, falownika i przyłącza.",deyeLimitValid&&d.inputs?.telemetry_valid===true&&c.cap_a>0?"good":"info","charge_cap")+card("Aktualny prąd ładowania baterii",num(batteryChargeAmps,2),"A","Dane pobrane z falownika Deye.",batteryChargeAmps>0?"good":"info",null,chargeCurrentHtml)+'</div><p class="legend">Ładowanie z PV i z sieci korzysta ze wspólnego limitu baterii.</p>'+this.observationChargeReadingsHtml()+'</section>')+
       view('ems-balance',this.topBalanceHtml({balancing,restoring,balanceTarget,balanceVoltage,balanceEndCurrent,balanceModules,completed:d.top_balance_completed===true,endedAt:d.top_balance_ended_at,active,fresh,inputs:d.inputs,control:c,voltageHtml,chargeCurrentHtml}))+
       view('ems-forecast','<section><h2 id="ems-forecast" tabindex="-1">Prognoza modelu</h2>'+
-        this.pvMetricsHtml()+this.pvObservationHtml()+this.modelTargetsHtml()+
+        this.pvObservationHtml()+this.modelTargetNoticesHtml()+this.pvMetricsHtml()+this.modelTargetsHtml(false)+
       this.modelChartHtml(chart.points,floor,chart.limited)+this.pvPriorityHtml()+
       '</section>'+
       '<section class="solcast-panel" aria-label="Solcast"><h2>Solcast</h2>'+this.solcastForecastHtml()+this.solcastUsageHtml()+'</section>')+
@@ -4060,7 +4168,7 @@ class DeyeEMSPanel extends HTMLElement {
     this.bindPanelScroll();
     this.updatePanelClip();
     this.bindNavigation(details,tabScroll);
-    this.bindSeasonSettings();
+    this.bindSeasonSettings(archiveScroll);
     this.openDashboardSection(details);
     this.bindModelChart(chart.points);
     this.bindLoads();

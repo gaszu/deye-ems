@@ -1,6 +1,8 @@
 # Aktualizacja, migracja i powrót do poprzedniej wersji
 
-## Aktualizacja do 4.6.1
+## Aktualizacja do 4.6.2
+
+Zmiana 4.6.2 nie migruje ustawień HA. Panel boczny przechowuje wyłącznie identyfikator ostatniej sekcji w sesji przeglądarki. Po F5 w tej samej karcie wraca do zapamiętanej sekcji.
 
 Nie zmieniamy encji ani konfiguracji. Planista korzysta z istniejącej prognozy do 48 godzin i nie wymaga zwiększenia limitu zapytań Solcast. W Prognozie modelu sprawdź, do kiedy dostępne są dane i czy wszystkie cele pełnych okien są widoczne.
 
