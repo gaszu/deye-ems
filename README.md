@@ -1,5 +1,7 @@
 # Deye EMS
 
+![GASZU](custom_components/deye_ems/brand/icon-128.png)
+
 > Wszystkie zrzuty galerii pochodzą z bieżącego wydania 4.6.2 w stylu Technicznym; dane syntetyczne. / All gallery screenshots come from the current 4.6.2 Technical panel with synthetic data.
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases) · [Licencja / License](#licencja--license)

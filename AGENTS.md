@@ -19,6 +19,12 @@ Current Deye EMS release: **4.6.2**.
 - Update the release marker in `.github/workflows/release.yml` with the manifest in every release commit. On GitHub, verify the marker and the release number in the last-change title for `.github/workflows`.
 - GitHub release bodies contain only a Markdown link to the complete changelog at the corresponding immutable tag and `release-notes/<version>.md`. Marketplace/HACS displays those bodies in its update dialog; keep full Polish and English changelogs in the tagged file.
 
+## Shared GASZU visual identity
+
+- Use the approved universal GASZU gold-laurel mark across all GASZU projects: a rounded green badge with gradient #206a5a to #12453e, outline #69bda6 and lettering #e0fff3. Preserve the same shape, spacing, colors and lettering in light and dark themes. Do not invent product-specific variations of the mark; product names remain separate text.
+- The canonical vector is `custom_components/deye_ems/brand/icon.svg` and the approved 128 px raster is `custom_components/deye_ems/brand/icon-128.png`. Keep both identical to the shared master and derive higher resolution icon variants from that SVG. Keep existing Home Assistant brand paths and image sizes compatible.
+- Use this mark in the repository homepage and existing integration branding slots. The native HA sidebar icon remains an MDI identifier; do not alter technical names, domains, entity IDs, device settings or navigation just to display a brand. Do not change upstream Home Assistant Brands without separate authorization.
+
 ## Whole-repository consistency
 
 After every change, give the maintainer a bullet list of the items changed and the relevant items reviewed that require no update. Report verification and publication status from observed results.
