@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import asyncio
 from copy import deepcopy
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from functools import partial
 from hashlib import sha256
 import json
@@ -128,6 +128,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         self._season_dates = DEFAULT_SEASON_DATES.copy()
         self._adaptive_shifts = ()
         self._season_forecast = {}
+        # The daily archive is persisted by its Recorder sensor, not runtime Store.
+        self._season_archive = {}
+        self._season_retention = seasonal.DEFAULT_RETENTION.copy()
+        self._season_archive_needs_refresh = True
+        self._season_archive_recording = None
         self._season_retry = 0
         # The tariff calculator is read-only. Keep completed results outside
         # the controller store and never feed them into charge decisions.
@@ -142,7 +147,10 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         self._startup_plan_deadline = 0
         self._waiting_for_plan_inputs = False
         self._startup_control_issue = None
+        self._manual_start_waiting = False
         self._startup_unchecked_settings = set()
+        self._clock_repair_candidate = None
+        self._clock_repair_authority = None
         self._planning_revision = 0
         self._pv_evidence = None
         self._stopped = False
@@ -365,7 +373,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         try:
             season_dates = await self._season_store.async_load()
             if season_dates is not None:
-                self._season_dates = validate_season_dates(season_dates)
+                if isinstance(season_dates, dict) and "dates" in season_dates:
+                    self._season_dates = validate_season_dates(season_dates["dates"])
+                    self._season_retention = seasonal.validate_retention(season_dates.get("retention", seasonal.DEFAULT_RETENTION))
+                else:
+                    self._season_dates = validate_season_dates(season_dates)
         except (ValueError, OSError, HomeAssistantError):
             _LOGGER.warning("Nie udało się wczytać kalendarza okresów EMS. Użyto domyślnych dat.")
         saved = await self._store.async_load()
@@ -479,6 +491,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
     def season_calendar(self):
         now = self._now()
         view = season_calendar(self._season_dates, now, self._adaptive_shifts)
+        view["retention"] = self._season_retention.copy()
+        view["archive_date"] = self._season_archive.get("as_of")
+        view["archive_recording"] = self._season_archive_recording
         view["adaptation"] = seasonal.describe(self._memory["season_adaptation"], self._season_dates,
                                                now.astimezone(_TZ).date(), self._adaptive_shifts)
         return view
@@ -507,6 +522,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             old = seasonal.offsets(previous, self._season_dates, today) or self._adaptive_shifts
             self._memory["season_adaptation"] = previous = {}
             self._season_forecast = {}
+            self._season_archive = {}
+            self._season_archive_needs_refresh = True
             self._planning_revision += 1
             self._plan_due = 0
             if winter_share(self._season_dates, now, old) != winter_share(self._season_dates, now):
@@ -523,7 +540,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             version["context"] = self._season_source()
             # Preserve the first observation of an unchanged version. Re-reading
             # the same forecast every five minutes is not another data point.
-            if all(self._season_forecast.get(k) == version[k] for k in ("issued_at", "context", "daily_kwh")):
+            if all(self._season_forecast.get(k) == version[k] for k in ("issued_at", "context", "daily_kwh", "daily_p10_kwh")):
                 return
         self._season_forecast = version
 
@@ -536,69 +553,113 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         tomorrow = self._now().astimezone(_TZ).date() + timedelta(days=1)
         return self._season_forecast.get("daily_kwh", {}).get(tomorrow.isoformat())
 
+    @property
+    def season_archive(self):
+        return self._season_archive
+
     async def _read_season_history(self, midnight, source):
         from homeassistant.components.recorder import get_instance
         from homeassistant.components.recorder.statistics import statistics_during_period
-        job = partial(statistics_during_period, self.hass,
-                      start_time=(midnight-timedelta(days=42)).astimezone(_UTC),
-                      end_time=midnight.astimezone(_UTC), statistic_ids={source},
-                      period="hour", units={"power": "W"}, types={"mean"})
         recorder = get_instance(self.hass)
-        result = await asyncio.wait_for(recorder.async_add_executor_job(job), 10)
-        rows = result.get("statistics", result).get(source, [])
-        # Forecast snapshots are optional. Excluding their sensor from Recorder
-        # disables bias correction without discarding valid production history.
-        versions = []
-        try:
-            from homeassistant.components.recorder.history import get_significant_states
-            from homeassistant.helpers import entity_registry as er
-            entity = er.async_get(self.hass).async_get_entity_id(
-                "sensor", DOMAIN, f"{self.entry.entry_id}_season_forecast")
-            if entity:
-                job = partial(get_significant_states, self.hass, (midnight-timedelta(days=10)).astimezone(_UTC),
-                              midnight.astimezone(_UTC), entity_ids=[entity],
-                              include_start_time_state=False, significant_changes_only=False)
-                states = await asyncio.wait_for(recorder.async_add_executor_job(job), 10)
-                versions = [s.attributes.get("version") for s in states.get(entity, [])
-                            if not s.attributes.get("restored")]
-        except Exception:
-            _LOGGER.debug("Brak historii wersji prognozy sezonowej.")
-        return rows, versions
+        rows = []
+        if source:
+            job = partial(statistics_during_period, self.hass,
+                          start_time=(midnight-timedelta(days=self._season_retention["measurements"])).astimezone(_UTC),
+                          end_time=midnight.astimezone(_UTC), statistic_ids={source},
+                          period="hour", units={"power": "W"}, types={"mean"})
+            result = await asyncio.wait_for(recorder.async_add_executor_job(job), 10)
+            rows = result.get("statistics", result).get(source, [])
+        # Read the previous daily archive as one compact Recorder attribute.
+        # Its latest record contains the whole requested window, so ordinary
+        # 15–31 day raw-history purge does not remove older daily values.
+        versions, archives = [], []
+        from homeassistant.components.recorder.history import get_significant_states
+        from homeassistant.helpers import entity_registry as er
+        registry = er.async_get(self.hass)
+        forecast = registry.async_get_entity_id("sensor", DOMAIN, f"{self.entry.entry_id}_season_forecast")
+        archive = registry.async_get_entity_id("sensor", DOMAIN, f"{self.entry.entry_id}_season_archive")
+        if forecast:
+            job = partial(get_significant_states, self.hass,
+                          (midnight-timedelta(days=self._season_retention["forecasts"]+1)).astimezone(_UTC),
+                          midnight.astimezone(_UTC), entity_ids=[forecast],
+                          include_start_time_state=False, significant_changes_only=False)
+            states = await asyncio.wait_for(recorder.async_add_executor_job(job), 10)
+            versions = [s.attributes.get("version") for s in states.get(forecast, [])
+                        if not s.attributes.get("restored")]
+        if archive:
+            entity_filter = getattr(recorder, "entity_filter", None)
+            self._season_archive_recording = "excluded" if entity_filter is not None and not entity_filter(archive) else "included"
+            # A restart later on the same day must recover today's row.
+            # Propagate failures: an empty result is not equivalent to a failed
+            # read and must not overwrite an archive whose contents are unknown.
+            job = partial(get_significant_states, self.hass,
+                          (midnight-timedelta(days=42)).astimezone(_UTC), self._now().astimezone(_UTC),
+                          entity_ids=[archive], include_start_time_state=False, significant_changes_only=False)
+            states = await asyncio.wait_for(recorder.async_add_executor_job(job), 10)
+            archives = [s.attributes.get("archive") for s in states.get(archive, [])
+                        if not s.attributes.get("restored")]
+        return rows, versions, archives
 
     async def _refresh_adaptation(self, now):
         local = now.astimezone(_TZ)
         today = local.date()
         previous = self._memory["season_adaptation"]
-        if (local.hour < 4 or previous.get("day") == today.isoformat()
+        context, dates = self._season_source(), self._season_dates.copy()
+        retention = self._season_retention.copy()
+        archive_current = (self._season_archive.get("as_of") == today.isoformat()
+                           and self._season_archive.get("context") == context
+                           and self._season_archive.get("retention") == retention)
+        if ((local.hour < 4 and self._season_archive and not self._season_archive_needs_refresh)
+                or (previous.get("day") == today.isoformat() and archive_current
+                    and not self._season_archive_needs_refresh)
                 or now.timestamp() < self._season_retry):
             return
-        context, dates = self._season_source(), self._season_dates.copy()
-        source = self._sources.get("pv_power")
         # No network fetches, no waiting for Recorder under the dispatch lock.
         self._season_retry = now.timestamp() + 3600
-        rows, versions = await self._read_season_history(
-            local.replace(hour=0, minute=0, second=0, microsecond=0), source) if source else ([], [])
-        days = seasonal.production_days(rows, today, _number(self._options.get("pv_peak_kwp")))
+        rows, versions, snapshots = await self._read_season_history(
+            local.replace(hour=0, minute=0, second=0, microsecond=0), self._sources.get("pv_power"))
+        restored = seasonal.latest_archive([*snapshots, self._season_archive], today, context)
+        if local.hour < 4:
+            # At startup before daily statistics are complete, restore only;
+            # never create a new day's analysis or count a decision vote.
+            async with self._lock:
+                if not self._stopped and self._season_source() == context and self._season_retention == retention:
+                    if restored:
+                        self._season_archive = seasonal.rolling_archive(restored, {}, [],
+                            date.fromisoformat(restored["as_of"]), context, retention)
+                    self._season_archive_needs_refresh = False
+            return
+        days = seasonal.production_days(rows, today, _number(self._options.get("pv_peak_kwp")), retention["measurements"])
+        archive = seasonal.rolling_archive(restored, days, versions, today, context, retention)
         forecast = self._season_forecast
         issued = _stamp(forecast.get("issued_at"))
         if issued is None or not 0 <= now.timestamp() - issued <= 86400:
             forecast = {}
-        sample = seasonal.evidence(days, forecast, versions, today, context)
+        sample = seasonal.evidence(seasonal.archive_measurements(archive), forecast,
+                                   seasonal.archive_versions(archive, context), today, context,
+                                   retention["forecasts"])
         updated = seasonal.decide(previous, dates, today, sample, context)
+        if updated is previous:
+            # Rebuild the archive after a restart or retention edit, but a
+            # second analysis of the day cannot contribute another vote.
+            updated = {**previous, "sample": {k: v for k, v in sample.items() if k != "paired"}}
         async with self._lock:
             if (self._stopped or self._season_dates != dates or self._season_source() != context
-                    or self._now().astimezone(_TZ).date() != today
+                    or self._season_retention != retention or self._now().astimezone(_TZ).date() != today
                     or self._memory["season_adaptation"] is not previous):
                 return
             shifts = seasonal.offsets(updated, dates, today)
             self._memory["season_adaptation"] = updated
+            # The sensor exposes this record on the next coordinator update.
+            # It is never included in the independent actuator/decision store.
+            self._season_archive = archive
+            self._season_archive_needs_refresh = False
             if shifts != self._adaptive_shifts:
-                # A confirmed decision changes a future ramp only. Retain the
-                # current target while requesting a new plan for the next cycle.
                 self._adaptive_shifts = shifts
                 self._planning_revision += 1
                 self._plan_due = 0
             await self._save()
+
 
     def _sync_season_context(self):
         self._restore_adaptation()
@@ -636,11 +697,31 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         # inverter services. A failed write leaves the old snapshot intact.
         async with self._lock:
             try:
-                await self._season_store.async_save(dates)
+                await self._season_store.async_save(self._season_config(dates, self._season_retention))
             except (OSError, HomeAssistantError) as error:
                 raise ValueError("Nie udało się zapisać dat okresów EMS.") from error
             self._season_dates = dates
             self._sync_season_context()
+
+    @staticmethod
+    def _season_config(dates, retention):
+        # Keep the original calendar-store schema when using the defaults.
+        return dates if retention == seasonal.DEFAULT_RETENTION else {"dates": dates, "retention": retention}
+
+    async def async_save_season_retention(self, value):
+        retention = seasonal.validate_retention(value)
+        async with self._lock:
+            try:
+                await self._season_store.async_save(self._season_config(self._season_dates, retention))
+            except (OSError, HomeAssistantError) as error:
+                raise ValueError("Nie udało się zapisać retencji sezonów.") from error
+            self._season_retention = retention
+            if self._season_archive:
+                self._season_archive = seasonal.rolling_archive(self._season_archive, {}, [],
+                        date.fromisoformat(self._season_archive["as_of"]), self._season_source(), retention)
+            self._season_archive_needs_refresh = True
+            self._season_retry = 0
+            self._plan_due = 0
 
     async def async_set_option(self, key, value, *, from_number_entity=False):
         if from_number_entity and key not in OPTION_RANGES:
@@ -965,6 +1046,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             except Exception:
                 return False
         async with self._lock:
+            startup_issue = None
+            previous_mode = self.mode
             if mode == "shadow" and self._memory["top_balance"]:
                 # Stopping the entire EMS is not a return to its charging plan.
                 # Preserve this distinction across a multi-tick restoration.
@@ -981,13 +1064,17 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             if mode == "active":
                 if not permitted():
                     raise ValueError("activation_cancelled")
-                self._preflight(retake=True)
+                # Explicit Start authorizes reconciliation of confirmed writable
+                # settings, not bypass of safety checks. A transient measurement
+                # gap queues the same write-free startup guard used on reload.
+                startup_issue = self._preflight(retake=True, reconcile=activation_guard is None,
+                                                wait_for_fresh=activation_guard is None and previous_mode != "active")
                 if not permitted():
                     raise ValueError("activation_cancelled")
                 # Only a successful explicit takeover may forget a removed
                 # controller. Preserve the observed set during ordinary reloads.
                 self._memory["observed_owners"] = dict.fromkeys(self._legacy_controllers(), True)
-                if self.mode != "active" and self._memory["initial_charge_window"] == {}:
+                if startup_issue is None and self.mode != "active" and self._memory["initial_charge_window"] == {}:
                     now = self._now()
                     inputs = self._read_inputs(now)
                     history = self._dispatch_history(now)
@@ -1016,8 +1103,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             try:
                 await self._save()
             except BaseException:
-                if activation_guard is not None and mode == "active":
-                    self._memory["mode"] = "shadow"
+                if mode == "active":
+                    self._memory["mode"] = "shadow" if activation_guard is not None else previous_mode
                 raise
             if activation_guard is not None and not permitted():
                 self._memory["mode"] = "shadow"
@@ -1027,7 +1114,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 # An explicit, validated activation with a successful mode
                 # save supersedes only this historical startup diagnostic.
                 self._last_error = None
-            self._startup_control_issue = None
+            self._startup_control_issue = startup_issue
+            self._manual_start_waiting = startup_issue is not None
+            self._clock_repair_candidate = None
         await self.async_request_refresh()
 
     async def async_prepare_activation(self, *, recalculate=True):
@@ -2192,6 +2281,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         inputs["grid_charge_balanced"] = self._grid_charge_balanced(inputs, now)
         bound = self._soc_lower_bound()
         inputs.update(min_soc_lower_bound=bound, effective_min_soc_percent=self._effective_min_soc())
+        inputs["reconciliation_telemetry_valid"] = inputs["telemetry_valid"] and bound is not None
         if bound is None or self._effective_min_soc() > self._options["grid_max_soc_percent"]:
             inputs["telemetry_valid"] = False
             inputs["grid_charge_balanced"] = None
@@ -2208,6 +2298,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             and max(reports) - min(reports) <= POWER_TIME_SKEW_SECONDS)
         if not inputs["charge_power_valid"]:
             inputs["telemetry_valid"] = False
+            inputs["reconciliation_telemetry_valid"] = False
             inputs["grid_charge_balanced"] = None
         # Diagnostics only: retain the validators and controller gates above.
         issues = []
@@ -2504,24 +2595,61 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             self._memory["top_balance"] = previous
             raise
 
+    def _repairable_reserve_conflict(self, inputs, now):
+        # A known physical reserve above the EMS charging ceiling blocks all
+        # charging, but need not block restoring the user's saved reserve.
+        # This exemption never supplies telemetry to the charging regulator.
+        wanted = self._expected_hardware_settings().get("battery_low_soc")
+        return (inputs.get("reconciliation_telemetry_valid") is True
+                and self._effective_min_soc() > self._options["grid_max_soc_percent"]
+                and wanted is not None and self._setting_is_writable("battery_low_soc", wanted, now)
+                and self._memory["reserve_write_guard"].get("confirmed") is not False)
+
     def _reconciliation_ready(self, now):
         # Register zero and six disabled charging slots precede any mode write.
         # Current telemetry and ownership are checked again after journaling.
-        return (self._reconciliation_authorized(now) and self._tou_zero_readback(self._read_inputs(now), now)
+        return (self._reconciliation_authorized(now) and self._tou_zero_readback(
+                    self._read_inputs(now), now, reserve_repair=True)
                 and all(self._setting_observation(f"tou_gc_{i}", now)[0] == "off" for i in range(1, 7)))
 
-    def _observed_clocks(self, now):
-        """One ordered HA snapshot for diagnostics, charging and clock writes."""
-        times = tuple(self._setting_observation(f"tou_time_{slot}", now)[0] for slot in range(1, 7))
-        # Fixed-width HH:MM:00 sorts in time order. Do not repair a partial
-        # or duplicated program while the bridge is still reconnecting.
-        if None in times or any(a >= b for a, b in zip(times, times[1:])):
+    def _clock_values(self, now, *, fresh=False):
+        observations = tuple(self._setting_observation(f"tou_time_{slot}", now) for slot in range(1, 7))
+        if any(value is None or stamp is None or fresh and now.timestamp()-stamp > 30
+               for value, stamp in observations):
             return None
-        return times
+        return tuple(value for value, _ in observations), tuple(stamp for _, stamp in observations)
+
+    def _observed_clocks(self, now):
+        """Only a complete, strictly ordered program permits charging."""
+        observation = self._clock_values(now)
+        if observation is None or any(a >= b for a, b in zip(observation[0], observation[0][1:])):
+            return None
+        return observation[0]
+
+    def _stable_unordered_clocks(self, now):
+        # A misordered preview during reconnection is not proof of an actual
+        # manually changed program. With zero and all switches OFF, require two
+        # independent, complete, fresh matching sets of reports before repair.
+        observation = self._clock_values(now, fresh=True)
+        if observation is None:
+            self._clock_repair_candidate = None
+            return None
+        values, reports = observation
+        previous = self._clock_repair_candidate
+        if previous is None or previous[0] != values or now.timestamp()-previous[2] > 30:
+            self._clock_repair_candidate = (values, reports, now.timestamp())
+            return None
+        if all(new > old for new, old in zip(reports, previous[1])):
+            return values
+        return None
 
     def _tou_clock_write_allowed(self, inputs, now, entity, value):
         rows = self._tou_program(now).get("rows", [])
         current = self._observed_clocks(now)
+        if current is None and self._clock_repair_authority is not None:
+            observation = self._clock_values(now, fresh=True)
+            if observation is not None and observation[0] == self._clock_repair_authority:
+                current = observation[0]
         if current is None or len(rows) != 6:
             return False
         index = next((i for i, row in enumerate(rows)
@@ -2539,8 +2667,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         settings = self._expected_hardware_settings()
         pending = [(key, wanted) for key, wanted in settings.items()
                    if self._setting_is_writable(key, wanted, now)]
+        inputs = self._read_inputs(now)
         if (not pending or not self._reconciliation_authorized(now)
-                or not self._read_inputs(now)["telemetry_valid"]):
+                or not (inputs["telemetry_valid"] or self._repairable_reserve_conflict(inputs, now))):
             return False
         session = self._memory["top_balance"]
         if session and not self._top_balance_record_valid(session):
@@ -2600,7 +2729,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             return self._options.get("pv_peak_kwp")
         return reference
 
-    def _preflight(self, *, retake=False, reconcile=False):
+    def _preflight(self, *, retake=False, reconcile=False, wait_for_fresh=False):
         if configuration_requires_reload(self.hass, self.entry.entry_id, self):
             raise ConfigurationIssue("reload", "Zapisano nową konfigurację, ale nie została jeszcze załadowana. Ponów zapis lub przeładuj integrację przed włączeniem sterowania.")
         if self._real_tariff():
@@ -2633,15 +2762,6 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             reference = _number(self._pv_reference_capacity())
             if reference is None or not .1 <= reference <= 1000:
                 raise ConfigurationIssue("pv_reference", "A specific PV profile requires its reference capacity")
-        inputs = self._read_inputs(now)
-        details = activation_diagnostics(inputs.get("telemetry_details", []))
-        if inputs.get("topology_error"):
-            raise ConfigurationIssue("ct_measurements", "Topologia CT: wymagane są osobne świeże pomiary CT i portu GRID (suma i fazy), zgodne kierunki i bilans faz"
-                + (f". Źródła wymagające sprawdzenia: {details}." if details else ""))
-        if not inputs["telemetry_valid"] or not inputs["soc_valid"]:
-            raise ConfigurationIssue("measurements", "Nie można włączyć sterowania: wymagane są świeże, poprawne pomiary mocy i baterii. "
-                "W Źródłach wybierz encje swojej instalacji oraz sprawdź jednostki i aktualność odczytów."
-                + (f" Źródła wymagające sprawdzenia: {details}." if details else ""))
         mode_keys = []
         mode_issues = self._hardware_mode_issues(keys=mode_keys)
         if mode_issues and not (reconcile and all(self._setting_is_writable(
@@ -2655,6 +2775,29 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 not entity_id or (state := self.hass.states.get(entity_id)) is None or
                 state.state in _BAD for entity_id in writable):
             raise ConfigurationIssue("writable_sources", "Every writable source must exist and have a unique mapping")
+        inputs = self._read_inputs(now)
+        details = activation_diagnostics(inputs.get("telemetry_details", []))
+        issues = inputs.get("telemetry_issues", [])
+        # Only known transient readback age/skew can queue manual activation.
+        # Unknown, wrongly assigned, out of range, or incoherent readings still
+        # reject start instead of granting unattended authority later.
+        transient = bool(issues) and all(row.get("reason") in {"stale", "restored", "time_skew"}
+            or (row.get("source") == "ct_balance" and (row.get("ct_detail") or {}).get("code") == "ct_and_grid_port_not_synchronised")
+            for row in issues)
+        if inputs.get("topology_error"):
+            error = ConfigurationIssue("ct_measurements", "Topologia CT: wymagane są osobne świeże pomiary CT i portu GRID (suma i fazy), zgodne kierunki i bilans faz"
+                + (f". Źródła wymagające sprawdzenia: {details}." if details else ""))
+            if wait_for_fresh and transient:
+                return str(error)
+            raise error
+        if (not (inputs["telemetry_valid"] or reconcile and self._repairable_reserve_conflict(inputs, now))
+                or not inputs["soc_valid"]):
+            error = ConfigurationIssue("measurements", "Nie można włączyć sterowania: wymagane są świeże, poprawne pomiary mocy i baterii. "
+                "W Źródłach wybierz encje swojej instalacji oraz sprawdź jednostki i aktualność odczytów."
+                + (f" Źródła wymagające sprawdzenia: {details}." if details else ""))
+            if wait_for_fresh and transient:
+                return str(error)
+            raise error
 
     @staticmethod
     def _set_ordinary_positive_history(state, *, known, kind, at, previous):
@@ -3605,9 +3748,15 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             return False
         # A saved clock attempt is not permission to execute a stale plan.
         # This guard also applies to the TOP BALANCE maintenance path.
-        if clock_snapshot is not None and self._observed_clocks(self._now()) != clock_snapshot:
-            self._last_error = "last_moment_tariff_program_guard"
-            return False
+        if clock_snapshot is not None:
+            now = self._now()
+            observed = self._observed_clocks(now)
+            if observed is None and self._clock_repair_authority == clock_snapshot:
+                raw = self._clock_values(now, fresh=True)
+                observed = raw[0] if raw is not None else None
+            if observed != clock_snapshot:
+                self._last_error = "last_moment_tariff_program_guard"
+                return False
         if reconciliation_key is not None:
             return await self._service(entity_id, action, value, reconciliation_key=reconciliation_key)
         return await self._service(entity_id, action, value)
@@ -4128,15 +4277,15 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 10 <= now.timestamp() - at and report is not None and report >= at and
                 inputs["current_a"] is not None and abs(inputs["current_a"] - requested) < .01)
 
-    def _tou_zero_readback(self, inputs, now):
+    def _tou_zero_readback(self, inputs, now, *, reserve_repair=False):
         """HA zero after the last possible intent, with live communication.
 
         Settings may stay latched for hours. Their report must follow our last
         possible zero/attempt, while power telemetry independently stays fresh.
         This is an HA setting observation, never a physical battery ACK.
         """
-        if (not inputs["telemetry_valid"] or self._measurement("grid_current_number", now,
-                unit="A", low=0, high=1000) != 0):
+        if (not (inputs["telemetry_valid"] or reserve_repair and self._repairable_reserve_conflict(inputs, now))
+                or self._measurement("grid_current_number", now, unit="A", low=0, high=1000) != 0):
             return False
         state = self._state("grid_current_number")
         report = _stamp(getattr(state, "last_reported", None) or getattr(state, "last_updated", None))
@@ -4176,17 +4325,43 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         await self._grid_attempt(0, now.timestamp(), force=True, reason="tariff_program_transition")
         if any((state := self._state(f"tou_gc_{i}")) is None or state.state != "off"
                or state.attributes.get("restored", False) for i in range(1, 7)):
+            self._clock_repair_candidate = None
             control["runtime_reason"] = "waiting_tou_charge_off_readback"
             return
         observed_at = self._now()
         if not self._tou_zero_readback(self._read_inputs(observed_at), observed_at):
+            self._clock_repair_candidate = None
             control["runtime_reason"] = "waiting_tou_zero_current_readback"
             return
         old = self._observed_clocks(observed_at)
-        if old is None:
-            control["runtime_reason"] = "invalid_tou_clock_readback"
-            return
         wanted = tuple(row["time"] for row in program["rows"])
+        if old is None:
+            raw = self._stable_unordered_clocks(observed_at)
+            if raw is None:
+                control["runtime_reason"] = ("waiting_tou_clock_repair_readback" if self._clock_repair_candidate
+                                             else "invalid_tou_clock_readback")
+                return
+            # Repair at most one confirmed misplaced slot per tick, using
+            # only its final tariff value. Never introduce a new local ordering
+            # violation or write guessed temporary hours. An irreparable layout
+            # stays safely stopped and requires attention.
+            index = next((i for i in range(6) if raw[i] != wanted[i]
+                and (i == 0 or raw[i-1] < wanted[i])
+                and (i == 5 or wanted[i] < raw[i+1])), None)
+            if index is None:
+                control["runtime_reason"] = "invalid_tou_clock_readback"
+                return
+            self._clock_repair_authority = raw
+            try:
+                await self._attempt(self._sources[f"tou_time_{index+1}"], "set_value", wanted[index],
+                                    self._now().timestamp(), cooldown=600, clock_snapshot=raw)
+            finally:
+                self._clock_repair_authority = None
+                self._clock_repair_candidate = None
+            control["runtime_reason"] = ("tariff_program_updated" if self._clocks_ok(self._now())
+                                         else "waiting_tou_clock_repair_readback")
+            return
+        self._clock_repair_candidate = None
         # Move earlier clocks from the left and later ones from the right.
         # No later step may rely on an unconfirmed intermediate schedule.
         order = [i for i in range(6) if wanted[i] < old[i]] + [i for i in reversed(range(6)) if wanted[i] > old[i]]
@@ -5111,10 +5286,16 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             if self.mode == "active" and self._startup_control_issue is not None:
                 self._check_startup_control()
             conflicts = self._owner_conflicts()
-            if self.mode == "active" and self._startup_control_issue is None and conflicts:
+            if self.mode == "active" and conflicts and (self._startup_control_issue is None or self._manual_start_waiting):
+                # A new owner invalidates the operator's queued Start. Do not
+                # wait for the other controller to disappear and then take over.
                 self._memory["mode"] = "shadow"
+                self._manual_start_waiting = False
+                self._startup_control_issue = None
                 self._last_error = "ownership_conflict"
                 await self._save()
+            if self._startup_control_issue is None:
+                self._manual_start_waiting = False
             active = self.mode == "active" and self._startup_control_issue is None
             floor = self._effective_min_soc()
             top_control = None

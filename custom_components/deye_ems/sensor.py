@@ -13,6 +13,10 @@ DESCRIPTIONS = (
     ("season_next_period", "Sezony · następny okres EMS", None),
     ("season_next_date", "Sezony · początek następnego okresu", None),
     ("season_forecast", "Sezony · prognoza PV na jutro", "kWh"),
+    ("season_archive", "Sezony · dzienne archiwum PV", None),
+    ("season_matches", "Sezony · dopasowane dni prognozy i uzysku", "dni"),
+    ("season_correction", "Sezony · współczynnik kalibracji prognozy", None),
+    ("season_forecast_error_kwh", "Sezony · średni błąd prognozy PV", "kWh"),
     ("season_nominal", "Sezony · termin bazowy", None),
     ("season_effective", "Sezony · termin po korekcie", None),
     ("season_shift", "Sezony · przesunięcie", "dni"),
@@ -65,12 +69,12 @@ class DeyeEMSSensor(DeyeEMSEntity, SensorEntity):
     def suggested_display_precision(self):
         # Home Assistant treats precision as a numeric state declaration.
         # Text and timestamp history must keep their native representation.
-        return (2 if self._attr_native_unit_of_measurement in ('A', 'V') else 1) if type(self.native_value) in (int, float) else None
+        return (3 if self.key == 'season_correction' else 2 if self._attr_native_unit_of_measurement in ('A', 'V') else 1) if type(self.native_value) in (int, float) else None
 
     @property
     def native_value(self):
         value = self._diagnostic_value()
-        return round(value, 2 if self._attr_native_unit_of_measurement in ('A', 'V') else 1) if isinstance(value, float) else value
+        return round(value, 3 if self.key == 'season_correction' else 2 if self._attr_native_unit_of_measurement in ('A', 'V') else 1) if isinstance(value, float) else value
 
     def _message_state(self):
         data = self.snapshot
@@ -129,6 +133,8 @@ class DeyeEMSSensor(DeyeEMSEntity, SensorEntity):
             return f"{md[3:]}.{md[:2]}"
         if self.key == "season_forecast":
             return self.coordinator.tomorrow_pv
+        if self.key == "season_archive":
+            return self.coordinator.season_archive.get("as_of")
         if self.key.startswith("season_"):
             return self.coordinator.season_calendar.get("adaptation", {}).get(self.key.removeprefix("season_"))
         if self.key == "plan":
@@ -152,6 +158,10 @@ class DeyeEMSSensor(DeyeEMSEntity, SensorEntity):
             # Recorder must retain revisions even if two forecasts agree on
             # tomorrow but differ on subsequent days. No site IDs or keys.
             return {"version": self.coordinator.season_forecast}
+        if self.key == "season_archive":
+            # A fresh state contains the entire bounded daily table. Recorder
+            # can purge older state rows without losing the dates in this one.
+            return {"archive": self.coordinator.season_archive}
         if self.key == "runtime_message":
             # Preserve the complete messages in Recorder when the state is compact.
             return self._message_state()[1]

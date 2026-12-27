@@ -122,9 +122,10 @@ async def tariff_costs(hass, connection, msg):
 
 
 @websocket_api.websocket_command({vol.Required("type"): "deye_ems/command",
-    vol.Required("command"): vol.In(("recalculate", "mode", "option", "load_save", "load_delete", "load_toggle", "season_dates", "check_updates", "top_balance", "top_balance_module", "dismiss_hardware_notice")),
+    vol.Required("command"): vol.In(("recalculate", "mode", "option", "load_save", "load_delete", "load_toggle", "season_dates", "season_retention", "check_updates", "top_balance", "top_balance_module", "dismiss_hardware_notice")),
     vol.Optional("notice_id"): str,
     vol.Optional("season_dates"): dict,
+    vol.Optional("season_retention"): dict,
     vol.Optional("mode"): vol.In(("shadow", "active")),
     vol.Optional("original_energy_entity"): str, vol.Optional("channel"): dict,
     vol.Optional("expected_loads_revision"): str,
@@ -177,6 +178,8 @@ async def command(hass, connection, msg):
                 expected_revision=msg.get("expected_loads_revision"))
         elif msg["command"] == "season_dates":
             await coordinator.async_save_season_dates(msg.get("season_dates"))
+        elif msg["command"] == "season_retention":
+            await coordinator.async_save_season_retention(msg.get("season_retention"))
         elif msg["command"] == "dismiss_hardware_notice":
             await coordinator.async_dismiss_hardware_notice(msg["notice_id"])
         else:

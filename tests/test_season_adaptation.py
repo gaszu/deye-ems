@@ -94,6 +94,43 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual((r["matches"], r["correction"], r["forecast_kwh"]), (4, .75, 9.))
 
 
+    def test_daily_archive_freezes_latest_day_ahead_and_rotates_calendar_days(self):
+        target = TODAY - DAY
+        issued = target - DAY
+        a = version(issued, (20,))
+        a["daily_p10_kwh"] = {target.isoformat(): 15.}
+        b = dict(a, issued_at=datetime(issued.year, issued.month, issued.day, 18, tzinfo=TZ).isoformat(),
+                 observed_at=datetime(issued.year, issued.month, issued.day, 18, tzinfo=TZ).isoformat(),
+                 daily_kwh={target.isoformat(): 10.}, daily_p10_kwh={target.isoformat(): 6.})
+        late = dict(b, observed_at=datetime(target.year, target.month, target.day, 1, tzinfo=TZ).isoformat(),
+                    daily_kwh={target.isoformat(): 999.})
+        unrelated = dict(b, context="other", daily_kwh={target.isoformat(): 666.})
+        days = {target.isoformat(): 8, (TODAY-2*DAY).isoformat(): 0}
+        archive = pv.rolling_archive({}, days, [a, late, unrelated, b], TODAY, "site", pv.DEFAULT_RETENTION)
+        self.assertEqual(len(archive["days"]), 42)
+        row = archive["days"][target.isoformat()]
+        self.assertEqual((row["actual_kwh"], row["p50_kwh"], row["p10_kwh"], row["error_kwh"]), (8, 10, 6, -2))
+        self.assertEqual(archive["days"][(TODAY-2*DAY).isoformat()]["actual_kwh"], 0)
+        self.assertIsNone(archive["days"][(TODAY-3*DAY).isoformat()]["actual_kwh"])
+        later = pv.rolling_archive(archive, {}, [], TODAY+DAY, "site", {"measurements": 21, "forecasts": 3})
+        self.assertEqual(len(later["days"]), 21)
+        self.assertEqual(later["days"][target.isoformat()], row)
+        self.assertNotIn((TODAY-42*DAY).isoformat(), later["days"])
+        later = pv.rolling_archive(later, {}, [], TODAY+4*DAY, "site", {"measurements": 21, "forecasts": 3})
+        self.assertNotIn("p50_kwh", later["days"][target.isoformat()])
+        changed = pv.rolling_archive(archive, {}, [], TODAY, "replacement", pv.DEFAULT_RETENTION)
+        self.assertFalse(pv.archive_measurements(changed))
+        self.assertFalse(pv.archive_versions(changed, "replacement"))
+
+    def test_retention_rejects_nonintegers_and_out_of_range(self):
+        for invalid in (None, {}, {"measurements":20,"forecasts":21}, {"measurements":43,"forecasts":21},
+                        {"measurements":42,"forecasts":2}, {"measurements":42,"forecasts":22},
+                        {"measurements":42.0,"forecasts":3}, {"measurements":True,"forecasts":3}):
+            with self.assertRaises(ValueError):
+                pv.validate_retention(invalid)
+        self.assertEqual(pv.validate_retention({"measurements":21,"forecasts":3}), {"measurements":21,"forecasts":3})
+
+
 class DecisionTests(unittest.TestCase):
     def test_restart_gap_and_reversal_cannot_supply_votes(self):
         state = advance({}, TODAY, 2, sample())
@@ -165,7 +202,7 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
                 h.now = datetime(2027, 3, 1+i, 4, tzinfo=TZ)
                 rows = [r for j in range(1, 43)
                         for r in hourly(h.now.date()-j*DAY, kwp*(100 if j <= 7 else 50))]
-                c._read_season_history = AsyncMock(return_value=(rows, []))
+                c._read_season_history = AsyncMock(return_value=(rows, [], []))
                 c._season_forecast = dict(version(h.now.date(), (kwp*2.4,)*7), context=source)
                 await c._refresh_adaptation(h.now)
                 await c._refresh_adaptation(h.now)
@@ -196,11 +233,73 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(h.co.tomorrow_pv, 24)
         self.assertNotEqual(h.co.season_forecast["daily_kwh"], before["daily_kwh"])
 
+    async def test_database_snapshot_survives_fifteen_day_purge_and_restart(self):
+        h = Harness(when=datetime(2027, 3, 1, 4, tzinfo=TZ))
+        context = h.co._season_source()
+        versions = [dict(version(TODAY-i*DAY, (12,)), context=context) for i in range(2, 23)]
+        saved = pv.rolling_archive({}, daily(), versions, TODAY, context, pv.DEFAULT_RETENTION)
+        self.assertEqual(len(pv.archive_versions(saved, context)), 21)
+        # Simulate Recorder retaining only the latest archive row and 15 days
+        # of raw state history. All earlier valid day-ahead pairs still exist.
+        h.now = datetime(2027, 3, 2, 4, tzinfo=TZ)
+        recent = [r for j in range(1, 16) for r in hourly(h.now.date()-j*DAY, 500)]
+        raw = [dict(version(h.now.date()-i*DAY, (12,)), context=context) for i in range(2, 16)]
+        h.co._read_season_history = AsyncMock(return_value=(recent, raw, [saved]))
+        await h.co._refresh_adaptation(h.now)
+        new_archive = h.co.season_archive
+        self.assertEqual(len(pv.archive_measurements(new_archive)), 42)
+        self.assertEqual(len(pv.archive_versions(new_archive, context)), 21)
+        self.assertNotIn((h.now.date()-43*DAY).isoformat(), new_archive["days"])
+        self.assertNotIn("season_archive", h.co._memory)
+        self.assertEqual(h.co.season_calendar["adaptation"]["matches"], 21)
+        self.assertFalse(h.calls)
+        # Restart during the same day. Recover the snapshot without voting twice.
+        restarted = Harness(when=h.now)
+        restarted.co._memory["season_adaptation"] = dict(h.co._memory["season_adaptation"])
+        restarted.co._read_season_history = AsyncMock(return_value=(recent, raw, [saved, new_archive]))
+        await restarted.co._refresh_adaptation(restarted.now)
+        self.assertEqual(restarted.co.season_archive, new_archive)
+        self.assertEqual(restarted.co._memory["season_adaptation"]["votes"], h.co._memory["season_adaptation"]["votes"])
+        self.assertFalse(restarted.calls)
+
+    async def test_retention_settings_saved_without_reloading_or_inverter_calls(self):
+        h = Harness(when=datetime(2027, 3, 1, 4, tzinfo=TZ))
+        c = h.co
+        c._season_archive = pv.rolling_archive({}, daily(), [], TODAY, c._season_source(), pv.DEFAULT_RETENTION)
+        before = dict(c._memory)
+        await c.async_save_season_retention({"measurements": 28, "forecasts": 14})
+        self.assertEqual(c.season_calendar["retention"], {"measurements":28,"forecasts":14})
+        self.assertEqual(len(c.season_archive["days"]), 28)
+        self.assertEqual(c._memory, before)
+        self.assertFalse(h.calls)
+        changed = dict(DATES, spring="02-17")
+        await c.async_save_season_dates(changed)
+        restored = Harness(when=h.now).co
+        restored._season_store = c._season_store
+        await restored.async_initialize()
+        self.assertEqual(restored.season_calendar["retention"], {"measurements":28,"forecasts":14})
+        self.assertEqual(restored.season_calendar["dates"], changed)
+        c._season_store.fail = True
+        with self.assertRaises(ValueError):
+            await c.async_save_season_retention({"measurements":21,"forecasts":3})
+        self.assertEqual(c.season_calendar["retention"], {"measurements":28,"forecasts":14})
+
+    async def test_failed_recorder_read_keeps_previous_archive(self):
+        h = Harness(when=datetime(2027, 3, 1, 4, tzinfo=TZ))
+        c = h.co
+        saved = pv.rolling_archive({}, daily(TODAY-DAY), [], TODAY-DAY, c._season_source(), pv.DEFAULT_RETENTION)
+        c._season_archive = saved
+        c._read_season_history = AsyncMock(side_effect=OSError("database unavailable"))
+        with self.assertRaises(OSError):
+            await c._refresh_adaptation(h.now)
+        self.assertEqual(c.season_archive, saved)
+        self.assertFalse(h.calls)
+
     async def test_old_history_cannot_overwrite_changed_configuration(self):
         h = Harness(when=datetime(2027, 3, 1, 4, tzinfo=TZ), options={"capacity_kwh": 12})
         async def change(*_):
             h.co._options["pv_peak_kwp"] = 2.
-            return [], []
+            return [], [], []
         h.co._read_season_history = change
         await h.co._refresh_adaptation(h.now)
         self.assertEqual(h.co._memory["season_adaptation"], {})

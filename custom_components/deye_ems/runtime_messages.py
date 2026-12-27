@@ -199,6 +199,7 @@ def runtime_activity(mode, control, inputs, *, planning=False):
         "waiting_tou_charge_off_readback": "EMS czeka na potwierdzenie wyłączenia Grid Charge przed zmianą godzin TOU.",
         "waiting_tou_zero_current_readback": "EMS czeka na potwierdzenie 0 A przed synchronizacją TOU.",
         "waiting_tou_clock_readback": "EMS czeka na zgodny odczyt godzin TOU.",
+        "waiting_tou_clock_repair_readback": "EMS wstrzymał doładowanie i uzgadnia kolejność godzin TOU. Czeka na świeże odczyty.",
         "waiting_tou_charge_defaults": "EMS czeka na potwierdzenie stanów Grid Charge zapisanej taryfy.",
         "tariff_program_updated": "EMS sprawdza aktualny program TOU po zapisie.",
     }

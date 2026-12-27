@@ -62,7 +62,7 @@ function fixture(previousElements = [], now = NOW, embedded = false) {
   panel._hass={themes:{themes:{},darkMode:false,theme:"default"},selectedTheme:{dark:false},
     states:{"sensor.raw_stale":{state:"99",attributes:{friendly_name:"Raw stale reading"}}},
     callWS:async message=>{calls.push(message);return panel.payload;}};
-  panel.payload={entry_id:"test-entry",backend_version:"4.3.2",appearance:{theme:""},mode:"shadow",effective_loads:[],loads_revision:"revision-1",options:{topology:"load_only",min_soc_lower_bound:15,min_soc_bound_valid:true,min_soc_write_min:5,min_soc_write_max:90,min_soc_write_step:1,min_soc_percent:50,grid_import_limit_kw:12,grid_phase_limit_kw:5,extra_loads:[]},
+  panel.payload={entry_id:"test-entry",backend_version:"4.4.0",appearance:{theme:""},mode:"shadow",effective_loads:[],loads_revision:"revision-1",options:{topology:"load_only",min_soc_lower_bound:15,min_soc_bound_valid:true,min_soc_write_min:5,min_soc_write_max:90,min_soc_write_step:1,min_soc_percent:50,grid_import_limit_kw:12,grid_phase_limit_kw:5,extra_loads:[]},
     sources:{soc:"sensor.raw_stale"},data:{updated_at:new Date(NOW).toISOString(),
       inputs:{topology:"load_only",soc:62,soc_valid:true,telemetry_valid:true,grid_power:0,grid_port_power:0,load_power:2800,raw_load_power:2800,current_a:27,battery_power:-1400},
       control:{next_a:29,cap_a:45,read_setting_a:27,target_soc:75,target_deadline:"2026-11-11T07:00:00+01:00",target_source:"dated_cache",reason:"ramp_up"},
@@ -213,7 +213,7 @@ test("an existing browser session registers the updated panel alongside the old 
   assert.equal(registry.get("deye-ems-panel-1-0-5"),LegacyPanel);
   assert.equal(registry.get("deye-ems-panel-1-0-10"),LegacyPanel);
   assert.notEqual(registry.get("deye-ems-panel-standalone"),LegacyPanel);
-  assert.match(panel.shadowRoot.innerHTML,/Wersja 4\.3\.2/);
+  assert.match(panel.shadowRoot.innerHTML,/Wersja 4\.4\.0/);
 });
 
 function setSettingsOpen(panel,open){
@@ -289,7 +289,11 @@ test("the model compares source P50 with actual production and warns only during
   assert.match(panel.shadowRoot.innerHTML,text);
   assert.match(panel.pvObservationHtml(),/data-severity="warning"/);
   const markup=panel.shadowRoot.innerHTML;
-  assert.match(markup,/<div class="ems-controls">[\s\S]*class="pv-metrics"[\s\S]*<div class="ems-layout">/);
+  // PV values belong to the two content views, not the global sticky header.
+  const controls=markup.split('<div class="ems-controls">')[1].split('<div class="ems-layout">')[0];
+  assert.doesNotMatch(controls,/class="pv-metrics"/);
+  const overview=markup.split('id="ems-overview"')[1].split('<div data-ems-view="ems-meters"')[0];
+  assert.match(overview,/<dl class="pv-metrics"/);
   assert.match(markup,/<h2 id="ems-forecast"[^>]*>Prognoza modelu<\/h2><dl class="pv-metrics"/);
   for(const [key,value] of [["pv_power","0,2"],["forecast_p10","2,1"],["forecast_p50","4"]]){
     const valueLink=new RegExp('data-history-entity="sensor.demo_'+key+'"[^>]+>'+value+' <small>kW','g');
@@ -329,8 +333,8 @@ test("software version and manual update check stay inside existing advanced det
   const [primary,html]=panel.shadowRoot.innerHTML.split('<div class="ems-section-content">');
   assert.doesNotMatch(primary,/Wersja i aktualizacje|id="updates-check"/);
   assert.match(html,/<h2>Wersja i aktualizacje<\/h2>/);
-  assert.match(html,/Uruchomiona w HA<\/span><b>4\.3\.2<\/b>/);
-  assert.match(html,/Interfejs tej karty<\/span><b>4\.3\.2<\/b>/);
+  assert.match(html,/Uruchomiona w HA<\/span><b>4\.4\.0<\/b>/);
+  assert.match(html,/Interfejs tej karty<\/span><b>4\.4\.0<\/b>/);
   assert.match(html,/Nie sprawdzono jeszcze dostępności/);
   assert.equal(panel.shadowRoot.getElementById("updates-check").disabled,false);
   assert.equal(calls.length,0);assert.equal(reloads(),0);
@@ -339,18 +343,18 @@ test("software version and manual update check stay inside existing advanced det
 test("update states require validated versions and a completed check and use numeric version order",()=>{
   const {panel}=fixture();
   const checked_at=new Date(NOW).toISOString();
-  let html=updateInfo(panel,{status:"current",latest_version:"4.3.2",checked_at});
+  let html=updateInfo(panel,{status:"current",latest_version:"4.4.0",checked_at});
   assert.match(html,/Ostatnie sprawdzenie: brak nowszego wydania/);
-  html=updateInfo(panel,{status:"available",latest_version:"4.3.191",checked_at});
-  assert.match(html,/Dostępna aktualizacja: 4\.3\.191/);
+  html=updateInfo(panel,{status:"available",latest_version:"4.4.191",checked_at});
+  assert.match(html,/Dostępna aktualizacja: 4\.4\.191/);
   html=updateInfo(panel,{status:"ahead",latest_version:"1.0.9",checked_at});
   assert.match(html,/nowsza niż ostatnie wydanie publiczne/);
-  for(const changes of [{status:"current",latest_version:"4.3.3",checked_at},
+  for(const changes of [{status:"current",latest_version:"4.4.1",checked_at},
     {status:"available",latest_version:"1.0.9",checked_at},
-    {status:"current",latest_version:"4.3.2"},
-    {status:"current",latest_version:"4.3.2",checked_at:"0"},
-    {status:"current",latest_version:"4.3.2",checked_at:new Date(NOW+1).toISOString()},
-    {status:"current",latest_version:"4.3.2",checked_at,stale:true}]){
+    {status:"current",latest_version:"4.4.0"},
+    {status:"current",latest_version:"4.4.0",checked_at:"0"},
+    {status:"current",latest_version:"4.4.0",checked_at:new Date(NOW+1).toISOString()},
+    {status:"current",latest_version:"4.4.0",checked_at,stale:true}]){
     html=updateInfo(panel,changes);
     assert.doesNotMatch(html,/Ostatnie sprawdzenie: brak nowszego wydania|Dostępna aktualizacja:/);
   }
@@ -358,12 +362,12 @@ test("update states require validated versions and a completed check and use num
 
 test("software version mismatch distinguishes an old tab from a backend awaiting restart without automatic reload",()=>{
   const {panel,reloads,calls}=fixture();
-  panel.payload.backend_version="4.3.3";panel.render();
+  panel.payload.backend_version="4.4.1";panel.render();
   assert.match(panel.updatesHtml(),/Otwarta karta ma starszy interfejs/);
   panel.payload.backend_version="1.0.16";panel.render();
   assert.match(panel.updatesHtml(),/Interfejs jest nowszy niż wersja uruchomiona w HA/);
   assert.match(panel.updatesHtml(),/wymagany jest restart HA/);
-  for(const value of [undefined,null,17,"unknown","v4.3.2","4.3.2-beta","04.3.2"]){
+  for(const value of [undefined,null,17,"unknown","v4.4.0","4.4.0-beta","04.4.0"]){
     panel.payload.backend_version=value;panel.render();
     assert.match(panel.updatesHtml(),/Brak potwierdzonej wersji uruchomionej w HA/);
     assert.equal(panel.shadowRoot.getElementById("updates-check").disabled,true);
@@ -373,22 +377,22 @@ test("software version mismatch distinguishes an old tab from a backend awaiting
 
 test("update error keeps a stale last known release without claiming current or exposing provider text",()=>{
   const {panel}=fixture();
-  const html=updateInfo(panel,{status:"error",reason:"rate_limited",latest_version:"4.3.3",
+  const html=updateInfo(panel,{status:"error",reason:"rate_limited",latest_version:"4.4.1",
     checked_at:new Date(NOW).toISOString(),stale:true,error:"sensitive-provider-body",message:"unsafe-secret"});
   assert.match(html,/Osiągnięto limit sprawdzania wydań/);
-  assert.match(html,/Ostatnio znane wydanie: 4\.3\.3/);
+  assert.match(html,/Ostatnio znane wydanie: 4\.4\.1/);
   assert.match(html,/Ta informacja może być nieaktualna/);
   assert.doesNotMatch(html,/Dostępna aktualizacja:|brak nowszego wydania|sensitive-provider-body|unsafe-secret/);
 });
 
 test("update navigation never accepts remote URLs or malformed release tags from the server",()=>{
   const {panel}=fixture();
-  let html=updateInfo(panel,{status:"available",latest_version:"4.3.3",checked_at:new Date(NOW).toISOString(),
+  let html=updateInfo(panel,{status:"available",latest_version:"4.4.1",checked_at:new Date(NOW).toISOString(),
     release_url:"javascript:unexpected()",marketplace_url:"https://untrusted.example/install"});
   assert.match(html,/href="\/marketplace"/);
-  assert.match(html,/href="https:\/\/github\.com\/gaszu\/deye-ems\/releases\/tag\/v4\.3\.3"/);
+  assert.match(html,/href="https:\/\/github\.com\/gaszu\/deye-ems\/releases\/tag\/v4\.4\.1"/);
   assert.doesNotMatch(html,/javascript:|untrusted\.example|unexpected/);
-  for(const latest_version of ['4.3.2\" onclick=\"unexpected()','<img src=x>','4.3.2/../../x',"v4.3.3",true,18,"4.3.2-beta","999999999.0.1"]){
+  for(const latest_version of ['4.4.0\" onclick=\"unexpected()','<img src=x>','4.4.0/../../x',"v4.4.1",true,18,"4.4.0-beta","999999999.0.1"]){
     html=updateInfo(panel,{status:"available",latest_version,checked_at:new Date(NOW).toISOString()});
     assert.doesNotMatch(html,/github\.com|unexpected|<img|Dostępna aktualizacja:/);
   }
@@ -407,9 +411,9 @@ test("manual update check leaves stop control usable and merges only update data
   assert.equal(await panel.checkUpdates(),false);
   await panel.shadowRoot.getElementById("mode").events.click();
   const afterStop=JSON.stringify({mode:panel.payload.mode,options:panel.payload.options,sources:panel.payload.sources,data:panel.payload.data});
-  finish({...old,updates:{status:"available",latest_version:"4.3.3",checked_at:new Date(NOW).toISOString()}});
+  finish({...old,updates:{status:"available",latest_version:"4.4.1",checked_at:new Date(NOW).toISOString()}});
   assert.equal(await checking,true);
-  assert.equal(panel.updatesBusy,false);assert.equal(panel.payload.updates.latest_version,"4.3.3");
+  assert.equal(panel.updatesBusy,false);assert.equal(panel.payload.updates.latest_version,"4.4.1");
   assert.equal(JSON.stringify({mode:panel.payload.mode,options:panel.payload.options,sources:panel.payload.sources,data:panel.payload.data}),afterStop);
   assert.equal(panel.payload.mode,"shadow");assert.equal(panel.payload.options.capacity_kwh,77);
   assert.deepEqual(JSON.parse(JSON.stringify(calls)),[{type:"deye_ems/command",command:"check_updates"},{type:"deye_ems/command",command:"mode",mode:"shadow"}]);
@@ -419,9 +423,9 @@ test("late update response cannot replace a newly observed backend version",asyn
   const {panel}=fixture();let finish;
   panel._hass.callWS=()=>new Promise(resolve=>{finish=resolve;});
   const checking=panel.checkUpdates();
-  panel.payload={...panel.payload,backend_version:"4.3.3",updates:{status:"not_checked"}};
-  finish({backend_version:"4.3.2",updates:{status:"current",latest_version:"4.3.2",checked_at:new Date(NOW).toISOString()}});
-  assert.equal(await checking,false);assert.equal(panel.payload.backend_version,"4.3.3");
+  panel.payload={...panel.payload,backend_version:"4.4.1",updates:{status:"not_checked"}};
+  finish({backend_version:"4.4.0",updates:{status:"current",latest_version:"4.4.0",checked_at:new Date(NOW).toISOString()}});
+  assert.equal(await checking,false);assert.equal(panel.payload.backend_version,"4.4.1");
   assert.equal(panel.payload.updates.status,"not_checked");
   assert.match(panel.updatesHtml(),/Wersja HA mogła się zmienić/);
 });
@@ -456,20 +460,20 @@ test("reload is explicit and respects unsaved forms while update polling preserv
 
 test("an older polling response preserves a newer completed update check without losing new telemetry",async()=>{
   const {panel}=fixture();
-  updateInfo(panel,{status:"available",latest_version:"4.3.3",checked_at:new Date(NOW).toISOString()});
+  updateInfo(panel,{status:"available",latest_version:"4.4.1",checked_at:new Date(NOW).toISOString()});
   const old={...panel.payload,data:{...panel.payload.data,inputs:{...panel.payload.data.inputs,soc:63}},
     updates:{status:"not_checked",checked_at:null}};
   panel._hass.callWS=async()=>old;
   await panel.refresh();
-  assert.equal(panel.payload.updates.latest_version,"4.3.3");assert.equal(panel.payload.data.inputs.soc,63);
-  const newerError={...old,updates:{status:"error",latest_version:"4.3.3",stale:true,checked_at:new Date(NOW+1000).toISOString()}};
+  assert.equal(panel.payload.updates.latest_version,"4.4.1");assert.equal(panel.payload.data.inputs.soc,63);
+  const newerError={...old,updates:{status:"error",latest_version:"4.4.1",stale:true,checked_at:new Date(NOW+1000).toISOString()}};
   panel._hass.callWS=async()=>newerError;await panel.refresh();
   assert.equal(panel.payload.updates.status,"error");
 });
 
 test("rendering or refreshing never automatically checks releases or reloads the page",async()=>{
   const {panel,calls,reloads}=fixture();
-  panel.payload.backend_version="4.3.3";
+  panel.payload.backend_version="4.4.1";
   for(let i=0;i<3;i++){panel.render();await panel.refresh();}
   assert.equal(reloads(),0);assert.equal(calls.length,3);
   assert.ok(calls.every(call=>call.type==="deye_ems/status"));
@@ -492,18 +496,18 @@ test("automatic Deye current ceiling is read-only and independent of the control
   assert.equal(calls.length,0);
 });
 
-const storeRow=(available_version="v4.3.2",changes={})=>({id:"1451991710",full_name:"gaszu/deye-ems",category:"integration",domain:"deye_ems",installed:true,available_version,...changes});
+const storeRow=(available_version="v4.4.0",changes={})=>({id:"1451991710",full_name:"gaszu/deye-ems",category:"integration",domain:"deye_ems",installed:true,available_version,...changes});
 function storeFixture(){
   const result=fixture(),{panel}=result;
   panel.isConnected=true;panel._hass.user={is_admin:true};
-  panel.payload.updates={status:"available",latest_version:"4.3.3",checked_at:new Date(NOW).toISOString(),stale:false};
+  panel.payload.updates={status:"available",latest_version:"4.4.1",checked_at:new Date(NOW).toISOString(),stale:false};
   return result;
 }
 function successfulStore(panel,calls,{legacy=false,alreadyCurrent=false}={}){
   let refreshed=false;
   panel._hass.callWS=async message=>{calls.push(message);
     if(legacy&&message.type.startsWith("marketplace/"))throw {code:"unknown_command"};
-    if(message.type.endsWith("/repositories/list"))return [storeRow(alreadyCurrent||refreshed?"v"+panel.payload.updates.latest_version:"v4.3.2")];
+    if(message.type.endsWith("/repositories/list"))return [storeRow(alreadyCurrent||refreshed?"v"+panel.payload.updates.latest_version:"v4.4.0")];
     if(message.type.endsWith("/repository/refresh")){refreshed=true;return {};}
     throw Error("Unexpected store request");};
 }
@@ -519,7 +523,7 @@ test("open admin panel synchronizes only its older installed repository metadata
   assert.equal(calls.length,3);assert.equal(reloads(),0);assert.equal(panel.busy,false);
   assert.match(panel.updatesHtml(),/Marketplace otrzymał aktualne metadane/);
   assert.ok(calls.every(message=>!JSON.stringify(message).match(/install|download|restart|version\"|mode/)));
-  panel.payload.updates.latest_version="4.3.4";successfulStore(panel,calls);
+  panel.payload.updates.latest_version="4.4.2";successfulStore(panel,calls);
   assert.equal(await panel.syncStoreMetadata(),true);assert.equal(calls.length,6);
 });
 
@@ -529,18 +533,18 @@ test("store metadata work is single-flight and never occupies the EMS stop contr
   const first=panel.syncStoreMetadata(),second=panel.syncStoreMetadata();
   assert.equal(first,second);assert.equal(calls.length,1);assert.equal(panel.busy,false);
   assert.equal(panel.shadowRoot.getElementById("mode").disabled,false);
-  finish([storeRow("v4.3.3")]);assert.equal(await first,true);assert.equal(calls.length,1);
+  finish([storeRow("v4.4.1")]);assert.equal(await first,true);assert.equal(calls.length,1);
 });
 
 test("already current marketplace metadata does not issue refresh and cannot downgrade a newer store release",async()=>{
-  for(const version of ["4.3.3","v4.3.3"]){
+  for(const version of ["4.4.1","v4.4.1"]){
     const {panel,calls}=storeFixture();panel._hass.callWS=async message=>{calls.push(message);return [storeRow(version)];};
     assert.equal(await panel.syncStoreMetadata(),true);assert.equal(calls.length,1);
   }
 });
 
 test("metadata sync requires an open admin panel and a fresh validated available release",async()=>{
-  const bad=[{status:"error"},{status:"current"},{stale:true},{latest_version:"v4.3.3"},{latest_version:"4.3.2"},
+  const bad=[{status:"error"},{status:"current"},{stale:true},{latest_version:"v4.4.1"},{latest_version:"4.4.0"},
     {latest_version:"<img src=x>"},{checked_at:new Date(NOW+1).toISOString()},
     {checked_at:new Date(NOW-7200001).toISOString()},{checked_at:null}];
   for(const changes of bad){const {panel,calls}=storeFixture();Object.assign(panel.payload.updates,changes);assert.equal(await panel.syncStoreMetadata(),false);assert.equal(calls.length,0);}
@@ -551,9 +555,9 @@ test("metadata sync requires an open admin panel and a fresh validated available
 });
 
 test("wrong ambiguous uninstalled or malformed repository metadata never permits a refresh",async()=>{
-  const rows=[[],{},[storeRow("4.3.2",{id:"different"})],[storeRow("4.3.2",{full_name:"other/repo"})],
-    [storeRow("4.3.2",{domain:"other"})],[storeRow("4.3.2",{category:"plugin"})],
-    [storeRow("4.3.2",{installed:false})],[storeRow("malformed")],[storeRow(),storeRow()]];
+  const rows=[[],{},[storeRow("4.4.0",{id:"different"})],[storeRow("4.4.0",{full_name:"other/repo"})],
+    [storeRow("4.4.0",{domain:"other"})],[storeRow("4.4.0",{category:"plugin"})],
+    [storeRow("4.4.0",{installed:false})],[storeRow("malformed")],[storeRow(),storeRow()]];
   for(const response of rows){const {panel,calls}=storeFixture();panel._hass.callWS=async message=>{calls.push(message);return response;};
     assert.equal(await panel.syncStoreMetadata(),false);assert.equal(calls.length,1);await panel.syncStoreMetadata();assert.equal(calls.length,1);}
 });
@@ -574,7 +578,7 @@ test("legacy HACS fallback is allowed only for unknown_command and uses the same
 test("an unknown refresh endpoint rediscovers the same repository through legacy HACS before refreshing",async()=>{
   const {panel,calls}=storeFixture();let done=false;
   panel._hass.callWS=async message=>{calls.push(message);if(message.type==="marketplace/repository/refresh")throw {code:"unknown_command"};
-    if(message.type.endsWith("/repositories/list"))return [storeRow(done?"v4.3.3":"v4.3.2")];done=true;return {};};
+    if(message.type.endsWith("/repositories/list"))return [storeRow(done?"v4.4.1":"v4.4.0")];done=true;return {};};
   assert.equal(await panel.syncStoreMetadata(),true);
   assert.deepEqual(calls.map(message=>message.type),["marketplace/repositories/list","marketplace/repository/refresh","hacs/repositories/list","hacs/repository/refresh","hacs/repositories/list"]);
 });
@@ -596,7 +600,7 @@ test("metadata responses after unmount cancellation or release changes never tri
     panel._hass.callWS=message=>{calls.push(message);return new Promise(resolve=>{finish=resolve;});};
     const pending=panel.syncStoreMetadata();
     if(reason==="disconnect"){panel.isConnected=false;panel.disconnectedCallback();}
-    else if(reason==="changed_release")panel.payload.updates.latest_version="4.3.4";else panel.payload.updates.stale=true;
+    else if(reason==="changed_release")panel.payload.updates.latest_version="4.4.2";else panel.payload.updates.stale=true;
     finish([storeRow()]);assert.equal(await pending,false);assert.equal(calls.length,1);
   }
 });
@@ -618,7 +622,7 @@ test("successful metadata fetch does not claim the store offers an unconfirmed n
 test("normal status polling can trigger metadata synchronization without a separate release check command",async()=>{
   const {panel,calls}=storeFixture();let done=false;
   panel._hass.callWS=async message=>{calls.push(message);if(message.type==="deye_ems/status")return panel.payload;
-    if(message.type.endsWith("/repositories/list"))return [storeRow(done?"v4.3.3":"v4.3.2")];done=true;return {};};
+    if(message.type.endsWith("/repositories/list"))return [storeRow(done?"v4.4.1":"v4.4.0")];done=true;return {};};
   await panel.refresh();await panel.storeSyncFlight;
   assert.equal(calls.filter(message=>message.type==="marketplace/repository/refresh").length,1);
   assert.ok(calls.every(message=>message.command!=="check_updates"));
@@ -739,10 +743,8 @@ test("zero current with a positive requested current says disabled and shows the
   panel.render();assert.match(panel.shadowRoot.innerHTML,/Doładowanie baterii z sieci jest wyłączone/);
   assert.match(currentStatus(panel,{current_hold_reason:"waiting_retry",next_current_change_at:"2026-11-10T22:10:00+01:00"}),/Następna zmiana prądu najwcześniej o 22:10/);
   panel.render();
-  assert.match(panel.shadowRoot.innerHTML,/Redukcje ochronne i zakończenie ładowania działają od razu/);
-  assert.match(panel.shadowRoot.innerHTML,/Zwykła korekta: do 10 A co 10 min/);
-  assert.match(panel.shadowRoot.innerHTML,/Termin kolejnej próby nie gwarantuje wysłania/);
-  assert.match(panel.shadowRoot.innerHTML,/SPECIFICATION\.md/);
+  const regulation=panel.shadowRoot.innerHTML.split("<h2>Regulacja ładowania</h2>")[1].split("</section>")[0];
+  assert.doesNotMatch(regulation,/Zwykła korekta|Termin kolejnej próby|Reguły ładowania|SPECIFICATION\.md/);
   assert.doesNotMatch(panel.shadowRoot.innerHTML,/Zwykłe zmiany o :00 i :30|Wyliczona nastawa na bieżące pół godziny/);
 });
 
@@ -1203,7 +1205,7 @@ test("the standalone EMS header presents its sections in order and shows Configu
   assert.match(source,/background-color:var\(--app-header-background-color/);
   assert.match(source,/\.ems-dashboard-links\{[^}]*scrollbar-width:none/);
   assert.match(html,/id="ems-views-forward" aria-label="Pokaż następne sekcje" hidden/);
-  assert.match(html,/<\/div><span class="ems-bar-version">Wersja 4\.3\.2<\/span><\/nav>$/);
+  assert.match(html,/<\/div><span class="ems-bar-version">Wersja 4\.4\.0<\/span><\/nav>$/);
 });
 test("the Lovelace card uses the same EMS panel and preserves its navigation",()=>{
   const {registry,panel}=fixture();
@@ -1593,7 +1595,7 @@ test("LOAD topology information is visible in the main panel and does not invent
   Object.assign(panel.payload.data.inputs,{outside_load_w:0,outside_power_valid:true});
   panel.render();
   const section=topologySection(panel);
-  assert.match(section,/<h2 id="ems-meters" tabindex="-1">Zero Export To Load<\/h2>/);
+  assert.match(section,/<h2 id="ems-meters" tabindex="-1">Wybrany układ instalacji: Zero Export To Load<\/h2>/);
   assert.match(meteringTile(section,"Dom · LOAD"),/<strong>2,8 /);
   assert.match(meteringTile(section,"Port GRID falownika"),/<strong>0 .*Brak przepływu/);
   assert.doesNotMatch(section,/<h3>Przyłącze|<h3>Odbiory między GRID a CT/);
@@ -1611,7 +1613,7 @@ test("CT topology shows native LOAD external branch total home and utility excha
     outside_load_w:25000,outside_power_valid:true,grid_port_power:-12000,load_power:27000,grid_power:13000});
   panel.render();
   const section=topologySection(panel);
-  assert.match(section,/<h2 id="ems-meters" tabindex="-1">Zero Export To CT<\/h2>/);
+  assert.match(section,/<h2 id="ems-meters" tabindex="-1">Wybrany układ instalacji: Zero Export To CT<\/h2>/);
   assert.match(meteringTile(section,"Dom · łącznie"),/Wyjście LOAD \(z bilansu\): 2 kW.*<strong>27 /);
   assert.match(meteringTile(section,"Odbiory między GRID a CT"),/<strong>25 /);
   assert.match(meteringTile(section,"Port GRID falownika"),/meter-info.*<strong>12 .*Oddawanie z falownika/);
@@ -1637,7 +1639,7 @@ test("saved topology heading survives stale missing and invalid snapshots withou
         outside_load_w:4000,outside_power_valid:true,grid_power:5000,load_power:13000});
       corrupt(panel.payload);panel.render();
       const section=topologySection(panel);
-      assert.match(section,new RegExp('<h2 id="ems-meters" tabindex="-1">'+(topology==="load_only"?'Zero Export To Load':'Zero Export To CT')+'</h2>'));
+      assert.match(section,new RegExp('<h2 id="ems-meters" tabindex="-1">Wybrany układ instalacji: '+(topology==="load_only"?'Zero Export To Load':'Zero Export To CT')+'</h2>'));
       assert.match(meteringTile(section,"Port GRID falownika"),/<strong>— .*Brak odczytu/);
       assert.match(meteringTile(section,topology==="load_only"?"Dom · LOAD":"Dom · łącznie"),/<strong>— /);
       assert.doesNotMatch(section,/<strong>(9|4|13) /);
@@ -1654,7 +1656,7 @@ test("an unsaved topology draft cannot relabel the saved installation or current
     panel.drafts.topology=topology==="load_only"?"load_with_external_ct":"load_only";
     panel.render();
     const section=topologySection(panel);
-    assert.match(section,new RegExp('<h2 id="ems-meters" tabindex="-1">'+(topology==="load_only"?'Zero Export To Load':'Zero Export To CT')+'</h2>'));
+    assert.match(section,new RegExp('<h2 id="ems-meters" tabindex="-1">Wybrany układ instalacji: '+(topology==="load_only"?'Zero Export To Load':'Zero Export To CT')+'</h2>'));
     assert.match(meteringTile(section,topology==="load_only"?"Dom · LOAD":"Dom · łącznie"),/<strong>2,8 /);
     assert.equal(panel.shadowRoot.getElementById("topology").value,panel.drafts.topology);
     assert.match(panel.shadowRoot.innerHTML,/Niezapisana zmiana/);
@@ -1669,7 +1671,7 @@ test("unknown saved topology remains unknown even when a snapshot or draft names
     panel.render();
     const section=topologySection(panel);
     assert.match(section,/<h2 id="ems-meters" tabindex="-1">Układ instalacji<\/h2>/);
-    assert.doesNotMatch(section,/<h2>Zero Export To Load/);
+    assert.doesNotMatch(section,/<h2[^>]*>Wybrany układ instalacji: Zero Export To/);
     assert.match(section,/Nie rozpoznano zapisanego układu instalacji/);
     assert.doesNotMatch(section,/<div class="meter-grid">/);
   }
@@ -1685,15 +1687,18 @@ test("topology section distinguishes saved configuration from fresh actual inver
     Object.assign(panel.payload.data.inputs,{topology,inverter_work_mode:expected});
     panel.render();
     let section=topologySection(panel);
-    assert.ok(section.includes('Zapisany układ EMS</span><b>'+expected)&&section.includes('Tryb falownika</span><b>'+expected));
-    assert.doesNotMatch(section,/Niezgodność trybu falownika/);
+    assert.doesNotMatch(section,/Zapisany układ EMS|Tryb falownika|Niezgodność trybu falownika/);
+    assert.doesNotMatch(panel.runtimeMessagesHtml(),/data-runtime-topology-mode/);
+    assert.match(panel.shadowRoot.innerHTML,new RegExp('Tryb falownika</span><b>'+expected));
     for(const actual of [other,"Selling First"]){
       Object.assign(panel.payload.data.inputs,{inverter_work_mode:actual,telemetry_valid:false});
       panel.render();section=topologySection(panel);
-      assert.ok(section.includes('Tryb falownika</span><b>'+actual));
-      assert.match(section,/class="notice error" data-severity="error"><strong[^>]*>Błąd<\/strong> Niezgodność trybu falownika z zapisanym układem EMS/);
-      assert.ok(section.includes('Wymagany tryb: '+expected));
-      assert.match(section,new RegExp('<h2 id="ems-meters" tabindex="-1">'+(topology==="load_only"?'Zero Export To Load':'Zero Export To CT')+'</h2>'));
+      assert.doesNotMatch(section,/Zapisany układ EMS|Tryb falownika|Niezgodność trybu falownika/);
+      const banner=panel.runtimeMessagesHtml();
+      assert.match(banner,/data-severity="error" data-runtime-topology-mode="true"><strong[^>]*>Błąd<\/strong> Niezgodność trybu falownika/);
+      assert.ok(banner.includes('falownika to '+actual+', a EMS ustawiono na '+expected));
+      assert.ok(panel.shadowRoot.innerHTML.includes('Tryb falownika</span><b>'+actual));
+      assert.match(section,new RegExp('<h2 id="ems-meters" tabindex="-1">Wybrany układ instalacji: '+(topology==="load_only"?'Zero Export To Load':'Zero Export To CT')+'</h2>'));
     }
   }
 });
@@ -1707,19 +1712,23 @@ test("stale or missing actual modes remain unknown and fresh topology errors pro
   assert.doesNotMatch(section,/private_balance_detail/);
   panel.payload.data.updated_at=new Date(NOW-30001).toISOString();
   panel.render();section=topologySection(panel);
-  assert.match(section,/Tryb falownika<\/span><b>Brak odczytu/);
-  assert.doesNotMatch(section,/Tryb falownika<\/span><b>Zero Export To CT|Niezgodność trybu falownika|Błąd pomiarów układu/);
+  assert.match(panel.shadowRoot.innerHTML,/Tryb falownika<\/span><b>Brak odczytu/);
+  assert.doesNotMatch(panel.runtimeMessagesHtml(),/data-runtime-topology-mode/);
+  assert.doesNotMatch(section,/Tryb falownika|Niezgodność trybu falownika|Błąd pomiarów układu/);
   panel.payload.data.updated_at=new Date(NOW).toISOString();
   panel.payload.data.inputs.topology_error=null;
   for(const actual of [undefined,null,""," ","unknown","unavailable"]){
     panel.payload.data.inputs.inverter_work_mode=actual;panel.render();section=topologySection(panel);
-    assert.match(section,/Tryb falownika<\/span><b>Brak odczytu/);
-    assert.doesNotMatch(section,/Niezgodność trybu falownika/);
+    assert.match(panel.shadowRoot.innerHTML,/Tryb falownika<\/span><b>Brak odczytu/);
+    assert.doesNotMatch(section,/Tryb falownika|Niezgodność trybu falownika/);
+    assert.doesNotMatch(panel.runtimeMessagesHtml(),/data-runtime-topology-mode/);
   }
   panel.payload.data.inputs.inverter_work_mode='<img src=x onerror="alert(1)">';
   panel.render();section=topologySection(panel);
-  assert.match(section,/Tryb falownika<\/span><b>&lt;img/);
-  assert.doesNotMatch(section,/<img/);
+  assert.match(panel.shadowRoot.innerHTML,/Tryb falownika<\/span><b>&lt;img/);
+  assert.match(panel.runtimeMessagesHtml(),/data-runtime-topology-mode="true"[\s\S]*?&lt;img/);
+  assert.doesNotMatch(panel.runtimeMessagesHtml(),/<img/);
+  assert.doesNotMatch(section,/<img|Tryb falownika/);
 });
 
 test("topology readouts retain true zero and reject missing malformed or unvalidated readings",()=>{
@@ -1838,7 +1847,7 @@ test("additional-load management is inline and has no external requests",()=>{
   assert.match(source,/readAppearance\("\/deye_ems_static\/appearance.css"\)/);
   assert.match(source,/readAppearance\("\/local\/deye-ems\/appearance.css"\)/);
   assert.doesNotMatch(source,/XMLHttpRequest|import\s*\(/);
-  assert.deepEqual(source.match(/https?:\/\/[^'"\s]+/g),["https://github.com/gaszu/deye-ems/releases/tag/v","https://bip.ure.gov.pl/download/3/20340/TauronSprzedaz.pdf#page=9","https://www.tauron.pl/-/media/offer-documents/produkty/tarcza/2022_02_01_TS-GZE_InfCenyBruttoWycTarTD_G_BAZA.ashx#page=1","https://github.com/gaszu/deye-ems/blob/main/SPECIFICATION.md"]);
+  assert.deepEqual(source.match(/https?:\/\/[^'"\s]+/g),["https://github.com/gaszu/deye-ems/releases/tag/v","https://bip.ure.gov.pl/download/3/20340/TauronSprzedaz.pdf#page=9","https://www.tauron.pl/-/media/offer-documents/produkty/tarcza/2022_02_01_TS-GZE_InfCenyBruttoWycTarTD_G_BAZA.ashx#page=1"]);
 });
 
 const PUMP={id:"configured_heatpump",name:"Pompa ciepła",energy_entity:"sensor.pump_energy",power_entity:"",included_in_load:true};
@@ -2006,30 +2015,34 @@ test("single-phase hardware never describes three-phase balancing even when an o
 
 test("single-phase LOAD readout displays only the actual connected port phase",()=>{
   const {panel}=fixture();hardwareData(panel);Object.assign(panel.payload.data.inputs,{grid_l1_power:0,grid_l2_power:1200,grid_l3_power:0});
-  panel.render();const html=panel.gridPhaseReadoutHtml();
-  assert.equal(html,"GRID L2 (port jednofazowy): 1,2 kW");assert.doesNotMatch(html,/L1|L3/);
+  panel.render();const html=meteringTile(panel.topologyHtml(),"Port GRID falownika");
+  assert.match(html,/<dt>L2<\/dt><dd>1,2 /);assert.doesNotMatch(html,/<dt>L[13]<\/dt>/);
   assert.doesNotMatch(panel.topologyHtml(),/Zewnętrzny CT/);
   const regulation=panel.shadowRoot.innerHTML.split("<h2>Regulacja ładowania</h2>")[1].split("</section>")[0];
-  assert.match(regulation,/GRID L2 \(port jednofazowy\): 1,2 kW/);assert.doesNotMatch(regulation,/L1 \/ L2 \/ L3/);
+  assert.match(regulation,/Nastawy ładowania/);
+  assert.doesNotMatch(regulation,/GRID L2|L1 \/ L2 \/ L3|Zwykła korekta|<p class="legend">/);
 });
 
 test("single-phase inverter still displays all real utility CT phases on a three-phase connection",()=>{
   const {panel}=fixture();hardwareData(panel);panel.payload.options.topology="load_with_external_ct";
   Object.assign(panel.payload.data.inputs,{topology:"load_with_external_ct",grid_l1_power:1100,grid_l2_power:1200,grid_l3_power:1300});
-  assert.equal(panel.gridPhaseReadoutHtml(),"CT L1 / L2 / L3: 1,1 / 1,2 / 1,3 kW");
   panel.payload.data.inputs.grid_port_l2_power=800;
   const html=panel.topologyHtml();
   assert.match(meteringTile(html,"Port GRID falownika"),/<dt>L2<\/dt><dd>0,8 /);
   assert.doesNotMatch(meteringTile(html,"Port GRID falownika"),/<dt>L[13]<\/dt>/);
-  assert.match(meteringTile(html,"Przyłącze"),/<dt>L1<\/dt>.*<dt>L2<\/dt>.*<dt>L3<\/dt>/);
+  assert.match(meteringTile(html,"Przyłącze"),/<dt>L1<\/dt><dd>1,1 .*<dt>L2<\/dt><dd>1,2 .*<dt>L3<\/dt><dd>1,3 /);
+  panel.render();
+  const regulation=panel.shadowRoot.innerHTML.split("<h2>Regulacja ładowania</h2>")[1].split("</section>")[0];
+  assert.doesNotMatch(regulation,/CT L1|L1 \/ L2 \/ L3|<p class="legend">/);
 });
 
 test("one-phase CT connection has one readout while stale or unknown phase readings remain missing",()=>{
   const {panel}=fixture();hardwareData(panel);Object.assign(panel.payload.options.hardware_profile,{connection_phases:1,inverter_phase:"L1"});
   panel.payload.options.topology="load_with_external_ct";Object.assign(panel.payload.data.inputs,{topology:"load_with_external_ct",grid_l1_power:1250,grid_l2_power:0,grid_l3_power:0});
-  assert.equal(panel.gridPhaseReadoutHtml(),"CT L1 (przyłącze jednofazowe): 1,3 kW");
-  panel.payload.data.updated_at=new Date(NOW-30001).toISOString();assert.equal(panel.gridPhaseReadoutHtml(),"CT L1 (przyłącze jednofazowe): — kW");
-  panel.payload.options.hardware_profile.inverter_phase="unknown";assert.equal(panel.gridPhaseReadoutHtml(),"Faza podłączenia niepotwierdzona: — kW");
+  const tile=()=>meteringTile(panel.topologyHtml(),"Przyłącze");
+  assert.match(tile(),/<dt>L1<\/dt><dd>1,3 /);assert.doesNotMatch(tile(),/<dt>L[23]<\/dt>/);
+  panel.payload.data.updated_at=new Date(NOW-30001).toISOString();assert.match(tile(),/<dt>L1<\/dt><dd>— /);
+  panel.payload.options.hardware_profile.inverter_phase="unknown";assert.match(tile(),/Faza podłączenia niepotwierdzona/);assert.doesNotMatch(tile(),/<dt>L[123]<\/dt>/);
 });
 
 test("hardware names and URLs are escaped and unsupported control is explicit",()=>{
@@ -2147,6 +2160,17 @@ test("retained calendar remains selected until an explicit tariff choice and ren
   assert.match(advanced,/data-ems-view="ems-tariff"[\s\S]*id="tariff-open"/);
   assert.equal(calls.length,0);
 });
+test("tariff zones and calculation details are a persistent region rather than a disclosure",()=>{
+  const {panel,calls}=fixture();
+  const html=calendarData(panel);
+  const region=html.split('<div class="tn-details" role="region" aria-labelledby="tariff-zone-details-heading">')[1];
+  assert.ok(region);assert.match(region,/<h3 id="tariff-zone-details-heading">Strefy taryfy i szczegóły wyliczeń<\/h3>/);
+  assert.match(region,/Operator i taryfa/);assert.match(region,/Dziś/);
+  assert.doesNotMatch(html,/<details class="tn-details"|<summary>Strefy taryfy/);
+  panel.render();assert.match(panel.shadowRoot.innerHTML,/<div class="tn-details" role="region"/);
+  assert.equal(calls.length,0);
+});
+
 test("annual tariff notice warns before unverified year without changing current permissions",()=>{
   const {panel,calls}=fixture();const overdue={profile_id:"tauron_g13_2026",within_validity:true,valid:true,
     annual_update:{pending:true,next_year:2028,validated_until:"2027-12-31"}};
@@ -2910,7 +2934,7 @@ function nativeTariff(panel,{plan,confirm,finish,catalogError=false}={}){
   const apiCalls=[],wsCalls=[],effects={writes:0};
   panel._hass.callWS=async message=>{wsCalls.push(message);if(message.type==="deye_ems/tariff_catalog"){
     if(catalogError)throw Error("private-catalog-body");
-    return {backend_version:"4.3.2",operators:tariffOperators.map(row=>({operator_id:row.value,label:row.label,private_key:"must-not-retain"})),profiles:tariffProfiles.map(row=>({profile_id:row.value,operator_id:"tauron_dystrybucja",label:row.label,tariff:row.label,supported:true,runtime_allowed:true,private_key:"must-not-retain"})),private_body:"must-not-retain"};}
+    return {backend_version:"4.4.0",operators:tariffOperators.map(row=>({operator_id:row.value,label:row.label,private_key:"must-not-retain"})),profiles:tariffProfiles.map(row=>({profile_id:row.value,operator_id:"tauron_dystrybucja",label:row.label,tariff:row.label,supported:true,runtime_allowed:true,private_key:"must-not-retain"})),private_body:"must-not-retain"};}
     return panel.payload;};
   panel._hass.callApi=async(method,route,data)=>{apiCalls.push({method,route,data});if(method==="DELETE")return {};
     if(route==="config/config_entries/options/flow")return {type:"menu",flow_id:"tariff-flow",step_id:"init",menu_options:["tariff","inverter","sources"]};
@@ -3210,7 +3234,7 @@ test("preview implements the tariff wizard and cancellable automatic start witho
 
 test("six physical TOU plan entries stay separate from operator intervals and do not claim device acknowledgment",()=>{
   const {panel,calls}=fixture();panel.payload.options.physical_tou={valid:true,clock_template:"stable_tauron",template_season:"winter",rows:Array.from({length:6},(_,i)=>({slot:i+1,time:String(i*4).padStart(2,"0")+":00:00",zone:"low",tier:0,grid_charge_allowed:true,padding:i%2===1}))};panel.render();
-  const html=panel.physicalTariffHtml();assert.equal((html.match(/<tr>/g)||[]).length,7);assert.doesNotMatch(html,/Strefy operatora są pokazane osobno|Stałe godziny TOU/);assert.match(html,/Godziny zimowe/);assert.doesNotMatch(html,/Rodzaj granicy|Granica strefy|Podział techniczny tej samej strefy/);assert.match(html,/odczyt z falownika jest w diagnostyce zapisów/);assert.match(panel.shadowRoot.innerHTML.split(/<div data-ems-view="ems-tariff"[^>]*>/)[2],/Plan wpisów TOU/);assert.equal(calls.length,0);
+  const html=panel.physicalTariffHtml();assert.equal((html.match(/<tr>/g)||[]).length,7);assert.doesNotMatch(html,/Strefy operatora są pokazane osobno|Stałe godziny TOU/);assert.match(html,/Godziny zimowe/);assert.doesNotMatch(html,/Rodzaj granicy|Granica strefy|Podział techniczny tej samej strefy/);assert.doesNotMatch(html,/odczyt z falownika jest w diagnostyce zapisów/);const sections=panel.shadowRoot.innerHTML.split(/<div data-ems-view="/).slice(1);const tariff=sections.filter(chunk=>chunk.startsWith('ems-tariff"'));assert.ok(tariff.length);for(const chunk of tariff)assert.doesNotMatch(chunk,/Plan wpisów TOU falownika/);assert.ok(sections.some(chunk=>chunk.startsWith('ems-diagnostics"')&&chunk.includes('Plan wpisów TOU falownika')));assert.equal(calls.length,0);
 });
 test("invalid incomplete or duplicate physical TOU entries cannot look like a complete program",()=>{
   const {panel}=fixture();for(const program of [{valid:false,issue:"private-error-body",rows:[]},{valid:true,rows:[]},{valid:true,rows:Array.from({length:6},()=>({slot:1,time:"00:00:00",grid_charge_allowed:true}))},{valid:true,rows:Array.from({length:6},(_,i)=>({slot:i+1,time:'<img src=x>',grid_charge_allowed:true}))}]){panel.payload.options.physical_tou=program;const html=panel.physicalTariffHtml();assert.match(html,/Brak kompletnego, poprawnego planu/);assert.doesNotMatch(html,/<table>|<img|private-error-body/);}
@@ -3584,7 +3608,7 @@ test("TAURON selection filters foreign profile options and never migrates an exi
 
 test("a six-clock program may begin after midnight and never invents operator boundaries from padding",()=>{
   const {panel}=fixture();panel.payload.options.physical_tou={valid:true,clock_template:"stable_tauron",rows:[1,5,8,14,20,23].map((hour,index)=>({slot:index+1,time:String(hour).padStart(2,"0")+":00:00",tier:0,zone:"flat",grid_charge_allowed:true,padding:index===0}))};
-  const html=panel.physicalTariffHtml();assert.equal((html.match(/<tr>/g)||[]).length,7);assert.match(html,/01:00:00/);assert.match(html,/Pierwsza godzina może być po północy/);
+  const html=panel.physicalTariffHtml();assert.equal((html.match(/<tr>/g)||[]).length,7);assert.match(html,/01:00:00/);assert.doesNotMatch(html,/Pierwsza godzina może być po północy|Plan EMS\./);
   assert.doesNotMatch(html,/Rodzaj granicy|Granica strefy|Podział techniczny/);
 });
 
@@ -3718,6 +3742,25 @@ test("TOP BALANCE shows preparation and distinguishes the HA command from invert
   const result=panel.topBalanceHtml({active:true,fresh:true,completed:true,endedAt});
   assert.match(result,/Koniec ostatniej sesji/);
   assert.match(result,/<time datetime="2026-11-10T16:12:34Z">[^<]*17:12:34<\/time>/);
+});
+
+test("TOP BALANCE uses shared readout rows and header controls in every module editor state",()=>{
+  const {panel}=fixture();
+  const entity="sensor.first_module_current",opts={active:true,fresh:true,balanceModules:[entity]};
+  const html=panel.topBalanceHtml(opts);
+  assert.match(html,/<div class="balance-header"><h2 class="balance-heading">TOP BALANCE - Wyrównywanie ogniw<\/h2><button id="top-balance"[^>]*>Uruchom wyrównywanie<\/button><\/div>/);
+  assert.doesNotMatch(html,/<button id="top-balance"[^>]*disabled/);
+  assert.match(html,/<li class="info-read balance-module-row">.*data-module-edit="sensor.first_module_current".*data-module-delete="sensor.first_module_current".*<\/li>/);
+  assert.match(html,/<label class="balance-heading balance-editor-label" for="top-balance-modules">Nowa encja prądu<\/label>/);
+  assert.match(html,/<h3 class="balance-heading">Nastawy wyrównywania<\/h3><div class="actions balance-settings">/);
+  assert.match(panel.topBalanceHtml({...opts,balanceModules:[]}),/<button id="top-balance"[^>]*disabled/);
+  assert.match(panel.topBalanceHtml({...opts,balanceModules:[]}),/<li class="info-read">Dodaj po jednej encji/);
+  assert.match(panel.topBalanceHtml({...opts,balancing:true}),/<button id="top-balance"[^>]*>Zakończ wyrównywanie<\/button>/);
+  assert.match(panel.topBalanceHtml({...opts,restoring:true}),/<button id="top-balance"[^>]*disabled[^>]*>Przywracanie nastaw…/);
+  panel.drafts.topBalanceModule={original:entity,value:entity};
+  const edit=panel.topBalanceHtml(opts);
+  assert.match(edit,/Edytowana encja<\/label>/);
+  assert.match(edit,/<li class="info-read balance-module-row"><input id="top-balance-modules"[^>]*value="sensor.first_module_current"[^>]*>.*Zapisz zmianę.*Anuluj<\/button><\/div><\/li>/);
 });
 
 test("TOP BALANCE keeps the edited voltage on refresh and prefers the active session ceiling",()=>{
@@ -3858,18 +3901,113 @@ test("season settings distinguish the current period and winter reserve with ind
 });
 
 
-test("the complete engine summary is rendered in the standalone panel and the embedded card",()=>{
+test("season archive retention settings save both bounded windows without a control command",async()=>{
+  const {panel,calls}=fixture();
+  panel.payload.season_calendar={dates:{autumn:"10-01",winter:"11-15",spring:"02-15",summer:"04-01"},
+    period:"winter",control_enabled:true,winter_percent:100,retention:{measurements:42,forecasts:21},archive_date:"2026-11-10"};
+  panel.render();
+  const inputs=panel.shadowRoot.querySelectorAll("[data-season-retention]");
+  assert.equal(inputs.length,2);
+  assert.equal(inputs[0].attrs.min,"21");assert.equal(inputs[0].attrs.max,"42");
+  assert.equal(inputs[1].attrs.min,"3");assert.equal(inputs[1].attrs.max,"21");
+  inputs[0].value="28";inputs[0].events.input();
+  inputs[1].value="14";inputs[1].events.input();
+  assert.equal(panel.shadowRoot.getElementById("season-retention-save").disabled,false);
+  panel._hass.callWS=async m=>{calls.push(m);return {...panel.payload,season_calendar:{...panel.payload.season_calendar,retention:m.season_retention}};};
+  panel.shadowRoot.getElementById("season-retention-save").events.click();await flush();
+  assert.equal(calls.at(-1).command,"season_retention");
+  assert.equal(calls.at(-1).season_retention.measurements,28);
+  assert.equal(calls.at(-1).season_retention.forecasts,14);
+  assert.match(panel.shadowRoot.innerHTML,/28 dni pomiarów · 14 dni prognoz/);
+  panel.payload.season_calendar.archive_recording="excluded";panel.render();
+  assert.match(panel.shadowRoot.innerHTML,/Recorder nie zapisuje encji archiwum PV/);
+});
+
+test("the compact summary and relocated engine diagnostics are rendered in both panel modes",()=>{
   for(const embedded of [false,true]){
     const {panel}=fixture([],NOW,embedded);
     const html=panel.shadowRoot.innerHTML;
     assert.equal((html.match(/<div class="ems-engine-overview">/g)||[]).length,1);
-    for(const heading of ["Silnik i zabezpieczenia","Plan i taryfa","Regulacja prądu","Polecenie i odczyt nastawy"]){
-      assert.ok(html.includes("<h2>"+heading+"</h2>"),heading);
+    const overview=html.split('<div class="ems-engine-overview">')[1].split('</section></div>')[0];
+    const diagnostics=html.split('<div class="ems-engine-diagnostics">')[1].split('</section></div>')[0];
+    for(const heading of ["Plan i taryfa","Regulacja prądu"])assert.ok(overview.includes("<h2>"+heading+"</h2>"),heading);
+    for(const heading of ["Silnik i zabezpieczenia","Plan EMS","Polecenie i odczyt nastawy"])assert.ok(diagnostics.includes("<h2>"+heading+"</h2>"),heading);
+    for(const label of ["Stan planu","Obliczony o","Źródło celu SoC","Najwcześniejsza zmiana prądu"]){
+      assert.ok(diagnostics.includes(label),label);
+      assert.ok(!overview.includes(label),label);
     }
+    assert.ok(!overview.includes("Automatyczny limit Deye"));
     assert.ok(html.indexOf('<div class="ems-engine-overview">')<html.indexOf('id="ems-meters"'));
   }
 });
 
+
+test("summary displays the saved tariff and prioritizes measured charging current",()=>{
+  for(const embedded of [false,true]){
+    const {panel,advance}=fixture([],NOW,embedded);
+    const section=name=>panel.shadowRoot.innerHTML.split('aria-label="'+name+'">')[1].split('</ul>')[0];
+    const calendar={profile_id:"tauron_g13",operator_label:"TAURON Dystrybucja",tariff:"G13",current_zone:"off_peak"};
+    panel.payload.options.tariff_calendar=calendar;
+    panel.payload.data.control.target_source="own_plan";
+    panel.tariffSelection="G12w";
+    panel.render();
+    assert.match(section("Plan i taryfa"),/<span>Taryfa<\/span>[\s\S]*?TAURON Dystrybucja · G13/);
+    assert.doesNotMatch(section("Plan i taryfa"),/Źródło bieżącego celu|bieżący plan|G12w/);
+    const current=section("Regulacja prądu");
+    assert.match(current,/^<li class="info-read"><span>Zmierzony prąd ładowania<\/span>/);
+    assert.ok(current.indexOf("Żądany prąd ładowania")<current.indexOf("Dostępny prąd ładowania"));
+    calendar.tariff="G12w";
+    panel.render();
+    assert.match(section("Plan i taryfa"),/TAURON Dystrybucja · G12w/);
+    panel.payload.options.tariff_calendar={profile_id:"legacy_g13",tariff:"legacy_g13",label:"Dotychczasowy harmonogram EMS G13"};
+    panel.render();
+    assert.match(section("Plan i taryfa"),/Dotychczasowy harmonogram EMS G13/);
+    assert.doesNotMatch(section("Plan i taryfa"),/legacy_g13/);
+    panel.payload.options.tariff_calendar={issue:"invalid_tariff_configuration"};
+    panel.render();
+    assert.match(section("Plan i taryfa"),/<span>Taryfa<\/span><b>—<\/b>/);
+    panel.payload.options.tariff_calendar=calendar;
+    advance(300000);
+    panel.render();
+    assert.match(section("Plan i taryfa"),/<span>Taryfa<\/span><b>—<\/b>/);
+  }
+});
+
+test("manual start waiting and reconciliation are not displayed as established active regulation",()=>{
+  const {panel}=fixture();
+  panel.payload.mode="active";
+  panel.payload.data.startup_control_issue="stale";
+  assert.match(panel.modeControlsHtml(),/status-info.*Oczekiwanie na pomiary.*Zatrzymaj i obserwuj/);
+  delete panel.payload.data.startup_control_issue;
+  panel.payload.data.control.runtime_reason="waiting_tou_clock_repair_readback";
+  assert.match(panel.modeControlsHtml(),/status-info.*Uzgadnianie nastaw/);
+  assert.match(panel.currentStatusText("waiting_tou_clock_repair_readback"),/Uzgadnianie kolejności/);
+  panel.payload.data.control.runtime_reason="charging";
+  assert.match(panel.modeControlsHtml(),/status-good.*Sterowanie aktywne/);
+});
+
+test("an unresolved plan problem appears in the shared top message row and clears upon recovery",()=>{
+  const {panel,advance}=fixture();
+  const data=panel.payload.data;
+  const healthy={...data.plan};
+  assert.doesNotMatch(panel.runtimeMessagesHtml(),/data-runtime-plan/);
+  data.planning=true;
+  assert.doesNotMatch(panel.runtimeMessagesHtml(),/data-runtime-plan/);
+  data.plan={status:"fallback",quality:"invalid",source:"own_conservative_fallback",reason:"incomplete_24h_forecast"};
+  assert.match(panel.runtimeMessagesHtml(),/data-message-row="important"[\s\S]*?data-runtime-plan="true"[\s\S]*?planu zachowawczego[\s\S]*?24 godziny/);
+  advance(12000); // Not an expiring toast: a genuinely unresolved fault stays visible.
+  data.updated_at=new Date(NOW+12000).toISOString();
+  assert.match(panel.runtimeMessagesHtml(),/data-runtime-plan="true"/);
+  data.plan={...healthy,status:"unreachable"};
+  assert.match(panel.runtimeMessagesHtml(),/data-runtime-plan="true"[\s\S]*?cele SoC są osiągalne/);
+  data.plan=healthy;data.waiting_for_plan_inputs=true;
+  assert.match(panel.runtimeMessagesHtml(),/poprawne dane potrzebne do obliczenia planu/);
+  data.waiting_for_plan_inputs=false;data.planning=false;
+  assert.doesNotMatch(panel.runtimeMessagesHtml(),/data-runtime-plan/);
+  data.plan={status:"fallback",quality:"invalid"};advance(300000);
+  assert.doesNotMatch(panel.runtimeMessagesHtml(),/data-runtime-plan/);
+  assert.match(panel.runtimeMessagesHtml(),/Brak aktualnego odczytu silnika/);
+});
 
 test("fully recovered startup incidents disappear and runtime incidents move to expandable history",()=>{
   const {panel}=fixture();
@@ -3925,8 +4063,12 @@ test("adaptive date and PV evidence open separate history entities and never rep
   const html=panel.adaptationHtml(data);
   for(const key of Object.keys(data))assert.ok(html.includes('data-history-entity="sensor.test_'+key+'"'));
   assert.match(html,/18\.03\.2027/);
-  assert.match(html,/-14 dni/);
+  assert.match(html,/14 dni wcześniej/);
   assert.match(html,/data-severity="info"/);
+  assert.match(html,/<h3[^>]*>Korekta terminu na podstawie PV<\/h3>/);
+  assert.match(html,/<div id="season-evidence" role="region"[^>]*><h3[^>]*>Analiza produkcji i prognozy PV<\/h3>/);
+  assert.doesNotMatch(html,/<details|<summary|Produkcja i prognoza PV mogą przesunąć/);
+  assert.match(panel.adaptationHtml({...data,status:"Brak pełnej prognozy. Decyzja na podstawie historii produkcji PV. Poza okresem oceny najbliższej zmiany."}),/Mniej niż 2 kolejne pełne dni prognozy PV.*Poza okresem oceny/);
   assert.match(html,/test_forecast_kwh"[^>]+>—/);
   assert.doesNotMatch(panel.adaptationHtml({...data,status:"unknown_reason"}),/unknown_reason/);
   assert.equal(panel.adaptationHtml(null),"");

@@ -130,8 +130,9 @@ class CurrentLimitInterface(unittest.IsolatedAsyncioTestCase):
         adaptation = dict(nominal="Lato · 01.04.2027", effective="18.03.2027", shift=-14,
                           evaluated="2027-03-10", status="Potwierdzono korektę terminu.",
                           previous_kwh=12.4, recent_kwh=19.6, trend_percent=36., reference_kwh=20.,
-                          forecast_days=2, forecast_kwh=20.1, complete_days=41, forward_percent=None)
-        co = SimpleNamespace(data={}, tomorrow_pv=20.2, season_forecast={"daily_kwh": {"2027-03-11": 20.2}},
+                          forecast_days=2, forecast_kwh=20.1, complete_days=41, forward_percent=None,
+                          matches=10, correction=.875, forecast_error_kwh=-2.4)
+        co = SimpleNamespace(data={}, tomorrow_pv=20.2, season_archive={"as_of":"2027-03-10","days":{}}, season_forecast={"daily_kwh": {"2027-03-11": 20.2}},
             season_calendar={"period": "spring", "next_period": "summer", "next_date": "2027-03-18",
                              "winter_percent": 37.5, "adaptation": adaptation,
             "dates": {"winter": "11-15", "spring": "02-15", "autumn": "10-01", "summer": "04-01"}})
@@ -140,7 +141,7 @@ class CurrentLimitInterface(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(values, {"winter_percent": 37.5, "season_period": "Wiosna",
             "season_next_period": "Lato", "season_next_date": "2027-03-18",
             "season_start_winter": "15.11", "season_start_spring": "15.02",
-            "season_start_autumn": "01.10", "season_start_summer": "01.04", "season_forecast": 20.2,
+            "season_start_autumn": "01.10", "season_start_summer": "01.04", "season_forecast": 20.2, "season_archive":"2027-03-10",
             **{"season_"+k: v for k, v in adaptation.items()}})
         sensor = module["DeyeEMSSensor"](co, object(), "season_forecast", "PV", "kWh")
         before = sensor.extra_state_attributes
@@ -148,6 +149,8 @@ class CurrentLimitInterface(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sensor.native_value, 20.2)
         self.assertNotEqual(before, sensor.extra_state_attributes)
         self.assertEqual(sensor.extra_state_attributes["version"], co.season_forecast)
+        archived = module["DeyeEMSSensor"](co, object(), "season_archive", "Archive", None)
+        self.assertEqual(archived.extra_state_attributes["archive"], co.season_archive)
 
     def test_read_only_sensor_has_no_numeric_fallback_when_limit_invalid(self):
         module = load("sensor.py", {"DeyeEMSEntity": Base, "SensorEntity": type("SensorEntity", (), {}),

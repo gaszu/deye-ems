@@ -10,6 +10,18 @@ ZONE = ZoneInfo("Europe/Warsaw")
 MAX_SHIFT = 21
 HALF_RAMP = 7
 DAY = timedelta(days=1)
+DEFAULT_RETENTION = {"measurements": 42, "forecasts": 21}
+RETENTION_LIMITS = {"measurements": (21, 42), "forecasts": (3, 21)}
+
+
+def validate_retention(value):
+    """Retention is a local calendar window, not a Recorder purge request."""
+    if not isinstance(value, dict) or set(value) != set(RETENTION_LIMITS):
+        raise ValueError("Uzupełnij oba okresy retencji danych sezonowych.")
+    if any(type(value[k]) is not int or not low <= value[k] <= high
+           for k, (low, high) in RETENTION_LIMITS.items()):
+        raise ValueError("Retencja pomiarów: 21–42 dni; prognoz: 3–21 dni (liczby całkowite).")
+    return dict(value)
 
 
 def _number(value):
@@ -42,7 +54,7 @@ def _complete(points, first, count, seconds):
     return result
 
 
-def production_days(rows, today, kwp):
+def production_days(rows, today, kwp, retention=42):
     """An hourly mean in W over one hour becomes kWh after division by 1000."""
     points = {}
     if not _number(kwp) or kwp <= 0:
@@ -57,7 +69,7 @@ def production_days(rows, today, kwp):
         valid = (start not in points and end == start + 3600 and _number(watts)
                  and 0 <= watts <= 1500 * kwp)
         points[start] = watts / 1000 if valid else None
-    return _complete(points, today - 42 * DAY, 42, 3600)
+    return _complete(points, today - retention * DAY, retention, 3600)
 
 
 def forecast_version(rows, now, issued, kwp, reference):
@@ -66,7 +78,7 @@ def forecast_version(rows, now, issued, kwp, reference):
     if (stamp is None or not 0 <= now.timestamp() - stamp <= 86400
             or not all(_number(v) and v > 0 for v in (kwp, reference))):
         return {}
-    points = {}
+    points, low_points = {}, {}
     for row in rows:
         if not isinstance(row, dict):
             continue
@@ -75,37 +87,129 @@ def forecast_version(rows, now, issued, kwp, reference):
             continue
         p50, p10 = row.get("pv_estimate"), row.get("pv_estimate10")
         valid = _number(p50) and _number(p10) and 0 <= p10 <= p50 <= 1.5 * reference
-        value = p50 * kwp / reference if valid else None
-        points[at] = value if at not in points or points[at] == value else None
-    daily = _complete(points, now.astimezone(ZONE).date() + DAY, 7, 1800)
+        value, low = (p50 * kwp / reference, p10 * kwp / reference) if valid else (None, None)
+        # A conflicting duplicate invalidates both quantiles for the period.
+        if at in points and (points[at] != value or low_points[at] != low):
+            value = low = None
+        points[at], low_points[at] = value, low
+    first = now.astimezone(ZONE).date() + DAY
+    daily = _complete(points, first, 7, 1800)
     if not daily:
         return {}
+    low_daily = _complete(low_points, first, 7, 1800)
     return {"issued_at": datetime.fromtimestamp(stamp, ZONE).isoformat(),
-            "observed_at": now.astimezone(ZONE).isoformat(), "daily_kwh": daily}
+            "observed_at": now.astimezone(ZONE).isoformat(), "daily_kwh": daily,
+            "daily_p10_kwh": {day: low_daily[day] for day in daily if day in low_daily}}
 
 
-def _calibration(days, versions, today, context):
-    """Use one real day-ahead forecast per day, never a hindsight revision."""
+def _day_ahead(versions, today, context, retention):
+    """Choose one genuine D-1 vintage for each completed target day."""
     matched = {}
     for v in versions:
         if not isinstance(v, dict) or v.get("context") != context:
             continue
         issued, seen = _stamp(v.get("issued_at")), _stamp(v.get("observed_at"))
-        if issued is None or seen is None or not _midnight(today - 10 * DAY) <= issued <= seen < _midnight(today):
+        if issued is None or seen is None or not _midnight(today-(retention+1)*DAY) <= issued <= seen < _midnight(today):
             continue
-        day = datetime.fromtimestamp(issued, ZONE).date() + DAY
-        if seen >= _midnight(day) or day.isoformat() not in days or not isinstance(v.get("daily_kwh"), dict):
+        target = datetime.fromtimestamp(issued, ZONE).date() + DAY
+        if not today-retention*DAY <= target < today or seen >= _midnight(target):
             continue
-        forecast = v["daily_kwh"].get(day.isoformat())
-        if _number(forecast) and forecast > 0 and issued > matched.get(day, (0,))[0]:
-            matched[day] = (issued, days[day.isoformat()] / forecast)
+        key = target.isoformat()
+        values = v.get("daily_kwh")
+        if not isinstance(values, dict):
+            continue
+        p50 = values.get(key)
+        if not _number(p50) or p50 < 0:
+            continue
+        low_values = v.get("daily_p10_kwh")
+        p10 = low_values.get(key) if isinstance(low_values, dict) else None
+        p10 = p10 if _number(p10) and 0 <= p10 <= p50 else None
+        old = matched.get(key)
+        # Equal issue times are not extra evidence. Prefer an already frozen
+        # row; permit migration of a valid P10 only with matching P50.
+        if old is not None and (issued < old[0] or issued == old[0] and
+                (old[1]["p50_kwh"] != p50 or old[1]["p10_kwh"] is not None or p10 is None)):
+            continue
+        matched[key] = (issued, {"p50_kwh": p50, "p10_kwh": p10,
+            "issued_at": datetime.fromtimestamp(issued, ZONE).isoformat(),
+            "observed_at": datetime.fromtimestamp(seen, ZONE).isoformat()})
+    return {key: v[1] for key, v in matched.items()}
+
+
+def archive_versions(archive, context):
+    """Reconstruct evidence from the single compact Recorder snapshot."""
+    if not isinstance(archive, dict) or archive.get("schema") != 1 or archive.get("context") != context:
+        return []
+    rows = archive.get("days")
+    if not isinstance(rows, dict):
+        return []
+    return [{"context": context, "issued_at": row.get("issued_at"),
+             "observed_at": row.get("observed_at"), "daily_kwh": {day: row.get("p50_kwh")},
+             "daily_p10_kwh": {day: row.get("p10_kwh")}}
+            for day, row in rows.items() if isinstance(row, dict) and "p50_kwh" in row]
+
+
+def rolling_archive(previous, days, versions, today, context, retention):
+    """Bound the latest Recorder record by target date, never delete HA rows."""
+    retention = validate_retention(retention)
+    valid = (isinstance(previous, dict) and previous.get("schema") == 1
+             and previous.get("context") == context and isinstance(previous.get("days"), dict)
+             and isinstance(previous.get("as_of"), str) and previous["as_of"] <= today.isoformat())
+    old = previous["days"] if valid else {}
+    by_day = _day_ahead([*archive_versions(previous if valid else {}, context), *versions],
+                        today, context, retention["forecasts"])
+    result = {}
+    for i in range(retention["measurements"], 0, -1):
+        key = (today-i*DAY).isoformat()
+        prior = old.get(key, {})
+        measured = days.get(key)
+        # A missing hourly day can still have a validated earlier daily total
+        # in the Recorder archive. Never manufacture a zero for missing data.
+        if not _number(measured) and isinstance(prior, dict):
+            measured = prior.get("actual_kwh")
+        row = {"actual_kwh": measured if _number(measured) and measured >= 0 else None}
+        if key in by_day:
+            row.update(by_day[key])
+            if row["actual_kwh"] is not None:
+                row["error_kwh"] = round(row["actual_kwh"] - row["p50_kwh"], 4)
+        result[key] = row
+    return {"schema": 1, "as_of": today.isoformat(), "context": context,
+            "retention": retention, "days": result}
+
+
+def archive_measurements(archive):
+    return {key: row["actual_kwh"] for key, row in archive.get("days", {}).items()
+            if isinstance(row, dict) and _number(row.get("actual_kwh"))}
+
+
+def latest_archive(snapshots, today, context):
+    """Ignore old-schema or changed-source records and future dates."""
+    chosen = {}
+    for a in snapshots:
+        if not isinstance(a, dict) or a.get("schema") != 1 or a.get("context") != context or not isinstance(a.get("days"), dict):
+            continue
+        try:
+            as_of = date.fromisoformat(a.get("as_of"))
+        except (TypeError, ValueError):
+            continue
+        if as_of <= today and a["as_of"] >= chosen.get("as_of", ""):
+            chosen = a
+    return chosen
+
+
+def _calibration(days, versions, today, context, retention=21):
+    """Use one real frozen day-ahead forecast per day, never a hindsight revision."""
+    pairs = [(days[day], row["p50_kwh"]) for day, row in
+             _day_ahead(versions, today, context, retention).items() if day in days]
+    matched = [(actual, forecast) for actual, forecast in pairs if forecast > 0]
     # Limit forecast correction to the seasonal signal. Do not rescale the
     # actual energy plan or apply site-specific Solcast factors a second time.
-    factor = min(1.25, max(.75, median(v[1] for v in matched.values()))) if len(matched) >= 3 else 1.
-    return factor, len(matched)
+    factor = min(1.25, max(.75, median(actual/forecast for actual, forecast in matched))) if len(matched) >= 3 else 1.
+    error = round(sum(actual - forecast for actual, forecast in pairs) / len(pairs), 3) if pairs else None
+    return factor, len(matched), error
 
 
-def evidence(days, version, history, today, context):
+def evidence(days, version, history, today, context, retention=21):
     """Compare equal periods on this site's scale, without using battery size."""
     recent = [days[d.isoformat()] for i in range(1, 8) if (d := today - i * DAY).isoformat() in days]
     previous = [days[d.isoformat()] for i in range(8, 15) if (d := today - i * DAY).isoformat() in days]
@@ -118,9 +222,9 @@ def evidence(days, version, history, today, context):
             if not _number(value) or value < 0:
                 break
             future.append(value)
-    factor, matches = _calibration(days, history, today, context)
+    factor, matches, error = _calibration(days, history, today, context, retention)
     summary = {"complete_days": len(days), "forecast_days": len(future), "matches": matches,
-               "correction": round(factor, 3), "evaluated": today.isoformat()}
+               "correction": round(factor, 3), "forecast_error_kwh": error, "evaluated": today.isoformat()}
     if len(days) < 21 or min(len(recent), len(previous)) < 5 or not any(
             (today - i * DAY).isoformat() in days for i in (1, 2)):
         return dict(summary, status="Za mało pełnych dni produkcji PV.")

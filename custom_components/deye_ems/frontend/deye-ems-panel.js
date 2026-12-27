@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "4.3.2";
+const PANEL_VERSION = "4.4.0";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
   ["G12",[["low","Tania"],["high","Droga"]]],
@@ -119,7 +119,7 @@ const reasons = {
   telemetry_invalid:"Brak poprawnych, świeżych pomiarów",
   waiting_tou_zero_current_readback:"Oczekiwanie na odczyt nastawy prądu z sieci równy 0 A przed zmianą godzin TOU",
   waiting_tou_charge_off_readback:"Oczekiwanie na potwierdzenie wyłączenia ładowania przed zmianą TOU",waiting_tou_charge_defaults:"Oczekiwanie na potwierdzenie stanów Grid Charge zapisanej taryfy",
-  waiting_tou_clock_readback:"Oczekiwanie na odczyt godzin TOU po zmianie",tariff_program_updated:"Przygotowano nowy harmonogram TOU — trwa weryfikacja",invalid_tou_clock_readback:"Doładowanie wstrzymane. Sprawdź dostępność i kolejność sześciu godzin TOU w Home Assistant.",
+  waiting_tou_clock_readback:"Oczekiwanie na odczyt godzin TOU po zmianie",waiting_tou_clock_repair_readback:"Uzgadnianie kolejności godzin TOU — czekam na świeże odczyty",tariff_program_updated:"Przygotowano nowy harmonogram TOU — trwa weryfikacja",invalid_tou_clock_readback:"Doładowanie wstrzymane. Sprawdź dostępność i kolejność sześciu godzin TOU w Home Assistant.",
   bms_blocked:"Blokada ładowania baterii", grid_headroom:"Ograniczenie poborem z sieci",
   connection_other_phase_headroom:"Ograniczenie przyłącza na fazie poza falownikiem — ładowanie wstrzymane",
   deye_charge_cap:"Limit Deye po odjęciu 5%", actuator_cap:"Zakres nastawy ładowania w Deye",
@@ -249,7 +249,7 @@ const TECHNICAL_PANEL_CSS = `
 .season-now,.season-base>div{display:flex;align-items:center;gap:14px}
 .season-now svg,.season-base svg{width:26px;height:26px;color:var(--season-accent)}
 .season-now svg{width:42px;height:42px;stroke-width:1.45}
-.season-summary span,.season-base span,.season-adjust>span{display:block;color:var(--console-muted);font-size:14px}
+.season-summary span,.season-base span{display:block;color:var(--console-muted);font-size:14px}
 .season-summary strong,.season-base strong{display:block;margin-top:3px;font-size:21px;line-height:1.3}
 .season-now strong{color:var(--season-accent);font-size:27px}
 .season-next small{display:inline-block;font-size:16px;font-weight:500;margin-inline-start:5px}
@@ -257,17 +257,16 @@ const TECHNICAL_PANEL_CSS = `
 .season-share strong{margin:0;color:#9ddcff}
 .season-share>div{grid-column:1/-1;background:#58729570;border-radius:4px}
 .season-share i{background:#8ad6ff;display:block;height:7px;border-radius:4px}
-.season-heading,.season-adjust{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 18px;margin:18px 0 10px}
-.season-heading h3{margin:0!important}
+.season-heading{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 18px;margin:18px 0 10px}
+#ems-seasons .season-section-heading{font-size:19px!important;font-weight:650!important;line-height:1.35;color:var(--primary-text-color);margin:0 0 8px!important}.season-heading h3{margin:0!important}
 #season-edit{border-color:#7896bc;background:#19355b;color:var(--console-ink);padding:7px 14px}
 #season-edit:hover{background:#234876}
 .season-base{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
 .season-base>div{border-block-start:3px solid var(--season-accent);background:#10254591;padding:13px 18px;border-radius:3px}
 .season-base strong{font-size:17px}
-.season-adjust{justify-content:flex-start;border-top:1px solid #789bc65e;padding:14px 0 4px}
-.season-adjust strong{font-size:15px}
-#season-evidence{margin:12px 0 0;padding:0}
-#season-evidence summary{cursor:pointer;font-size:14px;color:#a6e9ff;font-weight:600;padding:6px 0}
+.season-adjust,#season-evidence{margin:18px 0 0;padding:0;border-top:1px solid #789bc65e;padding-top:14px}
+.season-adjust .panel-info-list{margin:8px 0 10px}.season-retention-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;align-items:end}.season-retention-form label{display:grid;gap:4px;font-size:15px}.season-retention-form input{width:100%;min-width:0}
+#season-evidence .season-data{margin-top:8px}
 #ems-seasons .season-note{font-size:13px;line-height:1.5;color:var(--console-muted);margin:10px 0 0}
 #ems-seasons :is(button,summary):focus-visible{outline:2px solid #ffe08c;outline-offset:2px}
 @container(max-width:850px){
@@ -287,12 +286,9 @@ const TECHNICAL_PANEL_CSS = `
  .season-summary span,.season-base span,.season-next small{font-size:12px}
  .season-base>div{padding:10px 8px}
  .season-base strong{font-size:14px}
- .season-adjust{gap:5px 10px}
- .season-adjust>span:first-child{width:100%}
 }
 @container(max-width:280px){
  .season-now svg,.season-base svg{display:none}
- .season-heading h3{font-size:15px}
  #season-edit{font-size:13px;padding:6px 8px}
 }
 .source-panel{container-type:inline-size}
@@ -521,11 +517,19 @@ class DeyeEMSPanel extends HTMLElement {
     updated.querySelectorAll(".tn-story details").forEach((node,index)=>{node.open=open[index]===true;});
     this.bindLiveControls(updated);
   }
-  modeControlsHtml(){
+  modePresentation(){
     const d=this.payload?.data||{},active=this.payload?.mode==="active",pending=this.postSavePending();
     const owners=d.owner?.conflicts||d.owner?.blocking||d.conflicts||[];
-    const style=active&&this.snapshotFresh()&&d.inputs?.telemetry_valid===true&&!owners.length?"status-good":"status-info";
-    const mode=active?"Sterowanie aktywne":"Obserwacja";
+    const reason=d.control?.runtime_reason||d.status;
+    const waiting=active&&(Boolean(d.startup_control_issue)||reason==="waiting_for_startup_control");
+    const reconciling=active&&["hardware_mode_mismatch","correcting_inverter_settings","waiting_tou_charge_off_readback","waiting_tou_zero_current_readback","waiting_tou_clock_readback","waiting_tou_clock_repair_readback","waiting_tou_charge_defaults","invalid_tou_clock_readback","tariff_program_updated"].includes(reason);
+    // Clicking Start establishes intent. Pending measurements/settings are not active regulation.
+    const style=active&&!waiting&&!reconciling&&this.snapshotFresh()&&d.inputs?.telemetry_valid===true&&!owners.length?"status-good":"status-info";
+    const mode=waiting?"Oczekiwanie na pomiary":reconciling?"Uzgadnianie nastaw":active?"Sterowanie aktywne":"Obserwacja";
+    return {active,pending,style,mode};
+  }
+  modeControlsHtml(){
+    const {active,pending,style,mode}=this.modePresentation();
     return '<div class="pill '+style+(active?'':' shadow')+'">'+this.historyValue('engine_mode',mode,'Tryb pracy EMS')+'</div><button id="mode" '+(this.busy?'disabled':'')+'>'+(active||pending?'Zatrzymaj i obserwuj':'Włącz sterowanie')+'</button>';
   }
   bindLiveControls(root=this.shadowRoot,modeRoot=root){
@@ -963,32 +967,47 @@ class DeyeEMSPanel extends HTMLElement {
     if(!a)return "";
     // Each number opens the Recorder history for this exact series. An
     // incomplete day has no value and must never render as 0 kWh.
+    const retention=this.payload?.season_calendar?.retention??{measurements:42,forecasts:21};
     const metric=(key,label,unit="")=>{
-      const value=a[key], signed=["shift","trend_percent","forward_percent"].includes(key);
-      const text=Number.isFinite(value)?(signed&&value>0?"+":"")+value.toLocaleString("pl-PL",{maximumFractionDigits:1})+unit:
-        (["nominal","effective","evaluated"].includes(key)&&typeof value==="string"&&!value.includes("_")?value:"—");
+      const value=a[key], signed=["trend_percent","forward_percent","forecast_error_kwh"].includes(key);
+      const text=Number.isFinite(value)?(signed&&value>0?"+":"")+value.toLocaleString("pl-PL",{maximumFractionDigits:key==="correction"?3:1})+unit:
+        "—";
       return '<div><span class="label">'+label+'</span><strong>'+this.historyValue("season_"+key,esc(text),label)+'</strong></div>';
     };
-    const status=typeof a.status==="string"&&!a.status.includes("_")?a.status:"Oczekiwanie na dzienną analizę PV.";
-    const open=this.shadowRoot.getElementById("season-evidence")?.open;
+    const rawStatus=typeof a.status==="string"&&!a.status.includes("_")?a.status:"Oczekiwanie na dzienną analizę PV.";
+    // The seasonal fallback uses history when fewer than two complete future
+    // days are available. It is not a failure of the ordinary energy plan.
+    const status=rawStatus.replace("Brak pełnej prognozy. Decyzja na podstawie historii produkcji PV.",
+      "Mniej niż 2 kolejne pełne dni prognozy PV. Analiza sezonu korzysta z historii produkcji.");
     const correction=a.shift===0?"Bez przesunięcia":Number.isFinite(a.shift)?
       Math.abs(a.shift)+(Math.abs(a.shift)===1?" dzień":" dni")+(a.shift<0?" wcześniej":" później"):"Brak oceny";
-    const assessed=typeof a.nominal==="string"&&!a.nominal.includes("_")?esc(a.nominal):"—";
-    const effective=typeof a.effective==="string"&&!a.effective.includes("_")?esc(a.effective):"—";
-    const changed=Number.isFinite(a.shift)&&a.shift!==0;
-    return '<div class="season-adjust"><span>Korekta na podstawie PV</span>'+
-      (changed?'<strong>'+this.historyValue("season_nominal",assessed,"Oceniany termin bazowy")+'</strong><span>→</span><strong>'+
-        this.historyValue("season_effective",effective,"Termin według EMS")+'</strong>':"")+
-      '<span>'+this.historyValue("season_shift",correction,"Korekta terminu")+'</span></div>'+
-      '<details id="season-evidence"'+(open?' open':'')+'><summary>Analiza produkcji i prognozy PV</summary>'+
-      '<div class="season-data">'+metric("nominal","Oceniany termin bazowy")+metric("effective","Termin według EMS")+
-      metric("shift","Przesunięcie",Math.abs(a.shift)===1?" dzień":" dni")+metric("evaluated","Dzień analizy")+
-      metric("previous_kwh","Poprzednie 7 dni · średnia"," kWh")+metric("recent_kwh","Ostatnie 7 dni · średnia"," kWh")+
-      metric("trend_percent","Zmiana względem poziomu PV","%")+metric("complete_days","Pełne dni pomiarów z 42")+
+    const dateValue=key=>typeof a[key]==="string"&&!a[key].includes("_")?esc(a[key]):"—";
+    return '<div class="season-adjust"><h3 class="season-section-heading">Korekta terminu na podstawie PV</h3>'+
+      this.infoListHtml("Korekta terminu",[
+        ["read","Oceniany termin bazowy",this.historyValue("season_nominal",dateValue("nominal"),"Oceniany termin bazowy")],
+        ["read","Termin według EMS",this.historyValue("season_effective",dateValue("effective"),"Termin według EMS")],
+        ["source","Przesunięcie terminu",this.historyValue("season_shift",correction,"Korekta terminu")],
+        ["read","Dzień analizy",this.historyValue("season_evaluated",dateValue("evaluated"),"Dzień analizy")]
+      ])+
+      '<div class="ems-current-message ems-message-body">'+this.historyValue("season_status",this.runtimeNoticeHtml("info",status),"Historia oceny terminu")+'</div></div>'+
+      '<div id="season-evidence" role="region" aria-labelledby="season-evidence-heading"><h3 id="season-evidence-heading" class="season-section-heading">Analiza produkcji i prognozy PV</h3>'+
+      '<div class="season-data">'+metric("previous_kwh","Poprzednie 7 dni · średnia"," kWh")+metric("recent_kwh","Ostatnie 7 dni · średnia"," kWh")+
+      metric("trend_percent","Zmiana względem poziomu PV","%")+metric("complete_days","Pełne dni pomiarów z "+esc(retention.measurements))+
       metric("reference_kwh","Poziom odniesienia PV"," kWh")+metric("forecast_kwh","Prognoza · średnia dzienna"," kWh")+
-      metric("forecast_days","Pełne dni prognozy")+metric("forward_percent","Trend w prognozie","%")+'</div>'+
-      '<div class="ems-current-message ems-message-body">'+this.historyValue("season_status",this.runtimeNoticeHtml("info",status),"Historia oceny terminu")+'</div>'+
-      '<p class="season-note">Produkcja i prognoza PV mogą przesunąć termin o maksymalnie 21 dni. Reguły zimowe obejmują też okres od października do marca. Ich udział zmienia się płynnie, zwykle przez 14 dni. Godziny taryfy pozostają bez zmian.</p></details>';
+      metric("forecast_days","Pełne dni prognozy")+metric("forward_percent","Trend w prognozie","%")+
+      metric("matches","Dni prognoza / uzysk")+metric("forecast_error_kwh","Średni błąd (uzysk − P50)"," kWh")+metric("correction","Współczynnik kalibracji P50","×")+'</div></div>';
+  }
+  seasonRetentionHtml(calendar){
+    const value=calendar.retention??{measurements:42,forecasts:21},draft=this.drafts.seasonRetention??{};
+    const field=(key,label,min,max)=>'<label>'+label+'<input data-season-retention="'+key+'" type="number" min="'+min+'" max="'+max+'" step="1" required value="'+esc(draft[key]??value[key])+'"'+(this.busy?' disabled':'')+'></label>';
+    return '<div class="season-adjust"><h3 class="season-section-heading">Retencja danych sezonowych</h3>'+
+      '<div class="season-retention-form">'+field("measurements","Pomiary (dni)",21,42)+field("forecasts","Porównania prognoz (dni)",3,21)+
+      '<button class="secondary" id="season-retention-save" '+(this.busy||!Object.keys(draft).length?'disabled':'')+'>Zapisz retencję</button></div>'+
+      this.infoListHtml("Archiwum sezonowe",[
+        ["read","Retencja danych EMS",esc(value.measurements)+" dni pomiarów · "+esc(value.forecasts)+" dni prognoz"],
+        ["read","Ostatnia tabela dobowa w EMS",this.historyValue("season_archive",esc(calendar.archive_date??"Oczekiwanie na zapis"),"Archiwum PV")]
+      ])+
+      (calendar.archive_recording==="excluded"?this.runtimeNoticeHtml("warning","Recorder nie zapisuje encji archiwum PV. Włącz jej zapis, aby zachować dane po restarcie."):"")+'</div>';
   }
   seasonSettingsHtml(){
     const calendar=this.payload?.season_calendar;
@@ -1007,18 +1026,31 @@ class DeyeEMSPanel extends HTMLElement {
     }).join("");
     const editing=this.seasonEditing||Object.keys(draft).length>0;
     return heading+this.seasonOverviewHtml(calendar)+
-      '<div class="season-heading"><h3>Daty bazowe</h3><button type="button" class="secondary" id="season-edit" '+(this.busy?'disabled':'')+' aria-controls="season-editor" aria-expanded="'+editing+'">'+(editing?"Anuluj":"Zmień daty")+'</button></div>'+
+      '<div class="season-heading"><h3 class="season-section-heading">Daty bazowe</h3><button type="button" class="secondary" id="season-edit" '+(this.busy?'disabled':'')+' aria-controls="season-editor" aria-expanded="'+editing+'">'+(editing?"Anuluj":"Zmień daty")+'</button></div>'+
       this.seasonBaseHtml(calendar)+
       '<div id="season-editor"'+(editing?'':' hidden')+'><div class="season-dates">'+controls+'</div>'+
       '<button class="secondary" id="season-dates-save" '+(this.busy||!Object.keys(draft).length?'disabled':'')+'>Zapisz daty okresów</button></div>'+
       (this.seasonSaved?'<div id="season-dates-saved" class="ems-current-message ems-message-body">'+this.runtimeNoticeHtml("info","Zapisano daty okresów.")+'</div>':'')+
       (calendar.period!=="winter"&&calendar.control_enabled===true&&calendar.winter_percent>0?
         '<p class="season-note">Reguły zimowe obowiązują też od października do marca. Ich udział zmienia się stopniowo.</p>':"")+
-      this.adaptationHtml(calendar.adaptation)+
+      this.adaptationHtml(calendar.adaptation)+this.seasonRetentionHtml(calendar)+
       '</section>';
   }
   bindSeasonSettings(){
     const root=this.shadowRoot;
+    const retentionButton=root.getElementById("season-retention-save");
+    for(const input of root.querySelectorAll("[data-season-retention]"))input.addEventListener("input",()=>{
+      this.drafts.seasonRetention={...this.drafts.seasonRetention,[input.dataset.seasonRetention]:input.value};
+      if(retentionButton)retentionButton.disabled=false;
+    });
+    retentionButton?.addEventListener("click",()=>{
+      const values={};
+      for(const input of root.querySelectorAll("[data-season-retention]")){
+        if(!input.reportValidity())return;
+        values[input.dataset.seasonRetention]=Number(input.value);
+      }
+      void this.command({command:"season_retention",season_retention:values},"seasonRetention","Nie zapisano retencji. Wpisz 21–42 dni pomiarów i 3–21 dni porównań prognoz.");
+    });
     const button=root.getElementById("season-dates-save");
     if(!button)return;
     root.getElementById("season-edit")?.addEventListener("click",()=>{
@@ -1057,6 +1089,22 @@ class DeyeEMSPanel extends HTMLElement {
       }
     });
   }
+  planNoticeHtml(){
+    const data=this.payload?.data||{},plan=data.plan||{};
+    // Do not mistake a normal recalculation for a failure, or show an old
+    // plan problem as current when the engine snapshot itself is stale.
+    if(!this.snapshotFresh())return "";
+    let message="";
+    if(plan.source==="own_conservative_fallback"||plan.status==="fallback")
+      message="EMS korzysta z planu zachowawczego. "+this.planReasonText(plan.reason);
+    else if(data.waiting_for_plan_inputs===true)
+      message="EMS czeka na poprawne dane potrzebne do obliczenia planu. Sprawdź Diagnostykę.";
+    else if(plan.status==="unreachable")
+      message="Prognoza wskazuje, że nie wszystkie cele SoC są osiągalne. Sprawdź Prognozę modelu.";
+    else if(plan.quality==="invalid"||(!data.planning&&this.payload?.mode==="active"&&plan.quality!=="valid"))
+      message=this.planReasonText(plan.reason);
+    return message?this.runtimeNoticeHtml("warning",message,"plan"):"";
+  }
   runtimeMessagesHtml(){
     const data=this.payload?.data||{};
     const fresh=this.snapshotFresh();
@@ -1077,7 +1125,12 @@ class DeyeEMSPanel extends HTMLElement {
     const owners=data.owner?.conflicts||data.owner?.blocking||data.conflicts||[];
     const ownerNotice=owners.length?this.runtimeNoticeHtml("blocking","Przejęcie sterowania blokują: "+owners.join(", ")+"."):"";
     const stale=this.payload&&!fresh?warning("Brak aktualnego odczytu silnika. Oczekiwanie na świeży stan z Home Assistanta."):"";
-    const important=ownerNotice+stale+runtimeAlert+capNotice;
+    const {savedMode,actualMode,mismatch}=this.topologyModes();
+    // Only a fresh actual setting can establish a mismatch. Keep its error
+    // in the shared header, not repeated in each view or shown for agreement.
+    const topologyNotice=mismatch?this.runtimeNoticeHtml("error",
+      "Niezgodność trybu falownika. Tryb pracy falownika to "+actualMode+", a EMS ustawiono na "+savedMode+". Sprawdź konfigurację przed uruchomieniem sterowania.","topology-mode"):"";
+    const important=ownerNotice+stale+runtimeAlert+capNotice+topologyNotice+this.planNoticeHtml();
     const rejected=this.actionErrorVisible()?error(this.actionError.message):this.error&&this.error!==this.actionError?.message?error(this.error):"";
     const code=Object.hasOwn(data,"current_error")?data.current_error:data.error;
     const actions={
@@ -1087,13 +1140,9 @@ class DeyeEMSPanel extends HTMLElement {
     };
     const calendar=this.payload?.options?.tariff_calendar;
     const tariffNotice=calendar?.valid===false?this.tariffCalendarWarning(calendar):"";
-    const {savedMode,actualMode,mismatch}=this.topologyModes();
-    const modeNames=["Zero Export To Load","Zero Export To CT"];
-    const topologyNotice=mismatch&&modeNames.includes(actualMode)
-      ?"Tryb pracy falownika to "+actualMode+", a EMS ustawiono na "+savedMode+". Sprawdź, który tryb odpowiada instalacji.":"";
     const manual=(fresh&&Object.hasOwn(actions,code)?warning(actions[code]):"")+
       (fresh&&data.tou_switch_notice?warning(data.tou_switch_notice):"")+
-      (tariffNotice?this.runtimeNoticeHtml("blocking",tariffNotice):"")+(topologyNotice?warning(topologyNotice):"")+
+      (tariffNotice?this.runtimeNoticeHtml("blocking",tariffNotice):"")+
       (data.configuration_notice?warning(data.configuration_notice):"")+
       (this.postSaveState().status==="blocked"?this.postSaveHtml(true):"")+rejected;
     const row=(name,label,body)=>this.statusRowHtml(label,body,name);
@@ -1204,26 +1253,29 @@ class DeyeEMSPanel extends HTMLElement {
       '<time datetime="'+esc(endedAt)+'">'+esc(new Date(ended).toLocaleString("pl-PL",{timeZone:"Europe/Warsaw",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}))+'</time>']];
     const editor=this.drafts.topBalanceModule??{};
     const buttonsDisabled=this.busy?' disabled':'';
-    const moduleRows=balanceModules.map(entity=>'<li><span>'+this.entityHistoryValue(entity,esc(entity),entity)+'</span>'+
+    // Current-source rows use the same read tone as the measured battery values above.
+    // Keep the action group within its row even when a long entity ID wraps on mobile.
+    const moduleRows=balanceModules.map(entity=>'<li class="info-read balance-module-row"><b class="balance-module-name">'+this.entityHistoryValue(entity,esc(entity),entity)+'</b><div class="balance-row-actions">'+
       '<button class="secondary" type="button" data-module-edit="'+esc(entity)+'" aria-label="Edytuj '+esc(entity)+'"'+buttonsDisabled+'>Edytuj</button>'+
-      '<button class="secondary" type="button" data-module-delete="'+esc(entity)+'" aria-label="Usuń '+esc(entity)+'"'+buttonsDisabled+'>Usuń</button></li>').join("");
-    const moduleEditor='<div class="balance-modules"><h3>Encje prądu modułów</h3>'+
-      (moduleRows?'<ul>'+moduleRows+'</ul>':'<p>Dodaj po jednej encji rzeczywistego prądu dla każdego modułu.</p>')+
-      '<div class="actions"><label>'+(editor.original?'Edytowana encja':'Nowa encja prądu')+
-      '<input id="top-balance-modules" data-top-balance-field type="text" placeholder="sensor.modul_1_prad" value="'+esc(editor.value??"")+'"'+buttonsDisabled+'></label>'+
-      '<button type="button" id="top-balance-module-save"'+buttonsDisabled+'>'+(editor.original?'Zapisz zmianę':'Dodaj i zapisz')+'</button>'+
-      (editor.original?'<button type="button" id="top-balance-module-cancel" class="secondary"'+buttonsDisabled+'>Anuluj</button>':'')+'</div>'+
+      '<button class="secondary" type="button" data-module-delete="'+esc(entity)+'" aria-label="Usuń '+esc(entity)+'"'+buttonsDisabled+'>Usuń</button></div></li>').join("");
+    const moduleEditor='<div class="balance-modules"><h3 class="balance-heading">Encje prądu modułów</h3>'+
+      '<ul class="panel-info-list" aria-label="Encje prądu modułów">'+(moduleRows||'<li class="info-read">Dodaj po jednej encji rzeczywistego prądu dla każdego modułu.</li>')+'</ul>'+
+      '<label class="balance-heading balance-editor-label" for="top-balance-modules">'+(editor.original?'Edytowana encja':'Nowa encja prądu')+'</label>'+
+      '<ul class="panel-info-list"><li class="info-read balance-module-row"><input id="top-balance-modules" data-top-balance-field type="text" placeholder="sensor.modul_1_prad" value="'+esc(editor.value??"")+'"'+buttonsDisabled+'>'+
+      '<div class="balance-row-actions"><button type="button" id="top-balance-module-save"'+buttonsDisabled+'>'+(editor.original?'Zapisz zmianę':'Dodaj i zapisz')+'</button>'+
+      (editor.original?'<button type="button" id="top-balance-module-cancel" class="secondary"'+buttonsDisabled+'>Anuluj</button>':'')+'</div></li></ul>'+
       (balancing||restoring?'<p class="legend">Zmiany listy obowiązują od następnej sesji.</p>':'')+'</div>';
-    return '<section class="top-balance" id="ems-balance" tabindex="-1" aria-label="TOP BALANCE"><h2>Wyrównywanie ogniw <small>TOP BALANCE</small></h2>'+
+    const sessionButton='<button id="top-balance" class="'+(balancing?'secondary':'')+'" '+(this.busy||restoring||!balancing&&(!active||!fresh||!balanceModules.length)?'disabled':'')+'>'+(restoring?'Przywracanie nastaw…':balancing?'Zakończ wyrównywanie':'Uruchom wyrównywanie')+'</button>';
+    return '<section class="top-balance" id="ems-balance" tabindex="-1" aria-label="TOP BALANCE"><div class="balance-header"><h2 class="balance-heading">TOP BALANCE - Wyrównywanie ogniw</h2>'+sessionButton+'</div>'+
       this.infoListHtml("Stan wyrównywania ogniw",[
         [tone,"Stan",esc(status)],["forecast","Co robi EMS",esc(detail)],...endTime,
         ["read","Aktualne napięcie baterii",voltageHtml],
         ["read","Aktualny prąd ładowania baterii",chargeCurrentHtml]
       ])+moduleEditor+
-      '<div class="actions"><label>Docelowy SoC (%)<input id="top-balance-target" data-top-balance-field type="number" min="1" max="100" step="1" value="'+esc(balanceTarget)+'" '+(balancing||restoring||this.busy?'disabled':'')+'></label>'+
+      '<h3 class="balance-heading">Nastawy wyrównywania</h3><div class="actions balance-settings"><label>Docelowy SoC (%)<input id="top-balance-target" data-top-balance-field type="number" min="1" max="100" step="1" value="'+esc(balanceTarget)+'" '+(balancing||restoring||this.busy?'disabled':'')+'></label>'+
       '<label>Maksymalne napięcie baterii (V)<input id="top-balance-voltage" data-top-balance-field type="number" min="0.1" step="0.01" value="'+esc(balanceVoltage)+'" '+(balancing||restoring||this.busy?'disabled':'')+'></label>'+
       '<label>Prąd końcowy na moduł (A)<input id="top-balance-end-current" data-top-balance-field type="number" min="0.1" step="0.01" value="'+esc(balanceEndCurrent)+'" '+(balancing||restoring||this.busy?'disabled':'')+'></label>'+
-      '<button id="top-balance" class="'+(balancing?'secondary':'')+'" '+(this.busy||restoring||!balancing&&(!active||!fresh||!balanceModules.length)?'disabled':'')+'>'+(restoring?'Przywracanie nastaw…':balancing?'Zakończ wyrównywanie':'Uruchom wyrównywanie')+'</button></div>'+
+      '</div>'+
       '<p class="legend">EMS sprawdza prąd końcowy po potwierdzeniu pomiarem, że ładowanie trwa w tej sesji. Wyrównywanie kończy się, gdy świeży odczyt każdego modułu spadnie poniżej progu, również przy SoC niższym od celu. Po osiągnięciu limitu napięcia EMS wstrzymuje doładowanie z sieci.</p></section>';
   }
   telemetryIssueText(){
@@ -1372,16 +1424,42 @@ class DeyeEMSPanel extends HTMLElement {
       read.value_a>1000||read.value_a!==read.intent_a||reported===null||reported>now))return null;
     return {read,label:labels[read.status],observed};
   }
-  engineOverviewHtml({request,readSetting,batteryChargeAmps,chargeCurrentHtml,deyeLimit,batteryLimit,selectedSource,balancing,restoring}){
-    const data=this.payload?.data||{},control=data.control||{},inputs=data.inputs||{},plan=data.plan||{};
+  engineOverviewHtml({request,batteryChargeAmps,chargeCurrentHtml}){
+    const control=this.payload?.data?.control||{};
     const fresh=this.snapshotFresh(),calendar=this.payload?.options?.tariff_calendar;
-    const trace=data.command_diagnostics,readback=this.commandReadback(trace);
+    // The engine confirms the saved tariff; a wizard preview or target-plan source does not.
+    const savedTariff=calendar?.profile_id==="legacy_g13"?calendar.label:calendar?.tariff||calendar?.label;
+    const tariffName=savedTariff?(calendar.profile_id==="legacy_g13"?savedTariff:[calendar.operator_label,savedTariff].filter(Boolean).join(" · ")):"—";
+    const amps=value=>numeric(value)===null?"—":num(value,2)+" A";
+    const timestamp=value=>updateTimestamp(value)===null?"—":time(value);
+    const row=(tone,label,value,key)=>[tone,label,this.historyValue(key,esc(value),label)];
+    // Summary is a live cockpit; configuration limits and forensic readback
+    // stay in Measurements and Diagnostics rather than competing with it.
+    const groups=[
+      ["Plan i taryfa",[
+        row("forecast","Taryfa",fresh?tariffName:"—","saved_tariff"),
+        row("source","Aktualna strefa",fresh&&calendar?this.tariffZone({zone:calendar.current_zone,zone_label:calendar.current_interval?.zone_label}):"—","engine_tariff_zone"),
+        row("read","Następna zmiana strefy",fresh?timestamp(calendar?.next_change):"—","engine_tariff_next_change")
+      ]],
+      ["Regulacja prądu",[
+        ["read","Zmierzony prąd ładowania",batteryChargeAmps===null?"—":chargeCurrentHtml],
+        row("forecast","Żądany prąd ładowania",amps(request),"charge_request"),
+        row("source","Dostępny prąd ładowania",amps(fresh?control.cap_a:null),"charge_cap")
+      ]]
+    ];
+    return '<div class="ems-engine-overview">'+groups.map(([heading,values])=>
+      '<section><h2>'+heading+'</h2>'+this.infoListHtml(heading,values)+'</section>').join("")+'</div>';
+  }
+  engineDiagnosticsHtml({readSetting,selectedSource,balancing,restoring}){
+    const data=this.payload?.data||{},inputs=data.inputs||{},plan=data.plan||{};
+    const fresh=this.snapshotFresh(),readback=this.commandReadback(data.command_diagnostics);
+    const {savedMode,actualMode,mismatch}=this.topologyModes();
     const amps=value=>numeric(value)===null?"—":num(value,2)+" A";
     const timestamp=value=>updateTimestamp(value)===null?"—":time(value);
     const row=(tone,label,value,key)=>[tone,label,this.historyValue(key,esc(value),label)];
     const boolean=(value,yes,no)=>value===true?yes:value===false?no:"—";
-    const mode=fresh?(this.postSavePending()?"Sprawdzanie warunków startu":this.payload?.mode==="active"?"Sterowanie aktywne":"Obserwacja"):"Brak świeżego odczytu";
-    const planState=!fresh?"Brak świeżego odczytu":data.planning===true?"Przeliczanie":plan.status==="fallback"||plan.source==="own_conservative_fallback"?"Plan zachowawczy":plan.quality==="valid"?"Gotowy":"Oczekiwanie na plan";
+    const mode=fresh?(this.postSavePending()?"Sprawdzanie warunków startu":this.modePresentation().mode):"Brak świeżego odczytu";
+    const planState=!fresh?"Brak świeżego odczytu":plan.status==="fallback"||plan.source==="own_conservative_fallback"?"Plan zachowawczy":plan.status==="unreachable"?"Nie wszystkie cele osiągalne":data.waiting_for_plan_inputs===true?"Oczekiwanie na dane":data.planning===true?"Przeliczanie":plan.quality==="valid"?"Gotowy":"Oczekiwanie na plan";
     const reportTime=readback?timestamp(readback.read.observed_at):"—";
     const groups=[
       ["Silnik i zabezpieczenia",[
@@ -1389,21 +1467,14 @@ class DeyeEMSPanel extends HTMLElement {
         row("read","Ostatni odczyt silnika",timestamp(data.updated_at),"engine_snapshot_at"),
         row(inputs.telemetry_valid===true?"source":"warning","Kontrola pomiarów",fresh?boolean(inputs.telemetry_valid,"Pomiary poprawne","Wymagają uwagi"):"—","engine_telemetry_valid"),
         row(inputs.bms_valid===true?"source":"warning","Stan BMS",fresh?boolean(inputs.bms_valid,"Odczyt poprawny","Brak poprawnego odczytu"):"—","engine_bms_valid"),
-        row("forecast","TOP BALANCE",fresh?(balancing?"W toku":restoring?"Przywracanie nastaw":"Nieaktywny"):"—","engine_top_balance")
+        row("forecast","TOP BALANCE",fresh?(balancing?"W toku":restoring?"Przywracanie nastaw":"Nieaktywny"):"—","engine_top_balance"),
+        row("forecast","Zapisany układ EMS",savedMode??"Nieznany","configured_topology"),
+        row(mismatch||!actualMode?"warning":"source","Tryb falownika",actualMode??"Brak odczytu","inverter_work_mode")
       ]],
-      ["Plan i taryfa",[
+      ["Plan EMS",[
         row("source","Stan planu",planState,"engine_plan_state"),
         row("read","Obliczony o",fresh?timestamp(plan.generated_at):"—","engine_plan_generated_at"),
-        row("forecast","Źródło bieżącego celu",fresh?selectedSource:"—","engine_target_source"),
-        row("source","Aktualna strefa",fresh&&calendar?this.tariffZone({zone:calendar.current_zone,zone_label:calendar.current_interval?.zone_label}):"—","engine_tariff_zone"),
-        row("read","Następna zmiana strefy",fresh?timestamp(calendar?.next_change):"—","engine_tariff_next_change")
-      ]],
-      ["Regulacja prądu",[
-        row("forecast","Żądany prąd ładowania",amps(request),"charge_request"),
-        row("source","Dostępny prąd ładowania",amps(fresh?control.cap_a:null),"charge_cap"),
-        row("source","Automatyczny limit Deye",amps(deyeLimit),"deye_grid_charge_limit"),
-        row("source",batteryLimit.label,amps(fresh&&inputs.bms_valid===true?inputs.bms_cap_a:null),"battery_bms_cap"),
-        ["read","Zmierzony prąd ładowania",batteryChargeAmps===null?"—":chargeCurrentHtml]
+        row("forecast","Źródło celu SoC",fresh?selectedSource:"—","engine_target_source")
       ]],
       ["Polecenie i odczyt nastawy",[
         row("forecast","Nastawa żądana w śladzie poleceń",amps(readback?.read.intent_a),"command_intent_value"),
@@ -1413,7 +1484,7 @@ class DeyeEMSPanel extends HTMLElement {
         row("source","Najwcześniejsza zmiana prądu",fresh?(this.nextCurrentChangeText()||"—"):"—","engine_next_current_change")
       ]]
     ];
-    return '<div class="ems-engine-overview">'+groups.map(([heading,values])=>
+    return '<div class="ems-engine-diagnostics">'+groups.map(([heading,values])=>
       '<section><h2>'+heading+'</h2>'+this.infoListHtml(heading,values)+'</section>').join("")+'</div>';
   }
   chargeStopSeverity(row){
@@ -1792,13 +1863,6 @@ class DeyeEMSPanel extends HTMLElement {
     const names=single?["L1","L2","L3"].includes(phase)?[phase]:[]:["L1","L2","L3"];
     return names.map(name=>({name,key:key+name.toLowerCase()+"_power",power:this.topologyKw(key+name.toLowerCase()+"_power")}));
   }
-  gridPhaseReadoutHtml(){
-    const ct=this.payload?.options?.topology==="load_with_external_ct",phases=this.meteringPhases();
-    const label=ct?"CT":this.payload?.options?.topology==="load_only"?"GRID":"Sieć";
-    if(!phases.length)return "Faza podłączenia niepotwierdzona: — kW";
-    if(phases.length===1)return label+" "+phases[0].name+(ct?" (przyłącze jednofazowe)":" (port jednofazowy)")+": "+num(phases[0].power)+" kW";
-    return label+" L1 / L2 / L3: "+phases.map(({power})=>num(power)).join(" / ")+" kW";
-  }
   meteringPowerHtml(power){
     // Keep small signed flows visible when one decimal place in kW would round them to zero.
     if(power!==null&&power!==0&&Math.abs(power)<0.05)return esc(num(power*1000,1))+' <small>W</small>';
@@ -1975,9 +2039,9 @@ class DeyeEMSPanel extends HTMLElement {
   }
   topologyHtml(){
     const o=this.payload?.options||{};
-    const {input,topology,ct,known,fresh,savedMode,actualMode,mismatch}=this.topologyModes();
+    const {input,topology,ct,known,fresh,savedMode}=this.topologyModes();
     const topologyError=fresh&&Boolean(input?.topology_error);
-    const heading=savedMode??"Układ instalacji";
+    const heading=savedMode?"Wybrany układ instalacji: "+savedMode:"Układ instalacji";
     let notice="";
     if(!known)notice="Nie rozpoznano zapisanego układu instalacji. Sprawdź, czy w EMS wybrano Zero Export To Load albo Zero Export To CT.";
     else if(!fresh)notice="Brak aktualnego odczytu układu. Pomiary wymagają aktualizacji z ostatnich 30 sekund.";
@@ -1986,11 +2050,7 @@ class DeyeEMSPanel extends HTMLElement {
       ?"Część pomiarów wymaga sprawdzenia. W obserwacji poprawne odczyty są widoczne, a brakujące oznaczono kreską."
       :"Brak poprawnych pomiarów układu. Nieprawidłowe odczyty są pokazane jako —.";
     else if(ct&&input.outside_power_valid!==true)notice="Zero Export To CT — brak poprawnego bilansu licznika CT i portu GRID. Moc odbiorów między GRID a CT jest nieznana.";
-    const layout=this.infoListHtml("Układ pomiaru",[
-      ["forecast","Zapisany układ EMS",this.historyValue("configured_topology",esc(savedMode??"Nieznany"),"Zapisany układ EMS")],
-      [mismatch||!actualMode?"warning":"source","Tryb falownika",this.historyValue("inverter_work_mode",esc(actualMode??"Brak odczytu"),"Odczyt trybu falownika")]
-    ]);
-    return '<section aria-label="Układ instalacji"><h2 id="ems-meters" tabindex="-1">'+heading+'</h2>'+layout+
+    return '<section aria-label="Układ instalacji"><h2 id="ems-meters" tabindex="-1">'+heading+'</h2>'+
       (known?'<div class="meter-grid">'+
         (ct?this.meteringTile("Przyłącze","grid_power","Zewnętrzny CT",this.meteringPhases()):"")+
         this.meteringTile("Port GRID falownika","grid_port_power","Wewnętrzny CT · limit sumaryczny w układzie trójfazowym",this.meteringPhases(true))+
@@ -2000,7 +2060,6 @@ class DeyeEMSPanel extends HTMLElement {
       (known?'<p class="legend">Fazy: + pobór, − oddawanie.</p>':'')+
       '<p class="legend">Wspólny limit LOAD i oddawania przez GRID: '+this.historyValue("inverter_max_power_kw",num(numeric(o.inverter_max_power_kw))+' kW',"Moc falownika")+'.</p>'+
       (notice?'<p class="notice warning" data-severity="warning">'+this.noticeSeverityLabel("warning")+notice+'</p>':'')+
-      (mismatch?'<p class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+'Niezgodność trybu falownika z zapisanym układem EMS. Wymagany tryb: '+esc(savedMode)+'. Sprawdź konfigurację przed uruchomieniem sterowania.</p>':'')+
       (topologyError?'<p class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+'Błąd pomiarów układu. '+esc(savedMode??"Sprawdź konfigurację pomiarów")+'. '+(ct?'Sprawdź bilans wyjścia LOAD, portu GRID i zewnętrznego licznika CT.':'Sprawdź odczyty wyjścia LOAD i portu GRID.')+'</p>':'')+'</section>';
   }
   topologyEditReady(){
@@ -2548,7 +2607,7 @@ class DeyeEMSPanel extends HTMLElement {
     return title+description+'<div class="table"><table><thead><tr><th>Wpis TOU</th><th>Godzina TOU</th><th>Strefa tego dnia</th><th>Sieć → bateria</th></tr></thead><tbody>'+[...rows].sort((a,b)=>a.slot-b.slot).map(row=>{
       const cell=(key,value,label)=>'<td>'+this.historyValue("tou_"+row.slot+"_"+key,value,label)+'</td>';
       return '<tr>'+cell("slot",row.slot,"Wpis TOU")+cell("time",esc(row.time),"Godzina TOU")+cell("zone",esc(this.tariffZone(row)),"Strefa TOU")+cell("grid_charge_allowed",this.tariffPermission(row.grid_charge_allowed),"Ładowanie w slocie TOU")+'</tr>';
-    }).join("")+'</tbody></table></div><p class="legend">Plan EMS. Pierwsza godzina może być po północy, a odczyt z falownika jest w diagnostyce zapisów.</p></section>';
+    }).join("")+'</tbody></table></div></section>';
   }
   targetRiskHtml(row,index){
     const low=numeric(row.projected_p10_deadline_soc_percent);
@@ -2656,15 +2715,14 @@ class DeyeEMSPanel extends HTMLElement {
       ["source","Aktualna strefa",esc(this.snapshotFresh()?this.tariffZone({zone:calendar.current_zone,zone_label:calendar.current_interval?.zone_label}):"Brak bieżącego odczytu")],
       ["read","Następna zmiana",esc(time(this.snapshotFresh()?calendar.next_change:null))]
     ]);
-    const opened=this.shadowRoot?.querySelector?.("details.tn-details")?.open;
     const dayLabel=t=>new Intl.DateTimeFormat("pl-PL",{timeZone:"Europe/Warsaw",day:"numeric",month:"short"}).format(t);
     const dates=dayLabel(window.start)+" – "+dayLabel(window.end);
     return heading.replace("</h2>",'<small class="tn-dates">'+esc(dates)+'</small></h2>')+
       (calendar.valid===false||calendar.preview_only===true||calendar.runtime_allowed===false||calendar.within_validity===false?'<p class="notice warning" data-severity="warning">'+this.noticeSeverityLabel("warning")+esc(warning)+' Ten podgląd nie potwierdza zgody na sterowanie.</p>':'')+
       (calendar.profile_id==="legacy_g13"?'<p class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+'Zachowany własny harmonogram G13 z wcześniejszej wersji. Reguły operatora zaczną obowiązywać po wyborze i potwierdzeniu taryfy.</p>':'')+
       renewal+this.tariffTimelineHtml(calendar,window)+
-      '<details class="tn-details"'+(opened?' open':'')+'><summary>Strefy taryfy i szczegóły wyliczeń</summary>'+tariffSummary+
-      (targetTable||tables)+'<p class="legend">'+esc(this.tariffClock(calendar.clock_basis))+'. Godziny: Europe/Warsaw. Wersja reguł: '+esc(calendar.version||"niepotwierdzona")+'.'+(source?' <a href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Dokument taryfowy</a>.':'')+'</p>'+notes+'</details></section>'+this.tariffCostsHtml();
+      '<div class="tn-details" role="region" aria-labelledby="tariff-zone-details-heading"><h3 id="tariff-zone-details-heading">Strefy taryfy i szczegóły wyliczeń</h3>'+tariffSummary+
+      (targetTable||tables)+'<p class="legend">'+esc(this.tariffClock(calendar.clock_basis))+'. Godziny: Europe/Warsaw. Wersja reguł: '+esc(calendar.version||"niepotwierdzona")+'.'+(source?' <a href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Dokument taryfowy</a>.':'')+'</p>'+notes+'</div></section>'+this.tariffCostsHtml();
   }
   solcastForecastHtml(){
     const solcast=this.payload?.data?.solcast||{},summary=solcast.forecast_summary||{};
@@ -3647,7 +3705,7 @@ class DeyeEMSPanel extends HTMLElement {
     const hardwareNoticesChanged=hardwareNotices!==this.renderedHardwareNotices;
     const noticeStage=JSON.stringify([this.postSaveHtml(true),this.postSaveHtml(),this.actionErrorVisible(),this.savedNoticeVisible()]);
     const urgent=this.renderedNoticeStage!==noticeStage||this.renderedPostSave!==JSON.stringify(this.payload?.post_save_activation)||this.renderedSavedNotice!==this.savedWizardNotice||this.renderedTariffStage!==tariffStage||this.renderedActionError!==this.actionError?.message||this.renderedRuntimeError!==this.payload?.data?.error||this.renderedCurrentError!==this.payload?.data?.current_error||this.renderedRuntimeActivity!==this.payload?.data?.runtime_activity||this.renderedRuntimeNotice!==this.payload?.data?.runtime_notice||this.renderedTouSwitchNotice!==this.payload?.data?.tou_switch_notice||this.renderedConfigurationNotice!==this.payload?.data?.configuration_notice||this.renderedMode!==this.payload?.mode||this.renderedError!==this.error||this.renderedLoadsReady!==Array.isArray(this.payload?.effective_loads)||this.renderedSolcastStage!==solcastStage||sourceStageChanged||this.renderedSolcastError!==this.solcastError||this.renderedSolcastNotice!==this.solcastNotice||this.renderedHardwareStage!==hardwareStage||this.renderedTelemetryStage!==telemetryStage;
-    if(!urgent&&!hardwareNoticesChanged&&!this.busy&&this.shadowRoot.activeElement?.matches?.("input[data-key],input[data-top-balance-field],input[data-load-field],input[data-source-field],select[data-source-field],input[data-hardware-field],select[data-hardware-field],input[data-tariff-field],select[data-tariff-field],input[data-solcast-field],select[data-solcast-field],select[data-topology],select[data-season-day],select[data-season-month]")){this.refreshLiveHeader();return;}
+    if(!urgent&&!hardwareNoticesChanged&&!this.busy&&this.shadowRoot.activeElement?.matches?.("input[data-key],input[data-season-retention],input[data-top-balance-field],input[data-load-field],input[data-source-field],select[data-source-field],input[data-hardware-field],select[data-hardware-field],input[data-tariff-field],select[data-tariff-field],input[data-solcast-field],select[data-solcast-field],select[data-topology],select[data-season-day],select[data-season-month]")){this.refreshLiveHeader();return;}
     this.renderedHardwareNotices=hardwareNotices;
     this.renderedMode=this.payload?.mode;this.renderedError=this.error;this.renderedLoadsReady=Array.isArray(this.payload?.effective_loads);
     this.renderedSolcastStage=solcastStage;this.renderedSolcastError=this.solcastError;this.renderedSolcastNotice=this.solcastNotice;
@@ -3690,8 +3748,6 @@ class DeyeEMSPanel extends HTMLElement {
     const deyeLimitCard=observedDeyeSetting===null
       ?card("Limit ustawiony na DEYE -5%",num(deyeLimit,2),"A",'Maksymalny prąd ładowania ustawiony w Deye: '+num(deyeSetting,2)+' A.','load','deye_grid_charge_limit')
       :card("Maksymalny prąd ustawiony w Deye",num(observedDeyeSetting,2),"A","Odczyt nastawy falownika. Automatyczny limit czeka na komplet pomiarów.","load","diagnostic_max_charge_current_number_value");
-    const reason=c.runtime_reason||c.reason||d.reason||d.status||"initializing";
-    const statusText=this.currentStatusText(reason);
     // Use the same confirmed pause condition for the label and its warning tile.
     const batterySoc=this.measurement("soc");
     const chargePaused=fresh&&active&&d.inputs?.telemetry_valid===true&&Object.hasOwn(chargePauseMessages,c.current_hold_reason);
@@ -3721,7 +3777,7 @@ class DeyeEMSPanel extends HTMLElement {
       ".model-chart{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;margin-top:12px}.model-chart-scale{position:relative;height:230px;color:var(--secondary-text-color);font-size:12px}.model-chart-scale span{position:absolute;right:0;transform:translateY(-50%)}.model-chart-scale{min-width:36px}.model-chart-scale span:nth-child(2){top:50%}.model-chart-scale span:last-child{top:100%}.model-chart-plot{position:relative;border-left:1px solid var(--divider-color);border-bottom:1px solid var(--divider-color)}#model-chart{cursor:crosshair;touch-action:pan-y}#model-chart-crosshair line{stroke:var(--secondary-text-color);stroke-dasharray:4 4;vector-effect:non-scaling-stroke}#model-chart-readout{position:absolute;top:4px;margin:4px;padding:6px 8px;border-radius:6px;background:var(--card-background-color,var(--primary-background-color));color:var(--primary-text-color);border:1px solid var(--divider-color);font-size:12px;pointer-events:none}.model-chart-times{position:relative;height:19px;margin-top:6px;color:var(--secondary-text-color);font-size:12px}.model-chart-times time{position:absolute;white-space:nowrap;transform:translateX(-50%)}.model-chart-times time:first-child{transform:none}.model-chart-times time:last-child:not(:first-child){transform:translateX(-100%)}.model-chart-body>p{margin:0 0 8px}@media(max-width:520px){.model-chart-times time:not(:first-child):not(:last-child){display:none}}"+
       ":host{display:block;min-height:100vh;background:var(--ha-panel-background,var(--lovelace-background,var(--background-image,var(--ems-dashboard-background,var(--primary-background-color,#fafafa)))));color:var(--primary-text-color,#212121);font:15px var(--primary-font-family,var(--ha-font-family-body,system-ui))}:host([dashboard-embedded]){min-height:0;background:transparent}*{box-sizing:border-box}main{max-width:1180px;margin:auto;padding:32px 24px 64px}header{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:24px}h1{font-size:28px;margin:0}h2{font-size:19px;margin:0 0 16px}.eyebrow{color:var(--secondary-text-color);font-size:12px;letter-spacing:1.7px;text-transform:uppercase;margin-bottom:8px}.pill{padding:9px 14px;border-radius:var(--ha-border-radius-pill,100px);background:var(--label-badge-background-color,var(--secondary-background-color));color:var(--label-badge-text-color,var(--primary-text-color));border:1px solid var(--divider-color);font-weight:650}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.stats{grid-template-columns:repeat(4,minmax(0,1fr))}header,article,section{background:var(--ha-card-background,var(--card-background-color,#fff));backdrop-filter:var(--ha-card-backdrop-filter,none);border-width:var(--ha-card-border-width,1px);border-style:solid;border-color:var(--ha-card-border-color,var(--divider-color,#e0e0e0));border-radius:var(--ha-card-border-radius,var(--ha-border-radius-lg,12px));box-shadow:var(--ha-card-box-shadow,none);color:var(--primary-text-color);padding:22px}.label,.sub{display:block;color:var(--secondary-text-color);font-size:13px}.sub{margin-top:10px;min-height:16px}strong{display:block;font-size:32px;line-height:1.5;letter-spacing:-1px}strong small{font-weight:450;letter-spacing:0;font-size:16px;margin-left:5px}section{margin-top:18px}.notice{padding:14px 18px;background:var(--secondary-background-color);color:var(--primary-text-color);border-radius:var(--ha-card-border-radius,12px);line-height:1.6;margin:18px 0}.warning{border-inline-start:4px solid var(--warning-color)}.error{border-inline-start:4px solid var(--error-color)}.actions{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}"+
       "button,.button-link{font:inherit;display:inline-flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;line-height:normal;cursor:pointer;border:1px solid transparent;border-radius:var(--ha-button-border-radius,var(--ha-border-radius-pill,20px));padding:11px 16px;background:var(--ems-button-background,var(--ha-color-fill-primary-normal-resting,var(--secondary-background-color)));color:var(--ems-button-text,var(--ha-color-on-primary-normal,var(--primary-color)));font-weight:var(--ha-font-weight-medium,600);box-shadow:var(--ha-button-box-shadow,none)}button.secondary,.button-link.secondary{background:transparent;color:var(--primary-color);border-color:var(--divider-color)}button:hover:not(:disabled),.button-link:hover{background:var(--ems-button-hover,var(--ha-color-fill-primary-normal-hover,var(--secondary-background-color)))}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--ha-color-focus,var(--primary-color));outline-offset:3px}button:disabled,input:disabled,select:disabled{opacity:1;color:var(--input-disabled-ink-color,var(--secondary-text-color));background:var(--input-disabled-fill-color,var(--secondary-background-color));border-color:var(--divider-color);cursor:not-allowed} input:is([data-key=inverter_max_power_kw],[data-key=inverter_phase_max_power_kw]):disabled{color:var(--primary-text-color);-webkit-text-fill-color:var(--primary-text-color)} .mode-controls{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;width:100%}.mode-controls button{white-space:normal}svg{width:100%;height:230px;display:block}svg polyline{stroke:var(--primary-color)}svg line{stroke:var(--warning-color,var(--secondary-text-color))}.legend{font-size:12px;color:var(--secondary-text-color)}.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}label{display:block;font-size:13px;color:var(--input-label-ink-color,var(--secondary-text-color))}input,select{margin-top:7px;width:100%;border:1px solid var(--input-idle-line-color,var(--divider-color));border-radius:var(--ha-border-radius-md,8px);background:var(--input-fill-color,var(--ha-color-form-background,var(--secondary-background-color)));color:var(--input-ink-color,var(--primary-text-color));padding:10px;font:inherit;caret-color:var(--primary-color);accent-color:var(--primary-color)}select option,optgroup{background:var(--primary-background-color,Canvas);color:var(--primary-text-color,CanvasText)}select option:disabled{color:var(--secondary-text-color,GrayText)}label button{margin-top:8px;padding:7px 10px;font-size:12px}.table{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px}#telemetry-diagnostics-table td:last-child{white-space:normal;min-width:12ch}th,td{text-align:right;white-space:nowrap;padding:9px 12px;border-bottom:1px solid var(--divider-color)}th:first-child,td:first-child{text-align:left}footer{color:var(--secondary-text-color);font-size:12px;line-height:1.7;margin-top:24px}a{color:var(--primary-color);text-underline-offset:3px}summary{cursor:pointer;padding:18px 2px;font-weight:650}.reserve label{max-width:320px}.loads{display:grid;gap:12px;list-style:none;padding:0}.load-row{display:grid;gap:12px;min-width:0}.load-title{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.load-title h3{margin:0}.load-readings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:8px}.load-reading{display:grid;gap:4px;padding:10px 12px;border-radius:10px;background:var(--secondary-background-color);overflow-wrap:anywhere}.load-reading b{font-size:1.2em}.load-reading small,.load-reading span{color:var(--secondary-text-color)}.load-row .actions{margin:0}.load-switch{display:flex;align-items:center;gap:7px;min-width:65px}.load-switch input{width:20px;height:20px;margin:0}code{overflow-wrap:anywhere}fieldset{border:0;padding:0;margin:0}.check{display:flex;align-items:center;gap:10px;margin-top:20px}.check input{width:auto;margin:0}form,.solcast-editor{border-top:1px solid var(--divider-color);margin-top:18px;padding-top:6px}.solcast-note{white-space:pre-line}"+
-      ".top-balance{margin-bottom:24px}.top-balance h2 small{display:inline-block;margin-left:8px;font-size:.65em;font-weight:500;color:var(--secondary-text-color)}.top-balance .actions{display:flex;align-items:flex-end;gap:14px;margin:14px 0 0}.top-balance .actions label{display:grid;gap:4px}.top-balance input{max-width:120px}.top-balance #top-balance-modules{width:42ch;max-width:100%}.balance-modules ul{list-style:none;padding:0;display:grid;gap:6px}.balance-modules li{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.balance-modules li span{flex:1;overflow-wrap:anywhere}.balance-modules h3{margin:12px 0 6px}.top-balance .panel-info-list b{text-align:start}"+
+      ".top-balance{margin-bottom:24px}.top-balance .balance-header{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;margin-bottom:12px}.top-balance .balance-heading{font-size:19px!important;font-weight:650!important;color:var(--primary-text-color);line-height:1.35;margin:16px 0 8px!important}.top-balance .balance-header h2{margin:0!important;flex:1 1 270px}.balance-header #top-balance{margin-inline-start:auto;flex:0 0 auto}.top-balance .balance-editor-label{display:block}.top-balance .panel-info-list{margin:8px 0 10px}.top-balance .panel-info-list b{text-align:start}.top-balance .balance-module-row{flex-wrap:nowrap;gap:8px 12px}.balance-module-name{flex:1 1 0;min-width:0;overflow-wrap:anywhere}.top-balance .balance-module-name .history-value{max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:start}.balance-row-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto;margin-inline-start:auto}.balance-row-actions button{padding:7px 10px;white-space:nowrap}.top-balance #top-balance-modules{flex:1 1 0;width:100%;min-width:0;max-width:none}.top-balance .balance-settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));align-items:end;gap:12px;margin:8px 0 0}.balance-settings label{display:grid;gap:4px;font-size:15px;min-width:0}.balance-settings input{width:100%;max-width:none}.top-balance .legend{font-size:15px;line-height:1.4}@media(max-width:420px){.top-balance .balance-module-row{gap:6px}.balance-row-actions{gap:4px}.balance-row-actions button{padding:5px 7px}.top-balance .balance-heading{overflow-wrap:anywhere}}"+
       // Keep each day on one track. Scroll the row when the cards reach their readable minimum.
       ".slot-plan-heading{margin-top:24px}.slot-plan-heading h3{font-size:21px;margin-bottom:6px}.slot-plan-heading p,.slot-plan-note{line-height:1.6;color:var(--secondary-text-color);font-size:13px;max-width:760px}.slot-day{margin-top:22px}.slot-day>h3{font-size:16px;margin:0 0 12px}.slot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}.slot-card{border-top:3px solid var(--divider-color)}.slot-card:has(.charge-allowed){border-top-color:var(--success-color,#4caf85)}.slot-card:has(.charge-protected){border-top-color:var(--info-color,#64a6e8)}.slot-card .charge-allowed{color:var(--success-color,#4caf85)}.slot-card .charge-protected{color:var(--info-color,#64a6e8)}.slot-card{padding:18px 14px;text-align:center;min-width:0;box-shadow:none;border-radius:16px}.slot-card.is-current{border-color:var(--primary-color);background:var(--ha-color-fill-primary-quiet-resting,var(--ha-card-background,var(--card-background-color,#fff)))}.slot-card.is-past{background:var(--secondary-background-color);color:var(--secondary-text-color)}.slot-card-top{display:flex;justify-content:space-between;align-items:center;gap:6px;text-align:left;min-height:26px}.slot-zone{font-size:12px;font-weight:650;color:var(--secondary-text-color)}.slot-card h4{font-size:15px;line-height:1.5;margin:10px 0 6px}.slot-permission{font-size:12px;min-height:36px;line-height:1.5;margin:0 0 10px;color:var(--secondary-text-color)}.slot-badge{display:inline-block;font-size:10px;line-height:1.5;font-weight:650;padding:3px 7px;border-radius:20px;background:var(--secondary-background-color);color:var(--secondary-text-color)}.slot-badge.current{background:var(--ha-color-primary-90,var(--secondary-background-color));color:var(--primary-text-color)}.slot-badge.fallback{background:var(--ha-color-warning-90,var(--secondary-background-color));color:var(--primary-text-color);margin:6px 0}.slot-number{font-size:23px;font-weight:650}.slot-role{font-size:13px;font-weight:650;margin:10px 0 4px}.slot-explanation{font-size:11px;line-height:1.5;color:var(--secondary-text-color);min-height:33px;margin:0}.slot-reserve{font-size:11px;color:var(--secondary-text-color);margin:7px 0}.slot-projection{margin-top:14px;padding-top:12px;border-top:1px solid var(--divider-color)}.slot-projection span,.slot-projection small{display:block;color:var(--secondary-text-color);font-size:11px;line-height:1.5}.slot-projection b{display:block;font-size:15px;line-height:1.7;font-weight:600}.slot-plan-note{margin-bottom:0}.stats article{padding:18px}.stats strong{font-size:28px;overflow-wrap:anywhere}.stats .sub{line-height:1.5}.slot-grid article strong{font-size:28px}details>summary{font-size:17px;line-height:1.5}details{border-top:1px solid var(--divider-color);margin-top:24px}details[open]>summary{margin-bottom:4px}@media(max-width:480px){.slot-card{padding:14px 9px}.slot-card h4{font-size:13px}.slot-zone{font-size:10px}.slot-card-top{align-items:flex-start;flex-direction:column}.slot-explanation{min-height:48px}.stats strong{font-size:24px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}.slot-card .slot-permission,.slot-card .slot-explanation,.slot-card .slot-card-top{min-height:0}.slot-card .slot-projection{margin-top:8px;padding-top:7px}.slot-card .slot-role{margin-top:5px}.slot-badge.current{background:var(--primary-color);color:var(--text-primary-color,#111)}"+
       // Use the HA theme surface and its switch/slider accents. Keep explicit semantic labels and iOS status fallbacks.
@@ -3741,20 +3797,20 @@ class DeyeEMSPanel extends HTMLElement {
       "@media(max-width:760px){main{padding:24px 14px}.grid,.stats,.fields{grid-template-columns:repeat(2,minmax(0,1fr))}header{align-items:flex-start}h1{font-size:24px}header,article,section{padding:16px}strong{font-size:27px}}@media(max-width:600px){header{flex-direction:column;gap:10px}.mode-controls{width:100%;justify-content:space-between}}@media(max-width:420px){.fields{grid-template-columns:1fr}.pill{font-size:12px;padding:8px}header{gap:8px}.sub{font-size:11px}}"+
       TECHNICAL_PANEL_CSS+sectionStyles+
       ".tn-head .tn-battery{height:auto!important;aspect-ratio:68 / 42}.tn-wrap .tn-row strong{font-size:1em!important;font-weight:650;line-height:1.35}.tn-wrap .tn-row span{font-size:1em!important}.tn-wrap .tn-point .history-value,.tn-wrap .tn-band .history-value{padding:0!important;min-height:0!important}.tn-wrap .tn-story h3{margin-bottom:5px!important}.tn-wrap .tn-status>div{font-size:15px}.tn-plot .tn-point.trough{margin-top:calc(1.4em + 17px)}.tn-plot .tn-point.trough:after{top:-14px}.tn-dates{font-weight:500;display:inline-block;font-size:15px;opacity:.88;margin-left:12px}.tn-wrap .tn-band.low{background-color:color-mix(in srgb,var(--tn-good) 6%,transparent)}@container(max-width:500px){.tn-wrap .tn-status>div{font-size:14px}.tn-chart .tn-plot .tn-band span{font-size:11px}.tn-wrap .tn-row time{font-size:12px}}"+
-      ".tn-wrap{--tn-good:light-dark(#00604f,#68f0ce);--tn-proj:light-dark(#245593,#b8d5ff);--tn-bad:light-dark(#942c3d,#ffb5b6);--tn-line:color-mix(in srgb,currentColor 18%,transparent);--tn-now:light-dark(#925400,#ffda8c);container-type:inline-size;margin:12px 0 18px;font-size:15px;line-height:1.4;border:1px solid var(--tn-line);border-radius:13px;background:color-mix(in srgb,var(--ems-surface) 86%,#1b4577 14%);font-variant-numeric:tabular-nums}\n.tn-wrap h3{margin:0!important;font-size:18px!important;letter-spacing:normal;text-align:left}\n.tn-head,.tn-nums,.tn-key,.tn-key>div,.tn-story{display:flex;align-items:center;gap:21px}\n.tn-head{padding:21px 26px;background:linear-gradient(95deg,#17d8ab1e,transparent 68%)}\n.tn-battery{width:63px;color:var(--tn-good);flex-shrink:0}\n.tn-status{flex:1}.tn-live-info{font-weight:650;margin-block:3px}\n.tn-status>span,.tn-nums>span:first-child strong{color:var(--tn-good);font-weight:650}\n.tn-status>span{font-size:14px}\n.tn-status h3{font-size:clamp(20px,2.4cqw,26px)!important;margin:3px 0!important;line-height:1.26}\n.tn-nums{gap:26px;font-size:14px;flex-shrink:0}\n.tn-nums strong{display:block;font-size:clamp(34px,4cqw,48px);letter-spacing:-1px;line-height:1.14;margin-top:3px}\n.tn-nums i{font-size:32px;font-style:normal;opacity:.72}\n.tn-nums small{font-size:.65em}\n.tn-wrap .history-value{font:inherit!important;color:inherit!important;text-decoration:none!important;letter-spacing:inherit}\n.tn-head.out .tn-battery,.tn-head.out .tn-nums>span:first-child strong{color:var(--tn-bad)}\n.tn-chart{padding:18px 26px;border-block:1px solid var(--tn-line)}\n.tn-key{justify-content:space-between;font-size:14px}\n.tn-key>div span:before{content:\"\";display:inline-block;width:25px;border-top:3px solid var(--tn-good);vertical-align:middle;margin-right:7px}\n.tn-key>div span+span:before{border-top:3px dashed var(--tn-proj)}\n.tn-plot{position:relative;margin:56px 10px 33px 46px;height:clamp(175px,18cqw,230px);font-size:13px}\n.tn-plot>svg,.tn-band,.tn-now,.tn-grid,.tn-plot time,.tn-grid span,.tn-clock,.tn-point{position:absolute}\n.tn-plot>svg{inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}\n.tn-plot path{stroke:var(--tn-good);fill:none;stroke-width:3.3;stroke-linecap:round;stroke-linejoin:round}\n.tn-plot path.predicted{stroke:var(--tn-proj);stroke-dasharray:7 7}\n.tn-grid{left:0;right:0;border-top:1px solid var(--tn-line);pointer-events:none}\n.tn-grid span{right:calc(100% + 6px);transform:translateY(-55%)}\n.tn-band{top:0;bottom:0;background:color-mix(in srgb,currentColor 6%,transparent);border-bottom:4px solid currentColor;box-shadow:inset 1px 0 var(--tn-line);display:flex;align-items:flex-end;justify-content:center;padding-bottom:7px;box-sizing:border-box}\n.tn-band span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:96%;font-weight:600}\n.tn-band.low{color:var(--tn-good)}.tn-band.high{color:var(--tn-bad)}\n.tn-now{top:-13px;bottom:30px;border-left:1.6px dashed var(--tn-now);pointer-events:none}\n.tn-clock,.tn-plot time{transform:translateX(-50%);white-space:nowrap}\n.tn-clock{top:-44px;color:#152239;background:#ffda8c;padding:4px 11px;font-weight:700;border-radius:6px;left:clamp(52px,var(--at),100% - 52px)}\n.tn-plot time{top:calc(100% + 9px)}\n.tn-point{color:var(--tn-good);font-size:14px;font-weight:700;transform:translate(-50%,calc(-100% - 7px));white-space:nowrap}\n.tn-point:after{content:\"\";position:absolute;left:50%;bottom:-12px;width:9px;height:9px;transform:translateX(-50%);border-radius:50%;background:currentColor;box-shadow:0 0 0 2px var(--ems-surface)}\n.tn-point.pred{color:var(--tn-proj)}\n.tn-point.live{color:var(--tn-now);z-index:1}\n.tn-point.live:after{box-shadow:0 0 0 2px var(--ems-surface),0 0 0 6px #ffda8c47}\n.tn-point.under{margin-top:calc(1.4em + 17px)}.tn-point.under:after{top:-14px}\n.tn-plot .left{translate:50% 0}.tn-plot .right{translate:-50% 0}\n.tn-point.left:after{left:0}.tn-point.right:after{left:100%}\n.tn-story{align-items:stretch;padding:19px 26px;gap:26px}\n.tn-story>div{flex:1;min-width:0}.tn-story>div+div{border-left:1px solid var(--tn-line);padding-left:26px}\n.tn-row{display:grid;grid-template-columns:110px 1fr max-content;gap:8px;align-items:center;font-size:15px;padding:11px 0;border-bottom:1px solid var(--tn-line)}\n.tn-row:last-child{border-bottom:none}.tn-row time{font-size:14px}\n.tn-row span{display:flex;align-items:center;gap:9px}.tn-row span b{font-size:18px}\n.tn-row .plus{color:var(--tn-good)}.tn-row .minus{color:var(--tn-bad)}.tn-row strong{white-space:nowrap}\n.tn-story details,.tn-details{padding:8px 0}.tn-story summary,.tn-details>summary{cursor:pointer;font-weight:600}\n.tn-wrap :focus-visible,.tn-details>summary:focus-visible{outline:2px solid currentColor;outline-offset:3px}\n@container(max-width:1040px){.tn-row{grid-template-columns:1fr max-content;gap:3px 6px}.tn-row time{grid-column:1/-1}.tn-nums{gap:14px}.tn-head{gap:14px}.tn-battery{width:48px}}\n@container(max-width:760px){.tn-head{display:grid;grid-template-columns:1fr auto;padding:15px;gap:8px}.tn-status{display:contents}.tn-status h3,.tn-status>div,.tn-nums{grid-column:1/-1}.tn-battery{grid-column:2;grid-row:1;width:40px}.tn-nums{justify-content:space-between;border-top:1px solid var(--tn-line);padding-top:10px;font-size:13px}.tn-nums>span+ i+span{text-align:right}.tn-nums i{font-size:23px}\n.tn-chart,.tn-story{padding:14px}.tn-story{display:block}.tn-story>div+div{border:none;border-top:1px solid var(--tn-line);padding:14px 0 0;margin-top:7px}.tn-row,.tn-status>div{font-size:14px}.tn-row time{font-size:13px}.tn-plot{margin:54px 4px 30px 32px;font-size:11px}.tn-key{flex-direction:column;align-items:flex-start;gap:7px;font-size:13px}.tn-plot .secondary{display:none}.tn-point{font-size:12px}.tn-band span{font-size:10px}.tn-clock{padding:4px 8px}.tn-nums strong{font-size:32px}}\n@container(max-width:400px){.tn-row{font-size:13px}.tn-row span{gap:4px}.tn-nums{gap:3px}.tn-nums strong{font-size:29px}.tn-nums i{font-size:19px}.tn-head,.tn-story,.tn-chart{padding:12px}.tn-nums{font-size:12px}}"+
-      ".ems-engine-overview{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:12px}.ems-engine-overview section{margin-bottom:0!important}.ems-engine-overview .panel-info-list{margin-bottom:0}#tariff-cost-form>button{margin:4px 8px 4px 0}.flow-values:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:10px;margin:12px 0}.flow-values strong{display:block;font-size:1.13em;margin-top:3px}.flow-values i{display:inline-block;width:19px;border-width:2px 0 0;vertical-align:middle;margin-right:6px}.flow-scroll{overflow:auto}.flow-grid{display:grid;grid-template-columns:60px 1fr 54px;min-width:716px;margin:18px 0 35px;gap:6px}.flow-scale{display:flex;flex-direction:column;justify-content:space-between;font-size:12px;line-height:0;text-align:right}.flow-scale:last-child{text-align:left}.flow-plot{height:240px;position:relative}.flow-plot svg,.flow-hours{width:100%;height:100%;position:absolute;inset:0;overflow:visible}.flow-hours{display:flex}.flow-hours .flow-hour{flex:1;min-width:0;padding:0;border:0;border-radius:0;box-shadow:none;background:transparent;color:inherit;position:relative}.flow-hours .flow-hour:hover,.flow-hours .flow-hour[aria-pressed=true]{background:rgba(78,187,230,.16);box-shadow:inset 0 -3px #38c7ed}.flow-hour:focus-visible{outline:2px solid currentColor;outline-offset:-2px}.flow-hour span{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);font:12px sans-serif}.season-data{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 18px;margin:12px 0 16px}.season-data>div{border-left:2px solid var(--primary-color);padding-left:10px;overflow-wrap:anywhere}.season-data strong{display:block;font-size:1.04em;margin-top:3px}#ems-seasons .ems-message-body>.history-value{display:block;width:100%;text-align:left}@media(max-width:850px){.season-data{grid-template-columns:repeat(2,minmax(0,1fr))}}.season-dates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px;margin:12px 0}.season-dates fieldset{margin:0;padding:8px 10px 12px;border:1px solid var(--divider-color);border-radius:6px;min-width:0}.season-dates legend{font-size:13px;font-weight:650;padding-inline:4px}.season-date{display:grid;grid-template-columns:minmax(60px,.7fr) minmax(0,1.3fr);gap:8px}.season-date select{padding:7px}.season-date label{min-width:0}.ems-section-content{display:contents}.ems-message-row{display:flex;align-items:flex-start;gap:8px;margin-block:4px}.ems-message-label{flex:0 0 125px;padding:5px 2px;font-size:13px;font-weight:600}.ems-message-body{flex:1;min-width:0}.ems-message-body .notice{min-height:27px}:is(.notice,.ems-message)[data-severity=info]{--ems-tone:#43b963;--ems-tint:#43b96326}:is(.notice,.ems-message)[data-severity=warning]{--ems-tone:#f49735;--ems-tint:#f4973530}:is(.notice,.ems-message):is([data-severity=error],[data-severity=blocking]){--ems-tone:#ef5350;--ems-tint:#ef535032}.ems-severity-label{font-size:.875em;margin-inline-end:.4em}@media(max-width:580px){.ems-message-row{display:block}.ems-message-label{display:block;padding:2px}.ems-message-body{display:block}}" +
+      ".tn-wrap{--tn-good:light-dark(#00604f,#68f0ce);--tn-proj:light-dark(#245593,#b8d5ff);--tn-bad:light-dark(#942c3d,#ffb5b6);--tn-line:color-mix(in srgb,currentColor 18%,transparent);--tn-now:light-dark(#925400,#ffda8c);container-type:inline-size;margin:12px 0 18px;font-size:15px;line-height:1.4;border:1px solid var(--tn-line);border-radius:13px;background:color-mix(in srgb,var(--ems-surface) 86%,#1b4577 14%);font-variant-numeric:tabular-nums}\n.tn-wrap h3{margin:0!important;font-size:18px!important;letter-spacing:normal;text-align:left}\n.tn-head,.tn-nums,.tn-key,.tn-key>div,.tn-story{display:flex;align-items:center;gap:21px}\n.tn-head{padding:21px 26px;background:linear-gradient(95deg,#17d8ab1e,transparent 68%)}\n.tn-battery{width:63px;color:var(--tn-good);flex-shrink:0}\n.tn-status{flex:1}.tn-live-info{font-weight:650;margin-block:3px}\n.tn-status>span,.tn-nums>span:first-child strong{color:var(--tn-good);font-weight:650}\n.tn-status>span{font-size:14px}\n.tn-status h3{font-size:clamp(20px,2.4cqw,26px)!important;margin:3px 0!important;line-height:1.26}\n.tn-nums{gap:26px;font-size:14px;flex-shrink:0}\n.tn-nums strong{display:block;font-size:clamp(34px,4cqw,48px);letter-spacing:-1px;line-height:1.14;margin-top:3px}\n.tn-nums i{font-size:32px;font-style:normal;opacity:.72}\n.tn-nums small{font-size:.65em}\n.tn-wrap .history-value{font:inherit!important;color:inherit!important;text-decoration:none!important;letter-spacing:inherit}\n.tn-head.out .tn-battery,.tn-head.out .tn-nums>span:first-child strong{color:var(--tn-bad)}\n.tn-chart{padding:18px 26px;border-block:1px solid var(--tn-line)}\n.tn-key{justify-content:space-between;font-size:14px}\n.tn-key>div span:before{content:\"\";display:inline-block;width:25px;border-top:3px solid var(--tn-good);vertical-align:middle;margin-right:7px}\n.tn-key>div span+span:before{border-top:3px dashed var(--tn-proj)}\n.tn-plot{position:relative;margin:56px 10px 33px 46px;height:clamp(175px,18cqw,230px);font-size:13px}\n.tn-plot>svg,.tn-band,.tn-now,.tn-grid,.tn-plot time,.tn-grid span,.tn-clock,.tn-point{position:absolute}\n.tn-plot>svg{inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}\n.tn-plot path{stroke:var(--tn-good);fill:none;stroke-width:3.3;stroke-linecap:round;stroke-linejoin:round}\n.tn-plot path.predicted{stroke:var(--tn-proj);stroke-dasharray:7 7}\n.tn-grid{left:0;right:0;border-top:1px solid var(--tn-line);pointer-events:none}\n.tn-grid span{right:calc(100% + 6px);transform:translateY(-55%)}\n.tn-band{top:0;bottom:0;background:color-mix(in srgb,currentColor 6%,transparent);border-bottom:4px solid currentColor;box-shadow:inset 1px 0 var(--tn-line);display:flex;align-items:flex-end;justify-content:center;padding-bottom:7px;box-sizing:border-box}\n.tn-band span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:96%;font-weight:600}\n.tn-band.low{color:var(--tn-good)}.tn-band.high{color:var(--tn-bad)}\n.tn-now{top:-13px;bottom:30px;border-left:1.6px dashed var(--tn-now);pointer-events:none}\n.tn-clock,.tn-plot time{transform:translateX(-50%);white-space:nowrap}\n.tn-clock{top:-44px;color:#152239;background:#ffda8c;padding:4px 11px;font-weight:700;border-radius:6px;left:clamp(52px,var(--at),100% - 52px)}\n.tn-plot time{top:calc(100% + 9px)}\n.tn-point{color:var(--tn-good);font-size:14px;font-weight:700;transform:translate(-50%,calc(-100% - 7px));white-space:nowrap}\n.tn-point:after{content:\"\";position:absolute;left:50%;bottom:-12px;width:9px;height:9px;transform:translateX(-50%);border-radius:50%;background:currentColor;box-shadow:0 0 0 2px var(--ems-surface)}\n.tn-point.pred{color:var(--tn-proj)}\n.tn-point.live{color:var(--tn-now);z-index:1}\n.tn-point.live:after{box-shadow:0 0 0 2px var(--ems-surface),0 0 0 6px #ffda8c47}\n.tn-point.under{margin-top:calc(1.4em + 17px)}.tn-point.under:after{top:-14px}\n.tn-plot .left{translate:50% 0}.tn-plot .right{translate:-50% 0}\n.tn-point.left:after{left:0}.tn-point.right:after{left:100%}\n.tn-story{align-items:stretch;padding:19px 26px;gap:26px}\n.tn-story>div{flex:1;min-width:0}.tn-story>div+div{border-left:1px solid var(--tn-line);padding-left:26px}\n.tn-row{display:grid;grid-template-columns:110px 1fr max-content;gap:8px;align-items:center;font-size:15px;padding:11px 0;border-bottom:1px solid var(--tn-line)}\n.tn-row:last-child{border-bottom:none}.tn-row time{font-size:14px}\n.tn-row span{display:flex;align-items:center;gap:9px}.tn-row span b{font-size:18px}\n.tn-row .plus{color:var(--tn-good)}.tn-row .minus{color:var(--tn-bad)}.tn-row strong{white-space:nowrap}\n.tn-story details,.tn-details{padding:8px 0}.tn-details>h3{margin:0 0 8px}.tn-story summary{cursor:pointer;font-weight:600}\n.tn-wrap :focus-visible{outline:2px solid currentColor;outline-offset:3px}\n@container(max-width:1040px){.tn-row{grid-template-columns:1fr max-content;gap:3px 6px}.tn-row time{grid-column:1/-1}.tn-nums{gap:14px}.tn-head{gap:14px}.tn-battery{width:48px}}\n@container(max-width:760px){.tn-head{display:grid;grid-template-columns:1fr auto;padding:15px;gap:8px}.tn-status{display:contents}.tn-status h3,.tn-status>div,.tn-nums{grid-column:1/-1}.tn-battery{grid-column:2;grid-row:1;width:40px}.tn-nums{justify-content:space-between;border-top:1px solid var(--tn-line);padding-top:10px;font-size:13px}.tn-nums>span+ i+span{text-align:right}.tn-nums i{font-size:23px}\n.tn-chart,.tn-story{padding:14px}.tn-story{display:block}.tn-story>div+div{border:none;border-top:1px solid var(--tn-line);padding:14px 0 0;margin-top:7px}.tn-row,.tn-status>div{font-size:14px}.tn-row time{font-size:13px}.tn-plot{margin:54px 4px 30px 32px;font-size:11px}.tn-key{flex-direction:column;align-items:flex-start;gap:7px;font-size:13px}.tn-plot .secondary{display:none}.tn-point{font-size:12px}.tn-band span{font-size:10px}.tn-clock{padding:4px 8px}.tn-nums strong{font-size:32px}}\n@container(max-width:400px){.tn-row{font-size:13px}.tn-row span{gap:4px}.tn-nums{gap:3px}.tn-nums strong{font-size:29px}.tn-nums i{font-size:19px}.tn-head,.tn-story,.tn-chart{padding:12px}.tn-nums{font-size:12px}}"+
+      ".ems-engine-overview,.ems-engine-diagnostics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:12px}.ems-engine-overview section,.ems-engine-diagnostics section{margin-bottom:0!important}.ems-engine-overview .panel-info-list,.ems-engine-diagnostics .panel-info-list{margin-bottom:0}#tariff-cost-form>button{margin:4px 8px 4px 0}.flow-values:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:10px;margin:12px 0}.flow-values strong{display:block;font-size:1.13em;margin-top:3px}.flow-values i{display:inline-block;width:19px;border-width:2px 0 0;vertical-align:middle;margin-right:6px}.flow-scroll{overflow:auto}.flow-grid{display:grid;grid-template-columns:60px 1fr 54px;min-width:716px;margin:18px 0 35px;gap:6px}.flow-scale{display:flex;flex-direction:column;justify-content:space-between;font-size:12px;line-height:0;text-align:right}.flow-scale:last-child{text-align:left}.flow-plot{height:240px;position:relative}.flow-plot svg,.flow-hours{width:100%;height:100%;position:absolute;inset:0;overflow:visible}.flow-hours{display:flex}.flow-hours .flow-hour{flex:1;min-width:0;padding:0;border:0;border-radius:0;box-shadow:none;background:transparent;color:inherit;position:relative}.flow-hours .flow-hour:hover,.flow-hours .flow-hour[aria-pressed=true]{background:rgba(78,187,230,.16);box-shadow:inset 0 -3px #38c7ed}.flow-hour:focus-visible{outline:2px solid currentColor;outline-offset:-2px}.flow-hour span{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);font:12px sans-serif}.season-data{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 18px;margin:12px 0 16px}.season-data>div{border-left:2px solid var(--primary-color);padding-left:10px;overflow-wrap:anywhere}.season-data strong{display:block;font-size:1.04em;margin-top:3px}#ems-seasons .ems-message-body>.history-value{display:block;width:100%;text-align:left}@media(max-width:850px){.season-data{grid-template-columns:repeat(2,minmax(0,1fr))}}.season-dates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px;margin:12px 0}.season-dates fieldset{margin:0;padding:8px 10px 12px;border:1px solid var(--divider-color);border-radius:6px;min-width:0}.season-dates legend{font-size:13px;font-weight:650;padding-inline:4px}.season-date{display:grid;grid-template-columns:minmax(60px,.7fr) minmax(0,1.3fr);gap:8px}.season-date select{padding:7px}.season-date label{min-width:0}.ems-section-content{display:contents}.ems-message-row{display:flex;align-items:flex-start;gap:8px;margin-block:4px}.ems-message-label{flex:0 0 125px;padding:5px 2px;font-size:13px;font-weight:600}.ems-message-body{flex:1;min-width:0}.ems-message-body .notice{min-height:27px}:is(.notice,.ems-message)[data-severity=info]{--ems-tone:#43b963;--ems-tint:#43b96326}:is(.notice,.ems-message)[data-severity=warning]{--ems-tone:#f49735;--ems-tint:#f4973530}:is(.notice,.ems-message):is([data-severity=error],[data-severity=blocking]){--ems-tone:#ef5350;--ems-tint:#ef535032}.ems-severity-label{font-size:.875em;margin-inline-end:.4em}@media(max-width:580px){.ems-message-row{display:block}.ems-message-label{display:block;padding:2px}.ems-message-body{display:block}}" +
       '.notice.pv-observation[data-severity=info]{--ems-tone:#5aa7e6;--ems-tint:#5aa7e622}.notice.pv-observation[data-severity=warning]{--ems-tone:#e6c75c;--ems-tint:#f6d95d35}'+
       '.pv-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}.pv-metrics.pv-energy{grid-template-columns:repeat(2,minmax(0,1fr))}.pv-metrics div{--pv-accent:#d9e3ff;--pv-border:#8caaff;--pv-start:#3559aa;--pv-end:#263c74;min-width:0;padding:8px 10px 6px;border:1px solid var(--pv-border);border-radius:5px;background:linear-gradient(135deg,var(--pv-start),var(--pv-end));box-shadow:inset 0 2px var(--pv-border)}.pv-metrics:not(.pv-energy) div:first-child{--pv-accent:#bcffe9;--pv-border:#6de3c0;--pv-start:#176a59;--pv-end:#204b5a}.pv-metrics dt{font-size:12px;font-weight:650;color:var(--pv-accent);line-height:1.25}.pv-metrics dd{margin:2px 0 0;font-weight:750;font-size:clamp(15px,2.1vw,21px);font-variant-numeric:tabular-nums}.pv-metrics .history-value{display:inline}.pv-metrics small{font-size:.77em}.ems-controls .pv-metrics{margin-bottom:0}@media(max-width:540px){.solcast-panel .solcast-forecast-grid{grid-template-columns:1fr}}@media(max-width:420px){.pv-metrics div{padding:6px 5px 5px}.pv-metrics dt{font-size:11px}.grid.stats strong{font-size:clamp(19px,5.6vw,23px)!important}}'+
       '.charge-stop-list{display:grid;gap:12px}.charge-stop-list summary{cursor:pointer;padding:6px 0}.charge-stop-list table td:first-child{white-space:normal;overflow-wrap:anywhere}'+
       '.hardware-notices{display:grid;gap:6px;margin-block:6px}.ems-current-message .hardware-notice{display:flex;align-items:center;justify-content:space-between;gap:8px}.hardware-notice>span{min-width:0;flex:1}.hardware-notice [data-dismiss-hardware-notice]{min-width:32px;min-height:32px;padding:0;flex:none;font-size:20px;line-height:1}'+
-      '</style>'+this.homeAssistantBarHtml()+'<main'+(this.dashboardEmbedded?'':' data-ems-section="'+this.activePanelSection+'"')+'><div class="ems-controls"><header class="ems-header" aria-label="Sterowanie EMS"><div class="mode-controls">'+this.modeControlsHtml()+'</div>' +(this.dashboardEmbedded?'<button class="secondary ems-menu-toggle" id="ems-menu-toggle" aria-controls="ems-section-menu" aria-expanded="'+Boolean(this.sectionMenuOpen)+'">Sekcje</button>':'')+'</header><div class="ems-current-message">'+this.hardwareNoticesHtml()+this.runtimeMessagesHtml()+this.seasonStatusHtml()+'</div>'+this.pvMetricsHtml()+'</div>'+
+      '</style>'+this.homeAssistantBarHtml()+'<main'+(this.dashboardEmbedded?'':' data-ems-section="'+this.activePanelSection+'"')+'><div class="ems-controls"><header class="ems-header" aria-label="Sterowanie EMS"><div class="mode-controls">'+this.modeControlsHtml()+'</div>' +(this.dashboardEmbedded?'<button class="secondary ems-menu-toggle" id="ems-menu-toggle" aria-controls="ems-section-menu" aria-expanded="'+Boolean(this.sectionMenuOpen)+'">Sekcje</button>':'')+'</header><div class="ems-current-message">'+this.hardwareNoticesHtml()+this.runtimeMessagesHtml()+this.seasonStatusHtml()+'</div></div>'+
       '<div class="ems-layout">'+(this.dashboardEmbedded?'<nav id="ems-section-menu" aria-label="Sekcje Deye EMS" class="ems-side-nav'+(this.sectionMenuOpen?' menu-open':'')+'">'+
       this.navigationHtml(this.panelSections())+'</nav>':'')+'<div class="ems-content">'+
       (this.actionErrorVisible()?'<div role="alert" class="notice error" data-action-error="true" data-severity="error">'+this.noticeSeverityLabel("error")+'<p><b>Ostatnia nieudana akcja</b></p><p>'+esc(this.actionError.message)+'</p><button id="action-error-dismiss" class="secondary">Zamknij komunikat</button></div>':'')+
       view('ems-overview','<div class="grid stats" id="ems-overview" tabindex="-1" aria-label="Podsumowanie">'+card("Akumulator",num(batterySoc),"%","",batterySoc===null?"info":batterySoc<floor?"alert":"good","measurement_soc",null,this.historyValue("min_soc_percent","Rezerwa EMS "+num(floor)+"%","Rezerwa EMS")+'<br>'+batteryDetails)+
       card("Sieć / dom",num(this.topologyKw("grid_power"))+' / '+num(this.topologyKw("load_power")),"kW",ctTopology?"Sieć mierzona na CT · dom: łączny odczyt Deye Load Power":loadTopology?"Sieć na porcie GRID: + pobór, − eksport · dom: pomiar LOAD":"Oczekiwanie na rozpoznanie zapisanego układu","load",null,this.historyValue("measurement_grid_power",num(this.topologyKw("grid_power")),"Moc sieci")+" / "+this.historyValue("measurement_load_power",num(this.topologyKw("load_power")),"Moc domu")+" <small>kW</small>")+
-      card("Następny cel baterii",num(fresh?c.target_soc:null),"%",time(fresh?c.target_deadline:null)+' · '+selectedSource,'target','selected_soc',null,this.historyValue('selected_soc_deadline',esc(time(fresh?c.target_deadline:null)),'Termin następnego celu')+' · '+esc(selectedSource))+
-      card("Doładowanie z sieci",chargePaused?"Wstrzymane":fresh&&typeof c.grid_charge_enabled==="boolean"?(c.grid_charge_enabled?"Włączone":"Wyłączone"):fresh&&c.top_balance_phase?"Brak potwierdzenia":"—","",fresh?statusText:"Oczekiwanie na odczyt",chargePaused?"alert":fresh&&c.grid_charge_enabled===true?"good":"info","grid_charge_enabled")+'</div>'+this.engineOverviewHtml({request,readSetting,batteryChargeAmps,chargeCurrentHtml,deyeLimit,batteryLimit,selectedSource,balancing,restoring}))+
+      card("Następny cel baterii",num(fresh?c.target_soc:null),"%",time(fresh?c.target_deadline:null),'target','selected_soc',null,this.historyValue('selected_soc_deadline',esc(time(fresh?c.target_deadline:null)),'Termin następnego celu'))+
+      card("Doładowanie z sieci",chargePaused?"Wstrzymane":fresh&&typeof c.grid_charge_enabled==="boolean"?(c.grid_charge_enabled?"Włączone":"Wyłączone"):fresh&&c.top_balance_phase?"Brak potwierdzenia":"—","",fresh?"":"Oczekiwanie na odczyt",chargePaused?"alert":fresh&&c.grid_charge_enabled===true?"good":"info","grid_charge_enabled")+'</div>'+this.pvMetricsHtml()+this.engineOverviewHtml({request,batteryChargeAmps,chargeCurrentHtml}))+
       view('ems-meters',this.topologyHtml()+
       '<section><h2>Ładowanie akumulatora z sieci</h2><div class="grid stats">'+deyeLimitCard+card(batteryLimit.label,num(fresh&&d.inputs?.bms_valid===true?d.inputs.bms_cap_a:null,2),"A",batteryLimit.note,"info","battery_bms_cap")+card("Bieżący dostępny prąd",num(deyeLimitValid&&d.inputs?.telemetry_valid===true?c.cap_a:null,2),"A","Po uwzględnieniu ograniczeń baterii, falownika i przyłącza.",deyeLimitValid&&d.inputs?.telemetry_valid===true&&c.cap_a>0?"good":"info","charge_cap")+card("Aktualny prąd ładowania baterii",num(batteryChargeAmps,2),"A","Dane pobrane z falownika Deye.",batteryChargeAmps>0?"good":"info",null,chargeCurrentHtml)+'</div><p class="legend">Ładowanie z PV i z sieci korzysta ze wspólnego limitu baterii.</p>'+(!deyeLimitValid?'<p class="notice warning" data-severity="warning">'+this.noticeSeverityLabel("warning")+'EMS czeka na komplet pomiarów, żeby wyznaczyć automatyczny limit i dostępny prąd.</p>':'')+this.observationChargeReadingsHtml()+'</section>')+
       view('ems-balance',this.topBalanceHtml({balancing,restoring,balanceTarget,balanceVoltage,balanceEndCurrent,balanceModules,completed:d.top_balance_completed===true,endedAt:d.top_balance_ended_at,active,fresh,inputs:d.inputs,control:c,voltageHtml,chargeCurrentHtml}))+
@@ -3770,7 +3826,7 @@ class DeyeEMSPanel extends HTMLElement {
       (this.dashboardEmbedded?"":view("ems-seasons",this.seasonSettingsHtml()))+
       view('ems-settings',this.startupControlHtml()+this.postSaveHtml()+(this.actionError&&!this.actionErrorVisible()?'<details><summary>Ostatnia nieudana akcja · historia</summary><p>'+esc(this.actionError.message)+'</p><button id="action-error-dismiss" class="secondary">Usuń wpis</button></details>':'')+'<section id="ems-settings" tabindex="-1" aria-label="O panelu"><div><h2>Konfiguracja EMS</h2></div></section>'+(this.dashboardEmbedded?this.seasonSettingsHtml():""))+
       view('ems-tariff','<section><h2'+(this.dashboardEmbedded?' id="ems-tariff" tabindex="-1"':'')+
-        '>Taryfa energii</h2>'+this.tariffSelectionHtml()+this.tariffEditorHtml()+'</section>'+this.physicalTariffHtml())+
+        '>Taryfa energii</h2>'+this.tariffSelectionHtml()+this.tariffEditorHtml()+'</section>')+
       view('ems-settings',this.hardwareHtml()+this.updatesHtml()+
       this.meteringSettingsHtml()+
       this.sourcesHtml(sourceStageChanged)+
@@ -3796,7 +3852,7 @@ class DeyeEMSPanel extends HTMLElement {
         const defaultHint=reference?' placeholder="'+esc(this.drafts.pv_peak_kwp??o.pv_peak_kwp??"")+'"':'';
         return '<label>'+esc(label)+(reference?' <small>(domyślnie moc paneli PV)</small>':'')+'<input'+defaultHint+' data-key="'+key+'" type="number" min="'+r[0]+'" max="'+r[1]+'" step="'+r[2]+'" value="'+esc(value)+'"'+(locked?' disabled':'')+'><button data-save="'+key+'" class="secondary" '+(locked||this.busy?'disabled':'')+'>Zapisz</button>'+this.settingHistory(key,label)+'</label>';
       }).join("")+'</div><p class="legend">Cele zimowy i ładowania z sieci: 45–100%. Letni cel przed produkcją PV: 5–100%, z nadrzędną rezerwą. Letni cel sam nie zezwala na pobór z sieci.</p><button id="recalculate" class="secondary" '+(this.busy?'disabled':'')+'>Przelicz plan</button></section>')+
-      view('ems-diagnostics',this.telemetryDiagnosticsHtml()+this.summerControlHtml()+this.chargeStopsHtml()+this.commandDiagnosticsHtml())+
+      view('ems-diagnostics',this.engineDiagnosticsHtml({readSetting,selectedSource,balancing,restoring})+this.telemetryDiagnosticsHtml()+this.summerControlHtml()+this.chargeStopsHtml()+this.physicalTariffHtml()+this.commandDiagnosticsHtml())+
       view('ems-meters','<section aria-label="Regulacja ładowania"><h2>Regulacja ładowania</h2>'+this.infoListHtml("Nastawy ładowania",[
         ["forecast","Żądany limit ładowania",this.historyValue("charge_request",num(request,2)+" A","Żądany limit ładowania")],
         ["read","Odczyt nastawy",num(readSetting,2)+" A"],
@@ -3804,9 +3860,8 @@ class DeyeEMSPanel extends HTMLElement {
         ["forecast","Moc portu GRID falownika",this.historyValue("measurement_grid_port_power",num(this.kw("grid_port_power"))+" kW","Moc portu GRID falownika")],
         ["forecast","Moc baterii",this.historyValue("measurement_battery_power",num(this.kw("battery_power"))+" kW","Moc baterii")],
         ["read","Tryb bilansowania",esc(phaseModel)]
-      ])+'<p class="legend">'+this.gridPhaseReadoutHtml()+'</p><p class="legend">Zwykła korekta: do 10 A co 10 min. Termin kolejnej próby nie gwarantuje wysłania polecenia. Redukcje ochronne i zakończenie ładowania działają od razu. <a href="https://github.com/gaszu/deye-ems/blob/main/SPECIFICATION.md" target="_blank" rel="noopener noreferrer">Reguły ładowania</a>.</p></section>')+
-      view('ems-forecast',this.summerStrategyHtml()+this.flowChartHtml(rows))+(this.dashboardEmbedded?'</details>':'</div>')+'<footer>Własny silnik Deye EMS · Plan '+esc(time(plan.generated_at))+
-      ' · Wersja '+PANEL_VERSION+'.</footer></div></div></main>';
+      ])+'</section>')+
+      view('ems-forecast',this.summerStrategyHtml()+this.flowChartHtml(rows))+(this.dashboardEmbedded?'</details>':'</div>')+'<footer>Własny silnik Deye EMS · Wersja '+PANEL_VERSION+'.</footer></div></div></main>';
     const details=this.dashboardEmbedded
       ? this.shadowRoot.getElementById("settings-toggle")?.parentElement??this.shadowRoot.querySelector("details")
       : null;

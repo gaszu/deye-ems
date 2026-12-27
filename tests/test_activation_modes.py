@@ -4,8 +4,9 @@ from test_runtime import Harness, SOURCES
 
 
 class ActivationModes(unittest.IsolatedAsyncioTestCase):
-    async def test_each_incompatible_mode_names_entity_actual_and_expected(self):
-        cases = (("tou_enabled", "off", "on"),
+    async def test_each_unrepairable_mode_names_entity_actual_and_expected(self):
+        # Unavailable switch and selectors without a supported option remain blockers.
+        cases = (("tou_enabled", "unavailable", "on"),
                  ("energy_priority", "Battery First", "Load First"),
                  ("work_mode", "Selling First", "Zero Export To Load"))
         for key, actual, expected in cases:

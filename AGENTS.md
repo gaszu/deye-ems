@@ -1,6 +1,6 @@
 # Deye EMS — development guidance
 
-Current Deye EMS release: **4.3.2**.
+Current Deye EMS release: **4.4.0**.
 
 - Maintain an independently installable Home Assistant custom integration with a local engine. Runtime must not depend on EMHASS, auxiliary helpers or user automations.
 - Preserve the engine contract documented in SPECIFICATION.md. Treat source mappings, safety settings, capacity and power ratings as private configuration. Do not change live settings as part of interface work.
@@ -48,3 +48,5 @@ Use the full mode names Zero Export To Load and Zero Export To CT in all user-fa
 When the standalone sidebar panel opens, keep the configured Home Assistant dashboard views in the top navigation with their order and user visibility. Use read-only dashboard configuration, keep the EMS route selected in the sidebar and never insert an EMS tab automatically. Verify both bars and navigation through an existing tab.
 
 - Treat the top EMS navigation as part of the integration appearance. Keep saturated tab fills, readable labels, a distinct active state and visible keyboard focus. Center the tab strip within the available panel width at every viewport. On narrow screens retain horizontal scrolling and test both directions without shifting the strip off-center. Include the top navigation in Technical style screenshots. Standalone tabs must reset to the same panel origin and first-card gap; retain continuous anchor navigation for Lovelace. Keep only Technical view images in the current repository; preserve existing release tags and their archives.
+
+- Every visible interface change must be checked in the actual rendered panel on desktop and phone, not only in markup or unit tests. Use representative widths around 1200 px, 412 px and 320 px; preserve the same hierarchy, typography, readable labels, accessible actions and usable forms. Long text must wrap or adapt without clipping or page-wide horizontal overflow; explicitly scrollable charts or navigation are the exception. Check the interaction in the affected section at both desktop and mobile widths. When presenting a new or significantly redesigned view for approval, provide both desktop and phone previews. Use synthetic data for public documentation; a requested preview with real installation data stays private and never enters the repository.
