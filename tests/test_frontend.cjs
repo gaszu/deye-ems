@@ -178,6 +178,8 @@ test("model chart includes conservative curve, real elapsed time and SoC goals",
   assert.match(html,/P10 — ostrożna prognoza/);
   assert.match(html,/class="model-reserve-line"[^>]+stroke-dasharray="7 7"/);
   assert.match(html,/class="key-reserve">Minimalna rezerwa/);
+  assert.match(html,/class="key-target">Cel SoC/);
+  assert.match(html,/class="key-p10">P10/);
   assert.match(html,/P50 — typowa prognoza/);
   const gap=panel.modelChartHtml([{...rows[0],soc_percent:null},rows[1],rows[2]],5);
   assert.doesNotMatch(gap,/M0.0,220.0/);
@@ -4151,12 +4153,16 @@ test("flow chart preserves hourly histories, missing values, units and different
   const html=panel.flowChartHtml(data);
   assert.equal((html.match(/data-flow-hour=/g)||[]).length,24);
   assert.equal((html.match(/<path /g)||[]).length,4);
-  assert.match(html,/data-history-entity="sensor.pv_1"[^>]+>—/);
+  assert.match(html,/data-history-entity="sensor.pv_1"[^>]+><span class="flow-missing">Brak prognozy dla tej godziny/);
   assert.match(html,/sensor.hour_last/);
   assert.match(html,/data-history-entity="sensor.level_0"[^>]+>74%/);
   assert.match(html,/data-history-entity="sensor.import_0"[^>]+>0 kW/);
   assert.doesNotMatch(html,/<table|NaN|undefined/);
   assert.doesNotMatch(panel.flowChartHtml([]),/data-flow-hour|<svg/);
+  assert.match(html,/data-flow-key="soc_percent" style="border-color:#40ce91;border-style:dashed"/);
+  assert.match(html,/data-flow-series="soc_percent"[^>]+stroke="#40ce91"[^>]+stroke-dasharray="7 4"/);
+  const incomplete=[{...data[0],pv_kw:null},...data.slice(1)];
+  assert.match(panel.flowChartHtml(incomplete),/Brak prognozy dla tej godziny/);
 });
 test("physical TOU clock label follows the supplied tariff, independent of the EMS season",()=>{
   const {panel}=fixture();

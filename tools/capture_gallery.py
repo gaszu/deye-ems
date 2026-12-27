@@ -164,6 +164,47 @@ def verify_button_style(page):
             paletteErrors.push({label:'reserve legend differs from dashed chart line',actual:[line.stroke,line.strokeDasharray,swatch.borderTopColor,swatch.borderTopStyle]});
         }
       }
+      const visible=element=>element&&element.getClientRects().length&&getComputedStyle(element).visibility!=='hidden';
+      function compareLine(lineSelector,keySelector,dashed){
+        const line=root.querySelector(lineSelector),key=root.querySelector(keySelector);
+        if(!visible(line))return;
+        if(!visible(key)){paletteErrors.push({label:'missing chart legend',line:lineSelector});return;}
+        const a=getComputedStyle(line),b=getComputedStyle(key,'::before');
+        // Compare both hue and encoding, independent of the current UI palette.
+        if(a.stroke!==b.borderTopColor||b.borderTopStyle!==(dashed?'dashed':'solid')||(a.strokeDasharray!=='none')!==dashed){
+          paletteErrors.push({label:'chart legend mismatch',line:lineSelector,key:keySelector,actual:[a.stroke,a.strokeDasharray,b.borderTopColor,b.borderTopStyle]});
+        }
+      }
+      compareLine('#model-chart .model-p50','.model-key .key-p50',false);
+      compareLine('#model-chart .model-p10','.model-key .key-p10',true);
+      compareLine('.tn-plot path.measured','.tn-key .measured-key',false);
+      compareLine('.tn-plot path.predicted','.tn-key .predicted-key',true);
+      compareLine('.tn-plot .tn-reserve-line','.tn-key .reserve-key',true);
+      const target=root.querySelector('#model-chart .model-target-marker'),targetKey=root.querySelector('.model-key .key-target');
+      if(visible(target)&&(!visible(targetKey)||getComputedStyle(target).fill!==getComputedStyle(targetKey,'::before').backgroundColor))
+        paletteErrors.push({label:'model target marker differs from key'});
+      for(const path of root.querySelectorAll('[data-flow-series]')){
+        if(!visible(path))continue;
+        const key=root.querySelector('[data-flow-key="'+path.dataset.flowSeries+'"]'),a=getComputedStyle(path),b=key&&getComputedStyle(key);
+        if(!b||a.stroke!==b.borderTopColor||(a.strokeDasharray!=='none')!==(b.borderTopStyle==='dashed'))
+          paletteErrors.push({label:'forecast flow legend mismatch',series:path.dataset.flowSeries});
+      }
+      for(const [sample,legend,property] of [['.season-bars .actual','.season-chart-legend .actual','backgroundColor'],
+        ['.season-bars .p50','.season-chart-legend .p50','backgroundColor'],
+        ['.season-bars .season-p10','.season-chart-legend .season-p10','backgroundColor'],
+        ['.season-trend-line path','.season-chart-legend .season-trend-key','stroke']]){
+        const mark=root.querySelector(sample),key=root.querySelector(legend);
+        if(visible(mark)&&(!visible(key)||getComputedStyle(mark)[property]!==getComputedStyle(key).backgroundColor))
+          paletteErrors.push({label:'season chart legend mismatch',series:sample});
+      }
+      for(const chart of root.querySelectorAll('.flow-chart,.model-chart,.tn-chart,.season-chart')){
+        if(!visible(chart))continue;
+        const bounds=chart.getBoundingClientRect();
+        // Internal scrolling is allowed for 24 hourly data points / 42 days;
+        // the entire section, its axes and legend must not push the page wide.
+        if(bounds.left < -1 || bounds.right > innerWidth+1)
+          paletteErrors.push({label:'chart overflows viewport',chart:chart.className,bounds:[bounds.left,bounds.right],viewport:innerWidth});
+      }
       return paletteErrors.concat([...root.querySelectorAll(selector)].filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden').flatMap(el=>{
         const actual=getComputedStyle(el),differences=properties.filter(key=>actual[key]!==expected[key]);
         return differences.length?[{label:(el.innerText||el.id||'').trim(),differences:differences.map(key=>[key,actual[key],expected[key]])}]:[];
