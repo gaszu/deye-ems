@@ -1,0 +1,54 @@
+"""Capture the current offline technical EMS panel; no HA credentials or network data."""
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+from threading import Thread
+import zipfile
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+VERSION = json.loads((ROOT / "custom_components/deye_ems/manifest.json").read_text())["version"]
+SECTIONS = ("overview", "meters", "balance", "forecast", "tariff", "seasons", "settings", "diagnostics")
+OUTPUT = ROOT / "dist" / f"ems-screenshots-{VERSION}"
+OUTPUT.mkdir(parents=True, exist_ok=True)
+server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=ROOT))
+Thread(target=server.serve_forever, daemon=True).start()
+url = f"http://127.0.0.1:{server.server_port}/preview/?styl=techniczny&sezony=zima&diagnostyka=zatrzymanie"
+
+try:
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        for width, label in ((1200, "desktop"), (412, "telefon"), (320, "waski-telefon")):
+            page = browser.new_page(viewport={"width": width, "height": 1050}, device_scale_factor=1)
+            page.goto(url)
+            page.locator('[data-panel-section="ems-overview"]').first.wait_for()
+            page.locator("#preview-theme-mode").select_option("dark")
+            for section in SECTIONS:
+                tab = page.locator(f'.ems-dashboard-links [data-panel-section="ems-{section}"]')
+                tab.click()
+                page.locator(f'main[data-ems-section="ems-{section}"]').wait_for()
+                if section == "tariff":
+                    assert not page.locator("#tariff-open").is_visible()
+                elif section == "settings":
+                    assert page.locator("#tariff-open").is_visible()
+                elif section == "seasons":
+                    assert page.locator(".season-chart").is_visible()
+                    assert page.locator(".season-completeness").is_visible()
+                elif section == "diagnostics":
+                    assert page.locator(".ems-dashboard-links [data-panel-section]").last.get_attribute("data-panel-section") == "ems-diagnostics"
+                page.screenshot(path=OUTPUT / f"{section}-{label}.png")
+                if section == "seasons":
+                    page.locator(".season-chart").screenshot(path=OUTPUT / f"sezony-analiza-{label}.png")
+                    page.locator(".season-completeness").screenshot(path=OUTPUT / f"sezony-retencja-{label}.png")
+                if section == "diagnostics":
+                    page.locator(".charge-stop-list").screenshot(path=OUTPUT / f"zatrzymanie-{label}.png")
+
+            page.close()
+        browser.close()
+    with zipfile.ZipFile(ROOT / "dist" / f"ems-screenshots-{VERSION}.zip", "w", zipfile.ZIP_DEFLATED) as archive:
+        for path in sorted(OUTPUT.glob("*.png")):
+            archive.write(path, path.name)
+finally:
+    server.shutdown()

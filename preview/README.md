@@ -1,5 +1,7 @@
 # Podgląd panelu Deye EMS
 
+> Zrzuty ekranu w galerii przedstawiają wydanie 4.4.0. Kod i podgląd lokalny są aktualne dla 4.5.0. / Gallery screenshots show 4.4.0; source and local preview are current for 4.5.0.
+
 W **Konfiguracja → Źródła danych → Bateria** otwórz [Edytuj encje](screenshots/4.4.0/technical/edycja-encji.png). Zmień napięcie na `sensor.deye_inverter_battery_voltage`, [sprawdź różnice](screenshots/4.4.0/technical/potwierdzenie-encji.png) i wróć do edycji albo potwierdź. Symulacja zmienia tylko dane strony.
 
 W [podglądzie panelu](index.html?styl=techniczny) otwórz **Konfiguracja → Źródła danych → Wybierz profil**. W polu **Źródło danych baterii** wybierz **YamBMS** i kliknij **Pokaż przypisania dla prefiksu**. Porównaj [cztery encje przykładowego magazynu nr 2 w wersji 4.4.0](screenshots/4.4.0/technical/kreator-yambms.png). Rozwiń [Pozostałe źródła](screenshots/4.4.0/technical/kreator-zwiniety.png) i odczekaj co najmniej 10 sekund. Formularz pozostaje rozwinięty. Zapisz, wybierz źródło ręczne i zmień napięcie. Odświeżenie strony przywraca przykład.
@@ -14,7 +16,9 @@ W [konfiguracji](index.html?styl=techniczny#ems-settings) sprawdź [zapisany mod
 
 [Adaptacja terminu](index.html?styl=techniczny&sezony=adaptacja#ems-seasons) · [zrzut 4.4.0](screenshots/4.4.0/technical/sezony-pv.png). Dane syntetyczne pokazują przesunięcie o 14 dni na 18 marca i udział zimowy 50%. [Wariant bez korekty](index.html?styl=techniczny&sezony=przejscie#ems-seasons) pokazuje połowę przejścia 1 kwietnia. Dokładne obliczenia czasu i zapasu wykonuje silnik w HA.
 
-Kreator taryfy rozdziela bieżący wybór i zapisaną taryfę na danych syntetycznych. [Zrzut sekcji Taryfa energii](screenshots/4.4.0/technical/taryfa.png).
+W zakładce Sezony dobowe słupki uzysku i P50 z poprzedniego dnia korzystają ze wspólnej skali kWh, a znacznik P10 pokazuje wariant ostrożny. Przerwa oznacza brak pełnego dnia, nie zero. Pod nastawami retencji są liczniki pełnych pomiarów, zapisanych prognoz i par do porównań.
+
+Kreator taryfy znajduje się w zakładce Konfiguracja; rozdziela bieżący wybór i zapisaną taryfę na danych syntetycznych. [Zrzut sekcji Taryfa energii](screenshots/4.4.0/technical/taryfa.png).
 
 [Podgląd limitów modelu trójfazowego w motywie iOS](screenshots/4.4.0/technical/falownik.png).
 
@@ -22,7 +26,7 @@ Menu boczne EMS zawiera odnośniki do sekcji. Na telefonie jest dostępne pod pr
 
 Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID, a w trybie Zero Export To CT także przyłącza. Odczyty faz są na tych samych kafelkach. Zielony oznacza poprawny stan, czerwony błąd, żółty informację, a niebieski grupuje odczyty odbiorów.
 
-Podgląd dokumentuje wydanie **4.4.0** i ładuje panel z bieżącego drzewa kodu. Wyśrodkowane zakładki mają zielono-turkusowy gradient i jasną ramkę aktywnej sekcji. Nagłówek korzysta z motywu Home Assistanta. Na wąskim ekranie strzałki przewijają zakładki w obie strony. Kliknięcie zakładki przełącza zawartość panelu.
+Podgląd dokumentuje wydanie **4.5.0** i ładuje panel z bieżącego drzewa kodu. Wyśrodkowane zakładki mają zielono-turkusowy gradient i jasną ramkę aktywnej sekcji. Nagłówek korzysta z motywu Home Assistanta. Na wąskim ekranie strzałki przewijają zakładki w obie strony. Kliknięcie zakładki przełącza zawartość panelu.
 
 Podgląd dobiera identyfikator i wersję z załadowanego komponentu panelu, więc pokazuje interfejs z bieżącego drzewa kodu.
 
@@ -30,7 +34,7 @@ Podgląd dobiera identyfikator i wersję z załadowanego komponentu panelu, wię
 
 [Przykład ostrzeżenia startowego TOU](screenshots/4.4.0/technical/start-tou.png) pokazuje syntetyczny odczyt 07:05 przy wymaganej 07:00. Ostrzeżenie o godzinie startu slotu TOU znika po zgodnym odczycie z HA, także po przerwie w komunikacji. Każdy slot jest sprawdzany oddzielnie. Porównaj [stan przed korektą](index.html?styl=techniczny&diagnostyka=tou) i [stan po korekcie](index.html?styl=techniczny&diagnostyka=tou-ok).
 
-[Podgląd zatrzymania doładowania po osiągnięciu maksymalnego SoC](index.html?styl=techniczny&diagnostyka=zatrzymanie) · [ostatnie zdarzenie i dostęp do historii](screenshots/4.4.0/technical/zatrzymanie-doladowania.png). [Podgląd po wznowieniu ładowania](index.html?styl=techniczny&diagnostyka=zatrzymanie-odzyskane#ems-diagnostics): wcześniejsze zatrzymanie jest zwinięte · [zrzut](screenshots/4.4.0/technical/zatrzymanie-odzyskane.png).
+[Podgląd zatrzymania doładowania po osiągnięciu maksymalnego SoC](index.html?styl=techniczny&diagnostyka=zatrzymanie) · [ostatnie zdarzenie i dostęp do historii](screenshots/4.4.0/technical/zatrzymanie-doladowania.png). [Podgląd po wznowieniu ładowania](index.html?styl=techniczny&diagnostyka=zatrzymanie-odzyskane#ems-diagnostics): wcześniejsze zatrzymanie jest historyczne (zrzut 4.4.0) · [zrzut](screenshots/4.4.0/technical/zatrzymanie-odzyskane.png).
 
 [Podgląd komunikatu o uzgodnieniu nastaw w aktywnym EMS](index.html?styl=techniczny&diagnostyka=uzgodnienie) · [zrzut z przyciskiem zamknięcia](screenshots/4.4.0/technical/uzgadnianie-ustawien.png).
 

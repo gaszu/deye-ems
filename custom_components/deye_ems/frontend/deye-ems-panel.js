@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "4.4.0";
+const PANEL_VERSION = "4.5.0";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
   ["G12",[["low","Tania"],["high","Droga"]]],
@@ -421,7 +421,7 @@ class DeyeEMSPanel extends HTMLElement {
     },{signal:this.statusVisibility.signal});
   }
   connectedCallback(){void this.applyPanelAppearance();this.syncDashboardBackground();if(this._hass&&!this.started)this.startStatusRefresh();else this.render();}
-  disconnectedCallback(){this.costSeq=(this.costSeq??0)+1;this.costSignature=null;this.tariffCostBusy=false;this.dashboardBackgroundRequest=null;this.dashboardTabsObserver?.disconnect();this.panelScrollListeners?.abort();this.panelScrollListeners=null;++this.updatesSequence;this.updatesBusy=false;this.cancelStoreSync();clearInterval(this.timer);this.statusVisibility?.abort();this.started=false;++this.requestSequence;this.statusRefreshQueued=false;this.statusFlight=null;void this.cancelSolcast(false,true);void this.cancelSources(false,true);void this.cancelHardware(false,true);void this.cancelTariff(false,true);}
+  disconnectedCallback(){this.costSeq=(this.costSeq??0)+1;this.costSignature=null;this.tariffCostBusy=false;this.dashboardBackgroundRequest=null;this.dashboardTabsObserver?.disconnect();this.panelScrollListeners?.abort();this.panelScrollListeners=null;++this.updatesSequence;this.updatesBusy=false;this.cancelStoreSync();clearInterval(this.timer);this.statusVisibility?.abort();this.started=false;++this.requestSequence;this.statusRefreshQueued=false;this.statusFlight=null;void this.cancelSolcast(false,true);void this.cancelSources(false,true);void this.cancelHardware(false,true);void this.cancelTariff(false,true);void this.finishConfigurationEdit();}
   syncDashboardBackground(){
     if(this.dashboardEmbedded)return;
     const hass=this._hass, themes=hass?.themes;
@@ -476,7 +476,7 @@ class DeyeEMSPanel extends HTMLElement {
       // Do not start overlapping polls or let a slow response invalidate every
       // earlier response. A lost WebSocket response must not freeze the panel.
       const payload=await Promise.race([
-        this._hass.callWS({type:"deye_ems/status"}),
+        this._hass.callWS({type:"deye_ems/status",...(this.configurationEditId?{edit_id:this.configurationEditId}:{})}),
         new Promise((_,reject)=>{timeout=setTimeout(()=>reject(new Error("status_timeout")),8000);})
       ]);
       if(request!==this.requestSequence||this.busy)return;
@@ -525,12 +525,12 @@ class DeyeEMSPanel extends HTMLElement {
     const reconciling=active&&["hardware_mode_mismatch","correcting_inverter_settings","waiting_tou_charge_off_readback","waiting_tou_zero_current_readback","waiting_tou_clock_readback","waiting_tou_clock_repair_readback","waiting_tou_charge_defaults","invalid_tou_clock_readback","tariff_program_updated"].includes(reason);
     // Clicking Start establishes intent. Pending measurements/settings are not active regulation.
     const style=active&&!waiting&&!reconciling&&this.snapshotFresh()&&d.inputs?.telemetry_valid===true&&!owners.length?"status-good":"status-info";
-    const mode=waiting?"Oczekiwanie na pomiary":reconciling?"Uzgadnianie nastaw":active?"Sterowanie aktywne":"Obserwacja";
+    const mode=waiting?"Oczekiwanie na pomiary":reconciling?"Uzgadnianie nastaw":active?"Sterowanie aktywne":this.configurationEditId?"Edycja ustawień":"Obserwacja";
     return {active,pending,style,mode};
   }
   modeControlsHtml(){
     const {active,pending,style,mode}=this.modePresentation();
-    return '<div class="pill '+style+(active?'':' shadow')+'">'+this.historyValue('engine_mode',mode,'Tryb pracy EMS')+'</div><button id="mode" '+(this.busy?'disabled':'')+'>'+(active||pending?'Zatrzymaj i obserwuj':'Włącz sterowanie')+'</button>';
+    return '<div class="pill '+style+(active?'':' shadow')+'">'+this.historyValue('engine_mode',mode,'Tryb pracy EMS')+'</div><button id="mode" '+(this.busy?'disabled':'')+'>'+(active||pending||this.configurationEditId?'Zatrzymaj i obserwuj':'Włącz sterowanie')+'</button>';
   }
   bindLiveControls(root=this.shadowRoot,modeRoot=root){
     root.querySelectorAll("[data-dismiss-hardware-notice]").forEach(button=>button.addEventListener("click",()=>
@@ -541,23 +541,52 @@ class DeyeEMSPanel extends HTMLElement {
     if(modeRoot!==root)modeRoot.querySelectorAll("[data-history-entity]").forEach(button=>button.addEventListener("click",()=>
       this.openEntityHistory(button.dataset.historyEntity)));
     (modeRoot.getElementById?.("mode")??modeRoot.querySelector?.("#mode"))?.addEventListener("click",()=>
-      this.command({command:"mode",mode:this.payload?.mode==="active"||this.postSavePending()?"shadow":"active"}));
+      this.command({command:"mode",mode:this.payload?.mode==="active"||this.postSavePending()||this.configurationEditId?"shadow":"active"}));
+  }
+  async beginConfigurationEdit(){
+    if(this.configurationEditId)return this.payload?.mode==="shadow";
+    if(this.payload?.mode!=="active"&&!this.postSavePending())return this.payload?.mode==="shadow";
+    const id=globalThis.crypto?.randomUUID?.()||"edit_"+Date.now()+"_"+Math.random().toString(36).slice(2);
+    this.configurationEditId=id;
+    if(!await this.command({command:"edit_begin",edit_id:id},null,"Nie udało się bezpiecznie przygotować edycji. Sprawdź stan EMS.")){
+      this.configurationEditId=null;return false;
+    }
+    if(this.payload?.mode!=="shadow"){await this.finishConfigurationEdit();return false;}
+    return true;
+  }
+  async finishConfigurationEdit(){
+    const id=this.configurationEditId;
+    if(!id)return;
+    this.configurationEditId=null;
+    try{
+      // The server honors this exact lease only. A committed options reload
+      // or explicit STOP supersedes the old editor; late cancel cannot start it.
+      const result=await this._hass.callWS({type:"deye_ems/command",command:"edit_end",edit_id:id});
+      if(!this.busy&&result?.backend_version===this.payload?.backend_version)this.payload=this.mergeUpdateStatus(result);
+    }catch{/* A reload or lost connection may replace the old runtime; lease expires safely. */}
+    if(this.started){this.render();void this.refresh();}
   }
   async command(args,draftKey=null,errorMessage=null){
     if(this.busy)return false;
+    const editing=["option","load_save","load_delete","load_toggle","season_dates","season_retention","top_balance_module"].includes(args.command);
+    const alreadyEditing=Boolean(this.configurationEditId);
+    if(editing&&(this.solcastOpen||this.tariffOpen||this.hardwareOpen||this.sourceOpen)){this.error="Zakończ otwarty kreator przed zmianą innych ustawień.";this.render();return false;}
+    if(editing&&(this.payload?.mode==="active"||this.postSavePending()||alreadyEditing)&&!await this.beginConfigurationEdit())return false;
+    let succeeded=false;
+    if(editing&&this.configurationEditId)args={...args,edit_id:this.configurationEditId};
     const kind=args.command==="option"?"option:"+String(args.key):String(args.command);
     ++this.requestSequence;this.busy=true;this.error="";this.render();
     try{this.payload=this.mergeUpdateStatus(await this._hass.callWS({type:"deye_ems/command",...args}));this.statusReadFailed=false;
       if(draftKey!==null)delete this.drafts[draftKey];
       if(this.actionError?.kind===kind)this.actionError=null;
-      return true;
+      succeeded=true;return true;
     }catch(error){
       // Only fixed codes map to visible text. Backend exceptions may carry private data.
       const configurationMessage=Object.hasOwn(configurationMessages,error?.code)?configurationMessages[error.code]:null;
       this.error=configurationMessage||errorMessage||(kind==="mode"&&args.mode==="active"?"EMS odmówił włączenia sterowania. Sprawdź komunikaty i diagnostykę."
       :kind.startsWith("option:")?"Home Assistant odrzucił zmianę ustawienia. Sprawdź wartość i limity w konfiguracji."
       :"Home Assistant nie potwierdził wykonania polecenia. Sprawdź stan w panelu.");this.actionError={kind,message:this.error,at:Date.now()};return false;}
-    finally{this.busy=false;this.render();if(this.started&&this.statusRefreshQueued){this.statusRefreshQueued=false;void this.refresh();}}
+    finally{this.busy=false;this.render();if(editing&&(succeeded||!alreadyEditing))await this.finishConfigurationEdit();if(this.started&&this.statusRefreshQueued){this.statusRefreshQueued=false;void this.refresh();}}
   }
   savedWizard(kind,label){
     this[kind+"Open"]=false;this[kind+"Draft"]={};this[kind+"Notice"]="";
@@ -762,6 +791,7 @@ class DeyeEMSPanel extends HTMLElement {
   }
   postSaveHtml(compact=false){
     const state=this.postSaveState();
+    if(this.configurationEditId&&state.status==="cancelled"&&state.reason==="configuration_changed")return "";
     if(state.status==="idle")return !compact&&this.savedNoticeVisible()?'<div role="status" class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+esc(this.savedWizardNotice)+'</div>':"";
     const recent=this.recentNotice(updateTimestamp(state.updated_at)??undefined);
     if(["active","cancelled"].includes(state.status)&&!recent)return "";
@@ -917,20 +947,20 @@ class DeyeEMSPanel extends HTMLElement {
     const note='<p class="legend">Prognoza podziału PV. Priorytet: dom i rezerwa, następnie eksport nadwyżek PV. Odczyt regulacji jest pokazywany oddzielnie.</p>'+this.summerControlHtml();
     const at=updateTimestamp(plan?.generated_at),engineAt=updateTimestamp(this.payload?.data?.updated_at);
     if(!this.snapshotFresh()||at===null||engineAt===null||at>engineAt||engineAt-at>300000||plan?.mode!=="simulation")
-      return heading+controls+'<p>Oczekiwanie na aktualną prognozę letnią.</p>'+note+'</section>';
+      return heading+note+controls+'<p>Oczekiwanie na aktualną prognozę letnią.</p>'+'</section>';
     if(!["ready","reserve_priority"].includes(plan.status))
-      return heading+controls+'<p>Brak potwierdzonego terminu kolejnej produkcji PV.</p>'+note+'</section>';
+      return heading+note+controls+'<p>Brak potwierdzonego terminu kolejnej produkcji PV.</p>'+'</section>';
     const kwh=value=>num(numeric(value),1)+" kWh";
     const p10=plan.p10||{},p50=plan.p50||{},baseline=plan.baseline_p50||{};
     const status=plan.status==="ready"?"Plan chroni rezerwę i ogranicza niepotrzebne ładowanie PV.":"Priorytet rezerwy: wykorzystanie całej dostępnej nadwyżki PV.";
-    return heading+controls+this.infoListHtml("Prognoza do początku PV",[
+    return heading+note+controls+this.infoListHtml("Prognoza do początku PV",[
       ["read","Początek produkcji PV",updateTimestamp(plan.morning_deadline)===null?"—":esc(time(plan.morning_deadline))],
       ["forecast","Poranny SoC P10 / P50",num(numeric(p10.morning_soc_percent))+"% / "+num(numeric(p50.morning_soc_percent))+"%"],
       ["forecast","Proponowana moc PV do magazynu teraz",num(numeric(plan?.recommended_pv_charge_kw),2)+" kW"],
       ["forecast","Pobór z sieci P10 / P50",kwh(p10.import_kwh)+" / "+kwh(p50.import_kwh)],
       ["source","Eksport P50: zwykły / letni",kwh(baseline.export_kwh)+" / "+kwh(p50.export_kwh)],
       ["forecast","Nadwyżka obcięta P50: zwykły / letni",kwh(baseline.curtailed_kwh)+" / "+kwh(p50.curtailed_kwh)]
-    ])+'<p class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+esc(status)+'</p>'+note+'</section>';
+    ])+'<p class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+esc(status)+'</p>'+'</section>';
   }
   seasonOverviewHtml(calendar){
     // Use the server's next *calendar* event. The PV report may refer to a
@@ -963,6 +993,33 @@ class DeyeEMSPanel extends HTMLElement {
         this.historyValue("season_start_"+key,date,"Data bazowa · "+seasonNames[key])+'</strong></div></div>';
     }).join("")+'</div>';
   }
+  seasonArchiveChartHtml(archive){
+    const rows=Array.isArray(archive?.days)?archive.days.slice(-42).filter(row=>/^\d{4}-\d{2}-\d{2}$/.test(row?.date)):[];
+    const valid=value=>Number.isFinite(value)&&value>=0;
+    if(!rows.some(row=>[row.actual_kwh,row.p50_kwh].some(valid)))return '<p class="legend">Brak pełnych dni do porównania. Wykres pojawi się wraz z danymi archiwum.</p>';
+    // A common kWh axis compares only saved daily totals; holes are not zeroes.
+    const max=Math.max(1,...rows.flatMap(row=>[row.actual_kwh,row.p50_kwh].filter(valid)));
+    const scale=Math.ceil(max/5)*5;
+    const label=(value)=>valid(value)?num(value,1)+" kWh":"brak danych";
+    const bar=(kind,value)=>valid(value)?'<i class="season-bar '+kind+(value===0?' zero':'')+'" style="height:'+(100*value/scale)+'%"></i>':'<i class="season-bar missing" aria-hidden="true"></i>';
+    const notes=rows.map(row=>row.date+" · Uzysk: "+label(row.actual_kwh)+" · P50: "+label(row.p50_kwh)+" · P10: "+label(row.p10_kwh));
+    const selected=Math.max(0,rows.findIndex(row=>row.date===this.seasonChartDay));
+    const selectedIndex=this.seasonChartDay&&rows[selected].date===this.seasonChartDay?selected:rows.length-1;
+    const columns=rows.map((row,index)=>{
+      const date=row.date.slice(8)+"."+row.date.slice(5,7);
+      const note=notes[index];
+      const mark=valid(row.p10_kwh)&&valid(row.p50_kwh)&&row.p10_kwh<=row.p50_kwh?'<i class="season-p10" style="bottom:'+(100*row.p10_kwh/scale)+'%"></i>':"";
+      return '<div class="season-day" data-season-chart-day="'+esc(row.date)+'" tabindex="0" aria-label="'+esc(note)+'" title="'+esc(note)+'"><div class="season-bars">'+bar("actual",row.actual_kwh)+bar("p50",row.p50_kwh)+mark+'</div><small>'+((index%7===0||index===rows.length-1)?esc(date):"")+'</small></div>';
+    }).join("");
+    return '<div class="season-chart" aria-label="Dobowy uzysk PV i prognoza z poprzedniego dnia"><h4>Uzysk i prognoza dobowa (kWh)</h4><div class="season-chart-legend"><span><i class="actual"></i>Uzysk rzeczywisty</span><span><i class="p50"></i>P50</span><span><i class="season-p10"></i>P10</span></div><div class="season-chart-grid"><div class="season-chart-axis"><span>'+num(scale,1)+'</span><span>'+num(scale/2,1)+'</span><span>0 kWh</span></div><div class="season-chart-scroll" tabindex="0" aria-label="Przewijany wykres dni"><div class="season-chart-days" style="--season-days:'+rows.length+'">'+columns+'</div></div></div><p class="legend">Prognozy zapisane poprzedniego dnia (D−1). Przerwa oznacza brak pełnego odczytu, kreska — rzeczywiste 0 kWh. Wybierz dzień, aby odczytać wartości.</p><p id="season-chart-readout" role="status" class="legend">'+esc(notes[selectedIndex])+'</p></div>';
+  }
+  seasonArchiveCompletenessHtml(calendar){
+    const archive=calendar.archive_display,retention=calendar.retention??{measurements:42,forecasts:21};
+    if(!archive)return '<p class="legend">Kompletność archiwum: oczekiwanie na pierwszy odczyt danych dobowych.</p>';
+    const meter=(key,max,label)=>{const count=archive[key];if(!Number.isInteger(count)||count<0||count>max)return "";
+      return '<div class="season-complete-tile"><span>'+label+'</span><strong>'+count+' / '+max+' dni <small>('+Math.round(100*count/max)+'%)</small></strong><div class="season-complete-track" aria-hidden="true"><i style="width:'+(100*count/max)+'%"></i></div></div>';};
+    return '<div class="season-completeness" aria-label="Kompletność archiwum">'+meter("actual_days",retention.measurements,"Pełny uzysk PV")+meter("forecast_days",retention.forecasts,"Zapisana prognoza P50")+meter("p10_days",retention.forecasts,"Zapisana prognoza P10")+meter("matched_days",retention.forecasts,"Dni z uzyskiem i prognozą")+'</div>';
+  }
   adaptationHtml(a){
     if(!a)return "";
     // Each number opens the Recorder history for this exact series. An
@@ -972,7 +1029,8 @@ class DeyeEMSPanel extends HTMLElement {
       const value=a[key], signed=["trend_percent","forward_percent","forecast_error_kwh"].includes(key);
       const text=Number.isFinite(value)?(signed&&value>0?"+":"")+value.toLocaleString("pl-PL",{maximumFractionDigits:key==="correction"?3:1})+unit:
         "—";
-      return '<div><span class="label">'+label+'</span><strong>'+this.historyValue("season_"+key,esc(text),label)+'</strong></div>';
+      const trend=["trend_percent","forward_percent"].includes(key)&&Number.isFinite(value)?(value>0?"up":value<0?"down":"flat"):"";
+      return '<div'+(trend?' data-season-trend="'+trend+'"':"")+'><span class="label">'+label+'</span><strong>'+(trend==="up"?'<span aria-hidden="true">↑ </span>':trend==="down"?'<span aria-hidden="true">↓ </span>':"")+this.historyValue("season_"+key,esc(text),label)+'</strong></div>';
     };
     const rawStatus=typeof a.status==="string"&&!a.status.includes("_")?a.status:"Oczekiwanie na dzienną analizę PV.";
     // The seasonal fallback uses history when fewer than two complete future
@@ -991,11 +1049,12 @@ class DeyeEMSPanel extends HTMLElement {
       ])+
       '<div class="ems-current-message ems-message-body">'+this.historyValue("season_status",this.runtimeNoticeHtml("info",status),"Historia oceny terminu")+'</div></div>'+
       '<div id="season-evidence" role="region" aria-labelledby="season-evidence-heading"><h3 id="season-evidence-heading" class="season-section-heading">Analiza produkcji i prognozy PV</h3>'+
-      '<div class="season-data">'+metric("previous_kwh","Poprzednie 7 dni · średnia"," kWh")+metric("recent_kwh","Ostatnie 7 dni · średnia"," kWh")+
+      this.seasonArchiveChartHtml(this.payload?.season_calendar?.archive_display)+
+      '<div class="season-data season-indicators">'+metric("previous_kwh","Poprzednie 7 dni · średnia"," kWh")+metric("recent_kwh","Ostatnie 7 dni · średnia"," kWh")+
       metric("trend_percent","Zmiana względem poziomu PV","%")+metric("complete_days","Pełne dni pomiarów z "+esc(retention.measurements))+
       metric("reference_kwh","Poziom odniesienia PV"," kWh")+metric("forecast_kwh","Prognoza · średnia dzienna"," kWh")+
       metric("forecast_days","Pełne dni prognozy")+metric("forward_percent","Trend w prognozie","%")+
-      metric("matches","Dni prognoza / uzysk")+metric("forecast_error_kwh","Średni błąd (uzysk − P50)"," kWh")+metric("correction","Współczynnik kalibracji P50","×")+'</div></div>';
+      metric("matches","Dni użyte do kalibracji")+metric("forecast_error_kwh","Średni błąd (uzysk − P50)"," kWh")+metric("correction","Współczynnik kalibracji P50","×")+'</div></div>';
   }
   seasonRetentionHtml(calendar){
     const value=calendar.retention??{measurements:42,forecasts:21},draft=this.drafts.seasonRetention??{};
@@ -1007,7 +1066,7 @@ class DeyeEMSPanel extends HTMLElement {
         ["read","Retencja danych EMS",esc(value.measurements)+" dni pomiarów · "+esc(value.forecasts)+" dni prognoz"],
         ["read","Ostatnia tabela dobowa w EMS",this.historyValue("season_archive",esc(calendar.archive_date??"Oczekiwanie na zapis"),"Archiwum PV")]
       ])+
-      (calendar.archive_recording==="excluded"?this.runtimeNoticeHtml("warning","Recorder nie zapisuje encji archiwum PV. Włącz jej zapis, aby zachować dane po restarcie."):"")+'</div>';
+      (calendar.archive_recording==="excluded"?this.runtimeNoticeHtml("warning","Recorder nie zapisuje encji archiwum PV. Włącz jej zapis, aby zachować dane po restarcie."):"")+this.seasonArchiveCompletenessHtml(calendar)+'</div>';
   }
   seasonSettingsHtml(){
     const calendar=this.payload?.season_calendar;
@@ -1033,11 +1092,20 @@ class DeyeEMSPanel extends HTMLElement {
       (this.seasonSaved?'<div id="season-dates-saved" class="ems-current-message ems-message-body">'+this.runtimeNoticeHtml("info","Zapisano daty okresów.")+'</div>':'')+
       (calendar.period!=="winter"&&calendar.control_enabled===true&&calendar.winter_percent>0?
         '<p class="season-note">Reguły zimowe obowiązują też od października do marca. Ich udział zmienia się stopniowo.</p>':"")+
-      this.adaptationHtml(calendar.adaptation)+this.seasonRetentionHtml(calendar)+
+      (calendar.adaptation?this.adaptationHtml(calendar.adaptation):'<div id="season-evidence" role="region" aria-labelledby="season-evidence-heading"><h3 id="season-evidence-heading" class="season-section-heading">Analiza produkcji i prognozy PV</h3>'+this.seasonArchiveChartHtml(calendar.archive_display)+'</div>')+this.seasonRetentionHtml(calendar)+
       '</section>';
   }
   bindSeasonSettings(){
     const root=this.shadowRoot;
+    for(const day of root.querySelectorAll("[data-season-chart-day]")){
+      const select=()=>{
+        this.seasonChartDay=day.dataset.seasonChartDay;
+        const readout=root.getElementById("season-chart-readout");
+        if(readout)readout.textContent=day.getAttribute("aria-label");
+      };
+      day.addEventListener("click",select);
+      day.addEventListener("focus",select);
+    }
     const retentionButton=root.getElementById("season-retention-save");
     for(const input of root.querySelectorAll("[data-season-retention]"))input.addEventListener("input",()=>{
       this.drafts.seasonRetention={...this.drafts.seasonRetention,[input.dataset.seasonRetention]:input.value};
@@ -1053,11 +1121,12 @@ class DeyeEMSPanel extends HTMLElement {
     });
     const button=root.getElementById("season-dates-save");
     if(!button)return;
-    root.getElementById("season-edit")?.addEventListener("click",()=>{
+    root.getElementById("season-edit")?.addEventListener("click",async()=>{
       const open=root.getElementById("season-edit").getAttribute("aria-expanded")==="true";
+      if(!open&&(this.payload?.mode==="active"||this.postSavePending())&&!await this.beginConfigurationEdit())return;
       this.seasonEditing=!open;
       this.seasonSaved=false;
-      if(open)delete this.drafts.seasonDates;
+      if(open){delete this.drafts.seasonDates;await this.finishConfigurationEdit();}
       this.render();
       this.shadowRoot.getElementById("season-edit")?.focus({preventScroll:true});
     });
@@ -1099,8 +1168,20 @@ class DeyeEMSPanel extends HTMLElement {
       message="EMS korzysta z planu zachowawczego. "+this.planReasonText(plan.reason);
     else if(data.waiting_for_plan_inputs===true)
       message="EMS czeka na poprawne dane potrzebne do obliczenia planu. Sprawdź Diagnostykę.";
-    else if(plan.status==="unreachable")
-      message="Prognoza wskazuje, że nie wszystkie cele SoC są osiągalne. Sprawdź Prognozę modelu.";
+    else if(plan.status==="unreachable"){
+      // The planner's aggregate risk also includes protected utility imports and
+      // physical limits. Do not label every risk as an unattainable SoC goal.
+      const goals=Object.values(plan.targets||{}).filter(t=>t&&t.unreachable===true);
+      const shortfall=goals.find(t=>Number.isFinite(t.soc_percent)&&Number.isFinite(t.projected_p10_deadline_soc_percent)&&t.projected_p10_deadline_soc_percent+.01<t.soc_percent&&t.grid_charge_allowed===true);
+      const required=goals.find(t=>Number.isFinite(t.required_soc_percent)&&Number.isFinite(t.soc_percent)&&t.required_soc_percent>t.soc_percent+.01);
+      const protectedImport=numeric(plan.p10?.protected_import_kwh),gridExcess=numeric(plan.p10?.grid_limit_excess_kwh);
+      const risks=[];
+      if(shortfall)risks.push("Cel "+num(shortfall.soc_percent,1)+"% na "+time(shortfall.deadline)+" może nie zostać osiągnięty (P10: "+num(shortfall.projected_p10_deadline_soc_percent,1)+"%)");
+      if(required&&!shortfall)risks.push("Wyliczona rezerwa "+num(required.required_soc_percent,1)+"% przekracza dostępny cel "+num(required.soc_percent,1)+"%");
+      if(protectedImport!==null&&protectedImport>.005)risks.push("możliwy pobór z sieci w chronionej strefie: "+num(protectedImport,2)+" kWh");
+      if(gridExcess!==null&&gridExcess>.005)risks.push("ryzyko przekroczenia limitu przyłącza: "+num(gridExcess,2)+" kWh");
+      message=risks.length?"Prognoza P10: "+risks.join("; ")+".":"Prognoza wskazuje ryzyko niedoboru energii lub mocy. Sprawdź Prognozę modelu.";
+    }
     else if(plan.quality==="invalid"||(!data.planning&&this.payload?.mode==="active"&&plan.quality!=="valid"))
       message=this.planReasonText(plan.reason);
     return message?this.runtimeNoticeHtml("warning",message,"plan"):"";
@@ -1504,8 +1585,6 @@ class DeyeEMSPanel extends HTMLElement {
     const events=this.payload?.data?.charge_stop_events;
     if(!Array.isArray(events))return section+'<p>Oczekiwanie na historię z silnika EMS.</p></section>';
     if(!events.length)return section+'<p>Brak zarejestrowanych zatrzymań.</p></section>';
-    const openStops=new Set([...this.shadowRoot.querySelectorAll("details[data-stop-event][open]")].map(row=>row.dataset.stopEvent));
-    const openReports=new Set([...this.shadowRoot.querySelectorAll("details[data-stop-reports][open]")].map(row=>row.dataset.stopReports));
     const clock=value=>{
       const at=updateTimestamp(value);
       return at===null?"—":new Date(at).toLocaleString("pl-PL",{timeZone:"Europe/Warsaw",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"});
@@ -1514,9 +1593,7 @@ class DeyeEMSPanel extends HTMLElement {
     const outcomes={accepted:"HA przyjął polecenie",uncertain:"Brak potwierdzenia przyjęcia",not_sent:"Polecenie nie zostało wysłane",observed:"Odczyt zmiany w HA"};
     const issues={missing:"brak odczytu",stale:"odczyt starszy od limitu",time_skew:"odczyty z różnych chwil",restored:"odczyt przywrócony po uruchomieniu",invalid:"nieprawidłowy odczyt",wrong_unit:"nieprawidłowa jednostka",future:"czas odczytu w przyszłości",alias:"wspólne przypisanie encji"};
     // A recorded stop is not the current engine state, even after a restart.
-    // Keep the latest record collapsed by default; live problems are shown by
-    // the current engine/measurement diagnostics, not by an old stop. Preserve
-    // a user-opened record across polling, but never expand a new one implicitly.
+    // The latest record stays visible; historical faults are not live alarms.
     const cards=events.filter(row=>row&&updateTimestamp(row.at)!==null).slice(-1).map(row=>{
       const event=(value,label)=>this.historyValue("charge_stop_event",esc(value),label);
       const setting=(value,label)=>this.entityHistoryValue(row.setpoint_entity,esc(value),label);
@@ -1530,10 +1607,16 @@ class DeyeEMSPanel extends HTMLElement {
         const value=quantity(report.value,report.unit??"",["A","V"].includes(report.unit)?2:1).trimEnd();
         const date=clock(report.last_reported),haDate=clock(report.ha_last_reported);
         const time=esc(date)+(report.timestamp_source==="esphome_live"&&haDate!==date?' <small>HA '+esc(haDate)+'</small>':"");
+        const reported=updateTimestamp(report.last_reported),at=updateTimestamp(row.at);
+        // Prefer recorded age (decision snapshot); legacy events reconstruct it from their own timestamps.
+        const age=Number.isFinite(report.age_seconds)?report.age_seconds:reported!==null&&at!==null?(at-reported)/1000:null;
+        const ageLabel=age===null||age<0?"—":age<60?num(age,1)+" s":num(age/60,1)+" min";
+        const status=Object.hasOwn(issues,report.reason)?issues[report.reason]:report.reason?"Wymaga sprawdzenia":
+          report.valid===true||report.reason===null?"Prawidłowy":report.valid===false?"Nieprawidłowy":"Brak informacji";
         return '<tr><td>'+this.entityHistoryValue(report.entity_id,esc(label),label)+'</td><td>'+
           this.entityHistoryValue(report.entity_id,esc(value),label)+'</td><td>'+
-          this.entityHistoryValue(report.entity_id,time,"Czas raportu "+label)+'</td><td>'+
-          esc(Object.hasOwn(issues,report.reason)?issues[report.reason]:report.reason?"wymaga sprawdzenia":"")+'</td></tr>';
+          this.entityHistoryValue(report.entity_id,time,"Czas raportu "+label)+'</td><td>'+esc(ageLabel)+'</td><td>'+
+          esc(status)+'</td></tr>';
       }).join("");
       const outcome=Object.hasOwn(outcomes,row.outcome)?outcomes[row.outcome]:"Brak informacji o wyniku";
       const reason=typeof row.reason==="string"?row.reason:"Brak szczegółowej przyczyny";
@@ -1550,8 +1633,7 @@ class DeyeEMSPanel extends HTMLElement {
           'Wymagają sprawdzenia.':'Zgodne z konfiguracją EMS.')+'</p>'+
         (Array.isArray(current)&&current.length?list(current):""):"";
       const level=this.chargeStopSeverity(row);
-      return '<details class="command-attempt" data-stop-event="'+esc(row.at)+'"'+(openStops.has(row.at)?' open':'')+
-        '><summary>Ostatnie zatrzymanie · historia · '+esc(clock(row.at))+'</summary><p class="notice ems-message" data-severity="'+level+'">'+
+      return '<div class="command-attempt" data-stop-event="'+esc(row.at)+'"><h3>Ostatnie zatrzymanie · historia · '+esc(clock(row.at))+'</h3><p class="notice ems-message" data-severity="'+level+'">'+
         this.noticeSeverityLabel(level)+'W chwili zdarzenia: '+event(mismatch?"EMS nie potwierdził zgodności trybów falownika.":reason,"Przyczyna zatrzymania")+'</p>'+past+
         this.infoListHtml("Dane zatrzymania",[
           ["read","Czas zdarzenia",event(clock(row.at),"Czas zatrzymania")],
@@ -1561,22 +1643,20 @@ class DeyeEMSPanel extends HTMLElement {
           ["read","Odczyt HA przed zdarzeniem",setting(quantity(row.before_a,"A",2),"Odczyt HA przed zdarzeniem")],
           ["read","Późniejszy odczyt HA",setting(read,"Późniejszy odczyt HA")],
           ["forecast","Wynik",event(outcome,"Wynik polecenia")],...gridOff
-        ])+(reports?'<details data-stop-reports="'+esc(row.at)+'"'+(openReports.has(row.at)?" open":"")+
-          '><summary>Czasy pomiarów przy zdarzeniu</summary><div class="table"><table><thead><tr><th>Źródło</th><th>Odczyt</th><th>Raport</th><th>Kontrola</th></tr></thead><tbody>'+
-          reports+'</tbody></table></div></details>':"")+'</details>'+modes;
+        ])+(reports?'<div data-stop-reports="'+esc(row.at)+'"><h3>Czasy pomiarów przy zdarzeniu</h3><div class="table"><table><thead><tr><th>Źródło</th><th>Odczyt</th><th>Raport</th><th>Wiek pomiaru</th><th>Status pomiaru</th></tr></thead><tbody>'+
+          reports+'</tbody></table></div></div>':"")+'</div>'+modes;
     }).join("");
     return section+(!this.snapshotFresh()?'<p>Ostatni zapisany odczyt historii.</p>':"")+
       '<div class="charge-stop-list">'+cards+'</div>'+this.historyValue("charge_stop_event","Historia zatrzymań","Historia zatrzymań doładowania")+'</section>';
   }
   commandDiagnosticsHtml(){
     const heading='<section aria-label="Zapisy do falownika"><h2>Zapisy do falownika</h2>';
-    const note='<p class="legend">Home Assistant może przyjąć polecenie, zanim falownik zmieni nastawę.</p>';
-    if(!this.snapshotFresh())return heading+'<p class="notice warning" data-severity="warning">'+this.noticeSeverityLabel("warning")+'Brak bieżącego śladu poleceń. Oczekiwanie na świeży odczyt silnika.</p>'+note+'</section>';
+    if(!this.snapshotFresh())return heading+'<p class="notice warning" data-severity="warning">'+this.noticeSeverityLabel("warning")+'Brak bieżącego śladu poleceń. Oczekiwanie na świeży odczyt silnika.</p>'+'</section>';
     const trace=this.payload?.data?.command_diagnostics;
     const object=value=>value&&typeof value==="object"&&!Array.isArray(value);
-    if(!object(trace))return heading+'<p>Brak śladu poleceń w bieżącym odczycie.</p>'+note+'</section>';
+    if(!object(trace))return heading+'<p>Brak śladu poleceń w bieżącym odczycie.</p>'+'</section>';
     const now=Date.now(),since=updateTimestamp(trace.since);
-    if(trace.retention!=="since_boot"||since===null||since>now)return heading+'<p class="notice warning" data-severity="warning">'+this.noticeSeverityLabel("warning")+'Brak poprawnej informacji o uruchomieniu śladu poleceń.</p>'+note+'</section>';
+    if(trace.retention!=="since_boot"||since===null||since>now)return heading+'<p class="notice warning" data-severity="warning">'+this.noticeSeverityLabel("warning")+'Brak poprawnej informacji o uruchomieniu śladu poleceń.</p>'+'</section>';
     const stamp=value=>{const at=updateTimestamp(value);return at!==null&&at>=since&&at<=now?at:null;};
     const clock=at=>new Date(at).toLocaleString("pl-PL",{timeZone:"Europe/Warsaw",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"});
     const amp=value=>typeof value==="number"&&Number.isFinite(value)&&value>=0&&value<=1000?num(value,2)+" A":"—";
@@ -1619,7 +1699,7 @@ class DeyeEMSPanel extends HTMLElement {
     const suppressed=validRow(skipped)?'<div class="notice ems-message" data-severity="warning">'+this.noticeSeverityLabel("warning")+'<b>Ostatnie pominięcie zapisu</b><p>'+reason(skipped.reason)+'.</p><small>'+esc(clock(stamp(skipped.at)))+' · '+esc(amp(skipped.value_a))+' · '+esc(kinds[skipped.kind])+'</small></div>':"";
     const check=this.commandReadback(trace),read=check?.read;
     const readback=check?'<div class="notice ems-message" data-severity="info">'+this.noticeSeverityLabel("info")+'<b>'+esc(check.label)+'</b><p>Odczyt HA: '+this.historyValue("command_read_value",esc(amp(read.value_a)),"Nastawa odczytana z Home Assistanta")+' · Żądanie: '+this.historyValue("command_intent_value",esc(amp(read.intent_a)),"Żądana nastawa")+'</p><small>Sprawdzono: '+this.historyValue("command_read_at",esc(clock(check.observed)),"Czas odczytu nastawy")+'</small></div>':'<p>Brak odczytu nastawy z Home Assistanta.</p>';
-    return heading+summary+attempts+invalid+suppressed+readback+note+'</section>';
+    return heading+invalid+readback+suppressed+summary+attempts+'</section>';
 
   }
   nextCurrentChangeText(){
@@ -1888,8 +1968,9 @@ class DeyeEMSPanel extends HTMLElement {
     return [
       ["ems-overview","Podsumowanie"],["ems-meters","Układ instalacji"],
       ["ems-balance","TOP BALANCE"],["ems-forecast","Prognoza modelu"],
-      ["ems-tariff","Taryfa"],["ems-diagnostics","Diagnostyka"],
+      ["ems-tariff","Taryfa"],
       ...(this.dashboardEmbedded?[]:[["ems-seasons","Sezony"]]),["ems-settings","Konfiguracja"],
+      ["ems-diagnostics","Diagnostyka"],
     ];
   }
   homeAssistantBarHtml(){
@@ -2063,7 +2144,7 @@ class DeyeEMSPanel extends HTMLElement {
       (topologyError?'<p class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+'Błąd pomiarów układu. '+esc(savedMode??"Sprawdź konfigurację pomiarów")+'. '+(ct?'Sprawdź bilans wyjścia LOAD, portu GRID i zewnętrznego licznika CT.':'Sprawdź odczyty wyjścia LOAD i portu GRID.')+'</p>':'')+'</section>';
   }
   topologyEditReady(){
-    return this.payload?.mode==="shadow"&&this.snapshotFresh()&&!this.busy&&!this.postSavePending();
+    return ["shadow","active"].includes(this.payload?.mode)&&this.snapshotFresh()&&!this.busy;
   }
   meteringSettingsHtml(){
     const p=this.payload||{},saved=p.options?.topology,selected=this.drafts.topology??saved??"load_only";
@@ -2077,15 +2158,12 @@ class DeyeEMSPanel extends HTMLElement {
       ["forecast","Zapisany tryb EMS",this.historyValue("configured_topology",esc(modes[saved]??"Brak odczytu"),"Zapisany tryb EMS")],
       [matches?"source":"warning","Odczyt z falownika",this.historyValue("inverter_work_mode",esc(actual??"Brak aktualnego odczytu"),"Odczyt trybu falownika")]
     ]);
-    const pause=state==="active"||pending
-      ?'<div class="notice ems-message" data-severity="info">'+this.noticeSeverityLabel("info")+'<p>Przed zmianą trybu pomiaru zatrzymaj sterowanie EMS.</p><button type="button" id="topology-observe" class="secondary" '+(this.busy?'disabled':'')+'>Przejdź do obserwacji</button></div>'
-      :ready?'<p class="legend">EMS jest w obserwacji. Możesz zmienić tryb pomiaru.</p>'
-      :'<p class="legend">Edycja jest dostępna po potwierdzeniu obserwacji przez EMS.</p>';
+    const pause="";
     return '<section aria-label="Pomiar i sterowanie"><h2>Pomiar i sterowanie</h2>'+summary+pause+
       '<label>Tryb pomiaru EMS<select id="topology" data-topology="true" '+(ready?'':'disabled')+'><option value="load_only" '+(selected==="load_only"?'selected':'')+'>Zero Export To Load</option><option value="load_with_external_ct" '+(selected==="load_with_external_ct"?'selected':'')+'>Zero Export To CT</option></select></label>'+
       (this.drafts.topology!==undefined&&selected!==saved?'<p role="status" class="legend">Niezapisana zmiana.</p>':'')+
       '<p class="legend">W trybie Zero Export To Load zużycie domu pochodzi z wyjścia LOAD. W trybie Zero Export To CT odczyt Load Power z Deye już obejmuje odbiory między CT a portem GRID. Zewnętrzny CT mierzy przyłącze.</p>'+
-      '<p class="legend">W obserwacji zapis przełącza tryb falownika Deye. EMS zapisze układ pomiarowy po zgodnym odczycie encji trybu. Przed włączeniem sterowania sprawdź przypisanie encji pomiarowych.</p>'+
+      '<p class="legend">EMS zapisze układ pomiarowy po zgodnym odczycie trybu falownika i sprawdzi przypisania encji.</p>'+
       '<button type="button" id="topology-save" '+(ready?'':'disabled')+'>Zapisz tryb pomiaru</button></section>';
   }
   hardwareHtml(){
@@ -2116,14 +2194,17 @@ class DeyeEMSPanel extends HTMLElement {
       ["read","Pobór z sieci łącznie",number("grid_import_limit_kw",o.grid_import_limit_kw,"kW","Limit przyłącza")],
       ["read","Pobór z sieci na fazę",number("grid_phase_limit_kw",o.grid_phase_limit_kw,"kW","Limit przyłącza na fazę")]
     ]);
-    return '<section aria-label="Falownik i ograniczenia"><h2>Falownik i ograniczenia</h2>'+device+
+    const action=this.hardwareOpen?'<button id="hardware-cancel" type="button" class="secondary" '+(this.hardwareCommitting?'disabled':'')+'>Anuluj zmianę</button>':
+      '<button id="hardware-open" type="button" class="secondary" '+(this.busy?'disabled':'')+'>'+(h.model_id?"Zmień model falownika":"Wybierz model falownika")+'</button>';
+    // Keep the action and its wizard at the top; selecting a model never implicitly stops control.
+    return '<section aria-label="Falownik i ograniczenia"><div class="hardware-heading"><h2>Falownik i ograniczenia</h2>'+action+'</div>'+this.hardwareEditorHtml()+device+
       '<div class="hardware-summary-grid"><div><h3>Parametry producenta</h3>'+this.infoListHtml("Parametry producenta",catalog)+
-      (numeric(h.grid_passthrough_a)!==null?'<p class="legend">Przepustowość GRID → LOAD jest parametrem sprzętowym. Limit poboru jest obok.</p>':'')+'</div>'+
+      '</div>'+
       '<div><h3>Limity używane przez EMS</h3>'+effective+
       '<p class="legend">Prąd ładowania zależy także od limitów Deye i BMS oraz od bieżących pomiarów.</p></div></div>'+
       (h.control_supported===false?'<p class="notice warning" data-severity="warning">'+this.noticeSeverityLabel("warning")+'Ten profil nie ma potwierdzonej obsługi sterowania. Pozostaw EMS w obserwacji.</p>':'')+
       (source?'<p class="legend"><a href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Dokumentacja producenta</a></p>':'')+
-      this.hardwareEditorHtml()+'</section>';
+      '</section>';
   }
   tariffZone(row){
     if(typeof row?.zone_label==="string"&&row.zone_label.trim())return row.zone_label;
@@ -2690,8 +2771,7 @@ class DeyeEMSPanel extends HTMLElement {
   }
   tariffCalendarHtml(){
     const calendar=this.payload?.options?.tariff_calendar;
-    const heading='<section aria-label="Harmonogram taryfy"><h2'+
-      (this.dashboardEmbedded?'':' id="ems-tariff" tabindex="-1"')+'>Plan do 07:00</h2>';
+    const heading='<section aria-label="Harmonogram taryfy"><h2 id="ems-tariff" tabindex="-1">Plan do 07:00</h2>';
     if(!calendar||typeof calendar!=="object"||Array.isArray(calendar))return heading+'<p>Oczekiwanie na zapisany kalendarz silnika.</p></section>'+this.tariffCostsHtml();
     const operator=calendar.operator_label||this.tariffCatalog?.operators?.find(row=>row.operator_id===(calendar.operator_id||calendar.operator))?.label||calendar.operator||"Dotychczasowy profil własny";
     const window=this.tariffPlanWindow();
@@ -2797,6 +2877,7 @@ class DeyeEMSPanel extends HTMLElement {
     this.solcastBusy=false;this.solcastCommitting=false;
     if(render)this.render();
     await this.cleanupSolcastFlow(id);
+    if(render)await this.finishConfigurationEdit();
   }
   applySolcastResult(result,sequence){
     if(sequence!==this.solcastSequence||!this.solcastOpen){
@@ -2864,6 +2945,12 @@ class DeyeEMSPanel extends HTMLElement {
   }
   async runSolcast(operation,committing=false){
     if(this.busy||this.payload?.mode==="active")return false;
+    if(committing&&this.configurationEditId){
+      this.busy=true;
+      try{await this._hass.callWS({type:"deye_ems/command",command:"edit_validate",edit_id:this.configurationEditId});}
+      catch{this.error="Sesja edycji wygasła. Anuluj kreator i otwórz go ponownie.";this.busy=false;this.render();return false;}
+      this.busy=false;
+    }
     const sequence=++this.solcastSequence;
     this.solcastBusy=true;this.solcastCommitting=committing;this.busy=true;this.solcastError="";this.render();
     try{await operation(sequence);return sequence===this.solcastSequence;}
@@ -2873,7 +2960,7 @@ class DeyeEMSPanel extends HTMLElement {
     }finally{
       if(sequence===this.solcastSequence){
         this.solcastBusy=false;this.solcastCommitting=false;this.busy=false;this.render();
-        if(this.solcastFlow?.type==="create_entry")void this.refresh();
+        if(this.solcastFlow?.type==="create_entry"){void this.finishConfigurationEdit();void this.refresh();}
       }
     }
   }
@@ -2885,8 +2972,8 @@ class DeyeEMSPanel extends HTMLElement {
     const cleanup=this.cancelSolcast(false),openingSequence=this.solcastSequence;
     await cleanup;
     if(openingSequence!==this.solcastSequence)return;
+    if(!await this.beginConfigurationEdit())return;
     this.solcastOpen=true;
-    if(this.payload?.mode==="active"){this.render();return;}
     if(typeof this.payload?.entry_id!=="string"||!this.payload.entry_id){this.solcastError="Poczekaj na odczyt integracji i ponów otwarcie kreatora.";this.render();return;}
     return this.runSolcast(async sequence=>{
       const first=await this._hass.callApi("POST","config/config_entries/options/flow",{handler:this.payload.entry_id});
@@ -2989,7 +3076,7 @@ class DeyeEMSPanel extends HTMLElement {
       api.api_configured===false?"Połącz z Solcast":"Ustawienia Solcast";
     if(!this.solcastOpen)return '<button id="solcast-open" class="secondary" '+(this.busy?'disabled':'')+'>'+action+'</button>';
     const flow=this.solcastFlow,active=this.payload?.mode==="active",disabled=this.busy||active;
-    const locked=active?'<div class="notice" data-severity="warning">'+this.noticeSeverityLabel("warning")+'Konfiguracja Solcast wymaga trybu obserwacji. <button id="solcast-observe" class="secondary" '+(this.busy?'disabled':'')+'>Przejdź do obserwacji</button></div>':'';
+    const locked="";
     let body='';
     if(flow?.type==="menu")body='<div class="actions">'+[["solcast_manual",api.api_configured?"Edytuj połączenie":"Wpisz dane połączenia"],["solcast_import","Importuj ustawienia z HA"],["solcast_disable","Wyłącz pobieranie przez EMS"]].filter(([key])=>flow.menu_options.includes(key)).map(([key,label])=>'<button type="button" class="secondary" data-solcast-step="'+key+'" '+(disabled?'disabled':'')+'>'+label+'</button>').join("")+'</div>';
     if(flow?.type==="form")body='<form id="solcast-form"><fieldset '+(disabled?'disabled':'')+'><div class="fields">'+flow.data_schema.map(field=>this.solcastFieldHtml(field)).join("")+'</div></fieldset>'+flow.errors.map(message=>'<p role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(message)+'</p>').join("")+(flow.note?'<p class="notice solcast-note" data-severity="info">'+this.noticeSeverityLabel("info")+esc(flow.note)+'</p>':'')+'<p class="legend">Pobieranie po zapisie może zużyć limit API. Nieznane wykorzystanie pozostaw jako pełny limit doby UTC. Import nie wyłącza pobierania przez inne integracje.</p><div class="actions"><button type="submit" '+(disabled?'disabled':'')+'>'+(flow.step_id==="solcast_import"?'Wczytaj ustawienia do podglądu':'Zapisz i włącz pobieranie API')+'</button></div></form>';
@@ -3002,7 +3089,6 @@ class DeyeEMSPanel extends HTMLElement {
     root.getElementById("solcast-open")?.addEventListener("click",()=>this.openSolcast());
     root.getElementById("solcast-reopen")?.addEventListener("click",()=>this.openSolcast());
     root.getElementById("solcast-cancel")?.addEventListener("click",()=>this.cancelSolcast());
-    root.getElementById("solcast-observe")?.addEventListener("click",async()=>{if(await this.command({command:"mode",mode:"shadow"})){if(!this.solcastFlow||this.solcastFlow.type==="abort")await this.openSolcast();else this.render();}});
     root.querySelectorAll("[data-solcast-step]").forEach(button=>button.addEventListener("click",()=>{if(this.busy||this.payload?.mode==="active")return;if(button.dataset.solcastStep==="solcast_disable"){this.solcastConfirmDisable=true;this.render();}else this.advanceSolcast({next_step_id:button.dataset.solcastStep});}));
     root.getElementById("solcast-disable-confirm")?.addEventListener("click",()=>this.advanceSolcast({next_step_id:"solcast_disable"}));
     root.getElementById("solcast-disable-back")?.addEventListener("click",()=>{this.solcastConfirmDisable=false;this.render();});
@@ -3021,6 +3107,7 @@ class DeyeEMSPanel extends HTMLElement {
     if(this.tariffBusy)this.busy=false;
     this.tariffBusy=false;this.tariffCommitting=false;
     if(render)this.render();await this.cleanupSolcastFlow(id);
+    if(render)await this.finishConfigurationEdit();
   }
   applyTariffResult(result,sequence){
     if(sequence!==this.tariffSequence||!this.tariffOpen){void this.cleanupSolcastFlow(result?.flow_id);return false;}
@@ -3060,10 +3147,16 @@ class DeyeEMSPanel extends HTMLElement {
   }
   async runTariff(operation,committing=false){
     if(this.busy||this.payload?.mode==="active")return false;
+    if(committing&&this.configurationEditId){
+      this.busy=true;
+      try{await this._hass.callWS({type:"deye_ems/command",command:"edit_validate",edit_id:this.configurationEditId});}
+      catch{this.error="Sesja edycji wygasła. Anuluj kreator i otwórz go ponownie.";this.busy=false;this.render();return false;}
+      this.busy=false;
+    }
     const sequence=++this.tariffSequence;this.tariffBusy=true;this.tariffCommitting=committing;this.busy=true;this.tariffError="";this.render();
     try{await operation(sequence);return sequence===this.tariffSequence;}
     catch{if(sequence===this.tariffSequence&&this.tariffOpen)this.tariffError="Nie udało się otworzyć lub zapisać taryfy. Sprawdź połączenie z HA i aktualną wersję integracji.";return false;}
-    finally{if(sequence===this.tariffSequence){this.tariffBusy=false;this.tariffCommitting=false;this.busy=false;this.render();if(this.tariffFlow?.type==="create_entry")void this.refresh();}}
+    finally{if(sequence===this.tariffSequence){this.tariffBusy=false;this.tariffCommitting=false;this.busy=false;this.render();if(this.tariffFlow?.type==="create_entry"){void this.finishConfigurationEdit();void this.refresh();}}}
   }
   async readTariffCatalog(sequence){
     try{
@@ -3080,8 +3173,8 @@ class DeyeEMSPanel extends HTMLElement {
     if(this.sourceOpen)await this.cancelSources(false);
     if(this.hardwareOpen)await this.cancelHardware(false);
     const cleanup=this.cancelTariff(false),sequence=this.tariffSequence;await cleanup;if(sequence!==this.tariffSequence)return;
+    if(!await this.beginConfigurationEdit())return;
     this.tariffOpen=true;
-    if(this.payload?.mode==="active"){this.render();return;}
     if(typeof this.payload?.entry_id!=="string"||!this.payload.entry_id){this.tariffError="Poczekaj na odczyt integracji i ponów otwarcie kreatora.";this.render();return;}
     return this.runTariff(async request=>{
       await this.readTariffCatalog(request);
@@ -3125,7 +3218,7 @@ class DeyeEMSPanel extends HTMLElement {
   tariffEditorHtml(){
     if(!this.tariffOpen)return '<button id="tariff-open" class="secondary" '+(this.busy?'disabled':'')+'>'+(this.payload?.options?.tariff_contract_confirmed===true?"Zmień taryfę":"Wybierz taryfę TAURON")+'</button>';
     const flow=this.tariffFlow,active=this.payload?.mode==="active",disabled=this.busy||active;
-    let body=active?'<p class="notice" data-severity="warning">'+this.noticeSeverityLabel("warning")+'Zmiana taryfy wymaga obserwacji. Dotychczasowe sterowanie działa do jawnego przełączenia. <button id="tariff-observe" class="secondary" '+(this.busy?'disabled':'')+'>Przejdź do obserwacji</button></p>':'';
+    let body="";
     if(flow?.type==="form"){
       const fields=flow.fields.map(field=>field.name==="operator_id"?'<p>Operator: <b>TAURON Dystrybucja</b></p>':field.type==="boolean"?'<label class="check"><input type="checkbox" data-tariff-field="'+esc(field.name)+'" '+(this.tariffDraft[field.name]===true?'checked':'')+'>'+esc(tariffLabels[field.name])+'</label>':'<label>'+esc(tariffLabels[field.name])+'<select data-tariff-field="'+esc(field.name)+'" required><option value="" disabled '+(!this.tariffDraft[field.name]?'selected':'')+'>Wybierz…</option>'+field.options.map(option=>'<option value="'+esc(option.value)+'" '+(option.value===this.tariffDraft[field.name]?'selected':'')+'>'+esc(option.label)+'</option>').join("")+'</select></label>').join("");
       const stages={tariff_operator:"Dostępny operator: TAURON Dystrybucja. Wybierz taryfę zgodną z umową.",tariff_plan:"Wybierz taryfę i zegar potwierdzony dla Twojego licznika. Czas lokalny zmienia się lato/zima; stały CET pozostaje czasem zimowym. Podgląd nie zapisuje ustawień.",tariff_confirm:"Sprawdź harmonogram, dni wolne, sezon i zegar. Zapis zmieni wyłącznie profil taryfy i jego potwierdzenia; pozostałe ustawienia zostaną zachowane."};
@@ -3140,7 +3233,6 @@ class DeyeEMSPanel extends HTMLElement {
     root.getElementById("tariff-open")?.addEventListener("click",()=>this.openTariff());
     root.getElementById("tariff-reopen")?.addEventListener("click",()=>this.openTariff());
     root.getElementById("tariff-cancel")?.addEventListener("click",()=>this.cancelTariff());
-    root.getElementById("tariff-observe")?.addEventListener("click",async()=>{if(await this.command({command:"mode",mode:"shadow"}))await this.openTariff();});
     root.querySelectorAll("[data-tariff-field]").forEach(input=>input.addEventListener("input",()=>{this.tariffDraft[input.dataset.tariffField]=input.type==="checkbox"?input.checked:input.value;
       if(input.dataset.tariffField==="profile_id")this.updateTariffSelection();
     }));
@@ -3153,6 +3245,7 @@ class DeyeEMSPanel extends HTMLElement {
     if(this.hardwareBusy)this.busy=false;
     this.hardwareBusy=false;this.hardwareCommitting=false;
     if(render)this.render();await this.cleanupSolcastFlow(id);
+    if(render)await this.finishConfigurationEdit();
   }
   applyHardwareResult(result,sequence){
     if(sequence!==this.hardwareSequence||!this.hardwareOpen){void this.cleanupSolcastFlow(result?.flow_id);return false;}
@@ -3187,10 +3280,16 @@ class DeyeEMSPanel extends HTMLElement {
   }
   async runHardware(operation,committing=false){
     if(this.busy||this.payload?.mode==="active")return false;
+    if(committing&&this.configurationEditId){
+      this.busy=true;
+      try{await this._hass.callWS({type:"deye_ems/command",command:"edit_validate",edit_id:this.configurationEditId});}
+      catch{this.error="Sesja edycji wygasła. Anuluj kreator i otwórz go ponownie.";this.busy=false;this.render();return false;}
+      this.busy=false;
+    }
     const sequence=++this.hardwareSequence;this.hardwareBusy=true;this.hardwareCommitting=committing;this.busy=true;this.hardwareError="";this.render();
     try{await operation(sequence);return sequence===this.hardwareSequence;}
     catch{if(sequence===this.hardwareSequence&&this.hardwareOpen)this.hardwareError="Nie udało się otworzyć lub zapisać modelu. Sprawdź połączenie z HA i spróbuj ponownie.";return false;}
-    finally{if(sequence===this.hardwareSequence){this.hardwareBusy=false;this.hardwareCommitting=false;this.busy=false;this.render();if(this.hardwareFlow?.type==="create_entry")void this.refresh();}}
+    finally{if(sequence===this.hardwareSequence){this.hardwareBusy=false;this.hardwareCommitting=false;this.busy=false;this.render();if(this.hardwareFlow?.type==="create_entry"){void this.finishConfigurationEdit();void this.refresh();}}}
   }
   async openHardware(){
     if(this.busy)return;
@@ -3198,8 +3297,8 @@ class DeyeEMSPanel extends HTMLElement {
     if(this.solcastOpen)await this.cancelSolcast(false);
     if(this.sourceOpen)await this.cancelSources(false);
     const cleanup=this.cancelHardware(false),sequence=this.hardwareSequence;await cleanup;if(sequence!==this.hardwareSequence)return;
+    if(!await this.beginConfigurationEdit())return;
     this.hardwareOpen=true;
-    if(this.payload?.mode==="active"){this.render();return;}
     if(typeof this.payload?.entry_id!=="string"||!this.payload.entry_id){this.hardwareError="Poczekaj na odczyt integracji i ponów otwarcie kreatora.";this.render();return;}
     return this.runHardware(async request=>{
       const first=await this._hass.callApi("POST","config/config_entries/options/flow",{handler:this.payload.entry_id});
@@ -3227,22 +3326,22 @@ class DeyeEMSPanel extends HTMLElement {
     },confirm);
   }
   hardwareEditorHtml(){
-    if(!this.hardwareOpen)return '<button id="hardware-open" class="secondary" '+(this.busy?'disabled':'')+'>'+(this.payload?.options?.hardware_profile?.model_id?"Zmień model falownika":"Wybierz model falownika")+'</button>';
+    if(!this.hardwareOpen)return "";
     const flow=this.hardwareFlow,active=this.payload?.mode==="active",disabled=this.busy||active;
-    let body=active?'<p class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+'Zmiana modelu wymaga obserwacji. <button id="hardware-observe" class="secondary" '+(this.busy?'disabled':'')+'>Przejdź do obserwacji</button></p>':'';
+    const observation="";
+    let body="";
     if(flow?.type==="form"){
       const fields=flow.fields.map(field=>field.type==="boolean"?'<label class="check"><input type="checkbox" data-hardware-field="'+esc(field.name)+'" '+(this.hardwareDraft[field.name]===true?'checked':'')+'>'+esc(hardwareLabels[field.name])+'</label>':'<label>'+esc(hardwareLabels[field.name])+'<select data-hardware-field="'+esc(field.name)+'" '+(field.required?'required':'')+'>'+field.options.map(option=>'<option value="'+esc(option.value)+'" '+(option.value===this.hardwareDraft[field.name]?'selected':'')+'>'+esc(option.label)+'</option>').join("")+'</select></label>').join("");
       body+='<form id="hardware-form">'+(flow.note?'<p class="notice solcast-note" data-severity="info">'+this.noticeSeverityLabel("info")+esc(flow.note)+'</p>':'')+'<fieldset '+(disabled?'disabled':'')+'><div class="fields">'+fields+'</div></fieldset>'+flow.errors.map(error=>'<p role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(error)+'</p>').join("")+'<p class="legend">'+(flow.step_id==="inverter"?'Wybór modelu określa liczbę faz falownika. Dla modelu własnego ustaw ją ręcznie. Dla falownika jednofazowego na przyłączu trójfazowym wybór fazy pojawi się w następnym kroku. Podgląd nie zapisuje konfiguracji.':'Sprawdź model i moc na fazę w podglądzie. Zapis zachowa rezerwę SoC, topologię oraz przypisania encji; po zapisie silnik sprawdzi warunki automatycznego włączenia.')+'</p><button type="submit" '+(disabled?'disabled':'')+'>'+(flow.step_id==="inverter"?'Pokaż parametry modelu':'Zapisz model i ograniczenia')+'</button></form>';
     }
     if(flow?.type==="abort")body+='<button id="hardware-reopen" class="secondary" '+(disabled?'disabled':'')+'>Otwórz kreator ponownie</button>';
-    return '<div class="hardware-editor">'+(this.hardwareError?'<p role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(this.hardwareError)+'</p>':'')+(this.hardwareNotice?'<p role="status" class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+esc(this.hardwareNotice)+'</p>':'')+(this.hardwareBusy?'<p role="status">'+(this.hardwareCommitting?'Zapisywanie modelu w HA…':'Łączenie z kreatorem HA…')+'</p>':'')+body+'<div class="actions"><button id="hardware-cancel" type="button" class="secondary" '+(this.hardwareCommitting?'disabled':'')+'>'+'Anuluj kreator'+'</button></div></div>';
+    return '<div class="hardware-editor">'+observation+(this.hardwareError?'<p role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(this.hardwareError)+'</p>':'')+(this.hardwareNotice?'<p role="status" class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+esc(this.hardwareNotice)+'</p>':'')+(this.hardwareBusy?'<p role="status">'+(this.hardwareCommitting?'Zapisywanie modelu w HA…':'Łączenie z kreatorem HA…')+'</p>':'')+body+'</div>';
   }
   bindHardware(){
     const root=this.shadowRoot;
     root.getElementById("hardware-open")?.addEventListener("click",()=>this.openHardware());
     root.getElementById("hardware-reopen")?.addEventListener("click",()=>this.openHardware());
     root.getElementById("hardware-cancel")?.addEventListener("click",()=>this.cancelHardware());
-    root.getElementById("hardware-observe")?.addEventListener("click",async()=>{if(await this.command({command:"mode",mode:"shadow"}))await this.openHardware();});
     root.querySelectorAll("[data-hardware-field]").forEach(input=>input.addEventListener("input",()=>{this.hardwareDraft[input.dataset.hardwareField]=input.type==="checkbox"?input.checked:input.value;}));
     root.getElementById("hardware-form")?.addEventListener("submit",event=>{event.preventDefault();return this.submitHardware();});
   }
@@ -3256,6 +3355,7 @@ class DeyeEMSPanel extends HTMLElement {
     this.sourceBusy=false;this.sourceCommitting=false;
     if(render)this.render();
     await this.cleanupSolcastFlow(id);
+    if(render)await this.finishConfigurationEdit();
   }
   applySourcesResult(result,sequence){
     if(sequence!==this.sourceSequence||!this.sourceOpen){void this.cleanupSolcastFlow(result?.flow_id);return false;}
@@ -3319,6 +3419,12 @@ class DeyeEMSPanel extends HTMLElement {
   }
   async runSources(operation,committing=false){
     if(this.busy||this.payload?.mode==="active")return false;
+    if(committing&&this.configurationEditId){
+      this.busy=true;
+      try{await this._hass.callWS({type:"deye_ems/command",command:"edit_validate",edit_id:this.configurationEditId});}
+      catch{this.error="Sesja edycji wygasła. Anuluj kreator i otwórz go ponownie.";this.busy=false;this.render();return false;}
+      this.busy=false;
+    }
     const sequence=++this.sourceSequence;
     this.sourceBusy=true;this.sourceCommitting=committing;this.busy=true;this.sourceError="";this.render();
     try{await operation(sequence);return sequence===this.sourceSequence;}
@@ -3326,7 +3432,7 @@ class DeyeEMSPanel extends HTMLElement {
       if(sequence===this.sourceSequence&&this.sourceOpen)this.sourceError=this.sourceFailure(error,committing);
       return false;
     }
-    finally{if(sequence===this.sourceSequence){this.sourceBusy=false;this.sourceCommitting=false;this.busy=false;this.render();if(this.sourceFlow?.type==="create_entry")void this.refresh();}}
+    finally{if(sequence===this.sourceSequence){this.sourceBusy=false;this.sourceCommitting=false;this.busy=false;this.render();if(this.sourceFlow?.type==="create_entry"){void this.finishConfigurationEdit();void this.refresh();}}}
   }
   async openSources(group=null,profileEdit=group===null){
     if(this.busy)return;
@@ -3337,8 +3443,8 @@ class DeyeEMSPanel extends HTMLElement {
     await cleanup;if(sequence!==this.sourceSequence)return;
     this.sourceEditGroup=group;
     this.sourceProfileEdit=profileEdit;
+    if(!await this.beginConfigurationEdit())return;
     this.sourceOpen=true;
-    if(this.payload?.mode==="active"){this.render();return;}
     if(typeof this.payload?.entry_id!=="string"||!this.payload.entry_id){this.sourceError="Poczekaj na odczyt integracji i ponów otwarcie kreatora.";this.render();return;}
     return this.runSources(async request=>{
       const first=await this._hass.callApi("POST","config/config_entries/options/flow",{handler:this.payload.entry_id});
@@ -3494,8 +3600,7 @@ class DeyeEMSPanel extends HTMLElement {
     const tools=(id,name)=>{
       if(this.sourceOpen)return "";
       const action=id==="loads"?"Edytuj odbiorniki":"Edytuj encje";
-      const hint=this.payload?.mode==="active"?"Edycja wymaga trybu obserwacji.":
-        id==="loads"?"Wybierz odbiornik w sekcji Dodatkowe zużycia.":
+      const hint=id==="loads"?"Wybierz odbiornik w sekcji Dodatkowe zużycia.":
         "Każde przypisanie można edytować niezależnie od profilu.";
       return '<div class="source-edit-tools" role="row"><button type="button" data-edit-sources="'+id+'" aria-label="'+action+' · '+esc(name)+'" '+
         (this.busy?"disabled":"")+'>'+action+'</button><span>'+hint+'</span></div>';
@@ -3522,7 +3627,7 @@ class DeyeEMSPanel extends HTMLElement {
     const active=this.payload?.mode==="active",disabled=this.busy||active,flow=this.sourceFlow;
     let body="";
     if(this.sourceOpen){
-      body=active?'<p class="notice" data-severity="warning">'+this.noticeSeverityLabel("warning")+'Zmiana źródeł wymaga obserwacji. <button id="sources-observe" class="secondary" '+(this.busy?'disabled':'')+'>Przejdź do obserwacji</button></p>':'';
+      body="";
       if(flow?.type==="form"){
         const external=["yambms","manual"].includes(flow.profile)&&!this.sourceEditGroup&&this.sourceProfileEdit;
         const editingGroup=Boolean(this.sourceEditGroup);
@@ -3613,7 +3718,6 @@ class DeyeEMSPanel extends HTMLElement {
     root.getElementById("sources-back")?.addEventListener("click",()=>{this.sourceReview=null;this.render();});
     root.getElementById("sources-reopen")?.addEventListener("click",()=>this.openSources(this.sourceEditGroup,this.sourceProfileEdit));
     root.getElementById("sources-cancel")?.addEventListener("click",()=>this.cancelSources());
-    root.getElementById("sources-observe")?.addEventListener("click",async()=>{if(await this.command({command:"mode",mode:"shadow"}))await this.openSources(this.sourceEditGroup,this.sourceProfileEdit);});
     root.querySelectorAll("[data-source-field]").forEach(input=>{
       // Some mobile pickers commit on change without a preceding input.
       const capture=()=>{this.sourceDraft[input.dataset.sourceField]=input.value;};
@@ -3621,13 +3725,14 @@ class DeyeEMSPanel extends HTMLElement {
     });
     root.getElementById("sources-form")?.addEventListener("submit",event=>{event.preventDefault();return this.submitSources();});
   }
-  editLoad(channel=null,revision=this.payload?.loads_revision){
-    if(this.busy||this.payload?.mode==="active"||!Array.isArray(this.payload?.effective_loads))return;
+  async editLoad(channel=null,revision=this.payload?.loads_revision){
+    if(this.busy||!Array.isArray(this.payload?.effective_loads))return;
+    if((this.payload?.mode==="active"||this.postSavePending())&&!await this.beginConfigurationEdit())return;
     this.loadDraft={original_energy_entity:channel?.energy_entity||"",name:channel?.name||"",energy_entity:channel?.energy_entity||"",power_entity:channel?.power_entity||"",enabled:channel?.enabled!==false,revision};
     this.loadDelete=null;this.loadError="";this.render();
   }
   async saveLoad(){
-    if(!this.loadDraft||this.busy||this.payload?.mode==="active")return;
+    if(!this.loadDraft||this.busy)return;
     const draft={...this.loadDraft};
     const ok=await this.command({command:"load_save",original_energy_entity:draft.original_energy_entity,
       channel:{name:draft.name.trim(),energy_entity:draft.energy_entity.trim(),power_entity:draft.power_entity.trim(),included_in_load:true,enabled:draft.enabled},expected_loads_revision:draft.revision});
@@ -3635,20 +3740,20 @@ class DeyeEMSPanel extends HTMLElement {
     this.render();
   }
   async deleteLoad(){
-    if(!this.loadDelete||this.busy||this.payload?.mode==="active")return;
+    if(!this.loadDelete||this.busy)return;
     const chosen=this.loadDelete;
     const ok=await this.command({command:"load_delete",original_energy_entity:chosen.energy_entity,expected_loads_revision:chosen.revision});
     if(ok){this.loadDelete=null;this.loadError="";}else this.loadError=this.error;
     this.render();
   }
   async toggleLoad(channel,enabled,revision){
-    if(this.busy||this.payload?.mode==="active")return;
+    if(this.busy)return;
     const ok=await this.command({command:"load_toggle",original_energy_entity:channel.energy_entity,enabled,expected_loads_revision:revision});
     this.loadError=ok?"":this.error;this.render();
   }
   loadsHtml(){
-    const p=this.payload||{},ready=Array.isArray(p.effective_loads),loads=ready?p.effective_loads:[],active=p.mode==="active",disabled=this.busy||active||!ready;
-    const locked=active?'<div class="notice" data-severity="warning">'+this.noticeSeverityLabel("warning")+'Zmiana odbiorników wymaga trybu obserwacji. <button id="loads-observe" class="secondary" '+(this.busy?'disabled':'')+'>Przejdź do obserwacji</button></div>':'<div class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+'<button id="loads-resume" '+(this.busy||!ready||this.loadDraft||this.loadDelete?'disabled':'')+'>Włącz sterowanie po edycji</button></div>';
+    const p=this.payload||{},ready=Array.isArray(p.effective_loads),loads=ready?p.effective_loads:[],active=p.mode==="active",disabled=this.busy||!ready;
+    const locked="";
     const list=loads.map((load,index)=>{
       const name=load.name||load.energy_entity,enabled=load.enabled!==false;
       const attrs=disabled?'disabled':'';
@@ -3680,14 +3785,12 @@ class DeyeEMSPanel extends HTMLElement {
   }
   bindLoads(){
     const root=this.shadowRoot,loads=this.payload?.effective_loads||[],revision=this.payload?.loads_revision;
-    root.getElementById("loads-observe")?.addEventListener("click",()=>this.command({command:"mode",mode:"shadow"}));
-    root.getElementById("loads-resume")?.addEventListener("click",()=>this.command({command:"mode",mode:"active"}));
     root.getElementById("load-add")?.addEventListener("click",()=>this.editLoad(null,revision));
     root.querySelectorAll("[data-load-edit]").forEach(button=>button.addEventListener("click",()=>this.editLoad(loads[Number(button.dataset.loadEdit)],revision)));
-    root.querySelectorAll("[data-load-delete]").forEach(button=>button.addEventListener("click",()=>{if(this.busy||this.payload.mode==="active")return;const load=loads[Number(button.dataset.loadDelete)];this.loadDelete={energy_entity:load.energy_entity,name:load.name||load.energy_entity,revision};this.loadDraft=null;this.loadError="";this.render();}));
+    root.querySelectorAll("[data-load-delete]").forEach(button=>button.addEventListener("click",async()=>{if(this.busy)return;if((this.payload?.mode==="active"||this.postSavePending())&&!await this.beginConfigurationEdit())return;const load=loads[Number(button.dataset.loadDelete)];this.loadDelete={energy_entity:load.energy_entity,name:load.name||load.energy_entity,revision};this.loadDraft=null;this.loadError="";this.render();}));
     root.querySelectorAll("[data-load-toggle]").forEach(input=>input.addEventListener("change",()=>this.toggleLoad(loads[Number(input.dataset.loadToggle)],input.checked,revision)));
-    root.getElementById("load-cancel")?.addEventListener("click",()=>{this.loadDraft=null;this.loadError="";this.render();});
-    root.getElementById("load-cancel-delete")?.addEventListener("click",()=>{this.loadDelete=null;this.loadError="";this.render();});
+    root.getElementById("load-cancel")?.addEventListener("click",async()=>{this.loadDraft=null;this.loadError="";this.render();await this.finishConfigurationEdit();});
+    root.getElementById("load-cancel-delete")?.addEventListener("click",async()=>{this.loadDelete=null;this.loadError="";this.render();await this.finishConfigurationEdit();});
     root.getElementById("load-confirm-delete")?.addEventListener("click",()=>this.deleteLoad());
     root.querySelectorAll("[data-load-field]").forEach(input=>input.addEventListener("input",()=>{if(this.loadDraft)this.loadDraft[input.dataset.loadField]=input.value;}));
     root.getElementById("load-form")?.addEventListener("submit",event=>{event.preventDefault();this.saveLoad();});
@@ -3777,6 +3880,8 @@ class DeyeEMSPanel extends HTMLElement {
       ".model-chart{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;margin-top:12px}.model-chart-scale{position:relative;height:230px;color:var(--secondary-text-color);font-size:12px}.model-chart-scale span{position:absolute;right:0;transform:translateY(-50%)}.model-chart-scale{min-width:36px}.model-chart-scale span:nth-child(2){top:50%}.model-chart-scale span:last-child{top:100%}.model-chart-plot{position:relative;border-left:1px solid var(--divider-color);border-bottom:1px solid var(--divider-color)}#model-chart{cursor:crosshair;touch-action:pan-y}#model-chart-crosshair line{stroke:var(--secondary-text-color);stroke-dasharray:4 4;vector-effect:non-scaling-stroke}#model-chart-readout{position:absolute;top:4px;margin:4px;padding:6px 8px;border-radius:6px;background:var(--card-background-color,var(--primary-background-color));color:var(--primary-text-color);border:1px solid var(--divider-color);font-size:12px;pointer-events:none}.model-chart-times{position:relative;height:19px;margin-top:6px;color:var(--secondary-text-color);font-size:12px}.model-chart-times time{position:absolute;white-space:nowrap;transform:translateX(-50%)}.model-chart-times time:first-child{transform:none}.model-chart-times time:last-child:not(:first-child){transform:translateX(-100%)}.model-chart-body>p{margin:0 0 8px}@media(max-width:520px){.model-chart-times time:not(:first-child):not(:last-child){display:none}}"+
       ":host{display:block;min-height:100vh;background:var(--ha-panel-background,var(--lovelace-background,var(--background-image,var(--ems-dashboard-background,var(--primary-background-color,#fafafa)))));color:var(--primary-text-color,#212121);font:15px var(--primary-font-family,var(--ha-font-family-body,system-ui))}:host([dashboard-embedded]){min-height:0;background:transparent}*{box-sizing:border-box}main{max-width:1180px;margin:auto;padding:32px 24px 64px}header{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:24px}h1{font-size:28px;margin:0}h2{font-size:19px;margin:0 0 16px}.eyebrow{color:var(--secondary-text-color);font-size:12px;letter-spacing:1.7px;text-transform:uppercase;margin-bottom:8px}.pill{padding:9px 14px;border-radius:var(--ha-border-radius-pill,100px);background:var(--label-badge-background-color,var(--secondary-background-color));color:var(--label-badge-text-color,var(--primary-text-color));border:1px solid var(--divider-color);font-weight:650}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.stats{grid-template-columns:repeat(4,minmax(0,1fr))}header,article,section{background:var(--ha-card-background,var(--card-background-color,#fff));backdrop-filter:var(--ha-card-backdrop-filter,none);border-width:var(--ha-card-border-width,1px);border-style:solid;border-color:var(--ha-card-border-color,var(--divider-color,#e0e0e0));border-radius:var(--ha-card-border-radius,var(--ha-border-radius-lg,12px));box-shadow:var(--ha-card-box-shadow,none);color:var(--primary-text-color);padding:22px}.label,.sub{display:block;color:var(--secondary-text-color);font-size:13px}.sub{margin-top:10px;min-height:16px}strong{display:block;font-size:32px;line-height:1.5;letter-spacing:-1px}strong small{font-weight:450;letter-spacing:0;font-size:16px;margin-left:5px}section{margin-top:18px}.notice{padding:14px 18px;background:var(--secondary-background-color);color:var(--primary-text-color);border-radius:var(--ha-card-border-radius,12px);line-height:1.6;margin:18px 0}.warning{border-inline-start:4px solid var(--warning-color)}.error{border-inline-start:4px solid var(--error-color)}.actions{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}"+
       "button,.button-link{font:inherit;display:inline-flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;line-height:normal;cursor:pointer;border:1px solid transparent;border-radius:var(--ha-button-border-radius,var(--ha-border-radius-pill,20px));padding:11px 16px;background:var(--ems-button-background,var(--ha-color-fill-primary-normal-resting,var(--secondary-background-color)));color:var(--ems-button-text,var(--ha-color-on-primary-normal,var(--primary-color)));font-weight:var(--ha-font-weight-medium,600);box-shadow:var(--ha-button-box-shadow,none)}button.secondary,.button-link.secondary{background:transparent;color:var(--primary-color);border-color:var(--divider-color)}button:hover:not(:disabled),.button-link:hover{background:var(--ems-button-hover,var(--ha-color-fill-primary-normal-hover,var(--secondary-background-color)))}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--ha-color-focus,var(--primary-color));outline-offset:3px}button:disabled,input:disabled,select:disabled{opacity:1;color:var(--input-disabled-ink-color,var(--secondary-text-color));background:var(--input-disabled-fill-color,var(--secondary-background-color));border-color:var(--divider-color);cursor:not-allowed} input:is([data-key=inverter_max_power_kw],[data-key=inverter_phase_max_power_kw]):disabled{color:var(--primary-text-color);-webkit-text-fill-color:var(--primary-text-color)} .mode-controls{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;width:100%}.mode-controls button{white-space:normal}svg{width:100%;height:230px;display:block}svg polyline{stroke:var(--primary-color)}svg line{stroke:var(--warning-color,var(--secondary-text-color))}.legend{font-size:12px;color:var(--secondary-text-color)}.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}label{display:block;font-size:13px;color:var(--input-label-ink-color,var(--secondary-text-color))}input,select{margin-top:7px;width:100%;border:1px solid var(--input-idle-line-color,var(--divider-color));border-radius:var(--ha-border-radius-md,8px);background:var(--input-fill-color,var(--ha-color-form-background,var(--secondary-background-color)));color:var(--input-ink-color,var(--primary-text-color));padding:10px;font:inherit;caret-color:var(--primary-color);accent-color:var(--primary-color)}select option,optgroup{background:var(--primary-background-color,Canvas);color:var(--primary-text-color,CanvasText)}select option:disabled{color:var(--secondary-text-color,GrayText)}label button{margin-top:8px;padding:7px 10px;font-size:12px}.table{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px}#telemetry-diagnostics-table td:last-child{white-space:normal;min-width:12ch}th,td{text-align:right;white-space:nowrap;padding:9px 12px;border-bottom:1px solid var(--divider-color)}th:first-child,td:first-child{text-align:left}footer{color:var(--secondary-text-color);font-size:12px;line-height:1.7;margin-top:24px}a{color:var(--primary-color);text-underline-offset:3px}summary{cursor:pointer;padding:18px 2px;font-weight:650}.reserve label{max-width:320px}.loads{display:grid;gap:12px;list-style:none;padding:0}.load-row{display:grid;gap:12px;min-width:0}.load-title{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.load-title h3{margin:0}.load-readings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:8px}.load-reading{display:grid;gap:4px;padding:10px 12px;border-radius:10px;background:var(--secondary-background-color);overflow-wrap:anywhere}.load-reading b{font-size:1.2em}.load-reading small,.load-reading span{color:var(--secondary-text-color)}.load-row .actions{margin:0}.load-switch{display:flex;align-items:center;gap:7px;min-width:65px}.load-switch input{width:20px;height:20px;margin:0}code{overflow-wrap:anywhere}fieldset{border:0;padding:0;margin:0}.check{display:flex;align-items:center;gap:10px;margin-top:20px}.check input{width:auto;margin:0}form,.solcast-editor{border-top:1px solid var(--divider-color);margin-top:18px;padding-top:6px}.solcast-note{white-space:pre-line}"+
+      ".hardware-heading{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin-bottom:12px}.hardware-heading h2{flex:1 1 155px;min-width:0;margin:0!important}.hardware-heading button{flex:0 0 auto;margin:0 0 0 auto;max-width:100%;white-space:normal}.hardware-editor{margin:0 0 12px}.hardware-editor .notice:first-child{margin-top:0}@media(max-width:420px){.hardware-heading{gap:6px}.hardware-heading h2{flex-basis:100px}.hardware-heading button{font-size:13px;padding:7px 9px}}"+
+      ".season-chart{margin:12px 0 16px}.season-chart h4{font-size:15px;margin:6px 0;font-weight:650}.season-indicators [data-season-trend=up] strong{color:#43b963}.season-indicators [data-season-trend=down] strong{color:#f4b65b}.season-indicators strong .history-value{color:inherit}.season-chart-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;margin:6px 0 12px}.season-chart-legend span{display:inline-flex;align-items:center;gap:6px}.season-chart-legend i{display:inline-block;width:12px;height:12px;border-radius:2px}.season-chart .actual{background:#43b963}.season-chart .p50{background:#5aa9de}.season-chart .season-p10{background:#f4b65b}.season-chart-grid{display:grid;grid-template-columns:48px minmax(0,1fr);gap:8px}.season-chart-axis{display:flex;flex-direction:column;justify-content:space-between;text-align:right;font-size:12px;height:164px}.season-chart-scroll{min-width:0;overflow-x:auto;padding-bottom:4px}.season-chart-days{display:grid;grid-template-columns:repeat(var(--season-days),minmax(24px,1fr));min-width:calc(var(--season-days)*24px);gap:3px}.season-day{min-width:0;outline-offset:-2px;text-align:center}.season-bars{height:160px;display:flex;justify-content:center;align-items:flex-end;position:relative;background:linear-gradient(to top,var(--divider-color) 1px,transparent 1px 50%,var(--divider-color) 50% calc(50% + 1px),transparent calc(50% + 1px));gap:2px}.season-bar{display:block;width:40%;border-radius:3px 3px 0 0}.season-bar.zero{min-height:2px}.season-bar.missing{background:transparent;height:0}.season-bars .season-p10{position:absolute;width:40%;height:2px;right:5%;z-index:1}.season-day small{display:block;white-space:nowrap;font-size:10px;text-align:center;min-height:16px;margin-top:3px}.season-indicators>div,.season-complete-tile{background:var(--secondary-background-color);border:1px solid var(--divider-color);border-radius:8px;padding:10px;overflow-wrap:anywhere}.season-indicators strong,.season-complete-tile strong{display:block;font-size:1.15em;margin-top:5px}.season-completeness{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px;margin-top:12px}.season-complete-tile small{font-size:.75em;color:var(--secondary-text-color)}.season-complete-track{height:6px;border-radius:4px;background:var(--divider-color);margin-top:8px;overflow:hidden}.season-complete-track i{height:100%;display:block;background:var(--primary-color);border-radius:4px}@media(max-width:420px){.season-chart-grid{grid-template-columns:38px minmax(0,1fr)}.season-chart-legend{gap:4px 10px}.season-indicators>div{padding:8px}}"+
       ".top-balance{margin-bottom:24px}.top-balance .balance-header{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;margin-bottom:12px}.top-balance .balance-heading{font-size:19px!important;font-weight:650!important;color:var(--primary-text-color);line-height:1.35;margin:16px 0 8px!important}.top-balance .balance-header h2{margin:0!important;flex:1 1 270px}.balance-header #top-balance{margin-inline-start:auto;flex:0 0 auto}.top-balance .balance-editor-label{display:block}.top-balance .panel-info-list{margin:8px 0 10px}.top-balance .panel-info-list b{text-align:start}.top-balance .balance-module-row{flex-wrap:nowrap;gap:8px 12px}.balance-module-name{flex:1 1 0;min-width:0;overflow-wrap:anywhere}.top-balance .balance-module-name .history-value{max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:start}.balance-row-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto;margin-inline-start:auto}.balance-row-actions button{padding:7px 10px;white-space:nowrap}.top-balance #top-balance-modules{flex:1 1 0;width:100%;min-width:0;max-width:none}.top-balance .balance-settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));align-items:end;gap:12px;margin:8px 0 0}.balance-settings label{display:grid;gap:4px;font-size:15px;min-width:0}.balance-settings input{width:100%;max-width:none}.top-balance .legend{font-size:15px;line-height:1.4}@media(max-width:420px){.top-balance .balance-module-row{gap:6px}.balance-row-actions{gap:4px}.balance-row-actions button{padding:5px 7px}.top-balance .balance-heading{overflow-wrap:anywhere}}"+
       // Keep each day on one track. Scroll the row when the cards reach their readable minimum.
       ".slot-plan-heading{margin-top:24px}.slot-plan-heading h3{font-size:21px;margin-bottom:6px}.slot-plan-heading p,.slot-plan-note{line-height:1.6;color:var(--secondary-text-color);font-size:13px;max-width:760px}.slot-day{margin-top:22px}.slot-day>h3{font-size:16px;margin:0 0 12px}.slot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}.slot-card{border-top:3px solid var(--divider-color)}.slot-card:has(.charge-allowed){border-top-color:var(--success-color,#4caf85)}.slot-card:has(.charge-protected){border-top-color:var(--info-color,#64a6e8)}.slot-card .charge-allowed{color:var(--success-color,#4caf85)}.slot-card .charge-protected{color:var(--info-color,#64a6e8)}.slot-card{padding:18px 14px;text-align:center;min-width:0;box-shadow:none;border-radius:16px}.slot-card.is-current{border-color:var(--primary-color);background:var(--ha-color-fill-primary-quiet-resting,var(--ha-card-background,var(--card-background-color,#fff)))}.slot-card.is-past{background:var(--secondary-background-color);color:var(--secondary-text-color)}.slot-card-top{display:flex;justify-content:space-between;align-items:center;gap:6px;text-align:left;min-height:26px}.slot-zone{font-size:12px;font-weight:650;color:var(--secondary-text-color)}.slot-card h4{font-size:15px;line-height:1.5;margin:10px 0 6px}.slot-permission{font-size:12px;min-height:36px;line-height:1.5;margin:0 0 10px;color:var(--secondary-text-color)}.slot-badge{display:inline-block;font-size:10px;line-height:1.5;font-weight:650;padding:3px 7px;border-radius:20px;background:var(--secondary-background-color);color:var(--secondary-text-color)}.slot-badge.current{background:var(--ha-color-primary-90,var(--secondary-background-color));color:var(--primary-text-color)}.slot-badge.fallback{background:var(--ha-color-warning-90,var(--secondary-background-color));color:var(--primary-text-color);margin:6px 0}.slot-number{font-size:23px;font-weight:650}.slot-role{font-size:13px;font-weight:650;margin:10px 0 4px}.slot-explanation{font-size:11px;line-height:1.5;color:var(--secondary-text-color);min-height:33px;margin:0}.slot-reserve{font-size:11px;color:var(--secondary-text-color);margin:7px 0}.slot-projection{margin-top:14px;padding-top:12px;border-top:1px solid var(--divider-color)}.slot-projection span,.slot-projection small{display:block;color:var(--secondary-text-color);font-size:11px;line-height:1.5}.slot-projection b{display:block;font-size:15px;line-height:1.7;font-weight:600}.slot-plan-note{margin-bottom:0}.stats article{padding:18px}.stats strong{font-size:28px;overflow-wrap:anywhere}.stats .sub{line-height:1.5}.slot-grid article strong{font-size:28px}details>summary{font-size:17px;line-height:1.5}details{border-top:1px solid var(--divider-color);margin-top:24px}details[open]>summary{margin-bottom:4px}@media(max-width:480px){.slot-card{padding:14px 9px}.slot-card h4{font-size:13px}.slot-zone{font-size:10px}.slot-card-top{align-items:flex-start;flex-direction:column}.slot-explanation{min-height:48px}.stats strong{font-size:24px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}.slot-card .slot-permission,.slot-card .slot-explanation,.slot-card .slot-card-top{min-height:0}.slot-card .slot-projection{margin-top:8px;padding-top:7px}.slot-card .slot-role{margin-top:5px}.slot-badge.current{background:var(--primary-color);color:var(--text-primary-color,#111)}"+
@@ -3825,8 +3930,8 @@ class DeyeEMSPanel extends HTMLElement {
       // Standalone tabs isolate the calendar; the embedded card keeps it with settings.
       (this.dashboardEmbedded?"":view("ems-seasons",this.seasonSettingsHtml()))+
       view('ems-settings',this.startupControlHtml()+this.postSaveHtml()+(this.actionError&&!this.actionErrorVisible()?'<details><summary>Ostatnia nieudana akcja · historia</summary><p>'+esc(this.actionError.message)+'</p><button id="action-error-dismiss" class="secondary">Usuń wpis</button></details>':'')+'<section id="ems-settings" tabindex="-1" aria-label="O panelu"><div><h2>Konfiguracja EMS</h2></div></section>'+(this.dashboardEmbedded?this.seasonSettingsHtml():""))+
-      view('ems-tariff','<section><h2'+(this.dashboardEmbedded?' id="ems-tariff" tabindex="-1"':'')+
-        '>Taryfa energii</h2>'+this.tariffSelectionHtml()+this.tariffEditorHtml()+'</section>')+
+      // Keep tariff selection with the configuration wizards; the tariff plan remains an independent read-only view.
+      view('ems-settings','<section><h2>Taryfa energii</h2>'+this.tariffSelectionHtml()+this.tariffEditorHtml()+'</section>')+
       view('ems-settings',this.hardwareHtml()+this.updatesHtml()+
       this.meteringSettingsHtml()+
       this.sourcesHtml(sourceStageChanged)+
@@ -3852,7 +3957,7 @@ class DeyeEMSPanel extends HTMLElement {
         const defaultHint=reference?' placeholder="'+esc(this.drafts.pv_peak_kwp??o.pv_peak_kwp??"")+'"':'';
         return '<label>'+esc(label)+(reference?' <small>(domyślnie moc paneli PV)</small>':'')+'<input'+defaultHint+' data-key="'+key+'" type="number" min="'+r[0]+'" max="'+r[1]+'" step="'+r[2]+'" value="'+esc(value)+'"'+(locked?' disabled':'')+'><button data-save="'+key+'" class="secondary" '+(locked||this.busy?'disabled':'')+'>Zapisz</button>'+this.settingHistory(key,label)+'</label>';
       }).join("")+'</div><p class="legend">Cele zimowy i ładowania z sieci: 45–100%. Letni cel przed produkcją PV: 5–100%, z nadrzędną rezerwą. Letni cel sam nie zezwala na pobór z sieci.</p><button id="recalculate" class="secondary" '+(this.busy?'disabled':'')+'>Przelicz plan</button></section>')+
-      view('ems-diagnostics',this.engineDiagnosticsHtml({readSetting,selectedSource,balancing,restoring})+this.telemetryDiagnosticsHtml()+this.summerControlHtml()+this.chargeStopsHtml()+this.physicalTariffHtml()+this.commandDiagnosticsHtml())+
+      view('ems-diagnostics',this.engineDiagnosticsHtml({readSetting,selectedSource,balancing,restoring})+this.telemetryDiagnosticsHtml()+this.summerControlHtml()+this.chargeStopsHtml()+this.commandDiagnosticsHtml()+this.physicalTariffHtml())+
       view('ems-meters','<section aria-label="Regulacja ładowania"><h2>Regulacja ładowania</h2>'+this.infoListHtml("Nastawy ładowania",[
         ["forecast","Żądany limit ładowania",this.historyValue("charge_request",num(request,2)+" A","Żądany limit ładowania")],
         ["read","Odczyt nastawy",num(readSetting,2)+" A"],
@@ -3949,10 +4054,6 @@ class DeyeEMSPanel extends HTMLElement {
         this.error="Wpisz całkowity docelowy SoC od 1 do 100%.";
         this.render();
       }
-    });
-    this.shadowRoot.getElementById("topology-observe")?.addEventListener("click",()=>{
-      if(this.busy||!(this.payload?.mode==="active"||this.postSavePending()))return;
-      return this.command({command:"mode",mode:"shadow"},null,"Home Assistant nie potwierdził przejścia do obserwacji.");
     });
     this.shadowRoot.getElementById("topology")?.addEventListener("change",event=>{this.drafts.topology=event.target.value;});
     this.shadowRoot.getElementById("topology-save")?.addEventListener("click",()=>{

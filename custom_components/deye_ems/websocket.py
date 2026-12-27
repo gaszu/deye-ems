@@ -14,7 +14,7 @@ from .updates import DATA_UPDATES
 from .tariff_calendar import calendar_operators, calendar_profiles
 from .tariff_settings import selectable_tariffs
 from .tariff_costs import compare_import, periods
-from .post_save import post_save_status, cancel_all_post_save
+from .post_save import post_save_status, cancel_all_post_save, get_post_save_manager
 from .runtime_messages import CONFIGURATION_MESSAGES, ConfigurationIssue
 
 
@@ -60,7 +60,7 @@ def _panel_payload(hass, coordinator):
     return result
 
 
-@websocket_api.websocket_command({vol.Required("type"): "deye_ems/status"})
+@websocket_api.websocket_command({vol.Required("type"): "deye_ems/status", vol.Optional("edit_id"): str})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def status(hass, connection, msg):
@@ -68,6 +68,8 @@ async def status(hass, connection, msg):
     if coordinator is None:
         connection.send_error(msg["id"], "not_loaded", "Deye EMS is not loaded")
         return
+    if msg.get("edit_id"):
+        get_post_save_manager(hass).touch_edit(coordinator, msg["edit_id"])
     connection.send_result(msg["id"], _panel_payload(hass, coordinator))
 
 
@@ -122,7 +124,8 @@ async def tariff_costs(hass, connection, msg):
 
 
 @websocket_api.websocket_command({vol.Required("type"): "deye_ems/command",
-    vol.Required("command"): vol.In(("recalculate", "mode", "option", "load_save", "load_delete", "load_toggle", "season_dates", "season_retention", "check_updates", "top_balance", "top_balance_module", "dismiss_hardware_notice")),
+    vol.Required("command"): vol.In(("recalculate", "mode", "option", "load_save", "load_delete", "load_toggle", "season_dates", "season_retention", "check_updates", "top_balance", "top_balance_module", "dismiss_hardware_notice", "edit_begin", "edit_end", "edit_validate")),
+    vol.Optional("edit_id"): str,
     vol.Optional("notice_id"): str,
     vol.Optional("season_dates"): dict,
     vol.Optional("season_retention"): dict,
@@ -146,7 +149,21 @@ async def command(hass, connection, msg):
         connection.send_error(msg["id"], "not_loaded", "Deye EMS is not loaded")
         return
     try:
-        if msg["command"] == "check_updates":
+        if msg["command"] in ("option", "load_save", "load_delete", "load_toggle", "season_dates", "season_retention", "top_balance_module"):
+            if not get_post_save_manager(hass).allows_edit(coordinator, msg.get("edit_id")):
+                raise ValueError("Sesja edycji wygasła lub została przerwana. Otwórz ją ponownie.")
+        if msg["command"] in ("edit_begin", "edit_end", "edit_validate"):
+            edit_id = msg.get("edit_id")
+            if not isinstance(edit_id, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{8,100}", edit_id):
+                raise ValueError("Nieprawidłowa sesja edycji EMS.")
+            manager = get_post_save_manager(hass)
+            if msg["command"] == "edit_begin":
+                await manager.begin_edit(coordinator, edit_id)
+            elif msg["command"] == "edit_end":
+                manager.finish_edit(coordinator, edit_id)
+            elif not manager.allows_edit(coordinator, edit_id):
+                raise ValueError("Sesja edycji wygasła lub została przerwana.")
+        elif msg["command"] == "check_updates":
             updates = hass.data.get(DATA_UPDATES)
             if updates is None:
                 raise ValueError("Sprawdzanie aktualizacji nie jest jeszcze dostępne. Odśwież panel.")
@@ -159,6 +176,8 @@ async def command(hass, connection, msg):
         elif msg["command"] == "recalculate":
             await coordinator.async_recalculate()
         elif msg["command"] == "mode":
+            if msg["mode"] == "active" and get_post_save_manager(hass).is_editing(coordinator.entry.entry_id):
+                raise ValueError("Najpierw zakończ otwartą edycję ustawień.")
             await coordinator.async_set_mode(msg["mode"])
         elif msg["command"] == "top_balance":
             await coordinator.async_set_top_balance(msg.get("enabled"), msg.get("value"),

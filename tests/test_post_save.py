@@ -72,6 +72,67 @@ class Harness:
 
 
 class PostSaveTests(unittest.IsolatedAsyncioTestCase):
+    async def test_cancelled_active_edit_runs_guarded_resume_on_same_runtime(self):
+        h = Harness(); co = h.old; co.entry = h.entry; co.mode = "active"
+        await h.manager.begin_edit(co, "active-edit")
+        self.assertEqual(co.mode, "shadow")
+        self.assertTrue(h.manager.is_editing(h.entry.entry_id))
+        await h.manager.begin_edit(co, "active-edit")
+        with self.assertRaises(ValueError):
+            await h.manager.begin_edit(co, "other-edit")
+        h.manager.finish_edit(co, "other-edit")
+        self.assertEqual(co.mode, "shadow")
+        h.manager.finish_edit(co, "active-edit")
+        ticket = h.manager._tickets[h.entry.entry_id]
+        status = await h.finish(ticket)
+        self.assertEqual(status["status"], "active")
+        self.assertEqual(co.mode, "active")
+        self.assertEqual(co.recalculations, [True])
+        self.assertFalse(h.manager.is_editing(h.entry.entry_id))
+
+    async def test_manual_stop_during_edit_prevents_cancel_or_save_from_resuming(self):
+        for commit in (False, True):
+            h = Harness(); co = h.old; co.entry = h.entry; co.mode = "active"
+            await h.manager.begin_edit(co, "active-edit")
+            h.manager.cancel_all()
+            if commit:
+                h.entry.options = {"changed": True}
+                h.manager.finish_edit(co, "active-edit")
+                ticket = h.manager.begin(h.entry)
+                h.entry.runtime_data = Authority()
+                h.manager.after_reload(ticket, True)
+                self.assertEqual((await h.finish(ticket))["status"], "cancelled")
+                self.assertEqual(h.entry.runtime_data.mode, "shadow")
+            else:
+                h.manager.finish_edit(co, "active-edit")
+                self.assertEqual(co.mode, "shadow")
+                self.assertFalse(h.manager.is_editing(h.entry.entry_id))
+
+    async def test_edit_finish_does_not_replace_options_reload_or_start_inactive(self):
+        h = Harness(); co = h.old; co.entry = h.entry
+        await h.manager.begin_edit(co, "inactive-edit")
+        h.manager.finish_edit(co, "inactive-edit")
+        self.assertEqual(co.mode, "shadow")
+        self.assertFalse(h.manager._tickets)
+        co.mode = "active"
+        await h.manager.begin_edit(co, "active-edit")
+        h.entry.options = {"changed": True}
+        h.manager.finish_edit(co, "active-edit")
+        self.assertFalse(h.manager._tickets)
+        ticket = h.manager.begin(h.entry)
+        h.entry.runtime_data = Authority()
+        h.manager.after_reload(ticket, True)
+        self.assertEqual((await h.finish(ticket))["status"], "active")
+        self.assertEqual(co.mode, "shadow")
+
+    async def test_edit_does_not_interrupt_top_balance(self):
+        h = Harness(); co = h.old; co.entry = h.entry; co.mode = "active"
+        co._memory = {"top_balance": {"enabled": True}}
+        with self.assertRaises(ValueError):
+            await h.manager.begin_edit(co, "blocked-edit")
+        self.assertEqual(co.mode, "active")
+        self.assertFalse(h.manager.is_editing(h.entry.entry_id))
+
     async def test_success_uses_new_coordinator_prepare_and_guarded_normal_activation(self):
         h = Harness()
         ticket = h.start()

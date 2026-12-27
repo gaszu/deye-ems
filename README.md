@@ -1,8 +1,10 @@
 # Deye EMS
 
+> Zrzuty ekranu w galerii przedstawiają wydanie 4.4.0. Kod i podgląd lokalny są aktualne dla 4.5.0. / Gallery screenshots show 4.4.0; source and local preview are current for 4.5.0.
+
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases) · [Licencja / License](#licencja--license)
 
-**Aktualne wydanie / Current release:** [Deye EMS 4.4.0](https://github.com/gaszu/deye-ems/releases/tag/v4.4.0)
+**Aktualne wydanie / Current release:** [Deye EMS 4.5.0](https://github.com/gaszu/deye-ems/releases/tag/v4.5.0)
 
 Wbudowane kalendarze TAURON obejmują 2027 r. w G11, G12, G12w, G13 oraz zapisanych wcześniej G12as i G13s. EMS automatycznie pobiera zweryfikowane odnowienia na kolejne lata, jeśli reguły są niezmienione. Nie zmienia cen, ustawień ani polityki sterowania. [Szczegóły](TARIFFS.md#automatyczne-odnowienie-kalendarza-tauron). / The bundled TAURON calendars cover 2027; Deye EMS automatically downloads verified annual renewals when the operating rules are unchanged. Existing settings, prices and control policy are preserved.
 
@@ -16,11 +18,11 @@ In **Model forecast**, select an hour on the flow chart to read PV, household de
 
 ![Prognozowane przepływy w okresie 24 godzin / Hourly energy flow forecast](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.4.0/technical/przeplywy.png)
 
-W **Sezonach** widać bieżący okres, następny okres z datą po korekcie i udział reguł zimowych. **Zmień daty** otwiera edycję terminów bazowych. Domyślnie to 15 lutego, 1 kwietnia, 1 października i 15 listopada. Historia produkcji i prognoza PV mogą przesunąć termin o maksymalnie 21 dni w każdą stronę. Pojemność magazynu nie wpływa na daty. Retencję dobowych uzysków (21–42 dni) i par prognoza–uzysk (3–21 dni) ustawisz w Sezonach. Aktualna tabela jest zapisana w Recorderze HA, a jej najnowszy rekord zawiera całe skonfigurowane okno niezależnie od typowego purge starszej historii (15–31 dni). Wynik korekty i analiza PV są stale widoczne. Przy mniej niż dwóch kolejnych pełnych dniach prognozy analiza korzysta z historii produkcji i może proponować przesunięcie najwyżej o 7 dni.
+W **Sezonach** widać bieżący okres, następny okres z datą po korekcie i udział reguł zimowych. **Zmień daty** otwiera edycję terminów bazowych. Domyślnie to 15 lutego, 1 kwietnia, 1 października i 15 listopada. Historia produkcji i prognoza PV mogą przesunąć termin o maksymalnie 21 dni w każdą stronę. Pojemność magazynu nie wpływa na daty. Retencję dobowych uzysków (21–42 dni) i par prognoza–uzysk (3–21 dni) ustawisz w Sezonach. Aktualna tabela jest zapisana w Recorderze HA, a jej najnowszy rekord zawiera całe skonfigurowane okno niezależnie od typowego purge starszej historii (15–31 dni). Wynik korekty i analiza PV są stale widoczne. Wykres dobowy zestawia uzysk z P50 i P10 z poprzedniego dnia na jednej skali kWh, a pod retencją widać kompletność pomiarów, prognoz i par. Przy mniej niż dwóch kolejnych pełnych dniach prognozy analiza korzysta z historii produkcji i może proponować przesunięcie najwyżej o 7 dni.
 
 Zapas zimowy zmienia się płynnie przez 14 dni wokół rzeczywistej granicy, krócej przy bliskich datach. Nadal obowiązują wspólne ograniczenia, minimalny SoC i godziny taryfy. W pełnym okresie letnim działa osobny regulator podziału energii PV między magazyn i eksport. W okresach przejściowych zachowano wcześniejsze sterowanie; szczegółowe strategie wiosenna i jesienna pozostają w przygotowaniu.
 
-**Seasons** shows the current period, the next period with its adjusted start date and the winter rule weight. **Change dates** edits the base dates. The defaults are 15 February, 1 April, 1 October and 15 November. Local PV production and forecasts can move a boundary by up to 21 days either way, independently of battery capacity. In Seasons, configure 21–42 days of actual yield and 3–21 days of forecast/actual pairs. The latest daily Recorder archive contains the full configured window independently of a normal 15–31-day purge of old history. The adjustment result and PV analysis are always visible. With fewer than two consecutive complete forecast days, only production history is used to propose a shift of up to seven days.
+**Seasons** shows the current period, the next period with its adjusted start date and the winter rule weight. **Change dates** edits the base dates. The defaults are 15 February, 1 April, 1 October and 15 November. Local PV production and forecasts can move a boundary by up to 21 days either way, independently of battery capacity. In Seasons, configure 21–42 days of actual yield and 3–21 days of forecast/actual pairs. The latest daily Recorder archive contains the full configured window independently of a normal 15–31-day purge of old history. The adjustment result and PV analysis are always visible. The daily chart compares actual yield with day-ahead P50 and P10 on one kWh scale. Retention indicators show the completeness of measurements, forecasts and matched days. With fewer than two consecutive complete forecast days, only production history is used to propose a shift of up to seven days.
 
 The winter reserve changes gradually over 14 days around an effective boundary, with shorter transitions for closely spaced dates. Minimum SoC, safeguards and tariff hours stay in force. The full summer period uses a separate PV allocation controller for battery charging and export. The existing control remains in force during the transition periods; dedicated spring and autumn strategies remain under development.
 
@@ -141,7 +143,7 @@ Zasób modułu karty zapisany w Lovelace jest odświeżany po zmianie wersji EMS
 
 Pole komunikatów pozostaje widoczne podczas przechodzenia między sekcjami. Solcast i diagnostyka pomiarów używają krótkich, kolorowych podsumowań. Każda z pięciu ostatnich prób zapisu do falownika ma kartę z prądem, powodem i wynikiem.
 
-W **Diagnostyce → Zatrzymania doładowania** widać zwinięty wpis ostatniego zdarzenia z jego datą. Rozwiń go, aby sprawdzić przyczynę i pomiary z chwili zatrzymania; bieżące ostrzeżenia są niezależne od historii. Wybierz **Historia zatrzymań**, aby otworzyć historię HA. Wpis zawiera powód decyzji EMS, aktywny slot TOU, SoC, czasy raportów, żądaną nastawę i odczyty nastawy w HA przed decyzją i po niej, jeśli są dostępne. Gdy stan zegarów Deye jest niepotwierdzony, wpis oznacza slot jako wybrany według EMS. Pięć ostatnich zdarzeń zachowuje się po restarcie.
+W **Diagnostyce → Zatrzymania doładowania** widać ostatnie zdarzenie z datą, przyczyną, wiekiem i statusem pomiarów; bieżące ostrzeżenia są niezależne od historii. Wybierz **Historia zatrzymań**, aby otworzyć historię HA. Wpis zawiera powód decyzji EMS, aktywny slot TOU, SoC, czasy raportów, żądaną nastawę i odczyty nastawy w HA przed decyzją i po niej, jeśli są dostępne. Gdy stan zegarów Deye jest niepotwierdzony, wpis oznacza slot jako wybrany według EMS. Pięć ostatnich zdarzeń zachowuje się po restarcie.
 
 W aktywnym sterowaniu EMS przywraca ustawienia Deye wynikające z konfiguracji, w tym tryb Zero Export To Load lub Zero Export To CT, priorytet zasilania domu i harmonogram TOU. U góry panelu pokazuje wartość odczytaną, oczekiwaną i wynik potwierdzenia w HA. Ostrzeżenie o godzinie startu slotu TOU znika po zgodnym odczycie z HA, także po przerwie w komunikacji. Każdy slot jest sprawdzany oddzielnie. Przyciskiem **×** można ukryć bieżące ostrzeżenie.
 
@@ -161,7 +163,7 @@ W **Diagnostyka → Zatrzymania doładowania** wpis „Ostatnie zatrzymanie · h
 
 ![Wpis diagnostyczny po osiągnięciu maksymalnego SoC](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.4.0/technical/zatrzymanie-doladowania.png)
 
-![Po wznowieniu ładowania poprzednie zatrzymanie pozostaje zwinięte](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.4.0/technical/zatrzymanie-odzyskane.png)
+![Po wznowieniu ładowania poprzednie zatrzymanie pozostaje w historii (widok 4.4.0)](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.4.0/technical/zatrzymanie-odzyskane.png)
 
 Po potwierdzeniu wszystkich pomiarów, SoC i BMS panel ukrywa zakończone ostrzeżenie rozruchowe. Problemy wykryte w trakcie pracy pozostają widoczne w diagnostyce. EMS odróżnia osiągnięcie celu planu od dojścia do maksymalnego SoC ładowania z sieci. Poprawny odczyt PV starszy niż 90 sekund pojawia się z datą i godziną jako ostatni pomiar. Nie zastępuje świeżego odczytu w obliczeniach.
 
@@ -280,7 +282,7 @@ W **TAURON G12, G12w i G13** EMS zapisuje w tanich slotach TOU dynamiczną rezer
 
 [Podgląd G12w przed poniedziałkową zmianą strefy](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.4.0/technical/rezerwa-g12w.png) · [Podgląd G13](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.4.0/technical/rezerwa-g13.png)
 
-Sekcja **Taryfa energii** pokazuje ostatnią zapisaną taryfę odczytaną z Home Assistanta oraz bieżący wybór w kreatorze. Zapisana wartość odświeża się po odczycie konfiguracji z HA.
+Sekcja **Konfiguracja → Taryfa energii** pokazuje ostatnią zapisaną taryfę odczytaną z Home Assistanta oraz bieżący wybór w kreatorze. Zapisana wartość odświeża się po odczycie konfiguracji z HA.
 
 ![Zapisana taryfa G13 i przycisk zmiany taryfy](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.4.0/technical/taryfa.png)
 
@@ -304,7 +306,7 @@ W trybie **Obserwacja** otwórz **Konfiguracja → Źródła danych → Wybierz 
 
 [![Kreator YamBMS w Deye EMS 4.4.0 z czterema polami magazynu nr 2 i wynikiem 4/4](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.4.0/technical/kreator-yambms.png)](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.4.0/technical/kreator-yambms.png)
 
-*Deye EMS 4.4.0 · Dane syntetyczne magazynu nr 2.* Wynik **4/4** oznacza, że HA znalazł wszystkie cztery encje. Przed kliknięciem **Zapisz profil i przypisania** sprawdź, czy odczyty są aktualne i dotyczą tego samego magazynu. Dla limitu prądu wybierz czujnik podający wartość w amperach, a dla blokady czujnik podający liczbę BMS blokujących ładowanie.
+*Deye EMS 4.5.0 · Dane syntetyczne magazynu nr 2.* Wynik **4/4** oznacza, że HA znalazł wszystkie cztery encje. Przed kliknięciem **Zapisz profil i przypisania** sprawdź, czy odczyty są aktualne i dotyczą tego samego magazynu. Dla limitu prądu wybierz czujnik podający wartość w amperach, a dla blokady czujnik podający liczbę BMS blokujących ładowanie.
 
 Sekcja **Ładowanie akumulatora z sieci**, zaraz pod pomiarami instalacji, pokazuje cztery wartości. Są to „Limit ustawiony na DEYE -5%”, limit baterii, dostępny prąd i aktualny prąd ładowania baterii. Kafelek odczytuje prąd bezpośrednio z encji Deye i obejmuje ładowanie zarówno z PV, jak i z sieci. Sekcja **Wyrównywanie ogniw** pokazuje także aktualne napięcie z Deye.
 
@@ -413,7 +415,7 @@ The stored Lovelace card module follows the installed EMS version. The engine me
 
 The message area remains visible when navigating between sections. Solcast and measurement diagnostics use short, color-coded summaries. The five most recent inverter write attempts have cards with the requested current, reason, and result.
 
-**Diagnostics → Charging stops** shows the latest stop as a collapsed, dated history entry. Expand it for the original reason and measurements; live warnings are independent of this history. Select the history link to open earlier events in Home Assistant. Each record includes the reason for the EMS decision, active TOU slot, battery SoC, measurement report times, requested current and available Home Assistant readbacks before and after the decision. If the Deye clock settings are unconfirmed, the entry labels the slot as selected by EMS. The five latest entries survive a restart.
+**Diagnostics → Charging stops** shows the latest dated history entry with the original reason, measurement age and status; live warnings are independent of this history. Select the history link to open earlier events in Home Assistant. Each record includes the reason for the EMS decision, active TOU slot, battery SoC, measurement report times, requested current and available Home Assistant readbacks before and after the decision. If the Deye clock settings are unconfirmed, the entry labels the slot as selected by EMS. The five latest entries survive a restart.
 
 During active control EMS restores Deye settings defined by setup, including Zero Export To Load or Zero Export To CT, Load First and the TOU schedule. The banner shows the observed and expected values and whether Home Assistant reported a match. Each TOU start-time warning clears independently when Home Assistant reports the expected time, including after a connection loss. Use **×** to dismiss the current notice.
 
@@ -433,7 +435,7 @@ In **Diagnostics → Charging stops**, the last stop is a historical event. If E
 
 ![Charging stop diagnostic after reaching the maximum SoC](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.4.0/technical/zatrzymanie-doladowania.png)
 
-![After charging resumes, the previous stop remains in collapsed history](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.4.0/technical/zatrzymanie-odzyskane.png)
+![After charging resumes, the previous stop remains in history (4.4.0 view)](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.4.0/technical/zatrzymanie-odzyskane.png)
 
 Diagnostics validate the freshness of measurements published by HA entities and show the latest fault, its first detection time, severity and current impact on control.
 
@@ -554,7 +556,7 @@ In **TAURON G12, G12w and G13**, EMS writes the forecast reserve for the next pe
 
 [G12w before Monday’s rate change](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.4.0/technical/rezerwa-g12w.png) · [G13 preview](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.4.0/technical/rezerwa-g13.png)
 
-The **Energy tariff** section shows the last saved tariff read from Home Assistant and the current selection in the wizard. The saved value updates when the panel reads the configuration back from HA.
+The **Configuration → Energy tariff** section shows the last saved tariff read from Home Assistant and the current selection in the wizard. The saved value updates when the panel reads the configuration back from HA.
 
 ![Saved G13 tariff with the option to change it](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.4.0/technical/taryfa.png)
 
@@ -578,7 +580,7 @@ Expand or collapse [Other sources](https://raw.githubusercontent.com/gaszu/deye-
 
 [![Deye EMS 4.4.0 YamBMS wizard showing four fields for battery bank 2 and a 4/4 result](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.4.0/technical/kreator-yambms.png)](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.4.0/technical/kreator-yambms.png)
 
-*Deye EMS 4.4.0 · Simulated data for battery bank 2.* **4/4** means HA found all four entities. Before selecting **Save profile and mappings**, check that the readings are current and belong to the same bank. Use the charge current limit in amperes and the number of BMS units blocking charging.
+*Deye EMS 4.5.0 · Simulated data for battery bank 2.* **4/4** means HA found all four entities. Before selecting **Save profile and mappings**, check that the readings are current and belong to the same bank. Use the charge current limit in amperes and the number of BMS units blocking charging.
 
 The **Grid battery charging** section, just below the installation readings, shows four values. These are the Deye limit reduced by 5%, the battery limit, the available current and the current battery charging rate. The tile reads current directly from the Deye entity, including charging from both PV and grid. The **Cell balancing** section also shows live battery voltage from Deye.
 
@@ -598,16 +600,16 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **4.4.0**. The layout below describes release **4.4.0**.
+Poniższy przewodnik opisuje wydanie **4.5.0**. The layout below describes release **4.5.0**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **4.4.0** |
-| [tests](tests) | Testy offline / Offline tests · **4.4.0** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **4.4.0** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **4.4.0** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **4.5.0** |
+| [tests](tests) | Testy offline / Offline tests · **4.5.0** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **4.5.0** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **4.5.0** |
 
-Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Pełny opis zmian / Full changelog: [4.4.0](release-notes/4.4.0.md).
+Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Pełny opis zmian / Full changelog: [4.5.0](release-notes/4.5.0.md).
 
 
 ## Licencja / License

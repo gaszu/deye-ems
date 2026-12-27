@@ -177,6 +177,40 @@ def rolling_archive(previous, days, versions, today, context, retention):
             "retention": retention, "days": result}
 
 
+
+def archive_display(archive, context, retention):
+    """Expose only bounded daily totals and completeness, not source identity or raw forecasts."""
+    if (not isinstance(archive, dict) or archive.get("schema") != 1
+            or archive.get("context") != context or not isinstance(archive.get("days"), dict)):
+        return None
+    try:
+        until = date.fromisoformat(archive["as_of"])
+        retention = validate_retention(retention)
+    except (KeyError, TypeError, ValueError):
+        return None
+    rows = []
+    for i in range(retention["measurements"], 0, -1):
+        key = (until-i*DAY).isoformat()
+        stored = archive["days"].get(key, {})
+        if not isinstance(stored, dict):
+            stored = {}
+        def total(name):
+            value = stored.get(name)
+            return value if _number(value) and value >= 0 else None
+        actual = total("actual_kwh")
+        forecast = total("p50_kwh") if i <= retention["forecasts"] else None
+        low = total("p10_kwh") if forecast is not None else None
+        if low is not None and low > forecast:
+            low = None
+        rows.append({"date": key, "actual_kwh": actual, "p50_kwh": forecast, "p10_kwh": low})
+    # Zero is a complete measured day, not a missing reading. A comparison
+    # requires both values from the same day inside the shorter forecast window.
+    return {"days": rows, "actual_days": sum(r["actual_kwh"] is not None for r in rows),
+            "forecast_days": sum(r["p50_kwh"] is not None for r in rows),
+            "p10_days": sum(r["p10_kwh"] is not None for r in rows),
+            "matched_days": sum(r["actual_kwh"] is not None and r["p50_kwh"] is not None for r in rows)}
+
+
 def archive_measurements(archive):
     return {key: row["actual_kwh"] for key, row in archive.get("days", {}).items()
             if isinstance(row, dict) and _number(row.get("actual_kwh"))}

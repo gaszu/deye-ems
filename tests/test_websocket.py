@@ -124,6 +124,8 @@ def load_module():
         "calendar_profiles": CALENDAR.calendar_profiles,
         "selectable_tariffs": TARIFF_SETTINGS.selectable_tariffs,
         "post_save_status": POST_SAVE.post_save_status,
+        "get_post_save_manager": POST_SAVE.get_post_save_manager,
+        "re": __import__("re"),
         "cancel_all_post_save": POST_SAVE.cancel_all_post_save,
         "vol": SimpleNamespace(
             Required=lambda key: key, Optional=lambda key: key,

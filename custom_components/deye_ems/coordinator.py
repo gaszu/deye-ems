@@ -47,7 +47,7 @@ from .runtime_messages import (
 )
 from . import season_adaptation as seasonal
 from .season_calendar import DEFAULT_SEASON_DATES, season_calendar, validate_season_dates, winter_share
-from .post_save import cancel_post_save, get_post_save_status, configuration_requires_reload
+from .post_save import cancel_post_save, get_post_save_status, configuration_requires_reload, configuration_editing
 
 _LOGGER = logging.getLogger(__name__)
 _UTC = timezone.utc
@@ -494,6 +494,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         view["retention"] = self._season_retention.copy()
         view["archive_date"] = self._season_archive.get("as_of")
         view["archive_recording"] = self._season_archive_recording
+        view["archive_display"] = seasonal.archive_display(
+            self._season_archive, self._season_source(), self._season_retention)
         view["adaptation"] = seasonal.describe(self._memory["season_adaptation"], self._season_dates,
                                                now.astimezone(_TZ).date(), self._adaptive_shifts)
         return view
@@ -1040,6 +1042,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         # lock or storage write. Cancellation never interrupts the Store itself.
         if mode == "shadow" and activation_guard is None and isinstance(getattr(self.hass, "data", None), dict):
             cancel_post_save(self.hass, self.entry.entry_id, "manual_stop")
+        if mode == "active" and activation_guard is None and configuration_editing(self.hass, self.entry.entry_id):
+            raise ValueError("Najpierw zakończ otwartą edycję ustawień.")
         def permitted():
             try:
                 return activation_guard is None or activation_guard() is True
@@ -2969,7 +2973,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         else:
             reports = [{key: row.get(key) for key in
                         ("source", "entity_id", "last_reported", "value", "unit", "reason",
-                         "ha_last_reported", "timestamp_source")}
+                         "ha_last_reported", "timestamp_source", "age_seconds", "valid")}
                        for row in before.get("telemetry_details", [])]
             record = {
                 "at": datetime.fromtimestamp(at, _UTC).isoformat() if at is not None else now.isoformat(),

@@ -122,6 +122,26 @@ class EvidenceTests(unittest.TestCase):
         self.assertFalse(pv.archive_measurements(changed))
         self.assertFalse(pv.archive_versions(changed, "replacement"))
 
+    def test_archive_display_bounds_completeness_and_preserves_zero(self):
+        retention = {"measurements": 21, "forecasts": 3}
+        zero, missing, old = ((TODAY-i*DAY).isoformat() for i in (1, 2, 4))
+        archive = {"schema": 1, "as_of": TODAY.isoformat(), "context": "site",
+                   "days": {zero: {"actual_kwh": 0, "p50_kwh": 0, "p10_kwh": 0},
+                            missing: {"p50_kwh": 4, "p10_kwh": 5},
+                            old: {"actual_kwh": 6, "p50_kwh": 7}}}
+        display = pv.archive_display(archive, "site", retention)
+        self.assertEqual(len(display["days"]), 21)
+        self.assertEqual(display["actual_days"], 2)
+        self.assertEqual(display["forecast_days"], 2)
+        self.assertEqual(display["p10_days"], 1)
+        self.assertEqual(display["matched_days"], 1)
+        self.assertEqual(display["days"][-1]["actual_kwh"], 0)
+        self.assertIsNone(display["days"][-2]["actual_kwh"])
+        self.assertIsNone(display["days"][-4]["p50_kwh"])
+        self.assertNotIn("context", display)
+        self.assertIsNone(pv.archive_display(archive, "other", retention))
+        self.assertIsNone(pv.archive_display({}, "site", retention))
+
     def test_retention_rejects_nonintegers_and_out_of_range(self):
         for invalid in (None, {}, {"measurements":20,"forecasts":21}, {"measurements":43,"forecasts":21},
                         {"measurements":42,"forecasts":2}, {"measurements":42,"forecasts":22},

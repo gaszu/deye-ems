@@ -96,15 +96,20 @@ class PostSaveActivationManager:
         self._timeout = timeout_seconds
         self._interval = interval_seconds
         self._tickets = {}
+        self._edits = {}
         self._tasks = set()
         self._closed = False
         self._stop_unsubscribe = None
 
     def begin(self, entry, *, previous_runtime=_UNSET):
         """Create intent before reload; newer saves immediately revoke old ones."""
+        edit = self._edits.pop(entry.entry_id, None)
+        if edit and edit.get("timer"):
+            edit["timer"].cancel()
         self.cancel(entry.entry_id, "configuration_changed")
         previous = getattr(entry, "runtime_data", None) if previous_runtime is _UNSET else previous_runtime
         ticket = _Ticket(entry, previous)
+        ticket.resume = not (edit and edit["stopped"])
         self._tickets[entry.entry_id] = ticket
         if self._closed:
             ticket.cancelled = True
@@ -119,6 +124,9 @@ class PostSaveActivationManager:
             return
         if success is not True:
             self._status(ticket, "blocked", "configuration_reload_failed")
+            return
+        if not ticket.resume:
+            self.cancel(ticket.entry_id)
             return
         if ticket.task is not None:
             return
@@ -154,7 +162,83 @@ class PostSaveActivationManager:
         return {"status": "idle", "reason": None, "issues": [], "updated_at": None,
                 "plan_source": None, "plan_reason": None}
 
+    async def begin_edit(self, coordinator, edit_id):
+        """Pause once for an admin editor, without treating it as a manual stop."""
+        entry = coordinator.entry
+        current = self._edits.get(entry.entry_id)
+        if current:
+            if current["id"] != edit_id or current["coordinator"] is not coordinator:
+                raise ValueError("Inna sesja edytuje ustawienia EMS.")
+            if coordinator.mode != "shadow":
+                raise ValueError("Stan EMS zmienił się podczas edycji.")
+            if current["stopped"]:
+                raise ValueError("Edycja przerwana ręcznym STOP. Anuluj ją i otwórz ponownie.")
+            self.touch_edit(coordinator, edit_id)
+            return
+        if self._closed or self.requires_reload(entry.entry_id, coordinator):
+            raise ValueError("EMS czeka na załadowanie konfiguracji.")
+        if getattr(coordinator, "_memory", {}).get("top_balance"):
+            raise ValueError("Zakończ TOP BALANCE przed zmianą ustawień.")
+        resume = coordinator.mode == "active" or self.get_status(entry.entry_id)["status"] in ("waiting", "checking")
+        self.cancel(entry.entry_id, "configuration_changed")
+        edit = {"id": edit_id, "coordinator": coordinator, "fingerprint": _fingerprint(entry),
+                "resume": resume, "stopped": False}
+        self._edits[entry.entry_id] = edit
+        try:
+            if coordinator.mode == "active":
+                await coordinator.async_set_mode("shadow", activation_guard=lambda:
+                    self._edits.get(entry.entry_id) is edit and not edit["stopped"])
+            if coordinator.mode != "shadow" or edit["stopped"]:
+                raise ValueError("Nie udało się bezpiecznie wstrzymać EMS.")
+            self.touch_edit(coordinator, edit_id)
+        except BaseException:
+            if self._edits.get(entry.entry_id) is edit:
+                self._edits.pop(entry.entry_id, None)
+            raise
+
+    def touch_edit(self, coordinator, edit_id):
+        # The panel's ordinary status polling refreshes the lease. A closed
+        # browser cannot indefinitely suspend the EMS; expiry still checks the
+        # same runtime/configuration and passes normal activation preflight.
+        edit = self._edits.get(coordinator.entry.entry_id)
+        if not edit or edit["id"] != edit_id or edit["coordinator"] is not coordinator:
+            return
+        if edit.get("timer"):
+            edit["timer"].cancel()
+        edit["timer"] = asyncio.get_running_loop().call_later(300, self.finish_edit, coordinator, edit_id)
+
+    def finish_edit(self, coordinator, edit_id, *, allow_resume=True):
+        """Resume only the unchanged runtime owned by this exact edit session.
+
+        A committed options flow owns its own reload/activation ticket. A STOP
+        or another settings revision must not be overridden by a late cancel.
+        """
+        entry = coordinator.entry
+        edit = self._edits.get(entry.entry_id)
+        if not edit or edit["id"] != edit_id or edit["coordinator"] is not coordinator:
+            return
+        if _fingerprint(entry) != edit["fingerprint"]:
+            return  # The options listener consumes the lease and reloads.
+        self._edits.pop(entry.entry_id, None)
+        if edit.get("timer"):
+            edit["timer"].cancel()
+        if allow_resume and edit["resume"] and not edit["stopped"] and coordinator.mode == "shadow":
+            ticket = self.begin(entry, previous_runtime=None)
+            self.after_reload(ticket, True)
+
+    def is_editing(self, entry_id):
+        return entry_id in self._edits
+
+    def allows_edit(self, coordinator, edit_id):
+        edit = self._edits.get(coordinator.entry.entry_id)
+        return edit is None if edit_id is None else bool(
+            edit and edit["id"] == edit_id and edit["coordinator"] is coordinator
+            and coordinator.mode == "shadow" and not edit["stopped"])
+
+
     def cancel(self, entry_id, reason="manual_stop"):
+        if reason == "manual_stop" and entry_id in self._edits:
+            self._edits[entry_id]["stopped"] = True
         ticket = self._tickets.get(entry_id)
         if ticket is None:
             return
@@ -164,7 +248,7 @@ class PostSaveActivationManager:
 
     def cancel_all(self, reason="manual_stop"):
         """Revoke intents even while the coordinator mapping is empty on reload."""
-        for entry_id in tuple(self._tickets):
+        for entry_id in set(self._tickets) | set(self._edits):
             self.cancel(entry_id, reason)
 
     def is_current(self, ticket):
@@ -297,6 +381,10 @@ class PostSaveActivationManager:
     async def async_close(self):
         self._closed = True
         self.cancel_all()
+        for edit in self._edits.values():
+            if edit.get("timer"):
+                edit["timer"].cancel()
+        self._edits.clear()
         # Do not cancel a task that may be inside the coordinator's durable save.
         if self._tasks:
             await asyncio.gather(*tuple(self._tasks), return_exceptions=True)
@@ -344,3 +432,8 @@ def configuration_requires_reload(hass, entry_id, coordinator):
     """Read-only stale-runtime fence for the ordinary activation preflight."""
     manager = getattr(hass, "data", {}).get(DATA_POST_SAVE)
     return manager.requires_reload(entry_id, coordinator) if manager else False
+
+
+def configuration_editing(hass, entry_id):
+    manager = getattr(hass, "data", {}).get(DATA_POST_SAVE)
+    return bool(manager and manager.is_editing(entry_id))

@@ -14,7 +14,7 @@ class PostSaveCoordinator(unittest.IsolatedAsyncioTestCase):
         def cancel(entry_id, reason):
             alive.update(value=False, cancels=alive["cancels"]+1)
         h.hass.data = {"deye_ems_post_save": SimpleNamespace(cancel=cancel,
-            get_status=lambda entry_id: {"status": status}, requires_reload=lambda entry_id, co: False)}
+            get_status=lambda entry_id: {"status": status}, requires_reload=lambda entry_id, co: False, is_editing=lambda entry_id: False)}
         return alive
 
     async def test_manual_stop_cancels_waiting_activation_before_lock(self):

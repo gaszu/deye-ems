@@ -26,8 +26,17 @@ class GalleryTest(unittest.TestCase):
             page = (ROOT / doc).read_text(encoding="utf-8")
             links = re.findall(r"\]\(([^)\s]*screenshots/[^)\s]+)\)", page)
             self.assertTrue(links, doc)
+            # If a renderer is unavailable, published docs must explicitly label
+            # the unmodified gallery as a previous release rather than pretend
+            # older screenshots were captured from the current panel.
+            caption = re.search(r"Zrzuty ekranu w galerii przedstawiają wydanie (\d+\.\d+\.\d+)\. Kod i podgląd lokalny są aktualne dla (\d+\.\d+\.\d+)\.", page)
+            gallery_version = version
+            if caption:
+                gallery_version, preview_version = caption.groups()
+                self.assertEqual(preview_version, version)
+                self.assertLess(tuple(map(int, gallery_version.split("."))), tuple(map(int, version.split("."))))
             for link in links:
                 with self.subTest(doc=doc, link=link):
                     path = "screenshots/" + link.split("screenshots/")[-1]
-                    self.assertTrue(path.startswith(f"screenshots/{version}/technical/"))
+                    self.assertTrue(path.startswith(f"screenshots/{gallery_version}/technical/"))
                     self.assertTrue((ROOT / "preview" / path).is_file())
