@@ -35,7 +35,7 @@ class DeyeSettingFallback(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(inputs["bms_valid"])
                 self.assertEqual(inputs["battery_limit_source"], "deye_setting")
                 self.assertEqual(inputs["bms_cap_a"], 200)
-                self.assertEqual(inputs["deye_grid_charge_limit_a"], 190)
+                self.assertEqual(inputs["deye_grid_charge_limit_a"], 200)
                 self.assertFalse(any(row["source"] == "bms_charge_current" for row in inputs["telemetry_issues"]))
                 self.assertEqual(h.co._options, before)
                 self.assertEqual(h.calls, [])

@@ -43,7 +43,7 @@ class CurrentWaitStatus(unittest.TestCase):
         self.assertIsNone(status["next_current_change_at"])
 
     def test_ct_total_headroom_explains_pause_with_enabled_switch(self):
-        g = self.sample(grid_w=11700, grid_phases_w=[3900, 3900, 3900], external_ct=True,
+        g = self.sample(grid_w=12200, grid_phases_w=[4066, 4067, 4067], external_ct=True,
                         grid_charge_enabled=True, grid_charge_active=True,
                         battery_power_w=-42)
         g["current_policy"]["observed_at"] = None
@@ -56,8 +56,8 @@ class CurrentWaitStatus(unittest.TestCase):
             self.assertNotEqual(status["current_hold_reason"], "connection_headroom_blocked")
 
     def test_total_connection_limit_with_three_phases_below_phase_limits(self):
-        g = self.sample(total_limit_w=12000, grid_w=11700,
-                        grid_phases_w=[3900, 3900, 3900])
+        g = self.sample(total_limit_w=12000, grid_w=12200,
+                        grid_phases_w=[4066, 4067, 4067])
         self.assertEqual(runtime.describe_current_wait(g)["current_hold_reason"],
                          "connection_headroom_blocked")
 

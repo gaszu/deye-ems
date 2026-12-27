@@ -511,14 +511,14 @@ test("rendering or refreshing never automatically checks releases or reloads the
 test("automatic Deye current ceiling is read-only and independent of the controlled setting",()=>{
   const {panel,calls}=fixture();
   Object.assign(panel.payload.data.inputs,{grid_charge_limit_valid:true,
-    deye_max_charge_current_a:200,deye_grid_charge_limit_a:190,grid_port_power:4000});
+    deye_max_charge_current_a:200,deye_grid_charge_limit_a:200,grid_port_power:4000});
   panel.payload.options.grid_current_max_a=108;
   panel.payload.options.inverter_max_power_kw=12;
   panel.render();
   const html=panel.shadowRoot.innerHTML;
-  assert.match(html,/Limit ustawiony na DEYE -5%/);
-  assert.match(html,/>190<small>A<\/small>/);
-  assert.match(html,/ustawiony w Deye: 200 A/);
+  assert.match(html,/Maksymalny prąd ładowania Deye/);
+  assert.match(html,/>200<small>A<\/small>/);
+  assert.match(html,/Maksymalny prąd ładowania Deye/);
   assert.doesNotMatch(html,/data-key="grid_current_max_a"|data-save="grid_current_max_a"/);
   assert.match(html,/Moc portu GRID falownika<\/span><b>4 kW/);
   assert.equal(calls.length,0);
@@ -665,9 +665,9 @@ test("automatic release schedule displays only validated manager fields",()=>{
 
 test("battery authority labels distinguish raw Deye setting from grid minus-five-percent and real BMS limits",()=>{
   const {panel,calls}=fixture();Object.assign(panel.payload.data.inputs,{battery_limit_source:"deye_setting",bms_valid:true,bms_cap_a:200,
-    grid_charge_limit_valid:true,deye_max_charge_current_a:200,deye_grid_charge_limit_a:190});panel.render();
+    grid_charge_limit_valid:true,deye_max_charge_current_a:200,deye_grid_charge_limit_a:200});panel.render();
   assert.match(panel.shadowRoot.innerHTML,/Limit z nastawy Deye/);assert.match(panel.shadowRoot.innerHTML,/>200<small>A/);
-  assert.match(panel.shadowRoot.innerHTML,/Limit ustawiony na DEYE -5%/);assert.match(panel.shadowRoot.innerHTML,/>190<small>A/);
+  assert.match(panel.shadowRoot.innerHTML,/Maksymalny prąd ładowania Deye/);assert.match(panel.shadowRoot.innerHTML,/>200<small>A/);
   assert.doesNotMatch(panel.shadowRoot.innerHTML,/<span class="label">Limit BMS/);
   assert.match(panel.shadowRoot.innerHTML,/Brak osobnej encji CCL BMS/);
   for(const [source,label] of [["deye_bms","Limit BMS z Deye"],["external_bms","Limit z zewnętrznego BMS"]]){
@@ -1060,16 +1060,16 @@ test("HA secondary timestamp labels appear only when the HA marker is actually o
 test("automatic Deye ceiling shows a missing value when invalid or stale",()=>{
   const {panel}=fixture();
   Object.assign(panel.payload.data.inputs,{grid_charge_limit_valid:false,
-    deye_max_charge_current_a:200,deye_grid_charge_limit_a:190});
+    deye_max_charge_current_a:200,deye_grid_charge_limit_a:200});
   panel.render();
   let section=panel.shadowRoot.innerHTML.split('<h2>Ładowanie akumulatora z sieci</h2>')[1].split('</section>')[0];
-  assert.doesNotMatch(section,/>190<small>/);
+  assert.doesNotMatch(section,/>200<small>/);
   assert.match(section,/EMS czeka na komplet pomiarów, żeby wyznaczyć automatyczny limit i dostępny prąd/);
   panel.payload.data.inputs.grid_charge_limit_valid=true;
   panel.payload.data.updated_at=new Date(NOW-31000).toISOString();
   panel.render();
   section=panel.shadowRoot.innerHTML.split('<h2>Ładowanie akumulatora z sieci</h2>')[1].split('</section>')[0];
-  assert.doesNotMatch(section,/>190<small>/);
+  assert.doesNotMatch(section,/>200<small>/);
 });
 
 test("Solcast API usage is visible before advanced details and uses the local UTC budget",()=>{

@@ -50,7 +50,23 @@ def snapshot(**changes):
 
 
 class GridChargeScenarios(unittest.TestCase):
-    def test_catalog_phase_reserve_is_applied_once_in_both_paths(self):
+    def test_household_limit_has_no_artificial_headroom(self):
+        # The house can consume its full configured power. EMS controls only
+        # optional battery charging, not the household appliances.
+        g = snapshot(external_ct=True, total_limit_w=12000,
+                     inverter_grid_import_limit_w=20000,
+                     grid_w=11760, grid_port_w=6000,
+                     load_w=2000, grid_port_load_w=1000,
+                     current_a=0)
+        self.assertEqual(calculate_grid_charge_increase_cap(g)["increase_cap_a"], 4)
+        g.update(grid_w=12000)
+        self.assertTrue(calculate_grid_charge_cap(g)["grid_within_limits"])
+        self.assertEqual(calculate_grid_charge_increase_cap(g)["increase_cap_a"], 0)
+        g.update(grid_w=12001)
+        self.assertEqual(calculate_grid_charge_cap(g)["connection_grid_excess_w"], 1)
+        self.assertEqual(calculate_grid_charge_increase_cap(g)["increase_cap_a"], 0)
+
+    def test_exact_catalog_limit_ignores_obsolete_margin_in_both_paths(self):
         g = snapshot(external_ct=True, grid_charge_balanced=False,
                      inverter_grid_phase_limit_w=6000, conversion_phase_limit_w=6000,
                      catalog_phase_headroom_w=500, phase_limit_w=10000,
@@ -59,12 +75,12 @@ class GridChargeScenarios(unittest.TestCase):
                      load_w=0, load_phases_w=[0, 0, 0])
         cap = calculate_grid_charge_cap(g)
         self.assertEqual(cap["inverter_port_excess_w"], 0)
-        self.assertEqual(cap["converter_cap_a"], math.floor(11500 / cap["power_per_a_w"]))
-        self.assertEqual(calculate_grid_charge_increase_cap(g)["port_step_headroom_a"], 100)
+        self.assertEqual(cap["converter_cap_a"], math.floor(12000 / cap["power_per_a_w"]))
+        self.assertEqual(calculate_grid_charge_increase_cap(g)["port_step_headroom_a"], 108)
 
         g.update(grid_charge_balanced=True, conversion_total_limit_w=20000)
         cap = calculate_grid_charge_cap(g)
-        self.assertEqual(cap["converter_cap_a"], math.floor(19500 / cap["power_per_a_w"]))
+        self.assertEqual(cap["converter_cap_a"], math.floor(20000 / cap["power_per_a_w"]))
 
     def test_three_phase_load_budgets_use_only_dedicated_totals(self):
         g = snapshot(external_ct=False, grid_charge_balanced=False,
@@ -76,13 +92,13 @@ class GridChargeScenarios(unittest.TestCase):
         self.assertEqual(cap["connection_grid_excess_w"], 0)
         self.assertEqual(cap["inverter_port_excess_w"], 0)
         limit = calculate_grid_charge_increase_cap(g)
-        self.assertEqual(limit["connection_step_headroom_a"], 150)
-        g["grid_w"] = 14700
+        self.assertEqual(limit["connection_step_headroom_a"], 158)
+        g["grid_w"] = 15200
         self.assertEqual(calculate_grid_charge_cap(g)["connection_grid_excess_w"], 200)
         self.assertEqual(calculate_grid_charge_increase_cap(g)["connection_step_headroom_a"], 0)
 
     def test_three_phase_load_conversion_does_not_depend_on_balancing_flag(self):
-        # Reproduce the 90 A ceiling with the former 5.5 kW phase budget.
+        # Dedicated converter rating applies without a catalog deduction.
         g = snapshot(external_ct=False, inverter_phases=3, connection_phases=3,
                      total_limit_w=15000, inverter_grid_import_limit_w=12000,
                      conversion_total_limit_w=12000, conversion_phase_limit_w=6000,
@@ -96,12 +112,12 @@ class GridChargeScenarios(unittest.TestCase):
                 data = {**g, "grid_charge_balanced": flag}
                 cap = calculate_grid_charge_cap(data)
                 self.assertEqual(cap["phase_model"], "aggregate_load")
-                self.assertEqual(cap["converter_cap_a"], math.floor(11500 * .9 / 53.7))
+                self.assertEqual(cap["converter_cap_a"], math.floor(12000 * .9 / 53.7))
                 self.assertEqual(cap["cap_a"], 171)
                 self.assertEqual(calculate_grid_charge_increase_cap(data)["increase_cap_a"], 171)
         data = {**g, "conversion_phase_limit_w": 3000, "load_w": 7000,
                 "grid_port_load_w": 7000}
-        self.assertEqual(calculate_grid_charge_cap(data)["cap_a"], math.floor(4500 * .9 / 53.7))
+        self.assertEqual(calculate_grid_charge_cap(data)["cap_a"], math.floor(5000 * .9 / 53.7))
         self.assertEqual(calculate_grid_charge_cap({**g, "bms_cap_a": 80})["cap_a"], 80)
 
     def test_three_phase_grid_sum_does_not_use_the_load_output_phase_rating(self):
@@ -123,7 +139,7 @@ class GridChargeScenarios(unittest.TestCase):
                 # asymmetric converter rating must not trip on that reading.
                 self.assertEqual(result["inverter_port_excess_w"], 0)
                 self.assertGreater(calculate_grid_charge_increase_cap(g)["increase_cap_a"], 0)
-                g["grid_port_w"] = 11600
+                g["grid_port_w"] = 12100
                 self.assertEqual(calculate_grid_charge_cap(g)["inverter_port_excess_w"], 100)
 
     def test_confirmed_balanced_grid_does_not_charge_the_worst_load_phase(self):
@@ -131,9 +147,9 @@ class GridChargeScenarios(unittest.TestCase):
                      grid_w=6000, grid_phases_w=[2000, 2000, 2000])
         conservative = calculate_grid_charge_cap(g)
         balanced = calculate_grid_charge_cap({**g, "grid_charge_balanced": True})
-        self.assertEqual(conservative["planning_cap_a"], 4)
-        self.assertEqual(balanced["planning_cap_a"], 100)
-        self.assertEqual(balanced["cap_a"], 100)
+        self.assertEqual(conservative["planning_cap_a"], 8)
+        self.assertEqual(balanced["planning_cap_a"], 108)
+        self.assertEqual(balanced["cap_a"], 108)
         self.assertTrue(balanced["grid_within_limits"])
         self.assertEqual(balanced["phase_model"], "balanced")
         for flag in (None, False, 1, "on"):
@@ -153,15 +169,15 @@ class GridChargeScenarios(unittest.TestCase):
                 data = {**g, "grid_charge_balanced": flag}
                 cap = calculate_grid_charge_cap(data)
                 self.assertEqual(cap["phase_model"], "aggregate_ct")
-                self.assertEqual(cap["cap_a"], 58)
-                self.assertEqual(calculate_grid_charge_increase_cap(data)["increase_cap_a"], 58)
+                self.assertEqual(cap["cap_a"], 67)
+                self.assertEqual(calculate_grid_charge_increase_cap(data)["increase_cap_a"], 67)
         # Each total protects its own boundary even if the other has headroom.
-        self.assertEqual(calculate_grid_charge_cap({**g, "grid_w": 15700})["connection_grid_excess_w"], 200)
-        self.assertEqual(calculate_grid_charge_cap({**g, "grid_port_w": 9700})["inverter_port_excess_w"], 200)
+        self.assertEqual(calculate_grid_charge_cap({**g, "grid_w": 16200})["connection_grid_excess_w"], 200)
+        self.assertEqual(calculate_grid_charge_cap({**g, "grid_port_w": 10200})["inverter_port_excess_w"], 200)
         self.assertEqual(calculate_grid_charge_cap({**g, "bms_cap_a": 35})["cap_a"], 35)
 
     def test_balanced_total_excess_is_not_multiplied_by_three(self):
-        g = snapshot(current_a=50, grid_w=11700, grid_phases_w=[3900, 3900, 3900],
+        g = snapshot(current_a=50, grid_w=12200, grid_phases_w=[4066, 4067, 4067],
                      grid_charge_balanced=True)
         result = calculate_grid_charge_cap(g)
         self.assertEqual(result["grid_excess_w"], 200)
@@ -239,13 +255,13 @@ class GridChargeScenarios(unittest.TestCase):
         result = calculate_grid_charge(g)
         self.assertTrue(result["safety"])
         self.assertTrue(result["write"])
-        self.assertLessEqual(result["next_a"], 4)
+        self.assertLessEqual(result["next_a"], 5)
         self.assertLess(result["next_a"], 60 - 5)
 
     def test_single_phase_excess_limits_even_when_total_is_low(self):
         result = calculate_grid_charge(snapshot(
-            current_a=50, last_attempt_a=50, load_w=5200,
-            load_phases_w=[4800, 200, 200], grid_w=7000,
+            current_a=50, last_attempt_a=50, load_w=5450,
+            load_phases_w=[5050, 200, 200], grid_w=7000,
             grid_phases_w=[5200, 900, 900]))
         self.assertEqual(result["cap_a"], 0)
         self.assertEqual(result["next_a"], 0)
@@ -283,17 +299,17 @@ class GridChargeScenarios(unittest.TestCase):
         self.assertEqual(exporting["cap_a"], baseline["cap_a"])
 
     def test_outside_load_uses_total_budget_once_and_phase_budget_conservatively(self):
-        # Sum has 3.3 kW headroom, phase has 4.4 kW before the 1 kW
-        # additional load. Total, not a tripled additional load, binds at38A.
+        # The exact total leaves 2.8 kW after the 1 kW
+        # additional load. Total, not a tripled additional load, binds at 46 A.
         g = snapshot(total_limit_w=5000, load_w=1200,
                      load_phases_w=[400, 400, 400], outside_load_w=1000)
         result = calculate_grid_charge_cap(g)
-        self.assertEqual(result["cap_a"], 38)
+        self.assertEqual(result["cap_a"], 46)
         # A single heavily loaded native phase binds independently: the full
         # additional 1 kW is reserved on that phase without guessing balancing.
         g.update(total_limit_w=12000, load_w=4500,
                  load_phases_w=[3500, 500, 500])
-        self.assertEqual(calculate_grid_charge_cap(g)["cap_a"], 4)
+        self.assertEqual(calculate_grid_charge_cap(g)["cap_a"], 8)
 
     def test_unknown_or_negative_outside_load_fails_closed(self):
         for outside in (None, -1, float("nan"), "500"):
@@ -475,12 +491,12 @@ class GridChargeScenarios(unittest.TestCase):
 
     def test_grid_clipping_to_less_than_five_amps_does_not_trigger_a_write(self):
         g = snapshot(current_a=20, last_attempt_a=20, grid_w=6500,
-                     grid_phases_w=[4570, 1000, 930])
+                     grid_phases_w=[4820, 850, 830])
         result = calculate_grid_charge(g)
         self.assertFalse(result["write"])
         self.assertEqual(result["grid_step_headroom_a"], 3)
         self.assertEqual(result["reason"], "grid_step_headroom")
-        g["grid_phases_w"] = [4450, 1100, 950]
+        g["grid_phases_w"] = [4700, 950, 850]
         g["grid_port_phases_w"] = list(g["grid_phases_w"])
         result = calculate_grid_charge(g)
         self.assertTrue(result["write"])
@@ -489,7 +505,7 @@ class GridChargeScenarios(unittest.TestCase):
     def test_safe_start_below_five_amps_is_allowed_without_bypassing_the_clock(self):
         # A small BMS/GRID budget must not disable charging forever at zero.
         cases = [dict(bms_cap_a=3),
-                 dict(grid_w=6500, grid_phases_w=[4570, 1000, 930])]
+                 dict(grid_w=6500, grid_phases_w=[4820, 850, 830])]
         for fields in cases:
             with self.subTest(fields=fields):
                 g = snapshot(current_a=0, last_attempt_a=0, soc=39, **fields)
@@ -507,26 +523,26 @@ class GridChargeScenarios(unittest.TestCase):
                      grid_w=11200, grid_phases_w=[3800, 3700, 3700])
         bound = calculate_grid_charge_increase_cap(g)
         result = calculate_grid_charge(g)
-        self.assertEqual(bound["grid_step_headroom_a"], 5)
-        self.assertEqual(bound["increase_cap_a"], 47)
-        self.assertEqual(result["next_a"], 47)
+        self.assertEqual(bound["grid_step_headroom_a"], 13)
+        self.assertEqual(bound["increase_cap_a"], 55)
+        self.assertEqual(result["next_a"], 55)
         added_ac = (result["next_a"] - g["current_a"]) * 54 / .9
-        self.assertLessEqual(g["grid_w"] + added_ac, 11500)
-        self.assertLessEqual(max(g["grid_phases_w"]) + added_ac / 3, 4750)
+        self.assertLessEqual(g["grid_w"] + added_ac, 12000)
+        self.assertLessEqual(max(g["grid_phases_w"]) + added_ac / 3, 5000)
 
     def test_balanced_phase_increment_is_distributed_and_fallback_is_conservative(self):
         g = snapshot(current_a=20, last_attempt_a=20, grid_w=9600,
-                     grid_phases_w=[4600, 2500, 2500])
+                     grid_phases_w=[4850, 2375, 2375])
         fallback = calculate_grid_charge(g)
         balanced = calculate_grid_charge({**g, "grid_charge_balanced": True})
         self.assertFalse(fallback["write"])
         self.assertEqual(fallback["grid_step_headroom_a"], 2)
         self.assertTrue(balanced["write"])
         self.assertEqual(balanced["next_a"], 40)
-        self.assertEqual(balanced["grid_step_headroom_a"], 31)
+        self.assertEqual(balanced["grid_step_headroom_a"], 40)
         external = calculate_grid_charge({**g, "grid_charge_balanced": True, "external_ct": True})
         self.assertEqual(external["next_a"], 40)
-        self.assertEqual(external["grid_step_headroom_a"], 31)
+        self.assertEqual(external["grid_step_headroom_a"], 40)
 
     def test_actual_grid_uses_the_larger_total_sensor_or_phase_sum(self):
         for grid, phases in ((9000, [3760, 3760, 3760]),
@@ -535,22 +551,22 @@ class GridChargeScenarios(unittest.TestCase):
                 bound = calculate_grid_charge_increase_cap(snapshot(
                     current_a=42, grid_charge_balanced=True,
                     grid_w=grid, grid_phases_w=phases))
-                self.assertEqual(bound["grid_step_headroom_a"], 3)
-                self.assertEqual(bound["increase_cap_a"], 45)
+                self.assertEqual(bound["grid_step_headroom_a"], 12)
+                self.assertEqual(bound["increase_cap_a"], 54)
 
     def test_export_and_register_setting_do_not_relax_full_load_caps(self):
         for current in (0, 42, 108):
             bound = calculate_grid_charge_increase_cap(snapshot(
                 current_a=current, load_w=5000, load_phases_w=[4200, 400, 400],
                 grid_w=-8000, grid_phases_w=[-3000, -3000, -2000]))
-            self.assertEqual(bound["increase_cap_a"], 9)
+            self.assertEqual(bound["increase_cap_a"], 13)
 
     def test_inactive_grid_charge_recovers_a_register_that_would_not_fit_when_enabled(self):
         g = snapshot(current_a=42, last_attempt_a=42, last_attempt_ts=999,
                      grid_charge_active=False, grid_w=6000,
-                     grid_phases_w=[4270, 865, 865])
+                     grid_phases_w=[4520, 740, 740])
         result = calculate_grid_charge(g)
-        self.assertEqual(calculate_grid_charge_cap(g)["cap_a"], 62)
+        self.assertEqual(calculate_grid_charge_cap(g)["cap_a"], 66)
         self.assertTrue(result["safety"])
         self.assertTrue(result["write"])
         self.assertEqual(result["next_a"], 5)

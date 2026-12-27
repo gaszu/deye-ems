@@ -53,12 +53,12 @@ class DynamicChargePlanningRuntime(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(settings["eta_charge"], live["charge_storage_efficiency"])
         self.assertNotIn("charge_max_kw", settings)
 
-    async def test_general_deye_limit_differs_from_grid_ninety_five_percent(self):
+    async def test_general_deye_limit_used_without_percent_deduction(self):
         h = charging_harness()
         h.set("max_charge_current_number", 101, "A")
         settings = await captured_settings(h)
         self.assertEqual(settings["battery_charge_max_a"], 101)
-        self.assertEqual(settings["grid_current_max_a"], 95)
+        self.assertEqual(settings["grid_current_max_a"], 101)
 
     async def test_hardware_limits_and_voltage_are_re_read_after_slow_forecast(self):
         h = charging_harness()

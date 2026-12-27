@@ -1972,7 +1972,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         deye = self._measurement("max_charge_current_number", now, unit="A", low=0, high=1000)
         distinct = (self._sources.get("max_charge_current_number")
                     and self._sources.get("max_charge_current_number") != self._sources.get("grid_current_number"))
-        deye_cap = math.floor(deye * 95 / 100) if deye is not None and distinct and deye_live else None
+        # Respect the independent Deye setting without an artificial percentage reserve.
+        deye_cap = math.floor(deye) if deye is not None and distinct and deye_live else None
         actuator = self._state("grid_current_number")
         actuator_cap = None
         if deye_cap is not None and actuator is not None:
@@ -4234,8 +4235,6 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     limits["combined_output_limit_kw"] if self._options["topology"] == "load_with_external_ct"
                     else limits["inverter_max_power_kw"]) * 1000,
                 "conversion_phase_limit_w": limits["inverter_phase_max_power_kw"] * 1000,
-                "headroom_w": 500, "phase_headroom_w": 250,
-                "catalog_phase_headroom_w": 500 if self._options.get("inverter_model", "custom") != "custom" else 0,
                 "charge_efficiency": .9, "charge_storage_efficiency": .95}
 
     def _current_policy_ready(self, now):
@@ -4993,14 +4992,14 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         # They inform planning; the service path independently rechecks them.
         charging_inputs = await self._read_planning_inputs()
         # General Deye/BMS current limits cover PV and grid together. The
-        # grid-only register and its 95% ceiling must not cap PV a second time.
+        # grid-only register must not cap PV a second time.
         total_caps = [charging_inputs["bms_cap_a"], self._summer_planning_ceiling(
             self._now(), charging_inputs["deye_max_charge_current_a"]), self._catalog_battery_cap()]
         grid_plan_cap = charging_inputs["deye_grid_charge_limit_a"]
         grid_plan_actuator_cap = charging_inputs["grid_charge_actuator_max_a"]
         baseline = self._summer_saved_baseline(self._summer_limit_sample(self._now()))
         if baseline is not None:
-            grid_plan_cap = math.floor(baseline * .95)
+            grid_plan_cap = math.floor(baseline)
             actuator = self._state("grid_current_number")
             actuator_max = _number(actuator.attributes.get("max")) if actuator is not None else None
             grid_plan_actuator_cap = min(grid_plan_cap, math.floor(actuator_max)) if actuator_max is not None else grid_plan_cap

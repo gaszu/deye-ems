@@ -27,7 +27,7 @@ class PVPriorityRuntime(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(snapshot["telemetry_valid"])
         self.assertEqual(snapshot["battery_power_w"], -4000)
         self.assertEqual(snapshot["battery_total_cap_a"], 101)
-        self.assertEqual(snapshot["deye_cap_a"], 95)
+        self.assertEqual(snapshot["deye_cap_a"], 101)
         self.assertEqual(snapshot["actuator_cap_a"], 40)
         self.assertEqual(h.calls, [])
 

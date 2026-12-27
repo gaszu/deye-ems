@@ -928,10 +928,10 @@ class DeyeEMSOptionsFlow(TariffFlowMixin, config_entries.OptionsFlow):
         if selected["inverter_phases"] == 1 and profile == "deye":
             missing_ccl = not values.get("bms_charge_current") or self.hass.states.get(values["bms_charge_current"]) is None
             if missing_ccl:
-                preview += (" Brak encji bieżącego limitu BMS (bms_charge_current): profil Deye korzysta wtedy z 95% "
+                preview += (" Brak encji bieżącego limitu BMS (bms_charge_current): profil Deye korzysta wtedy z "
                     "maksymalnego prądu ładowania odczytanego z ustawień Deye. Dotyczy to również świadomie wyłączonego przypisania CCL.")
             else:
-                preview += " Przypisany bieżący limit BMS dodatkowo ogranicza limit Deye −5%, gdy jest od niego niższy."
+                preview += " Przypisany bieżący limit BMS dodatkowo ogranicza limit Deye, gdy jest od niego niższy."
             preview += (" Istniejąca encja CCL z błędnym lub niedostępnym odczytem nie pozwala przejść na sam limit Deye; "
                 "CCL równy 0 A blokuje ładowanie.")
             if any(values.get(key, "").startswith("sensor.") for key in ("battery_alarm", "battery_fault")):

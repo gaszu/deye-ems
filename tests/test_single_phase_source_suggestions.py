@@ -77,7 +77,7 @@ class SinglePhaseSuggestions(unittest.IsolatedAsyncioTestCase):
         preview = form["description_placeholders"]["prefix_preview"]
         self.assertIn("jednofazowego", preview)
         self.assertIn("bms_charge_current", preview)
-        self.assertIn("95%", preview)
+        self.assertIn("maksymalnego prądu ładowania", preview)
         self.assertIn("maksymalnego prądu ładowania odczytanego z ustawień Deye", preview)
         self.assertIn("brak poprawnych odczytów alarmu i błędu blokuje sterowanie", preview)
         self.assertEqual(flow.config_entry.options, before)

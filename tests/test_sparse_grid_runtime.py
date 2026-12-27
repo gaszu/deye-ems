@@ -199,8 +199,8 @@ class SparseGridRuntime(unittest.IsolatedAsyncioTestCase):
         h.set("grid_current_number", 42, "A")
         h.co._memory["ledger"][SOURCES["grid_current_number"]] = {
             "at": h.now.timestamp()-1000, "a": 42, "action": "set_value"}
-        h.set("grid_power", 11020, "W")
-        for i, power in enumerate((3674, 3673, 3673), 1):
+        h.set("grid_power", 11520, "W")
+        for i, power in enumerate((3840, 3840, 3840), 1):
             h.set(f"grid_l{i}_power", power, "W")
         await h.tick()
         self.assertEqual(h.current_calls(), [5])

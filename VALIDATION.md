@@ -165,3 +165,5 @@ Kalendarz 2027: [testy przełomu lat](tests/test_tariff_rollover.py) obejmują 2
 ### Planista 48 h (4.6.2)
 
 Testy regresji taryfy weryfikują ciągłe 24/48 h, ucięte chronione okno, rzeczywisty niedobór w trwającym oknie, obcięcie niewiarygodnego dodatkowego horyzontu i plan zachowawczy dla braku w pierwszych 24 h. Testy panelu sprawdzają P10/P50, rzeczywistą oś czasu, znaczniki celu, komunikat o niepełnym oknie i TOP BALANCE. Porównaj podgląd desktop/telefon z danymi syntetycznymi.
+
+Weryfikacja limitów 4.6.2: 200 A Max A Charge daje 200 A ograniczenia Deye (150,5 A → 150 A), 0 A pozostaje 0 A. Limit API, rzeczywisty CCL, alarmy i brak pomiarów pozostają nadrzędne. Dla każdej topologii sprawdź dokładnie wyczerpany budżet mocy przyłącza/GRID i przekroczenie granicy. Nie odejmujemy stałych marginesów. Symulacja nie potwierdza reakcji sprzętu.

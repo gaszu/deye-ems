@@ -55,7 +55,7 @@ class DynamicCurrentLimits(unittest.TestCase):
     def test_grid_port_overload_reduces_even_when_utility_ct_has_room(self):
         result = calculate_grid_charge(roomy(current_a=100, last_attempt_a=100,
             last_attempt_ts=999, grid_w=8000, grid_phases_w=[2700, 2700, 2600],
-            grid_port_w=11700, grid_port_phases_w=[3900, 3900, 3900]))
+            grid_port_w=12200, grid_port_phases_w=[4066, 4067, 4067]))
         self.assertEqual(result["connection_grid_excess_w"], 0)
         self.assertEqual(result["inverter_port_excess_w"], 200)
         self.assertEqual(result["cap_a"], 96)
@@ -67,13 +67,13 @@ class DynamicCurrentLimits(unittest.TestCase):
             total_limit_w=12000, grid_w=14000, grid_phases_w=[4700, 4700, 4600],
             grid_port_w=8000, grid_port_phases_w=[2700, 2700, 2600]))
         self.assertEqual(result["inverter_port_excess_w"], 0)
-        self.assertEqual(result["connection_grid_excess_w"], 2500)
+        self.assertEqual(result["connection_grid_excess_w"], 2000)
         self.assertFalse(result["grid_within_limits"])
-        self.assertEqual(result["cap_a"], 58)
+        self.assertEqual(result["cap_a"], 66)
 
     def test_unconfirmed_port_balance_keeps_the_phase_limit(self):
         cap = calculate_grid_charge_cap(roomy(current_a=100, grid_charge_balanced=False,
-            grid_port_w=8000, grid_port_phases_w=[4800, 1600, 1600]))
+            grid_port_w=8000, grid_port_phases_w=[5050, 1500, 1450]))
         self.assertEqual(cap["inverter_port_excess_w"], 50)
         self.assertFalse(cap["inverter_port_within_limits"])
 
@@ -85,8 +85,8 @@ class DynamicCurrentLimits(unittest.TestCase):
             load_phases_w=[1000, 1000, 1000], **native))
         outside = calculate_grid_charge_cap(roomy(load_w=13000,
             load_phases_w=[5000, 4000, 4000], **native))
-        self.assertEqual(small["inverter_port_planning_cap_a"], 108)
-        self.assertEqual(outside["inverter_port_planning_cap_a"], 108)
+        self.assertEqual(small["inverter_port_planning_cap_a"], 116)
+        self.assertEqual(outside["inverter_port_planning_cap_a"], 116)
         self.assertEqual(outside["cap_a"], small["cap_a"])
 
     def test_port_export_cannot_borrow_pv_for_a_larger_proactive_setting(self):
@@ -95,13 +95,13 @@ class DynamicCurrentLimits(unittest.TestCase):
         normal = calculate_grid_charge_cap(common)
         exporting = calculate_grid_charge_cap({**common, "grid_port_w": -8000,
             "grid_port_phases_w": [-3000, -3000, -2000]})
-        self.assertEqual(normal["cap_a"], 25)
+        self.assertEqual(normal["cap_a"], 33)
         self.assertEqual(exporting["cap_a"], normal["cap_a"])
 
     def test_initial_enable_budgets_entire_register_setting_at_the_port(self):
         g = roomy(current_a=114, last_attempt_a=114, last_attempt_ts=999,
-            grid_charge_active=False, grid_port_w=10800,
-            grid_port_phases_w=[3600, 3600, 3600])
+            grid_charge_active=False, grid_port_w=11300,
+            grid_port_phases_w=[3766, 3767, 3767])
         result = calculate_grid_charge(g)
         self.assertTrue(result["safety"])
         self.assertEqual(result["next_a"], 10)
@@ -127,4 +127,4 @@ class DynamicCurrentLimits(unittest.TestCase):
             self.assertGreaterEqual(r["cap_a"], 0)
             self.assertLessEqual(r["cap_a"], min(g["deye_cap_a"], g["actuator_cap_a"], g["bms_cap_a"]))
             self.assertLessEqual(r["cap_a"]*g["battery_voltage_v"]/.9,
-                max(g["inverter_grid_import_limit_w"]-500-max(g["grid_port_load_w"],sum(g["grid_port_load_phases_w"])),0)+1e-9)
+                max(g["inverter_grid_import_limit_w"]-max(g["grid_port_load_w"],sum(g["grid_port_load_phases_w"])),0)+1e-9)

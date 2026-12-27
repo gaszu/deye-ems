@@ -28,13 +28,13 @@ class SinglePhaseControl(unittest.TestCase):
         result = calculate_grid_charge_cap(g)
         self.assertTrue(result["telemetry_ok"])
         self.assertEqual(result["phase_model"], "single_phase")
-        # 5 kW phase minus 250 W margin minus 1200 W load, at60W/A.
-        self.assertEqual(result["cap_a"], 59)
+        # Exact 5 kW phase minus 1200 W load, at 60 W/A.
+        self.assertEqual(result["cap_a"], 63)
         self.assertEqual(result, calculate_grid_charge_cap({**g, "grid_charge_balanced": False}))
 
     def test_total_connection_limit_can_bind_before_phase_limit(self):
         result = calculate_grid_charge_cap(single_snapshot(total_limit_w=3000.))
-        self.assertEqual(result["cap_a"], 21)
+        self.assertEqual(result["cap_a"], 30)
 
     def test_converter_one_phase_rating_cannot_be_tripled(self):
         result = calculate_grid_charge_cap(single_snapshot(
@@ -48,23 +48,23 @@ class SinglePhaseControl(unittest.TestCase):
             grid_w=6200., grid_phases_w=[4000., 1200., 1000.])
         result = calculate_grid_charge_cap(g)
         self.assertTrue(result["telemetry_ok"])
-        # L1 is busier, but charging is connected toL2. L2 headroom is3550W.
-        self.assertEqual(result["cap_a"], 59)
+        # L1 is busier, but charging is connected toL2. L2 headroom is 3800 W.
+        self.assertEqual(result["cap_a"], 63)
         increase = calculate_grid_charge_increase_cap(g)
-        self.assertEqual(increase["increase_cap_a"], 59)
+        self.assertEqual(increase["increase_cap_a"], 63)
 
     def test_ct_total_load_still_counts_every_phase_once(self):
         result = calculate_grid_charge_cap(single_snapshot(phase=1, connection=3,
             load_w=10000., load_phases_w=[4400., 1200., 4400.],
             grid_w=10000., grid_phases_w=[4400., 1200., 4400.]))
-        self.assertEqual(result["cap_a"], 25)
+        self.assertEqual(result["cap_a"], 33)
 
     def test_same_phase_overload_reduces_without_waiting_for_ordinary_gate(self):
         g = single_snapshot(phase=2, connection=3, current_a=50., last_attempt_a=50.,
             last_attempt_ts=999., ordinary_last_possible_ts=999.,
             load_w=3000., load_phases_w=[500., 500., 2000.],
-            grid_w=6000., grid_phases_w=[500., 500., 5000.],
-            grid_port_w=5000., grid_port_phases_w=[0., 0., 5000.],
+            grid_w=6250., grid_phases_w=[500., 500., 5250.],
+            grid_port_w=5250., grid_port_phases_w=[0., 0., 5250.],
             grid_port_load_w=2000., grid_port_load_phases_w=[0., 0., 2000.])
         result = calculate_grid_charge(g)
         self.assertTrue(result["safety"])
@@ -75,8 +75,8 @@ class SinglePhaseControl(unittest.TestCase):
     def test_other_phase_overload_stops_charging_without_fictitious_partial_correction(self):
         g = single_snapshot(phase=1, connection=3, current_a=50., last_attempt_a=50.,
             last_attempt_ts=999., ordinary_last_possible_ts=999.,
-            load_w=7000., load_phases_w=[4800., 1200., 1000.],
-            grid_w=7000., grid_phases_w=[4800., 1200., 1000.])
+            load_w=7250., load_phases_w=[5050., 1200., 1000.],
+            grid_w=7250., grid_phases_w=[5050., 1200., 1000.])
         result = calculate_grid_charge(g)
         self.assertEqual(result["reason"], "connection_other_phase_headroom")
         self.assertEqual(result["feedback_cap_a"], 0)
@@ -87,8 +87,8 @@ class SinglePhaseControl(unittest.TestCase):
 
     def test_other_phase_overload_cannot_start_zero_register(self):
         g = single_snapshot(connection=3,
-            load_w=7000., load_phases_w=[1200., 4800., 1000.],
-            grid_w=7000., grid_phases_w=[1200., 4800., 1000.])
+            load_w=7250., load_phases_w=[1200., 5050., 1000.],
+            grid_w=7250., grid_phases_w=[1200., 5050., 1000.])
         self.assertEqual(calculate_grid_charge_increase_cap(g)["increase_cap_a"], 0)
         result = calculate_grid_charge(g)
         self.assertEqual(result["next_a"], 0)
@@ -97,7 +97,7 @@ class SinglePhaseControl(unittest.TestCase):
     def test_native_port_phase_limit_is_independent_of_connection(self):
         result = calculate_grid_charge_cap(single_snapshot(phase=2, connection=3,
             inverter_grid_phase_limit_w=2500.))
-        self.assertEqual(result["cap_a"], 17)
+        self.assertEqual(result["cap_a"], 21)
 
     def test_bms_and_deye_limits_remain_exact(self):
         for changes, expected in (({"bms_cap_a": 12.}, 12),

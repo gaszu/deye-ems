@@ -8,7 +8,7 @@ from test_runtime import Coordinator, Harness, OWNERS, SOURCES, TZ, runtime
 
 def scenario(when=None):
     h = Harness(when=when or datetime(2026, 11, 10, 5, 28, tzinfo=TZ),
-                options={"winter_weather_soc_percent": 85})
+                options={"winter_weather_soc_percent": 85, "grid_import_limit_kw": 11.5})
     h.set("asymmetric_phase_feeding", "on", age=3600)
     h.set("soc", 65, "%")
     h.set("grid_current_number", 42, "A")

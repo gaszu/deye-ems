@@ -185,7 +185,7 @@ Po potwierdzeniu wszystkich pomiarów, SoC i BMS panel ukrywa zakończone ostrze
 
 Diagnostyka wskazuje starsze odczyty, których silnik użył po sprawdzeniu pomiarów z tego samego falownika. Nieobciążona faza LOAD może pozostać na 0 W, gdy świeże pomiary potwierdzają bilans. W trybie Zero Export To Load bilans może też potwierdzić starszy odczyt dowolnej fazy portu GRID. Gdy starsze są dwa odczyty, regulator może potwierdzić ich sumę, a diagnostyka nadal oznacza poszczególne fazy jako nieaktualne.
 
-W trójfazowym Zero Export To Load regulator liczy budżet z sumarycznej mocy LOAD i kontroluje bieżący import przez sumaryczne internal CT. Także budżet przetwarzania wynika z łącznej mocy falownika. Rozkład obciążenia i stan przełącznika Asymmetric Phase Feeding nie zmieniają tych obliczeń. W trójfazowym Zero Export To CT EMS kontroluje łączny import na porcie GRID według internal CT, a łączny import przyłącza według external CT. Sumaryczny odczyt Deye Load Power zawiera odbiory między licznikami. EMS używa różnicy CT − GRID do pokazania tej części poboru i oszacowania mocy wyjścia LOAD. Łączny zapas 0,5 kW pozostaje uwzględniony. Jeśli w układzie trójfazowym Zero Export To CT osobne, świeże i wewnętrznie zgodne raporty CT i GRID pochodzą z rozłącznych chwil, ujemna różnica pojedynczej fazy przy poprawnym bilansie sum jest ostrzeżeniem, nie powodem zerowania ładowania. Ujemny bilans sumaryczny lub zgodne czasowo ujemne różnice faz, brak pomiaru, nadmierny odstęp czasu i przekroczenie limitów nadal wymagają ochrony.
+W trójfazowym Zero Export To Load regulator liczy budżet z sumarycznej mocy LOAD i kontroluje bieżący import przez sumaryczne internal CT. Także budżet przetwarzania wynika z łącznej mocy falownika. Rozkład obciążenia i stan przełącznika Asymmetric Phase Feeding nie zmieniają tych obliczeń. W trójfazowym Zero Export To CT EMS kontroluje łączny import na porcie GRID według internal CT, a łączny import przyłącza według external CT. Sumaryczny odczyt Deye Load Power zawiera odbiory między licznikami. EMS używa różnicy CT − GRID do pokazania tej części poboru i oszacowania mocy wyjścia LOAD. EMS stosuje dokładne limity przyłącza i GRID, bez dodatkowego zapasu. Jeśli w układzie trójfazowym Zero Export To CT osobne, świeże i wewnętrznie zgodne raporty CT i GRID pochodzą z rozłącznych chwil, ujemna różnica pojedynczej fazy przy poprawnym bilansie sum jest ostrzeżeniem, nie powodem zerowania ładowania. Ujemny bilans sumaryczny lub zgodne czasowo ujemne różnice faz, brak pomiaru, nadmierny odstęp czasu i przekroczenie limitów nadal wymagają ochrony.
 
 ![Diagnostyka starszych odczytów GRID](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.6.2/technical/diagnostyka-grid.png)
 
@@ -203,7 +203,7 @@ Panel ma stały układ Techniczny i korzysta z aktywnego motywu Home Assistanta.
 
 Wybór fazy L1/L2/L3 pojawia się na ekranie potwierdzenia tylko dla falownika jednofazowego podłączonego do przyłącza trójfazowego.
 
-Panel pokazuje katalogową moc falownika na fazę. Regulator stosuje ją również do modeli zapisanych wcześniej, z jednym zapasem 500 W od budżetu sumarycznego w trójfazowym Zero Export To Load. W trójfazowym Zero Export To CT obowiązuje ten sam zapas od łącznej mocy falownika. Przy falowniku jednofazowym moc używana przez EMS jest dodatkowo ograniczona limitem łącznym.
+Panel pokazuje katalogową moc falownika na fazę. Regulator stosuje ją również do modeli zapisanych wcześniej, bez dodatkowego marginesu od budżetu sumarycznego w obu układach trójfazowych. Przy falowniku jednofazowym moc używana przez EMS jest dodatkowo ograniczona limitem łącznym.
 
 ![Przykład ustawienia obu celów na 100%](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.6.2/technical/limit-soc.png)
 
@@ -326,7 +326,7 @@ W trybie **Obserwacja** otwórz **Konfiguracja → Źródła danych → Wybierz 
 
 *Deye EMS 4.6.2 · Dane syntetyczne magazynu nr 2.* Wynik **4/4** oznacza, że HA znalazł wszystkie cztery encje. Przed kliknięciem **Zapisz profil i przypisania** sprawdź, czy odczyty są aktualne i dotyczą tego samego magazynu. Dla limitu prądu wybierz czujnik podający wartość w amperach, a dla blokady czujnik podający liczbę BMS blokujących ładowanie.
 
-Sekcja **Ładowanie akumulatora z sieci**, zaraz pod pomiarami instalacji, pokazuje cztery wartości. Są to „Limit ustawiony na DEYE -5%”, limit baterii, dostępny prąd i aktualny prąd ładowania baterii. Kafelek odczytuje prąd bezpośrednio z encji Deye i obejmuje ładowanie zarówno z PV, jak i z sieci. Sekcja **Wyrównywanie ogniw** pokazuje także aktualne napięcie z Deye.
+Sekcja **Ładowanie akumulatora z sieci**, zaraz pod pomiarami instalacji, pokazuje cztery wartości. Są to „Maksymalny prąd ładowania Deye”, limit baterii, dostępny prąd i aktualny prąd ładowania baterii. Kafelek odczytuje prąd bezpośrednio z encji Deye i obejmuje ładowanie zarówno z PV, jak i z sieci. Sekcja **Wyrównywanie ogniw** pokazuje także aktualne napięcie z Deye.
 
 ![Limit ładowania podany przez YamBMS obok limitu Deye i pomiaru baterii](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.6.2/technical/bateria-yambms.png)
 
@@ -479,7 +479,7 @@ The panel uses a fixed Technical layout and inherits the active Home Assistant t
 
 The L1/L2/L3 selector appears on the confirmation screen only for a single-phase inverter on a three-phase connection.
 
-The inverter phase power field shows the catalog rating. The controller also uses that rating for previously saved models, reserving 500 W once in the inverter budget derived from the phase limit. For a single-phase inverter, its configured total still caps the power used by EMS.
+The inverter phase power field shows the catalog rating. The controller also uses that rating for previously saved models, without an additional reserve deducted from the inverter rating. For a single-phase inverter, its configured total still caps the power used by EMS.
 
 ![Example with both winter and grid targets set to 100%](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.6.2/technical/limit-soc.png)
 
@@ -602,7 +602,7 @@ Expand or collapse [Other sources](https://raw.githubusercontent.com/gaszu/deye-
 
 *Deye EMS 4.6.2 · Simulated data for battery bank 2.* **4/4** means HA found all four entities. Before selecting **Save profile and mappings**, check that the readings are current and belong to the same bank. Use the charge current limit in amperes and the number of BMS units blocking charging.
 
-The **Grid battery charging** section, just below the installation readings, shows four values. These are the Deye limit reduced by 5%, the battery limit, the available current and the current battery charging rate. The tile reads current directly from the Deye entity, including charging from both PV and grid. The **Cell balancing** section also shows live battery voltage from Deye.
+The **Grid battery charging** section, just below the installation readings, shows four values. These are the configured Deye limit without additional deductions, the battery limit, the available current and the current battery charging rate. The tile reads current directly from the Deye entity, including charging from both PV and grid. The **Cell balancing** section also shows live battery voltage from Deye.
 
 ![YamBMS charge limit alongside Deye limits and battery current](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.6.2/technical/bateria-yambms.png)
 

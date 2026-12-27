@@ -168,7 +168,7 @@ class DeyeEMSSensor(DeyeEMSEntity, SensorEntity):
         if self.key == "deye_grid_charge_limit":
             inputs = self.snapshot.get("inputs", {})
             return {"deye_max_charge_current_a": inputs.get("deye_max_charge_current_a"),
-                    "fraction": 0.95, "source_entity": self.coordinator.options.get("sources", {}).get("max_charge_current_number")}
+                    "fraction": 1.0, "source_entity": self.coordinator.options.get("sources", {}).get("max_charge_current_number")}
         if self.key == "plan":
             p = self.snapshot.get("plan", {})
             return {key: p[key] for key in ("generated_at", "quality", "reason", "source", "season", "targets") if key in p}

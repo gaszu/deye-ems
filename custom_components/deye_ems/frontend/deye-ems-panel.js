@@ -123,7 +123,7 @@ const reasons = {
   waiting_tou_clock_readback:"Oczekiwanie na odczyt godzin TOU po zmianie",waiting_tou_clock_repair_readback:"Uzgadnianie kolejności godzin TOU — czekam na świeże odczyty",tariff_program_updated:"Przygotowano nowy harmonogram TOU — trwa weryfikacja",invalid_tou_clock_readback:"Doładowanie wstrzymane. Sprawdź dostępność i kolejność sześciu godzin TOU w Home Assistant.",
   bms_blocked:"Blokada ładowania baterii", grid_headroom:"Ograniczenie poborem z sieci",
   connection_other_phase_headroom:"Ograniczenie przyłącza na fazie poza falownikiem — ładowanie wstrzymane",
-  deye_charge_cap:"Limit Deye po odjęciu 5%", actuator_cap:"Zakres nastawy ładowania w Deye",
+  deye_charge_cap:"Limit prądu ustawiony w Deye", actuator_cap:"Zakres nastawy ładowania w Deye",
   inverter_grid_headroom:"Limit mocy pobieranej przez port GRID falownika",
   inverter_grid_load_headroom:"Zapas portu GRID po zasileniu LOAD",
   load_headroom:"Priorytet zasilania domu", bms_cap:"Limit baterii / falownika",converter_cap:"Limit mocy konwersji falownika",
@@ -2007,7 +2007,7 @@ class DeyeEMSPanel extends HTMLElement {
   }
   batteryLimitInfo(){
     const source=this.payload?.data?.inputs?.battery_limit_source;
-    const labels={deye_setting:["Limit z nastawy Deye","Brak osobnej encji CCL BMS. Odczyt maksymalnego prądu Deye; limit ładowania z sieci −5% jest pokazany osobno."],deye_bms:["Limit BMS z Deye","Bieżący dopuszczalny prąd BMS odczytany przez falownik."],external_bms:["Limit z zewnętrznego BMS","Dopuszczalny prąd odrębnego źródła BMS."]};
+    const labels={deye_setting:["Limit z nastawy Deye","Brak osobnej encji CCL BMS. Odczyt maksymalnego prądu Deye bez dodatkowego marginesu."],deye_bms:["Limit BMS z Deye","Bieżący dopuszczalny prąd BMS odczytany przez falownik."],external_bms:["Limit z zewnętrznego BMS","Dopuszczalny prąd odrębnego źródła BMS."]};
     const [label,note]=Object.hasOwn(labels,source)?labels[source]:["Limit baterii","Źródło ograniczenia baterii wymaga potwierdzenia."];
     return {label,note,forecast:source==="deye_setting"?"Prognoza SoC wyznacza moc ładowania z aktualnego limitu Deye oraz napięcia baterii.":"Prognoza SoC wyznacza moc ładowania z aktualnych limitów Deye i BMS oraz napięcia baterii."};
   }
@@ -4089,7 +4089,7 @@ class DeyeEMSPanel extends HTMLElement {
     const ctTopology=o.topology==="load_with_external_ct",loadTopology=o.topology==="load_only";
     const card=(name,value,unit,sub,tone,historyKey,valueHtml,subHtml)=>'<article class="meter-tile meter-'+tone+'"><span class="label">'+esc(name)+'</span><strong>'+(valueHtml??this.historyValue(historyKey,esc(value)+'<small>'+esc(unit)+'</small>',name))+'</strong><span class="sub">'+(subHtml??esc(sub||""))+'</span></article>';
     const deyeLimitCard=observedDeyeSetting===null
-      ?card("Limit ustawiony na DEYE -5%",num(deyeLimit,2),"A",'Maksymalny prąd ładowania ustawiony w Deye: '+num(deyeSetting,2)+' A.','load','deye_grid_charge_limit')
+      ?card("Maksymalny prąd ładowania Deye",num(deyeLimit,2),"A",'Nastawa Deye: '+num(deyeSetting,2)+' A.','load','deye_grid_charge_limit')
       :card("Maksymalny prąd ustawiony w Deye",num(observedDeyeSetting,2),"A","Odczyt nastawy falownika. Automatyczny limit czeka na komplet pomiarów.","load","diagnostic_max_charge_current_number_value");
     // Use the same confirmed pause condition for the label and its warning tile.
     const batterySoc=this.measurement("soc");
@@ -4186,7 +4186,7 @@ class DeyeEMSPanel extends HTMLElement {
         ["source","Skuteczna rezerwa",this.historyValue("min_soc_percent",num(floor)+"%","Skuteczna rezerwa")]
       ])+'</section>'+
       '<section>'+this.sectionHeaderHtml("Fotowoltaika i Solcast",this.solcastActionHtml())+this.solcastHtml()+this.solcastSettingsHtml()+'<div class="fields">'+basicField("pv_peak_kwp","Zapisz moc PV")+'</div></section>'+
-      '<section><h2>Przyłącze sieciowe</h2><div class="fields">'+basicField("grid_import_limit_kw","Zapisz limit łączny")+basicField("grid_phase_limit_kw","Zapisz limit fazowy")+'</div><p class="legend">Maksymalny dozwolony pobór całej instalacji z sieci, niezależny od mocy falownika. Obowiązuje w trybach Zero Export To Load i Zero Export To CT. W trybie Zero Export To CT obejmuje również odbiory między przyłączem a portem GRID. Regulator zachowuje zapas 0,5 kW na całym przyłączu. Dla falownika jednofazowego uwzględnia także limit fazowy z zapasem 0,25 kW. Moc falownika, limit ładowarki i BMS pozostają osobnymi ograniczeniami.</p></section>'+
+      '<section><h2>Przyłącze sieciowe</h2><div class="fields">'+basicField("grid_import_limit_kw","Zapisz limit łączny")+basicField("grid_phase_limit_kw","Zapisz limit fazowy")+'</div><p class="legend">Maksymalny dozwolony pobór całej instalacji z sieci, niezależny od mocy falownika. Obowiązuje w trybach Zero Export To Load i Zero Export To CT. W trybie Zero Export To CT obejmuje również odbiory między przyłączem a portem GRID. Regulator respektuje wpisany limit łączny i fazowy bez dodatkowych marginesów. Moc falownika, limit ładowarki i BMS pozostają osobnymi ograniczeniami.</p></section>'+
       this.loadsHtml()+
       '<section>'+this.sectionHeaderHtml("Limity ładowania i parametry falownika",'<button id="recalculate" class="secondary" '+(this.busy?'disabled':'')+'>Przelicz plan</button>')+'<div class="fields">'+Object.entries(labels).filter(([key])=>!["min_soc_percent","capacity_kwh","pv_peak_kwp","grid_import_limit_kw","grid_phase_limit_kw"].includes(key)&&(key!=="pv_forecast_reference_kwp"||o.pv_forecast_mode==="specific_profile")).map(([key,label])=>{
         // Use the saved profile so an unconfirmed wizard choice cannot lock these fields.

@@ -110,10 +110,6 @@ def calculate_grid_charge_cap(g: dict) -> dict:
         return result
     total = g.get("total_limit_w", 12000)
     phase = g.get("phase_limit_w", 5000)
-    margin = g.get("headroom_w", 500)
-    phase_margin = g.get("phase_headroom_w", 250)
-    catalog_margin = g.get("catalog_phase_headroom_w", 0)
-    port_phase_margin = catalog_margin or phase_margin
     eta = g.get("charge_efficiency", .9)
     storage_eta = g.get("charge_storage_efficiency", .95)
     bms = g.get("bms_cap_a", 0)
@@ -125,18 +121,16 @@ def calculate_grid_charge_cap(g: dict) -> dict:
     # The asymmetric output rating is not a phase rating for GRID import.
     # Both mapped three-phase topologies use the native GRID sum.
     port_phase = g.get("inverter_grid_phase_limit_w")
-    if not aggregate and not (_number(port_phase) and port_phase_margin < port_phase <= 500000):
+    if not aggregate and not (_number(port_phase) and 0 < port_phase <= 500000):
         return result
-    if not (all(_number(v) for v in (total, phase, margin, phase_margin, catalog_margin, eta, bms, outside,
+    if not (all(_number(v) for v in (total, phase, eta, bms, outside,
                                      converter_total, converter_phase, deye, actuator,
                                      port_total, storage_eta))
             and 0 < total <= 30000 and 0 < phase <= 15000
-            and 0 <= margin < total and 0 <= phase_margin < phase
-            and 0 <= catalog_margin <= 500
             and .5 <= eta <= 1 and 0 <= bms <= 1000 and 0 <= outside <= 60000
             and .5 <= storage_eta <= 1
             and 0 <= deye <= 1000 and 0 <= actuator <= 1000
-            and margin < port_total <= 1000000
+            and 0 < port_total <= 1000000
             and 0 < converter_total <= 1000000 and 0 < converter_phase <= 500000):
         return result
     per_amp = voltage / eta
@@ -148,33 +142,35 @@ def calculate_grid_charge_cap(g: dict) -> dict:
     if aggregate:
         whole_load = max(load, 0) + outside
         native_load = max(port_load, 0)
-    load_budget = total - margin - whole_load
+    load_budget = total - whole_load
     if not balanced and not aggregate:
-        load_budget = min(load_budget, phase - phase_margin - phase_load - outside)
+        load_budget = min(load_budget, phase - phase_load - outside)
     measured_grid = grid if aggregate else max(grid, sum(grids))
-    grid_excess = max(measured_grid - (total - margin), 0)
+    grid_excess = max(measured_grid - total, 0)
     if not aggregate and not balanced:
-        grid_excess = max(grid_excess, max(grids) - (phase - phase_margin))
-    other_phase_excess = (max((grids[i] - (phase - phase_margin)
+        grid_excess = max(grid_excess, max(grids) - phase)
+    other_phase_excess = (max((grids[i] - phase
                               for i in range(3) if i != layout[2]), default=0)
                           if single and layout[1] == 3 else 0)
     # The inverter GRID port is a separate bottleneck from the utility CT.
     # Only native LOAD traverses that port when utility power supplies LOAD;
     # passive loads between CT and GRID are already in the utility budget.
     native_phase_load = max(port_loads[layout[2]], 0) if single else max(max(port_loads), 0)
-    port_budget = port_total - margin - native_load
+    # Use the exact configured connection and native Deye power limits.
+    # Limit enforcement and live overload feedback remain independent.
+    port_budget = port_total - native_load
     measured_port = port if aggregate else max(port, sum(ports))
-    port_excess = max(measured_port - (port_total - margin), 0)
+    port_excess = max(measured_port - port_total, 0)
     if not balanced and not aggregate:
-        port_budget = min(port_budget, port_phase - port_phase_margin - native_phase_load)
-        port_excess = max(port_excess, max(ports) - (port_phase - port_phase_margin))
+        port_budget = min(port_budget, port_phase - native_phase_load)
+        port_excess = max(port_excess, max(ports) - port_phase)
     excess = max(grid_excess, port_excess)
     load_cap = math.floor(max(load_budget, 0) / per_amp)
     port_cap = math.floor(max(port_budget, 0) / per_amp)
     # Deye enforces its phase limits in hardware in the three-phase topologies.
     # Elsewhere the phase-derived budget competes with the total inverter cap.
     conversion_budget = converter_total if aggregate else (3 if balanced else 1) * converter_phase
-    converter_budget = min(converter_total, max(0, conversion_budget - catalog_margin))
+    converter_budget = min(converter_total, max(0, conversion_budget))
     if g.get("external_ct") is True:
         port_export = max(-port, 0) if aggregate else max(-port, sum(max(-p, 0) for p in ports), 0)
         if port_export > 0:
@@ -249,19 +245,18 @@ def calculate_grid_charge_increase_cap(g: dict) -> dict:
     aggregate = layout[:2] == (3, 3) and isinstance(g.get("external_ct"), bool)
     measured_grid = g["grid_w"] if aggregate else max(g["grid_w"], sum(g["grid_phases_w"]))
     measured_port = g["grid_port_w"] if aggregate else max(g["grid_port_w"], sum(g["grid_port_phases_w"]))
-    total_available = g.get("total_limit_w", 12000) - g.get("headroom_w", 500) - measured_grid
-    phase_available = (g.get("phase_limit_w", 5000) - g.get("phase_headroom_w", 250)
+    total_available = g.get("total_limit_w", 12000) - measured_grid
+    phase_available = (g.get("phase_limit_w", 5000)
                        - (g["grid_phases_w"][layout[2]] if single else max(g["grid_phases_w"])))
-    port_available = g["inverter_grid_import_limit_w"] - g.get("headroom_w", 500) - measured_port
+    port_available = g["inverter_grid_import_limit_w"] - measured_port
     balanced = not single and g.get("grid_charge_balanced") is True
     # Compare each aggregate meter with its own limit before any increase.
     connection_available = total_available
     if not aggregate and not balanced:
         connection_available = min(total_available, phase_available)
     if not balanced and not aggregate:
-        port_phase_margin = g.get("catalog_phase_headroom_w", 0) or g.get("phase_headroom_w", 250)
         native_phase_power = g["grid_port_phases_w"][layout[2]] if single else max(g["grid_port_phases_w"])
-        port_available = min(port_available, g["inverter_grid_phase_limit_w"] - port_phase_margin - native_phase_power)
+        port_available = min(port_available, g["inverter_grid_phase_limit_w"] - native_phase_power)
     available = max(0, min(connection_available, port_available))
     per_amp = g["battery_voltage_v"] / g.get("charge_efficiency", .9)
     delta = math.floor(available / per_amp)

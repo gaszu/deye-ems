@@ -130,7 +130,7 @@ class Harness:
             if key == "bms_charge_current":
                 value, unit = 108, "A"
             if key == "max_charge_current_number":
-                value, unit = 120, "A"  # 95%=114 A; the fixture's BMS still limits108 A.
+                value, unit = 120, "A"  # The fixture’s BMS still limits 108 A.
             if key == "grid_current_number":
                 value, unit = 0, "A"
             if key.startswith("tou_soc_"):
@@ -740,7 +740,7 @@ class RuntimeSafety(unittest.IsolatedAsyncioTestCase):
         # The aggregate port budget uses native LOAD and the total reserve.
         # The independent converter rating limits the final charge current.
         cap = runtime.calculate_grid_charge_cap(g)
-        available_w = g["inverter_grid_import_limit_w"] - g["headroom_w"] - g["grid_port_load_w"]
+        available_w = g["inverter_grid_import_limit_w"] - g["grid_port_load_w"]
         self.assertEqual(cap["planning_cap_a"], int(available_w / cap["power_per_a_w"]))
         self.assertEqual(cap["converter_cap_a"], int(4000 / cap["power_per_a_w"]))
         self.assertEqual(cap["cap_a"], cap["planning_cap_a"])

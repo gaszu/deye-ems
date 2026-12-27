@@ -156,11 +156,12 @@ class CurrentLimitInterface(unittest.IsolatedAsyncioTestCase):
         module = load("sensor.py", {"DeyeEMSEntity": Base, "SensorEntity": type("SensorEntity", (), {}),
             "EntityCategory": SimpleNamespace(DIAGNOSTIC="diagnostic")})
         coordinator = SimpleNamespace(data={"inputs": {"grid_charge_limit_valid": True,
-            "deye_max_charge_current_a": 200, "deye_grid_charge_limit_a": 190}}, options={"sources": {}})
+            "deye_max_charge_current_a": 200, "deye_grid_charge_limit_a": 200}}, options={"sources": {}})
         sensor = module["DeyeEMSSensor"](coordinator, object(), "deye_grid_charge_limit", "Limit", "A")
         self.assertTrue(sensor.available)
-        self.assertEqual(sensor.native_value, 190)
+        self.assertEqual(sensor.native_value, 200)
         self.assertEqual(sensor.extra_state_attributes["deye_max_charge_current_a"], 200)
+        self.assertEqual(sensor.extra_state_attributes["fraction"], 1.0)
         coordinator.data["inputs"]["grid_charge_limit_valid"] = False
         self.assertFalse(sensor.available)
         self.assertIsNone(sensor.native_value)

@@ -36,16 +36,16 @@ class DynamicCurrentRuntime(unittest.IsolatedAsyncioTestCase):
             h.set("grid_current_number", current, "A")
             inputs = h.co._read_inputs(h.now)
             self.assertEqual(inputs["deye_max_charge_current_a"], 200)
-            self.assertEqual(inputs["deye_grid_charge_limit_a"], 190)
-            self.assertEqual(runtime.calculate_grid_charge_cap(grid(h))["cap_a"], 190)
+            self.assertEqual(inputs["deye_grid_charge_limit_a"], 200)
+            self.assertEqual(runtime.calculate_grid_charge_cap(grid(h))["cap_a"], 200)
         h.set("max_charge_current_number", 150, "A")
-        self.assertEqual(h.co._read_inputs(h.now)["deye_grid_charge_limit_a"], 142)
+        self.assertEqual(h.co._read_inputs(h.now)["deye_grid_charge_limit_a"], 150)
         h.set("bms_charge_current", 75, "A")
         self.assertEqual(runtime.calculate_grid_charge_cap(grid(h))["cap_a"], 75)
         self.assertEqual(h.calls, [])
 
     async def test_number_api_max_is_only_an_additional_upper_bound(self):
-        for metadata, expected in (({}, 190), ({"max": 16777220, "min": -16777220}, 190),
+        for metadata, expected in (({}, 200), ({"max": 16777220, "min": -16777220}, 200),
                                    ({"max": 150.5}, 150), ({"max": 0}, 0)):
             with self.subTest(metadata=metadata):
                 h = roomy()
@@ -103,7 +103,7 @@ class DynamicCurrentRuntime(unittest.IsolatedAsyncioTestCase):
         h.active()
         h.set("max_charge_current_number", 100, "A")
         await h.tick()
-        self.assertEqual(h.current_calls(), [95])
+        self.assertEqual(h.current_calls(), [100])
 
     async def test_post_store_deye_limit_drop_blocks_positive_write(self):
         h = roomy()
@@ -118,9 +118,9 @@ class DynamicCurrentRuntime(unittest.IsolatedAsyncioTestCase):
         h.co._options.update(inverter_max_power_kw=12, inverter_phase_max_power_kw=5)
         h.active()
         def overloaded_port():
-            h.set("grid_power", 11990, "W")
+            h.set("grid_power", 12090, "W")
             for i in (1, 2, 3):
-                h.set(f"grid_l{i}_power", 11990/3, "W")
+                h.set(f"grid_l{i}_power", 12090/3, "W")
         h.store.on_save = overloaded_port
         self.assertFalse(await h.co._grid_attempt(150, h.now.timestamp()))
         self.assertEqual(h.current_calls(), [])
@@ -140,7 +140,7 @@ class DynamicCurrentRuntime(unittest.IsolatedAsyncioTestCase):
         inputs = h.co._read_inputs(h.now)
         control = h.co._controller(h.co._grid_input(inputs, h.now, 85, False))
         await h.co._run_driver(inputs, control, 85, False, h.now)
-        self.assertEqual(h.current_calls(), [140])
+        self.assertEqual(h.current_calls(), [145])
         self.assertEqual(h.states[SOURCES["tou_gc_6"]].state, "off")
 
     async def test_post_store_metadata_limit_drop_blocks_write(self):
@@ -270,7 +270,7 @@ class DynamicCurrentRuntime(unittest.IsolatedAsyncioTestCase):
             return {}
         h.co._solar_points = delayed_points
         await h.co._make_plan(h.now, h.co._read_inputs(h.now))
-        self.assertEqual(captured[0]["grid_current_max_a"], 142)
+        self.assertEqual(captured[0]["grid_current_max_a"], 150)
         self.assertEqual(captured[0]["battery_voltage_v"], 54)
 
     async def test_legacy_manual_option_is_rejected_when_no_longer_supported(self):
