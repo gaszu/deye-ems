@@ -1,14 +1,18 @@
 # Deye EMS
 
-> Zrzuty ekranu w galerii przedstawiają wydanie 4.4.0. Kod i podgląd lokalny są aktualne dla 4.5.0. / Gallery screenshots show 4.4.0; source and local preview are current for 4.5.0.
+> Zrzuty ekranu w galerii przedstawiają wydanie 4.4.0. Kod i podgląd lokalny są aktualne dla 4.6.0. / Gallery screenshots show 4.4.0; source and local preview are current for 4.6.0.
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases) · [Licencja / License](#licencja--license)
 
-**Aktualne wydanie / Current release:** [Deye EMS 4.5.0](https://github.com/gaszu/deye-ems/releases/tag/v4.5.0)
+**Aktualne wydanie / Current release:** [Deye EMS 4.6.0](https://github.com/gaszu/deye-ems/releases/tag/v4.6.0)
+
+**Planista 48 h:** dla zweryfikowanej taryfy operatora EMS wykorzystuje do 48 kolejnych wiarygodnych godzin, bez dodatkowych zapytań Solcast. Cele obejmują pełne chronione okna taryfowe; niepełna końcówka prognozy jest osobno oznaczona. Wykres SoC zestawia P10 i P50 z rezerwą i terminami celów. / For verified operator tariffs, the planner uses up to 48 consecutive reliable forecast hours without additional Solcast requests. Targets cover complete protected tariff windows; a partial forecast tail is marked separately. The SoC chart shows P10 and P50, reserve and target deadlines.
+
+[Podglądy obecnego wydania / Current release previews](https://github.com/gaszu/deye-ems/releases/tag/v4.6.0) · [Podgląd planisty / Planner preview](preview/index.html?styl=techniczny&planista=48h#ems-forecast).
 
 Wbudowane kalendarze TAURON obejmują 2027 r. w G11, G12, G12w, G13 oraz zapisanych wcześniej G12as i G13s. EMS automatycznie pobiera zweryfikowane odnowienia na kolejne lata, jeśli reguły są niezmienione. Nie zmienia cen, ustawień ani polityki sterowania. [Szczegóły](TARIFFS.md#automatyczne-odnowienie-kalendarza-tauron). / The bundled TAURON calendars cover 2027; Deye EMS automatically downloads verified annual renewals when the operating rules are unchanged. Existing settings, prices and control policy are preserved.
 
-Letnia strategia: osobny cel SoC przed kolejną produkcją PV, minimalizacja poboru przez całą dobę i maksymalizacja eksportu nadwyżek. W pełnym okresie letnim EMS reguluje ogólny prąd ładowania, zachowując pierwotny limit i priorytet rezerwy; prognoza i potwierdzona nastawa są odrębne. [Założenia algorytmu](SPECIFICATION.md#algorytm-letni--ustalona-zasada-430).
+Letnia strategia: osobny cel SoC przed kolejną produkcją PV, minimalizacja poboru przez całą dobę i maksymalizacja eksportu nadwyżek. W pełnym okresie letnim EMS reguluje ogólny prąd ładowania, zachowując pierwotny limit i priorytet rezerwy; prognoza i potwierdzona nastawa są odrębne. [Założenia algorytmu](SPECIFICATION.md#algorytm-letni--ustalona-zasada-460).
 
 ![Letnia prognoza i regulacja PV](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.4.0/technical/letni-plan.png)
 
@@ -306,7 +310,7 @@ W trybie **Obserwacja** otwórz **Konfiguracja → Źródła danych → Wybierz 
 
 [![Kreator YamBMS w Deye EMS 4.4.0 z czterema polami magazynu nr 2 i wynikiem 4/4](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.4.0/technical/kreator-yambms.png)](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.4.0/technical/kreator-yambms.png)
 
-*Deye EMS 4.5.0 · Dane syntetyczne magazynu nr 2.* Wynik **4/4** oznacza, że HA znalazł wszystkie cztery encje. Przed kliknięciem **Zapisz profil i przypisania** sprawdź, czy odczyty są aktualne i dotyczą tego samego magazynu. Dla limitu prądu wybierz czujnik podający wartość w amperach, a dla blokady czujnik podający liczbę BMS blokujących ładowanie.
+*Deye EMS 4.4.0 · Dane syntetyczne magazynu nr 2.* Wynik **4/4** oznacza, że HA znalazł wszystkie cztery encje. Przed kliknięciem **Zapisz profil i przypisania** sprawdź, czy odczyty są aktualne i dotyczą tego samego magazynu. Dla limitu prądu wybierz czujnik podający wartość w amperach, a dla blokady czujnik podający liczbę BMS blokujących ładowanie.
 
 Sekcja **Ładowanie akumulatora z sieci**, zaraz pod pomiarami instalacji, pokazuje cztery wartości. Są to „Limit ustawiony na DEYE -5%”, limit baterii, dostępny prąd i aktualny prąd ładowania baterii. Kafelek odczytuje prąd bezpośrednio z encji Deye i obejmuje ładowanie zarówno z PV, jak i z sieci. Sekcja **Wyrównywanie ogniw** pokazuje także aktualne napięcie z Deye.
 
@@ -580,7 +584,7 @@ Expand or collapse [Other sources](https://raw.githubusercontent.com/gaszu/deye-
 
 [![Deye EMS 4.4.0 YamBMS wizard showing four fields for battery bank 2 and a 4/4 result](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.4.0/technical/kreator-yambms.png)](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.4.0/technical/kreator-yambms.png)
 
-*Deye EMS 4.5.0 · Simulated data for battery bank 2.* **4/4** means HA found all four entities. Before selecting **Save profile and mappings**, check that the readings are current and belong to the same bank. Use the charge current limit in amperes and the number of BMS units blocking charging.
+*Deye EMS 4.4.0 · Simulated data for battery bank 2.* **4/4** means HA found all four entities. Before selecting **Save profile and mappings**, check that the readings are current and belong to the same bank. Use the charge current limit in amperes and the number of BMS units blocking charging.
 
 The **Grid battery charging** section, just below the installation readings, shows four values. These are the Deye limit reduced by 5%, the battery limit, the available current and the current battery charging rate. The tile reads current directly from the Deye entity, including charging from both PV and grid. The **Cell balancing** section also shows live battery voltage from Deye.
 
@@ -600,16 +604,16 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **4.5.0**. The layout below describes release **4.5.0**.
+Poniższy przewodnik opisuje wydanie **4.6.0**. The layout below describes release **4.6.0**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **4.5.0** |
-| [tests](tests) | Testy offline / Offline tests · **4.5.0** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **4.5.0** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **4.5.0** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **4.6.0** |
+| [tests](tests) | Testy offline / Offline tests · **4.6.0** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **4.6.0** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **4.6.0** |
 
-Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Pełny opis zmian / Full changelog: [4.5.0](release-notes/4.5.0.md).
+Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Pełny opis zmian / Full changelog: [4.6.0](release-notes/4.6.0.md).
 
 
 ## Licencja / License

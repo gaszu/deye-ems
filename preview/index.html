@@ -382,6 +382,46 @@
         example.data.plan.generated_at=at(now);
       }
     }
+    // Distinct offline 48 h fixture for release screenshots. Both curves start
+    // at measured SoC; target cards use only complete protected intervals.
+    if(globalThis.location?.search?.includes("planista=48h")&&kind==="g13"&&quality==="forecast"){
+      const begin=Math.floor(Date.now()/1800000)*1800000,finish=begin+96*1800000;
+      const at=t=>new Date(t).toISOString(),capacity=24,floor=50,load=2.8;
+      let p10=64,p50=64;
+      const rows=Array.from({length:96},(_,i)=>{
+        const t=begin+i*1800000,end=t+1800000;
+        const period=horizon.find(r=>Date.parse(r.start)<=t&&Date.parse(r.end)>t);
+        const hour=Number(warsawHour.format(new Date(t)))+(new Date(t).getUTCMinutes()/60);
+        const pv=Math.max(0,5*Math.sin(Math.PI*(hour-8)/8))*(hour>=8&&hour<=16?1:0);
+        const advance=(soc,production)=>{
+          const net=production-load,charge=period?.grid_charge_allowed?Math.max(net,3):Math.max(net,0);
+          const change=charge>0?Math.min(charge*.5,(95-soc)*capacity/100):-Math.min(-net*.5,(soc-floor)*capacity/100);
+          return {soc:soc+100*change/capacity,import:Math.max(0,load-production+change/.5)};
+        };
+        const before10=p10,before50=p50;
+        const low=advance(p10,pv*.5),central=advance(p50,pv);p10=low.soc;p50=central.soc;
+        return {timestamp:at(t),end:at(end),duration_h:.5,soc_start_percent:before50,soc_p10_start_percent:before10,
+          soc_percent:p50,soc_p10_percent:p10,pv_kw:pv,load_kw:load,grid_import_kw:central.import,p10_import_kw:low.import};
+      });
+      const protectedRows=horizon.filter(r=>!r.grid_charge_allowed&&Date.parse(r.start)>Date.now());
+      const complete=protectedRows.filter(r=>Date.parse(r.end)<=finish);
+      const partial=protectedRows.find(r=>Date.parse(r.start)<finish&&Date.parse(r.end)>finish);
+      const targets=complete.map(r=>{
+        const entry=rows.find(row=>row.end===r.start),period=rows.filter(row=>Date.parse(row.timestamp)>=Date.parse(r.start)&&Date.parse(row.end)<=Date.parse(r.end));
+        const needed=period.reduce((sum,row)=>sum+Math.max(0,load-row.pv_kw*.5)*.5,0);
+        const deficit=period.reduce((sum,row)=>sum+row.p10_import_kw*.5,0),required=floor+100*needed/capacity;
+        return {deadline:r.start,protected_until:r.end,soc_percent:Math.min(95,Math.max(75,required)),
+          required_soc_percent:required,maximum_prefix_deficit_kwh:needed,weather_target_percent:75,winter_share:1,
+          projected_p10_deadline_soc_percent:entry?.soc_p10_percent??64,projected_p50_deadline_soc_percent:entry?.soc_percent??64,
+          projected_p10_protected_import_kwh:deficit,unreachable:deficit>.005};
+      });
+      const risk=targets.reduce((sum,row)=>sum+row.projected_p10_protected_import_kwh,0);
+      Object.assign(example.data.plan,{rows,targets:Object.fromEntries(targets.map((row,i)=>["demo_extended_"+i,row])),status:risk>.005?"unreachable":"planned",
+        forecast_coverage:{forecast_until:at(finish),decision_until:complete.at(-1)?.end??at(finish),complete_targets:targets.length,
+          partial_protected_window:partial?{start:partial.start,end:partial.end}:null,p10_protected_import_kwh:risk,p10_grid_limit_excess_kwh:0,
+          p10_tail_protected_import_kwh:partial?rows.filter(row=>Date.parse(row.timestamp)>=Date.parse(partial.start)).reduce((sum,row)=>sum+row.p10_import_kw*.5,0):0}});
+      Object.assign(example.data.control,{target_deadline:targets[0]?.deadline??null,target_soc:targets[0]?.soc_percent??null});
+    }
     if(refresh)previewPanel.refresh();
   }
   example.post_save_activation={status:"idle",reason:null,issues:[],updated_at:null};

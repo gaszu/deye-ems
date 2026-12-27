@@ -401,6 +401,8 @@ class PanelHistorySensor(DeyeEMSEntity, SensorEntity):
                     return "Przeliczanie"
                 if plan.get("status") == "fallback" or plan.get("source") == "own_conservative_fallback":
                     return "Plan zachowawczy"
+                if plan.get("quality") == "valid" and plan.get("status") == "unreachable":
+                    return "Plan wyliczony · ryzyko niedoboru"
                 return "Gotowy" if plan.get("quality") == "valid" else "Oczekiwanie na plan"
             value = section.get(key)
             if key == "target_deadline" or key in SUMMARY_TIMESTAMPS:

@@ -1,6 +1,8 @@
 # Aktualizacja, migracja i powrót do poprzedniej wersji
 
-## Aktualizacja do 4.5.0
+## Aktualizacja do 4.6.0
+
+Nie zmieniamy encji ani konfiguracji. Planista korzysta z istniejącej prognozy do 48 godzin i nie wymaga zwiększenia limitu zapytań Solcast. W Prognozie modelu sprawdź, do kiedy dostępne są dane i czy wszystkie cele pełnych okien są widoczne.
 
 Dotychczasowe daty sezonów, decyzje, konfiguracja i encje zostają zachowane. Nowe archiwum dzienne PV odbuduje dostępne uzyski ze statystyk Recorder i dostępne bezsporne prognozy z historii. Nie wykluczaj encji dziennego archiwum ani wersji prognozy. Starsze brakujące prognozy nie są rekonstruowane. Domyślna retencja EMS to 42 dni pomiarów i 21 dni porównań; można ją zmienić w Sezonach. Nie zmieniamy globalnej retencji HA.
 

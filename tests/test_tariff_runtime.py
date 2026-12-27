@@ -102,6 +102,45 @@ class PerDeadlineAcceptance(unittest.TestCase):
 
 
 class OperatorPlanner(unittest.TestCase):
+    def _father_like_forecast(self, hours, soc=45):
+        value = request(now="2026-12-27T18:28:00+01:00", profile="tauron_g13_2026", soc=soc, load=2)
+        value["config"].update(capacity_kwh=17, minimum_soc_percent=5, minimum_soc_lower_bound=5,
+                               grid_max_soc_percent=95, winter_weather_soc_percent=95)
+        base = datetime.fromisoformat(value["forecast"][0]["timestamp"])
+        for i in range(48, hours*2):
+            stamp = base + timedelta(minutes=30*i)
+            value["forecast"].append(dict(timestamp=stamp.isoformat(), pv_p10_kw=0, pv_p50_kw=0, load_kw=2))
+        return value
+
+    def test_extended_forecast_covers_next_afternoon_and_does_not_count_partial_tail_as_failed_goal(self):
+        short = PLAN(self._father_like_forecast(24))
+        self.assertEqual(short["quality"], "valid")
+        self.assertEqual(short["status"], "ok")
+        self.assertEqual(short["forecast_coverage"]["complete_targets"], 1)
+        self.assertGreater(short["forecast_coverage"]["p10_tail_protected_import_kwh"], 0)
+        self.assertEqual(short["forecast_coverage"]["p10_protected_import_kwh"], 0)
+        extended = PLAN(self._father_like_forecast(48))
+        self.assertEqual(extended["quality"], "valid")
+        self.assertEqual(extended["forecast_coverage"]["complete_targets"], 3)
+        peak = next(t for t in extended["targets"].values() if t["deadline"] == "2026-12-28T16:00:00+01:00")
+        self.assertEqual(peak["soc_percent"], 95)
+        self.assertFalse(peak["unreachable"])
+        self.assertEqual(extended["forecast_coverage"]["forecast_until"], "2026-12-29T18:00:00+01:00")
+        self.assertTrue(all(r["grid_charge_kw"] == 0 for r in extended["rows"] if r["protected"]))
+        self.assertTrue(all("soc_p10_percent" in r for r in extended["rows"]))
+
+    def test_missing_optional_forecast_truncates_without_guessing_and_current_deficit_stays_visible(self):
+        value = self._father_like_forecast(48, soc=5)
+        value["forecast"][52]["pv_p50_kw"] = None
+        result = PLAN(value)
+        self.assertEqual(result["quality"], "valid")
+        self.assertEqual(result["forecast_coverage"]["forecast_until"], "2026-12-28T20:00:00+01:00")
+        self.assertGreater(result["forecast_coverage"]["p10_protected_import_kwh"], 0)
+        self.assertEqual(result["status"], "unreachable")
+        self.assertEqual(len(result["targets"]), 1)
+        value["forecast"][4]["pv_p50_kw"] = None
+        self.assertEqual(PLAN(value)["quality"], "invalid")
+
     def test_enea_weekday_midday_is_protected_and_never_grid_charges(self):
         result = PLAN(request(soc=45, load=1))
         self.assertEqual(result["quality"], "valid")

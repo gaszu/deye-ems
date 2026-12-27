@@ -32,7 +32,7 @@ Kafelki w zakładce Układ instalacji pokazują moc i kierunek przepływu portu 
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów.
 
-Specyfikacja wydania [Deye EMS 4.5.0](https://github.com/gaszu/deye-ems/releases/tag/v4.5.0). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
+Specyfikacja wydania [Deye EMS 4.6.0](https://github.com/gaszu/deye-ems/releases/tag/v4.6.0). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
 
 Ręczny zapis trybu w obserwacji używa `select.select_option` na przypisanej encji **System Work Mode**. EMS zapisuje układ po odczycie zgodnego stanu encji. Gdy stan już odpowiada żądanemu trybowi, polecenie jest zbędne. Potwierdzeniem jest stan encji w HA. Fizyczny tryb można dodatkowo sprawdzić w odczycie rejestru falownika.
 
@@ -42,13 +42,13 @@ Zakres pola w panelu, kreatorze i encji liczbowej to 45–100% z krokiem 1 p.p. 
 
 Panel pobiera przypisania używane przez silnik i stany tych encji w HA. Formularz edycji przechowuje propozycje oddzielnie. Informacja o konfiguracji Solcast pochodzi z zapisanych ustawień. Wynik pobierania i czas prognozy pochodzą z danych klienta. Dla kilku instalacji wyświetlany czas odpowiada najstarszemu pobraniu użytemu we wspólnej prognozie. Otwieranie sekcji nie wywołuje zapytania do Solcast.
 
-## Rezerwa i prezentacja planu w 4.5.0
+## Rezerwa i prezentacja planu w 4.6.0
 
 Dla rezerwy 30% silnik żąda Battery Low SOC 30%. Zakres rezerwy EMS to 5–90%, ograniczony dodatkowo przez zakres i krok encji oraz maksymalny cel. Dolna granica 5% jest absolutna. Do odczytu nie dodajemy punktów procentowych. W czasie niepotwierdzonego zapisu zachowujemy wcześniejszą granicę. Nowe cele P10, korekty pogodowe, cele awaryjne i obliczenia energii wystarczającej do odłożenia ładowania pomijają dawny bufor. Przed uruchomieniem koordynatora integracja usuwa stare ustawienie bufora. Platforma liczbowa usuwa własny wpis bufora po sprawdzeniu identyfikatora integracji i właściciela. Po zmianie polityki odrzucamy wcześniejsze cele. Histereza restartu i ograniczenia prądu działają niezależnie.
 
 Wykres przepływów zachowuje dotychczasowe próbki godzinowe z pierwszych 24 godzin planu. Braki przerywają linię. Okres godzin TOU pochodzi z szablonu taryfy. Historia HA przechowuje okres TOU oraz ostatnie udane porównania kosztów miesięcznych i rocznych. Odczyty kosztów są oddzielone od regulatora. Panel pokazuje tylko ostatni poprawny wpis zatrzymania, a encja historii zachowuje kolejne zdarzenia w zakresie retencji Recorder.
 
-## Sterowanie sezonowe w 4.5.0
+## Sterowanie sezonowe w 4.6.0
 
 W zakładce **Sezony** ustaw początek zimy i wiosny. Domyślnie zima trwa od 15 listopada do 14 lutego włącznie. Poza nią EMS zachowuje wcześniejsze sterowanie, które od października do marca również stosuje reguły zimowe. Przy ustawieniach domyślnych bez korekt PV udział tych reguł zmienia się wokół 1 kwietnia i 1 października. Przejście trwa 7 dni przed zmianą i 7 dni po niej. Krótsze okresy mogą skrócić przejście. Wskaźnik udziału reguł zimowych w górnym pasku pokazuje wpływ na planowany zapas energii. Harmonogram taryfy i minimalny SoC pozostają niezależne.
 
@@ -70,7 +70,7 @@ Po 04:00 w strefie Europe/Warsaw zadanie w tle pobiera z Recorder godzinowe śre
 
 Potrzeba co najmniej 21 kompletnych dni, w tym 5 w każdym z ostatnich dwóch tygodni i co najmniej jednego z ostatnich dwóch dni. Odniesienie R to lokalny 75. percentyl energii dobowej z dostępnych dni, element o indeksie ⌊0,75 × (n − 1)⌋ po uporządkowaniu rosnącym. Przy R równym zero nie powstaje sygnał. Zmiana w panelu to różnica średnich ostatniego i poprzedniego tygodnia podzielona przez R, wyrażona w procentach. Obliczenie sezonu nie używa pojemności magazynu, jego mocy ani bieżącego SoC.
 
-EMS zbiera prognozę P50 z tych samych odpowiedzi Solcast (bez dodatkowych wywołań) albo ze skonfigurowanych encji HA dla kolejnych dni. Planista zachowuje horyzont 72 godzin. Analiza sezonowa przyjmuje do 7 kolejnych pełnych dni od jutra z prognozy nie starszej niż 24 godziny. Horyzont zależy od dostawcy. Nie uzupełniamy luk zerami ani starymi wersjami. Każdy punkt obejmuje 30 minut i spełnia 0 ≤ P10 ≤ P50 ≤ 1,5 × moc odniesienia. Dla profilu wzorcowego skalujemy wynik do mocy instalacji. Dla encji HA czas aktualizacji zastępuje czas wydania.
+EMS zbiera prognozę P50 z tych samych odpowiedzi Solcast (bez dodatkowych wywołań) albo ze skonfigurowanych encji HA dla kolejnych dni. Bufor Solcast może obejmować do 72 godzin; planista zweryfikowanej taryfy wymaga ciągłych 24 godzin i wykorzystuje maksymalnie 48 kolejnych poprawnych godzin. Dodatkowy horyzont kończy się przy pierwszym braku, błędzie lub dacie bez potwierdzonego kalendarza; legacy G13 zachowuje dotychczasowe 24 godziny. Cele wyznaczane są wyłącznie dla pełnych chronionych okien, a ryzyko w bieżącym oknie liczone jest nadal. Niepełna końcówka jest widoczna oddzielnie i nie stanowi dowodu nieosiągalnego celu. Wykres SoC przedstawia P10 i P50 od zmierzonego SoC, rezerwę i rzeczywiste terminy celów. TOP BALANCE nie jest symulowany jako zakończony o nieznanej godzinie. Analiza sezonowa przyjmuje do 7 kolejnych pełnych dni od jutra z prognozy nie starszej niż 24 godziny. Horyzont zależy od dostawcy. Nie uzupełniamy luk zerami ani starymi wersjami. Każdy punkt obejmuje 30 minut i spełnia 0 ≤ P10 ≤ P50 ≤ 1,5 × moc odniesienia. Dla profilu wzorcowego skalujemy wynik do mocy instalacji. Dla encji HA czas aktualizacji zastępuje czas wydania.
 
 Recorder przechowuje kolejne wersje P10/P50 w atrybutach encji **Sezony · prognoza PV na jutro**. Własna encja **Sezony · dzienne archiwum PV** zapisuje w Recorderze aktualną tabelę dni: data, potwierdzony uzysk (albo brak), oraz dla ostatnich 3–21 dni (domyślnie 21) P10/P50 prognozy wydanej i zaobserwowanej poprzedniego dnia, czas wydania/obserwacji i różnica uzysku od P50. Nowsze prognozy po rozpoczęciu przewidywanego dnia nie zastępują tej pary. Zapis trwały tabeli istnieje w Recorderze, a roboczy obiekt RAM nie jest zapisywany w pliku runtime. Po restarcie odczytujemy ostatni poprawny rekord tej samej konfiguracji PV i uzupełniamy nowe dni ze statystyk oraz historii prognoz. Starsze daty wypadają z aktualnej tabeli przy każdej dobowej aktualizacji; starsze stany samej encji podlegają zwykłej retencji HA. Brak danych nie jest zerem. Nie wywołujemy purge, nie modyfikujemy tabel SQL i nie zmieniamy globalnej retencji HA. Zwykłe purge 15–31 dni przy codziennych zapisach najnowszego rekordu nie skraca okna EMS; wykluczenie encji, celowe usunięcie jej bieżącego rekordu albo długa przerwa w zapisie może uniemożliwić odzyskanie brakujących dni.
 
@@ -80,7 +80,7 @@ Mediana ilorazów potwierdzonego pomiaru i dodatniej P50 z poprzedniego dnia po 
 
 ### Decyzja o terminie
 
-Poniższe progi są ustawieniami algorytmu 4.5.0, bez kalibracji dla konkretnego domu. L oznacza średnią energię z ostatniego tygodnia podzieloną przez R, a T zmianę tygodniową jako ułamek R. Dodatni wynik oznacza wcześniejszy termin, ujemny późniejszy.
+Poniższe progi są ustawieniami algorytmu 4.6.0, bez kalibracji dla konkretnego domu. L oznacza średnią energię z ostatniego tygodnia podzieloną przez R, a T zmianę tygodniową jako ułamek R. Dodatni wynik oznacza wcześniejszy termin, ujemny późniejszy.
 
 | Początek | Sygnał |
 | --- | --- |
@@ -229,7 +229,7 @@ Techniczne encje poszczególnych komórek i punktów wykresów pozostają źród
 
 W **Diagnostyka → Zatrzymania doładowania** wpis „Ostatnie zatrzymanie · historia” jest stale widoczny i opisuje zdarzenie z podanego czasu, a nie aktualny stan silnika. Tabela pomiarów pokazuje wiek i status w chwili zatrzymania. Gdy EMS nie potwierdzi zgodności trybów, zapisuje nazwę ustawienia, encję, odczyt i wymaganą wartość. Sekcja „Tryby falownika teraz” pokazuje osobno aktualny wynik kontroli Time of Use, priorytetu energii i trybu pracy. Brak świeżych danych nie oznacza potwierdzenia zgodności. Starsze wpisy mogą nie zawierać szczegółów.
 
-## Algorytm letni – ustalona zasada 4.5.0
+## Algorytm letni – ustalona zasada 4.6.0
 
 - Celem nadrzędnym jest możliwie mały rzeczywisty pobór z sieci przez całą dobę, nie tylko w drogich godzinach. Dom ma pierwszeństwo, a energia z PV nie jest kupowana z sieci w celu eksportu.
 - Operator ustawia poranny cel SoC, domyślnie 40%, osiągany przed początkiem kolejnej produkcji PV, po pokryciu nocnego zużycia. Rezerwa bezpiecznego SoC użytkownika i niezależne limity sprzętu są nadrzędne; plan nie zaniża rezerwy do celu.

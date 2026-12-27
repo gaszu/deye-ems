@@ -15,7 +15,7 @@ OUTPUT = ROOT / "dist" / f"ems-screenshots-{VERSION}"
 OUTPUT.mkdir(parents=True, exist_ok=True)
 server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=ROOT))
 Thread(target=server.serve_forever, daemon=True).start()
-url = f"http://127.0.0.1:{server.server_port}/preview/?styl=techniczny&sezony=zima&diagnostyka=zatrzymanie"
+url = f"http://127.0.0.1:{server.server_port}/preview/?styl=techniczny&sezony=zima&diagnostyka=zatrzymanie&planista=48h"
 
 try:
     with sync_playwright() as pw:
@@ -36,9 +36,16 @@ try:
                 elif section == "seasons":
                     assert page.locator(".season-chart").is_visible()
                     assert page.locator(".season-completeness").is_visible()
+                elif section == "forecast":
+                    assert page.locator(".model-p10").is_visible()
+                    assert page.locator(".model-p50").is_visible()
+                    assert page.locator(".model-target-grid").is_visible()
                 elif section == "diagnostics":
                     assert page.locator(".ems-dashboard-links [data-panel-section]").last.get_attribute("data-panel-section") == "ems-diagnostics"
                 page.screenshot(path=OUTPUT / f"{section}-{label}.png")
+                if section == "forecast":
+                    page.locator(".model-chart").screenshot(path=OUTPUT / f"planista-soc-{label}.png")
+                    page.locator(".model-target-grid").screenshot(path=OUTPUT / f"planista-cele-{label}.png")
                 if section == "seasons":
                     page.locator(".season-chart").screenshot(path=OUTPUT / f"sezony-analiza-{label}.png")
                     page.locator(".season-completeness").screenshot(path=OUTPUT / f"sezony-retencja-{label}.png")

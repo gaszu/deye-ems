@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "4.5.0";
+const PANEL_VERSION = "4.6.0";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
   ["G12",[["low","Tania"],["high","Droga"]]],
@@ -376,6 +376,16 @@ h3{font-size:15px!important}.grid.stats strong,.meter-tile strong{font-variant-n
 .panel-info-list{gap:3px!important}.panel-info-list li{border-radius:3px!important;padding:8px 10px!important}
 table{font-variant-numeric:tabular-nums}th{background:#13202d}tr:hover td{background:#243647}
 button,.button-link{border-radius:5px!important}
+.model-p50{stroke:#40ce91}.model-p10{stroke:#f3b359;stroke-dasharray:6 3}.model-target-marker{fill:#63b5ef;stroke:var(--primary-background-color);stroke-width:1}.model-key{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;margin:12px 0}.target-projection{display:grid;gap:8px;margin-top:12px}.target-scenario{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center;font-size:13px}.target-scenario b{font-size:15px}.target-gauge{grid-column:1/-1;height:6px;border-radius:4px;background:var(--divider-color);overflow:hidden}.target-gauge i{display:block;height:100%;border-radius:4px}.target-gauge .p10{background:#f3b359}.target-gauge .p50{background:#40ce91}.target-risk{font-size:13px;line-height:1.35;margin:5px 0 0}.target-risk[data-target-risk=warning]{color:#f3b359}.target-risk[data-target-risk=ok]{color:#40ce91}.model-key span::before{content:"";display:inline-block;width:12px;height:4px;margin-right:5px;vertical-align:middle;border-radius:2px;background:currentColor}.key-p50{color:#40ce91}.key-p10{color:#f3b359}.key-target{color:#63b5ef}.key-reserve{color:var(--secondary-text-color)}
+/* All section actions use the same geometry as the main EMS stop/start button.
+   History links, graph hit targets, navigation and icon controls are not actions. */
+:is(button,.button-link):not([data-history-entity],.flow-hour,.ems-scroll-views,#ems-ha-menu,.ems-menu-toggle,.source-groups button,[data-dismiss-hardware-notice]){
+ font-size:13px!important;font-weight:600;line-height:1.2!important;min-height:32px;
+ padding:8px 12px!important;border-radius:5px!important;border-width:1px!important;
+ max-width:100%;white-space:normal;box-sizing:border-box
+}
+#top-balance.secondary:not(:disabled){background:var(--ems-button-background,var(--ha-color-fill-primary-normal-resting,var(--secondary-background-color)));color:var(--ems-button-text,var(--ha-color-on-primary-normal,var(--primary-color)));border-color:transparent}
+#top-balance.secondary:hover:not(:disabled){background:var(--ems-button-hover,var(--ha-color-fill-primary-normal-hover,var(--secondary-background-color)))}
 `;
 
 class DeyeEMSPanel extends HTMLElement {
@@ -640,7 +650,11 @@ class DeyeEMSPanel extends HTMLElement {
   modelChartWindow(plan,rows){
     // Each simulated SoC sample describes the end of its interval. Keep only
     // complete intervals up to the last protected period covered by a target.
-    const points=rows.map(row=>updateTimestamp(row.end)===null?row:{...row,timestamp:row.end});
+    const points=rows.map((row,index)=>({...row,timestamp:updateTimestamp(row.end)===null?row.timestamp:row.end,historyIndex:index}));
+    // Start at measured SoC, then plot the simulated end of each interval.
+    if(plan.forecast_coverage&&rows.length&&soc(rows[0].soc_start_percent)!==null&&updateTimestamp(rows[0].timestamp)!==null){
+      points.unshift({timestamp:rows[0].timestamp,soc_percent:rows[0].soc_start_percent,soc_p10_percent:rows[0].soc_p10_start_percent,historyIndex:null});
+    }
     if(plan.quality!=="valid"||!points.length)return {points,limited:false};
     const cutoff=Math.max(...Object.values(plan.targets||{}).map(target=>{
       const start=updateTimestamp(target?.deadline),end=updateTimestamp(target?.protected_until);
@@ -654,7 +668,7 @@ class DeyeEMSPanel extends HTMLElement {
     return covered.length>=2&&covered.length<points.length?{points:covered,limited:true}:{points,limited:false};
   }
   flowChartHtml(rows){
-    const title='<section class="flow-chart"><h2>Prognozowane przepływy</h2>';
+    const title='<section class="flow-chart"><h2>Prognozowane przepływy · 24 h</h2>';
     // Keep the hourly identities of the previous view. Missing samples break
     // the line, so a Recorder gap never looks like zero production or import.
     const data=(Array.isArray(rows)?rows:[]).slice(0,48).filter((_,i)=>i%2===0);
@@ -725,20 +739,36 @@ class DeyeEMSPanel extends HTMLElement {
   }
   modelChartHtml(rows,floor,limited=false){
     if(!rows.length)return this.unavailablePlanHtml();
-    const last=rows.length-1;
-    const points=rows.map((row,index)=>(960*index/Math.max(last,1)).toFixed(1)+","+
-      (220-2*(soc(row.soc_percent)??0)).toFixed(1)).join(" ");
+    const last=rows.length-1,start=updateTimestamp(rows[0].timestamp),end=updateTimestamp(rows[last].timestamp);
+    const elapsed=start!==null&&end!==null&&end>start;
+    const pos=(row,index)=>elapsed&&updateTimestamp(row.timestamp)!==null?(updateTimestamp(row.timestamp)-start)/(end-start):index/Math.max(last,1);
+    // Missing data breaks a line. Actual elapsed time, not array index,
+    // determines x, including split tariff intervals and DST.
+    const line=(key,kind)=>{
+      let path="",valid=false;
+      for(let index=0;index<rows.length;index++){
+        const point=soc(rows[index][key]);
+        if(point===null){valid=false;continue;}
+        path+=(valid?" L":" M")+(960*pos(rows[index],index)).toFixed(1)+","+(220-2*point).toFixed(1);valid=true;
+      }
+      return path?'<path class="model-'+kind+'" d="'+path+'" fill="none" stroke-width="3" vector-effect="non-scaling-stroke"/>':"";
+    };
+    const typical=line("soc_percent","p50"),conservative=line("soc_p10_percent","p10");
+    const markers=elapsed?Object.values(this.payload?.data?.plan?.targets||{}).filter(target=>soc(target?.soc_percent)!==null&&updateTimestamp(target?.deadline)!==null&&updateTimestamp(target.deadline)>=start&&updateTimestamp(target.deadline)<=end).map(target=>{
+      const x=(960*(updateTimestamp(target.deadline)-start)/(end-start)).toFixed(1),y=(220-2*soc(target.soc_percent)).toFixed(1);
+      return '<circle class="model-target-marker" cx="'+x+'" cy="'+y+'" r="7" vector-effect="non-scaling-stroke"><title>Cel '+esc(num(target.soc_percent))+'% · '+esc(time(target.deadline))+'</title></circle>';
+    }).join(""):"";
     const ticks=[...new Set([0,Math.round(last/3),Math.round(last*2/3),last])];
     return '<div class="model-chart"><div class="model-chart-scale" aria-hidden="true"><span>100%</span><span>50%</span><span>0%</span></div>'+
       '<div class="model-chart-body"><div class="model-chart-plot">'+
       '<svg id="model-chart" viewBox="0 20 960 200" preserveAspectRatio="none" role="img" aria-label="Prognozowany SoC w procentach w czasie lokalnym">'+
       (floor!==null?'<line x1="0" x2="960" y1="'+(220-floor*2)+'" y2="'+(220-floor*2)+'" stroke-dasharray="7 7"/>':'')+
-      '<polyline points="'+points+'" fill="none" stroke-width="3" vector-effect="non-scaling-stroke"/>'+
+      typical+conservative+markers+
       '<g id="model-chart-crosshair" visibility="hidden" aria-hidden="true"><line x1="0" x2="0" y1="20" y2="220"/><line x1="0" x2="960" y1="20" y2="20"/></g>'+
       '</svg><output id="model-chart-readout" aria-live="off" hidden></output></div>'+
-      '<div class="model-chart-times">'+ticks.map(index=>'<time style="left:'+(100*index/Math.max(last,1))+'%">'+esc(time(rows[index].timestamp))+'</time>').join("")+'</div>'+
+      '<div class="model-chart-times">'+ticks.map(index=>'<time style="left:'+(100*pos(rows[index],index))+'%">'+esc(time(rows[index].timestamp))+'</time>').join("")+'</div>'+
       '<p class="legend">Czas lokalny (data i godzina)</p></div></div>'+
-      '<div class="legend">Linia ciągła: projekcja SoC · Przerywana: stała rezerwa · To prognoza, nie pomiar.</div>'+
+      '<div class="model-key"><span class="key-p50">P50 — typowa prognoza</span>'+(conservative?'<span class="key-p10">P10 — ostrożna prognoza</span>':"")+'<span class="key-reserve">Minimalna rezerwa</span>'+(markers?'<span class="key-target">Cel SoC</span>':"")+'</div><p class="legend">To prognoza zwykłej pracy EMS, nie pomiar.</p>'+
       (limited?'<p class="legend">Wykres kończy się na ostatnim okresie taryfowym z wyliczonym celem. Późniejsze okna są w planie taryfy.</p>':'');
   }
   bindModelChart(rows){
@@ -748,11 +778,21 @@ class DeyeEMSPanel extends HTMLElement {
     const [vertical,horizontal]=crosshair.children;
     const readout=this.shadowRoot.getElementById("model-chart-readout");
     const hide=()=>{crosshair.setAttribute("visibility","hidden");readout.hidden=true;};
+    const axisStart=updateTimestamp(rows[0]?.timestamp),axisEnd=updateTimestamp(rows.at(-1)?.timestamp);
+    const resolve=x=>{
+      if(axisStart===null||axisEnd===null||axisEnd<=axisStart){const position=x*(rows.length-1);return {index:Math.floor(position),fraction:position-Math.floor(position)};}
+      const at=axisStart+(axisEnd-axisStart)*x;
+      let index=rows.findIndex(row=>updateTimestamp(row.timestamp)>=at);
+      if(index<0)index=rows.length-1;
+      if(index===0)return {index:0,fraction:0};
+      const a=updateTimestamp(rows[index-1].timestamp),b=updateTimestamp(rows[index].timestamp);
+      return {index:index-1,fraction:b>a?(at-a)/(b-a):1};
+    };
     const move=event=>{
       const {left,top,width,height}=plot.getBoundingClientRect();
       const x=(event.clientX-left)/width,y=(event.clientY-top)/height;
       if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>1||y<0||y>1){hide();return;}
-      const position=x*(rows.length-1),index=Math.floor(position),fraction=position-index;
+      const {index,fraction}=resolve(x);
       const first=rows[index],next=rows[index+1]??first;
       const start=updateTimestamp(first.timestamp),end=updateTimestamp(next.timestamp);
       const startSoc=soc(first.soc_percent),endSoc=soc(next.soc_percent);
@@ -762,8 +802,9 @@ class DeyeEMSPanel extends HTMLElement {
       horizontal.setAttribute("y1",20+200*y);horizontal.setAttribute("y2",20+200*y);
       crosshair.setAttribute("visibility","visible");
       const stamp=at===null?"":time(new Date(at))+" · ";
-      readout.textContent=stamp+"Kursor "+Math.round(100*(1-y))+"% SoC"+
-        (projected!==null?" · Prognoza "+Math.round(projected)+"%":"");
+      const p10Start=soc(first.soc_p10_percent),p10End=soc(next.soc_p10_percent);
+      const p10=p10Start!==null&&p10End!==null?p10Start+(p10End-p10Start)*fraction:null;
+      readout.textContent=stamp+(projected!==null?"P50 "+Math.round(projected)+"%":"Brak P50")+(p10!==null?" · P10 "+Math.round(p10)+"%":"");
       readout.style.left=x<.5?"auto":"0";
       readout.style.right=x<.5?"0":"auto";
       readout.hidden=false;
@@ -774,7 +815,10 @@ class DeyeEMSPanel extends HTMLElement {
       const {left,width}=plot.getBoundingClientRect();
       if(width<=0)return;
       // The cursor interpolates visually, but entity history belongs to a recorded forecast point.
-      const index=Math.max(0,Math.min(rows.length-1,Math.round((event.clientX-left)/width*(rows.length-1))));
+      const x=Math.max(0,Math.min(1,(event.clientX-left)/width));
+      const position=resolve(x),nearest=rows[Math.min(rows.length-1,position.index+(position.fraction>=.5?1:0))];
+      const index=nearest?.historyIndex===null?null:nearest?.historyIndex??position.index;
+      if(index===null)return;
       const key=index%2?"chart_"+index+"_soc_percent":"forecast_"+(index/2)+"_soc_percent";
       this.openEntityHistory(this.payload?.history_entities?.[key]);
     });
@@ -1174,7 +1218,7 @@ class DeyeEMSPanel extends HTMLElement {
       const goals=Object.values(plan.targets||{}).filter(t=>t&&t.unreachable===true);
       const shortfall=goals.find(t=>Number.isFinite(t.soc_percent)&&Number.isFinite(t.projected_p10_deadline_soc_percent)&&t.projected_p10_deadline_soc_percent+.01<t.soc_percent&&t.grid_charge_allowed===true);
       const required=goals.find(t=>Number.isFinite(t.required_soc_percent)&&Number.isFinite(t.soc_percent)&&t.required_soc_percent>t.soc_percent+.01);
-      const protectedImport=numeric(plan.p10?.protected_import_kwh),gridExcess=numeric(plan.p10?.grid_limit_excess_kwh);
+      const protectedImport=numeric(plan.forecast_coverage?.p10_protected_import_kwh??plan.p10?.protected_import_kwh),gridExcess=numeric(plan.forecast_coverage?.p10_grid_limit_excess_kwh??plan.p10?.grid_limit_excess_kwh);
       const risks=[];
       if(shortfall)risks.push("Cel "+num(shortfall.soc_percent,1)+"% na "+time(shortfall.deadline)+" może nie zostać osiągnięty (P10: "+num(shortfall.projected_p10_deadline_soc_percent,1)+"%)");
       if(required&&!shortfall)risks.push("Wyliczona rezerwa "+num(required.required_soc_percent,1)+"% przekracza dostępny cel "+num(required.soc_percent,1)+"%");
@@ -1540,7 +1584,7 @@ class DeyeEMSPanel extends HTMLElement {
     const row=(tone,label,value,key)=>[tone,label,this.historyValue(key,esc(value),label)];
     const boolean=(value,yes,no)=>value===true?yes:value===false?no:"—";
     const mode=fresh?(this.postSavePending()?"Sprawdzanie warunków startu":this.modePresentation().mode):"Brak świeżego odczytu";
-    const planState=!fresh?"Brak świeżego odczytu":plan.status==="fallback"||plan.source==="own_conservative_fallback"?"Plan zachowawczy":plan.status==="unreachable"?"Nie wszystkie cele osiągalne":data.waiting_for_plan_inputs===true?"Oczekiwanie na dane":data.planning===true?"Przeliczanie":plan.quality==="valid"?"Gotowy":"Oczekiwanie na plan";
+    const planState=!fresh?"Brak świeżego odczytu":plan.status==="fallback"||plan.source==="own_conservative_fallback"?"Plan zachowawczy":plan.status==="unreachable"?"Plan wyliczony · ryzyko niedoboru":data.waiting_for_plan_inputs===true?"Oczekiwanie na dane":data.planning===true?"Przeliczanie":plan.quality==="valid"?"Gotowy":"Oczekiwanie na plan";
     const reportTime=readback?timestamp(readback.read.observed_at):"—";
     const groups=[
       ["Silnik i zabezpieczenia",[
@@ -2699,8 +2743,10 @@ class DeyeEMSPanel extends HTMLElement {
       ?'<b>Ryzyko niedoboru przy słabszej produkcji PV · '+this.historyValue('target_'+index+'_projected_p10_protected_import_kwh',num(deficit)+' kWh','Niedobór według prognozy P10')+'</b>'
       :row.unreachable===true?'<b>Ryzyko nieosiągnięcia celu SoC</b>'
       :deficit===null?'':'Ostrożna prognoza nie wskazuje niedoboru';
-    return '<span class="sub">SoC przed oknem · Ostrożna prognoza (P10) '+this.historyValue('target_'+index+'_projected_p10_deadline_soc_percent',low===null?'—':num(low)+'%','Prognozowany SoC P10')+
-      ' · Typowa prognoza (P50) '+this.historyValue('target_'+index+'_projected_p50_deadline_soc_percent',central===null?'—':num(central)+'%','Prognozowany SoC P50')+(brief?'<br>'+brief:'')+'</span>';
+    const bar=(kind,label,value,historyKey)=>'<div class="target-scenario"><span>'+label+'</span><b>'+this.historyValue('target_'+index+'_'+historyKey,value===null?'—':num(value)+'%','Prognozowany SoC '+kind.toUpperCase())+'</b>'+
+      (soc(value)!==null?'<div class="target-gauge" aria-hidden="true"><i class="'+kind+'" style="width:'+soc(value)+'%"></i></div>':"")+'</div>';
+    return '<div class="target-projection" aria-label="Prognozowany SoC przed oknem">'+bar("p10","Ostrożna prognoza (P10)",low,"projected_p10_deadline_soc_percent")+
+      bar("p50","Typowa prognoza (P50)",central,"projected_p50_deadline_soc_percent")+(brief?'<p class="target-risk" data-target-risk="'+(deficit!==null&&deficit>.005||row.unreachable===true?"warning":"ok")+'">'+brief+'</p>':"")+'</div>';
   }
   loadProfileHtml(load){
     const entry=this.payload?.data?.profiles?.extra_loads?.find(row=>row.energy_entity===load.energy_entity);
@@ -2757,7 +2803,12 @@ class DeyeEMSPanel extends HTMLElement {
     const plan=this.payload?.data?.plan||{};
     if(plan.quality!=="valid"||!this.snapshotFresh())return "";
     const targets=Object.values(plan.targets||{}).filter(row=>row&&typeof row==="object"&&updateTimestamp(row.deadline)!==null).sort((a,b)=>updateTimestamp(a.deadline)-updateTimestamp(b.deadline)).slice(0,24);
-    return targets.length?'<div class="grid model-target-grid">'+targets.map((row,index)=>'<article class="meter-tile '+(row.virtual_checkpoint===true?'meter-info':'meter-target')+'"><span class="label">'+(row.virtual_checkpoint===true?'Planistyczny punkt kontrolny':'Modelowy cel SoC')+'</span><strong>'+this.historyValue('target_'+index+'_soc_percent',num(numeric(row.soc_percent)!==null&&numeric(row.soc_percent)>=0&&numeric(row.soc_percent)<=100?row.soc_percent:null)+'<small>%</small>','Cel modelowy SoC')+'</strong><span class="sub">'+this.historyValue('target_'+index+'_deadline',esc(time(row.deadline)),'Termin celu')+(row.virtual_checkpoint===true?' · nie jest granicą strefy operatora':'')+'</span>'+this.targetRiskHtml(row,index)+'</article>').join("")+'</div>':"";
+    const coverage=plan.forecast_coverage,partial=coverage?.partial_protected_window;
+    const floor=soc(this.payload?.options?.effective_min_soc_percent??this.payload?.options?.min_soc_percent);
+    const info=coverage?'<div class="notice" data-severity="info">Dane prognozy do '+esc(time(coverage.forecast_until))+
+      (partial?' · od '+esc(time(partial.start))+' kolejne okno nie jest objęte w całości. Nie wyliczono dla niego celu.':'')+'</div>':"";
+    const maintenance=plan.maintenance_active===true||this.payload?.data?.top_balance?.enabled===true?'<p class="notice" data-severity="info">TOP BALANCE działa. Wykres przewiduje zwykłą pracę EMS, bez założenia kiedy zakończy się wyrównywanie.</p>':"";
+    return info+maintenance+(targets.length?'<div class="grid model-target-grid">'+targets.map((row,index)=>'<article class="meter-tile '+(row.virtual_checkpoint===true?'meter-info':'meter-target')+'"><span class="label">'+(row.virtual_checkpoint===true?'Planistyczny punkt kontrolny':'Modelowy cel SoC')+'</span><strong>'+this.historyValue('target_'+index+'_soc_percent',num(numeric(row.soc_percent)!==null&&numeric(row.soc_percent)>=0&&numeric(row.soc_percent)<=100?row.soc_percent:null)+'<small>%</small>','Cel modelowy SoC')+'</strong><span class="sub">'+this.historyValue('target_'+index+'_deadline',esc(time(row.deadline)),'Termin celu')+(row.virtual_checkpoint===true?' · nie jest granicą strefy operatora':'')+'</span>'+(Number.isFinite(row.maximum_prefix_deficit_kwh)?'<p class="legend">Energia potrzebna na okno: '+esc(num(row.maximum_prefix_deficit_kwh,1))+' kWh z magazynu (P10)'+(floor!==null?' · Rezerwa '+esc(num(floor))+'%':"")+(Number.isFinite(row.weather_target_percent)&&Number.isFinite(row.winter_share)&&row.winter_share>0?' · Cel zimowy '+esc(num(row.weather_target_percent,1))+'%':"")+(Number.isFinite(row.required_soc_percent)&&row.required_soc_percent>row.soc_percent? ' · Zapotrzebowanie przekracza cel ('+esc(num(row.required_soc_percent,1))+'%)':'')+'</p>':"")+this.targetRiskHtml(row,index)+'</article>').join("")+'</div>':"");
   }
   tariffNoticeText(value){
     // Older snapshots and config flows may still carry this retired catalog notice.

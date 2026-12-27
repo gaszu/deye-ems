@@ -1,6 +1,6 @@
 # Deye EMS — development guidance
 
-Current Deye EMS release: **4.5.0**.
+Current Deye EMS release: **4.6.0**.
 
 - Maintain an independently installable Home Assistant custom integration with a local engine. Runtime must not depend on EMHASS, auxiliary helpers or user automations.
 - Preserve the engine contract documented in SPECIFICATION.md. Treat source mappings, safety settings, capacity and power ratings as private configuration. Do not change live settings as part of interface work.
@@ -52,3 +52,5 @@ When the standalone sidebar panel opens, keep the configured Home Assistant dash
 - Every visible interface change must be checked in the actual rendered panel on desktop and phone, not only in markup or unit tests. Use representative widths around 1200 px, 412 px and 320 px; preserve the same hierarchy, typography, readable labels, accessible actions and usable forms. Long text must wrap or adapt without clipping or page-wide horizontal overflow; explicitly scrollable charts or navigation are the exception. Check the interaction in the affected section at both desktop and mobile widths. When presenting a new or significantly redesigned view for approval, provide both desktop and phone previews. Use synthetic data for public documentation; a requested preview with real installation data stays private and never enters the repository.
 
 - Place essential section-specific information and current warnings immediately below the section heading, before tables, fields and detailed records. Omit repetitive explanations. Preserve historical status as informational rather than live alerts.
+
+- Use the same Technical action-button geometry as the main Start/Stop control throughout all sections: 13px, 8 × 12px padding, 5px radius, one-pixel border and a consistent minimum height. Preserve meaningful primary/secondary, warning and disabled states. Data/history links, navigation and chart hit targets are not action buttons. Check narrow phone and desktop layouts.

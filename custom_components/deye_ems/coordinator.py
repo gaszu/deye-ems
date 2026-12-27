@@ -4963,13 +4963,17 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         points = await self._solar_points(now)
         rows = []
         start = int(now.timestamp() // 1800) * 1800
-        for index in range(48):
+        # Real tariffs need complete protected windows. Use available contiguous
+        # forecast for up to 48 hours without any extra provider request; the
+        # historical 24-hour minimum and legacy profile remain unchanged.
+        for index in range(96 if self._real_tariff() else 48):
             at = start + index * 1800
             when = datetime.fromtimestamp(at, _TZ)
             point = points.get(str(at))
             profile = profiles.get("profiles", {}).get(str(when.weekday() >= 5))
             if point is None or not isinstance(profile, list) or len(profile) != 24:
-                rows = []
+                if index < 48:
+                    rows = []
                 break
             rows.append({"timestamp": when.isoformat(), "pv_p10_kw": point.get("p10"),
                          "pv_p50_kw": point.get("p50"), "load_kw": profile[when.hour]})
@@ -5026,6 +5030,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         plan = self._planner({"now": now, "soc_percent": soc_inputs["soc"], "soc_valid": soc_inputs["soc_valid"],
                               "forecast": rows, "config": config,
                               "pv_shortfall": pv_shortfall,
+                              "maintenance_active": bool(self._memory.get("top_balance")),
                               "retained_targets": self._memory["target_cache"]})
         plan["winter_share"] = share
         if pv_shortfall and plan.get("quality") == "valid":

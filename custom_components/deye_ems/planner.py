@@ -325,39 +325,44 @@ def _deadlines(now, zone):
     return sorted(result, key=lambda item: item["at"].timestamp())
 
 
-def _forecast(inputs, now, cfg):
+def _forecast(inputs, now, cfg, *, extended=False):
     installed, reference = cfg["pv_peak_kwp"], cfg["pv_forecast_reference_kwp"]
     specific = cfg["pv_forecast_mode"] == "specific_profile"
     if installed is None or specific and reference is None:
         raise ValueError("pv_capacity_missing")
     rows = inputs.get("forecast")
-    if not isinstance(rows, (list, tuple)) or len(rows) != 48:
+    if not isinstance(rows, (list, tuple)) or not (48 <= len(rows) <= 96 if extended else len(rows) == 48):
         raise ValueError("incomplete_24h_forecast")
     start = int(now.timestamp() // 1800) * 1800
     result = []
     for i, row in enumerate(rows):
-        if not isinstance(row, dict):
-            raise ValueError("invalid_forecast_row")
-        at = _time(row.get("timestamp"), cfg["zone"])
-        if abs(at.timestamp() - (start + i * 1800)) > .1:
-            raise ValueError("stale_or_discontinuous_forecast_axis")
-        p10 = _value(row.get("pv_p10_kw"), "pv_p10_kw", high=1000)
-        p50 = _value(row.get("pv_p50_kw"), "pv_p50_kw", high=1000)
-        load = _value(row.get("load_kw"), "load_kw", high=1000)
-        if p10 > p50 + 1e-7:
-            raise ValueError("pv_p10_exceeds_p50")
-        if p50 > (reference if specific else installed) * 1.5 + 1e-7:
-            raise ValueError("forecast_capacity_mismatch")
-        # A correctly configured site-specific source already embeds capacity.
-        # Normalize only when the user explicitly selects specific-profile mode.
-        if specific:
-            p10, p50 = p10 / reference * installed, p50 / reference * installed
-        if inputs.get("pv_shortfall") is True:
-            # Validate the unadjusted forecast first. The shortage affects the
-            # energy balance without masking broken source data or its units.
-            p10 = p50 = 0.
-        result.append({"timestamp": at.isoformat(), "epoch": at.timestamp(),
-                       "pv_p10_kw": p10, "pv_p50_kw": p50, "load_kw": load})
+        try:
+            if not isinstance(row, dict):
+                raise ValueError("invalid_forecast_row")
+            at = _time(row.get("timestamp"), cfg["zone"])
+            if abs(at.timestamp() - (start + i * 1800)) > .1:
+                raise ValueError("stale_or_discontinuous_forecast_axis")
+            p10 = _value(row.get("pv_p10_kw"), "pv_p10_kw", high=1000)
+            p50 = _value(row.get("pv_p50_kw"), "pv_p50_kw", high=1000)
+            load = _value(row.get("load_kw"), "load_kw", high=1000)
+            if p10 > p50 + 1e-7:
+                raise ValueError("pv_p10_exceeds_p50")
+            if p50 > (reference if specific else installed) * 1.5 + 1e-7:
+                raise ValueError("forecast_capacity_mismatch")
+            # A correctly configured site-specific source already embeds capacity.
+            # Normalize only when the user explicitly selects specific-profile mode.
+            if specific:
+                p10, p50 = p10 / reference * installed, p50 / reference * installed
+            if inputs.get("pv_shortfall") is True:
+                # Validate the unadjusted forecast first. The shortage affects the
+                # energy balance without masking broken source data or its units.
+                p10 = p50 = 0.
+            result.append({"timestamp": at.isoformat(), "epoch": at.timestamp(),
+                           "pv_p10_kw": p10, "pv_p50_kw": p50, "load_kw": load})
+        except (ValueError, KeyError, TypeError):
+            if extended and i >= 48:
+                break
+            raise
     return result
 
 
@@ -837,11 +842,14 @@ def _tariff_forecast(rows, now, options):
         end = row["epoch"] + 1800
         if begin >= end:
             continue
-        for interval in intervals_between(datetime.fromtimestamp(begin, now.tzinfo),
+        intervals = intervals_between(datetime.fromtimestamp(begin, now.tzinfo),
                 datetime.fromtimestamp(end, now.tzinfo), options["tariff_profile"],
-                options.get("tariff_clock_basis", "local")):
-            if interval.get("within_validity", True) is not True:
-                raise ValueError("tariff_forecast_outside_validity")
+                options.get("tariff_clock_basis", "local"))
+        if any(interval.get("within_validity", True) is not True for interval in intervals):
+            if row["epoch"] >= int(now.timestamp() // 1800) * 1800 + 86400:
+                break
+            raise ValueError("tariff_forecast_outside_validity")
+        for interval in intervals:
             a, b = interval["start_ts"], interval["end_ts"]
             result.append({**row, "epoch": a, "end_epoch": b,
                            "timestamp": datetime.fromtimestamp(a, now.tzinfo).isoformat(),
@@ -1002,7 +1010,7 @@ def _plan_tariff(inputs):
                 raise ValueError("stale_soc_without_bms_communication")
         if inputs.get("load_includes_heatpump", True) is not True:
             raise ValueError("load_must_include_heatpump_once")
-        rows = _tariff_forecast(_forecast(inputs, now, cfg), now, raw)
+        rows = _tariff_forecast(_forecast(inputs, now, cfg, extended=True), now, raw)
         horizon = rows[-1]["end_epoch"]
         items = tariff_target_items(now, raw, horizon_end=horizon)
         baseline_items = [dict(t, soc_percent=cfg["minimum_soc_percent"], grid_charge_allowed=False) for t in items]
@@ -1023,8 +1031,11 @@ def _plan_tariff(inputs):
                 source="own_deterministic_planner", selection_source="live_plan", generated_at=now.isoformat(),
                 season="winter" if _winter_policy(now, cfg) else "summer", **identity,
                 **{k: cfg[k] for k in ("pv_forecast_mode", "pv_peak_kwp", "pv_forecast_reference_kwp")}))
-        risk, _, checked = _simulate(rows, now, soc, cfg, targets)
+        risk, conservative_projection, checked = _simulate(rows, now, soc, cfg, targets)
         central, projection, central_checked = _simulate(rows, now, soc, cfg, targets, "pv_p50_kw")
+        for central_row, conservative_row in zip(projection, conservative_projection):
+            central_row["soc_p10_percent"] = conservative_row["soc_percent"]
+            central_row["soc_p10_start_percent"] = conservative_row.get("soc_start_percent")
         public = {}
         for target in targets:
             obs = checked[target["at"].isoformat()]
@@ -1040,12 +1051,30 @@ def _plan_tariff(inputs):
                           projected_p50_deadline_soc_percent=central_obs["deadline_soc_percent"],
                           projected_p50_protected_import_kwh=central_obs["protected_import_kwh"])
             public[target["key"]] = _public(target)
-        unreachable = any(t["unreachable"] for t in public.values()) or risk["protected_import_kwh"] > TOLERANCE_KWH or risk["grid_limit_excess_kwh"] > TOLERANCE_KWH
+        # A future protected window that extends past the validated forecast
+        # has no complete reserve target. Keep its illustrative energy in the
+        # total projection but never classify that incomplete tail as a failed goal.
+        tail = next((window for window in context.get("protected_windows", [])
+                     if now.timestamp() < window["start_ts"] < horizon < window["end_ts"]), None)
+        decision_end = tail["start_ts"] if tail else horizon
+        covered_rows = [r for r in conservative_projection
+                        if _time(r["timestamp"], cfg["zone"]).timestamp() < decision_end]
+        protected_import = sum(r["grid_import_kw"] * r["duration_h"] for r in covered_rows if r["protected"])
+        grid_excess = sum(max(r["grid_import_kw"] - cfg["grid_import_max_kw"], 0) * r["duration_h"] for r in covered_rows)
+        coverage = dict(forecast_until=datetime.fromtimestamp(horizon, cfg["zone"]).isoformat(),
+                        decision_until=datetime.fromtimestamp(decision_end, cfg["zone"]).isoformat(),
+                        complete_targets=len(public), p10_protected_import_kwh=protected_import,
+                        p10_grid_limit_excess_kwh=grid_excess,
+                        partial_protected_window={k: tail[k] for k in ("start", "end")} if tail else None,
+                        p10_tail_protected_import_kwh=max(0., risk["protected_import_kwh"]-protected_import))
+        unreachable = (any(t["unreachable"] for t in public.values())
+                       or protected_import > TOLERANCE_KWH or grid_excess > TOLERANCE_KWH)
         summary = list(public.values())
         result = dict(status="unreachable" if unreachable else "ok", quality="valid", reason="forecast_energy_or_power_deficit" if unreachable else "planned",
             source="own_deterministic_planner", generated_at=now.isoformat(), season="winter" if _winter_policy(now, cfg) else "summer",
             targets=public, target_summary={"night": summary[0], "peak": summary[min(1,len(summary)-1)]} if summary else {},
             rows=projection, p10=risk, p50=central, baseline_p10=base10, baseline_p50=base50,
+            forecast_coverage=coverage, maintenance_active=inputs.get("maintenance_active") is True,
             summer_strategy=_summer_strategy(rows, now, soc, cfg),
             unreachable=bool(unreachable), summer_emergency_window=None,
             assumptions=["Tariff eligibility is separate from BMS, reserve and physical device acknowledgement",

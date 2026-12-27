@@ -1,6 +1,8 @@
 # Podgląd panelu Deye EMS
 
-> Zrzuty ekranu w galerii przedstawiają wydanie 4.4.0. Kod i podgląd lokalny są aktualne dla 4.5.0. / Gallery screenshots show 4.4.0; source and local preview are current for 4.5.0.
+[Planista 48 h — syntetyczne okna i projekcje P10/P50](index.html?styl=techniczny&planista=48h#ems-forecast).
+
+> Zrzuty ekranu w galerii przedstawiają wydanie 4.4.0. Kod i podgląd lokalny są aktualne dla 4.6.0. / Gallery screenshots show 4.4.0; source and local preview are current for 4.6.0.
 
 W **Konfiguracja → Źródła danych → Bateria** otwórz [Edytuj encje](screenshots/4.4.0/technical/edycja-encji.png). Zmień napięcie na `sensor.deye_inverter_battery_voltage`, [sprawdź różnice](screenshots/4.4.0/technical/potwierdzenie-encji.png) i wróć do edycji albo potwierdź. Symulacja zmienia tylko dane strony.
 
@@ -26,7 +28,7 @@ Menu boczne EMS zawiera odnośniki do sekcji. Na telefonie jest dostępne pod pr
 
 Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID, a w trybie Zero Export To CT także przyłącza. Odczyty faz są na tych samych kafelkach. Zielony oznacza poprawny stan, czerwony błąd, żółty informację, a niebieski grupuje odczyty odbiorów.
 
-Podgląd dokumentuje wydanie **4.5.0** i ładuje panel z bieżącego drzewa kodu. Wyśrodkowane zakładki mają zielono-turkusowy gradient i jasną ramkę aktywnej sekcji. Nagłówek korzysta z motywu Home Assistanta. Na wąskim ekranie strzałki przewijają zakładki w obie strony. Kliknięcie zakładki przełącza zawartość panelu.
+Podgląd dokumentuje wydanie **4.6.0** i ładuje panel z bieżącego drzewa kodu. Wyśrodkowane zakładki mają zielono-turkusowy gradient i jasną ramkę aktywnej sekcji. Nagłówek korzysta z motywu Home Assistanta. Na wąskim ekranie strzałki przewijają zakładki w obie strony. Kliknięcie zakładki przełącza zawartość panelu.
 
 Podgląd dobiera identyfikator i wersję z załadowanego komponentu panelu, więc pokazuje interfejs z bieżącego drzewa kodu.
 

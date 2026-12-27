@@ -1,6 +1,6 @@
 # Instalacja i obsługa Deye EMS
 
-> Zrzuty ekranu w galerii przedstawiają wydanie 4.4.0. Kod i podgląd lokalny są aktualne dla 4.5.0. / Gallery screenshots show 4.4.0; source and local preview are current for 4.5.0.
+> Zrzuty ekranu w galerii przedstawiają wydanie 4.4.0. Kod i podgląd lokalny są aktualne dla 4.6.0. / Gallery screenshots show 4.4.0; source and local preview are current for 4.6.0.
 
 W **Konfiguracja → Źródła danych → Wybierz profil** wybierz **YamBMS** lub przypisanie ręczne w trybie obserwacji. Sprawdź [cztery przypisania dla jednego magazynu](preview/screenshots/4.4.0/technical/kreator-yambms.png). W YamBMS są to czujniki z końcówkami `battery_soc` (%), `total_voltage` (V), `max_charge_current` (A) i `bms_blocking_charge` (liczba blokujących BMS). Prąd żądany i nastawa maksymalna falownika to inne wartości.
 
@@ -22,7 +22,7 @@ W **Sezonach** sprawdź bieżący okres i następny termin. **Zmień daty** otwi
 
 W sekcji **Limity ładowania i parametry falownika** ustaw **Zimowy cel przy słabym PV (%)** i **Maksymalny cel ładowania z sieci (%)**. Zakres obu pól to 45–100%. Domyślne wartości wynoszą odpowiednio 75% i 95%. Kliknij **Zapisz** przy zmienionym polu. EMS respektuje niższy limit z sieci, ograniczenia falownika i BMS.
 
-Po aktualizacji do 4.5.0 sprawdź **Konfiguracja → Magazyn energii**. Aktywne sterowanie może dostosować Battery Low SOC do zachowanej rezerwy. Przykładowo wcześniejsze 25% przy ustawionej rezerwie 30% oznacza nastawę 30%. Przed zmianą zachowaj dane do powrotu zgodnie z [instrukcją migracji](MIGRATION.md).
+Po aktualizacji do 4.6.0 sprawdź **Konfiguracja → Magazyn energii**. Aktywne sterowanie może dostosować Battery Low SOC do zachowanej rezerwy. Przykładowo wcześniejsze 25% przy ustawionej rezerwie 30% oznacza nastawę 30%. Przed zmianą zachowaj dane do powrotu zgodnie z [instrukcją migracji](MIGRATION.md).
 
 W **Prognozie modelu** kliknij godzinę na wykresie lub użyj strzałek w lewo i w prawo. Po lewej odczytasz moc w kW, po prawej SoC w procentach. Kreska oznacza brak prognozy. W **Diagnostyce → Plan wpisów TOU falownika** sprawdź oznaczenie godzin zimowych lub letnich według programu taryfy. Pierwszy wpis nie musi rozpoczynać się o północy. Rzeczywiste potwierdzenie odczytu falownika sprawdzisz w Diagnostyce.
 
@@ -38,7 +38,7 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Alternatywne nazwy encji miernika portu przypisz ręcznie.
 
-Instrukcja dla wydania [Deye EMS 4.5.0](https://github.com/gaszu/deye-ems/releases/tag/v4.5.0). Aktualizację kalendarza TAURON zainstaluj przed 31 grudnia 2026 r.; zapisane identyfikatory taryf i ustawienia pozostają bez zmian. Kalendarze TAURON z mechanizmem rocznym sprawdzają w tle zweryfikowane odnowienia. Gdy reguły pozostają identyczne, EMS pobiera same daty ważności automatycznie, bez zmiany nastaw, potwierdzenia umowy i restartu. W razie braku potwierdzenia panel ostrzega 45 dni przed wygaśnięciem. [Opis](TARIFFS.md#automatyczne-odnowienie-kalendarza-tauron).
+Instrukcja dla wydania [Deye EMS 4.6.0](https://github.com/gaszu/deye-ems/releases/tag/v4.6.0). Aktualizację kalendarza TAURON zainstaluj przed 31 grudnia 2026 r.; zapisane identyfikatory taryf i ustawienia pozostają bez zmian. Kalendarze TAURON z mechanizmem rocznym sprawdzają w tle zweryfikowane odnowienia. Gdy reguły pozostają identyczne, EMS pobiera same daty ważności automatycznie, bez zmiany nastaw, potwierdzenia umowy i restartu. W razie braku potwierdzenia panel ostrzega 45 dni przed wygaśnięciem. [Opis](TARIFFS.md#automatyczne-odnowienie-kalendarza-tauron).
 
 Pomocnicze encje tabel i wykresów nie zajmują listy głównego urządzenia Deye EMS i są domyślnie ukryte. Główne pomiary, liczniki i nastawy pozostają widoczne. Historia wartości jest dostępna po kliknięciu ich w panelu. Widoczność pojedynczej encji możesz przywrócić w jej ustawieniach w HA.
 
