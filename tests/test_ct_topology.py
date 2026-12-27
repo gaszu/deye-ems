@@ -41,13 +41,13 @@ class CTTopology(unittest.IsolatedAsyncioTestCase):
         cap = runtime.calculate_grid_charge_increase_cap(grid)
         watts_per_amp = grid["battery_voltage_v"] / grid.get("charge_efficiency", .9)
         self.assertGreater(cap["increase_cap_a"], 70)
-        self.assertLessEqual(cap["increase_cap_a"] * watts_per_amp, 10000 - 3104)
+        self.assertLessEqual(cap["increase_cap_a"] * watts_per_amp, 10000)
         h.set("ct_grid_l2_power", 4550, "W")
         h.set("ct_grid_power", 7854, "W")
         grid = h.co._grid_input(h.co._read_inputs(h.now), h.now, 75, False)
         cap = runtime.calculate_grid_charge_increase_cap(grid)
         self.assertEqual(cap["connection_step_headroom_a"], int((12000 - 7854) / watts_per_amp))
-        self.assertEqual(cap["port_step_headroom_a"], int((10000 - 4966) / watts_per_amp))
+        self.assertIsNone(cap["port_step_headroom_a"])
         self.assertGreater(cap["increase_cap_a"], 70)
         self.assertEqual(runtime.calculate_grid_charge_cap(grid)["phase_model"], "aggregate_ct")
         h.set("grid_l2_power", 2000, "W")
@@ -93,13 +93,43 @@ class CTTopology(unittest.IsolatedAsyncioTestCase):
         cap = runtime.calculate_grid_charge_cap(g)
         self.assertEqual(g["total_limit_w"], 16000)
         self.assertEqual(g["conversion_total_limit_w"], 10000)
-        self.assertEqual(g["inverter_grid_import_limit_w"], 10000)
-        self.assertTrue(cap["inverter_port_within_limits"])
+        self.assertIsNone(g["inverter_grid_import_limit_w"])
+        self.assertFalse(cap["inverter_port_limit_applies"])
+        self.assertIsNone(cap["inverter_port_within_limits"])
         self.assertTrue(cap["grid_within_limits"])
         self.assertGreater(cap["cap_a"], 0)
         low = runtime.calculate_grid_charge_cap({**g, "total_limit_w": 10000})
         self.assertFalse(low["grid_within_limits"])
         self.assertLess(low["cap_a"], cap["cap_a"])
+
+    def test_ct_native_import_above_conversion_rating_uses_utility_budget(self):
+        h = ct_harness(grid_import_limit_kw=20)
+        h.set("load_power", 14000, "W")
+        h.set("grid_power", 11000, "W")
+        h.set("ct_grid_power", 14000, "W")
+        for i in (1, 2, 3):
+            h.set(f"load_l{i}_power", 14000/3, "W")
+            h.set(f"grid_l{i}_power", 11000/3, "W")
+            h.set(f"ct_grid_l{i}_power", 14000/3, "W")
+        h.set("grid_current_number", 0, "A")
+        inputs = h.co._read_inputs(h.now)
+        self.assertTrue(inputs["telemetry_valid"])
+        self.assertAlmostEqual(inputs["outside_load_w"], 3000)
+        self.assertAlmostEqual(inputs["raw_load_power"], 11000)
+        g = h.co._grid_input(inputs, h.now, 85, False)
+        cap = runtime.calculate_grid_charge_cap(g)
+        self.assertFalse(cap["inverter_port_limit_applies"])
+        self.assertEqual(cap["connection_grid_excess_w"], 0)
+        self.assertEqual(cap["inverter_port_excess_w"], 0)
+        self.assertGreater(runtime.calculate_grid_charge_increase_cap(g)["increase_cap_a"], 0)
+        # When configured as LOAD-only, the whole load is behind the inverter.
+        # The same 14 kW native import cannot leave additional grid room.
+        load_only = {**g, "external_ct": False,
+                     "inverter_grid_import_limit_w": 10000,
+                     "grid_port_w": 14000, "grid_port_load_w": 14000,
+                     "grid_port_phases_w": [14000/3]*3,
+                     "grid_port_load_phases_w": [14000/3]*3}
+        self.assertEqual(runtime.calculate_grid_charge_increase_cap(load_only)["increase_cap_a"], 0)
 
     async def test_work_mode_switches_in_both_directions_even_if_ems_already_has_target(self):
         h = ct_harness()

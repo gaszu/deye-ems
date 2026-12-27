@@ -139,11 +139,11 @@ Silnik odróżnia zamknięte okno taryfy od wstrzymania doładowania przez warun
 
 ![Informacja o wstrzymaniu doładowania w otwartym oknie](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.6.2/technical/okno-taryfy.png)
 
-Przy zatrzymaniu EMS przekazuje nastawę 90% limitu prądu baterii. W aktywnym sterowaniu EMS synchronizuje godziny TOU i Grid Charge z zapisaną taryfą. W obserwacji panel pokazuje odczytane rozbieżności.
+Przy zatrzymaniu EMS przekazuje odczytaną nastawę maksymalnego prądu Deye bez odliczeń, w zakresie encji. W aktywnym sterowaniu EMS synchronizuje godziny TOU i Grid Charge z zapisaną taryfą. W obserwacji panel pokazuje odczytane rozbieżności.
 
 ![Plan TOU z oznaczeniem godzin zimowych](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.6.2/technical/tou.png)
 
-W obu układach trójfazowych limit portu GRID jest sumaryczny, a katalogowa moc wyjściowa na fazę jest osobnym parametrem. Dotyczy to SG04LP3-EU i SG05LP3-EU-SM2. W Zero Export To CT zewnętrzny licznik osobno mierzy całe przyłącze.
+W Zero Export To CT odbiory między GRID a CT są zasilane bezpośrednio z sieci; falownik może wspomagać je przez dwukierunkowy GRID swoją pozostałą mocą. Limit konwersji dotyczy łącznie LOAD i mocy oddawanej w kierunku CT, nie całego importu. W Zero Export To Load wszystkie odbiory są za LOAD. Reguła obowiązuje dla jednej i trzech faz.
 
 ![Port GRID i wyjście LOAD w Zero Export To Load](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.6.2/technical/grid-load.png)
 
@@ -185,7 +185,7 @@ Po potwierdzeniu wszystkich pomiarów, SoC i BMS panel ukrywa zakończone ostrze
 
 Diagnostyka wskazuje starsze odczyty, których silnik użył po sprawdzeniu pomiarów z tego samego falownika. Nieobciążona faza LOAD może pozostać na 0 W, gdy świeże pomiary potwierdzają bilans. W trybie Zero Export To Load bilans może też potwierdzić starszy odczyt dowolnej fazy portu GRID. Gdy starsze są dwa odczyty, regulator może potwierdzić ich sumę, a diagnostyka nadal oznacza poszczególne fazy jako nieaktualne.
 
-W trójfazowym Zero Export To Load regulator liczy budżet z sumarycznej mocy LOAD i kontroluje bieżący import przez sumaryczne internal CT. Także budżet przetwarzania wynika z łącznej mocy falownika. Rozkład obciążenia i stan przełącznika Asymmetric Phase Feeding nie zmieniają tych obliczeń. W trójfazowym Zero Export To CT EMS kontroluje łączny import na porcie GRID według internal CT, a łączny import przyłącza według external CT. Sumaryczny odczyt Deye Load Power zawiera odbiory między licznikami. EMS używa różnicy CT − GRID do pokazania tej części poboru i oszacowania mocy wyjścia LOAD. EMS stosuje dokładne limity przyłącza i GRID, bez dodatkowego zapasu. Jeśli w układzie trójfazowym Zero Export To CT osobne, świeże i wewnętrznie zgodne raporty CT i GRID pochodzą z rozłącznych chwil, ujemna różnica pojedynczej fazy przy poprawnym bilansie sum jest ostrzeżeniem, nie powodem zerowania ładowania. Ujemny bilans sumaryczny lub zgodne czasowo ujemne różnice faz, brak pomiaru, nadmierny odstęp czasu i przekroczenie limitów nadal wymagają ochrony.
+W trójfazowym Zero Export To Load regulator liczy budżet z sumarycznej mocy LOAD i kontroluje bieżący import przez sumaryczne internal CT. Także budżet przetwarzania wynika z łącznej mocy falownika. Rozkład obciążenia i stan przełącznika Asymmetric Phase Feeding nie zmieniają tych obliczeń. W trójfazowym Zero Export To CT internal CT mierzy dwukierunkowy przepływ GRID, a external CT rzeczywisty import całego przyłącza. EMS nie utożsamia mocy konwersji z limitem importu przez GRID. Sumaryczny odczyt Deye Load Power zawiera odbiory między licznikami. EMS używa różnicy CT − GRID do pokazania tej części poboru i oszacowania mocy wyjścia LOAD. EMS stosuje dokładne limity przyłącza i GRID, bez dodatkowego zapasu. Jeśli w układzie trójfazowym Zero Export To CT osobne, świeże i wewnętrznie zgodne raporty CT i GRID pochodzą z rozłącznych chwil, ujemna różnica pojedynczej fazy przy poprawnym bilansie sum jest ostrzeżeniem, nie powodem zerowania ładowania. Ujemny bilans sumaryczny lub zgodne czasowo ujemne różnice faz, brak pomiaru, nadmierny odstęp czasu i przekroczenie limitów nadal wymagają ochrony.
 
 ![Diagnostyka starszych odczytów GRID](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.6.2/technical/diagnostyka-grid.png)
 
@@ -413,11 +413,11 @@ The controller distinguishes a closed tariff window from a charging hold caused 
 
 ![Charging hold message during an open window](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.6.2/technical/okno-taryfy.png)
 
-A manual stop sets the grid charge limit to 90% of the observed battery limit. During active control EMS synchronizes TOU clocks and Grid Charge with the selected tariff. In observation mode the panel reports discrepancies.
+A manual stop hands off the configured Deye maximum current without deductions, within the actuator range. During active control EMS synchronizes TOU clocks and Grid Charge with the selected tariff. In observation mode the panel reports discrepancies.
 
 ![TOU plan showing winter hours](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.6.2/technical/tou.png)
 
-In both three-phase layouts, the GRID port limit applies to total power, while the catalog phase output rating is a separate parameter. This covers SG04LP3-EU and SG05LP3-EU-SM2. In Zero Export To CT the external meter independently measures the service connection.
+In Zero Export To CT, the utility can supply consumers between GRID and external CT directly. The inverter can support them through its bidirectional GRID port using the remaining output conversion capacity, shared with LOAD. The nominal conversion rating is not a utility import limit. In Zero Export To Load, all consumers are behind LOAD. This distinction applies to both single- and three-phase inverters.
 
 ![GRID port and LOAD output in Zero Export To Load](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.6.2/technical/grid-load.png)
 
@@ -461,7 +461,7 @@ Once all measurements, SoC and BMS checks pass, the panel hides the resolved sta
 
 Diagnostics marks older readings that the engine used after checking other measurements from the same inverter. An unloaded LOAD phase may retain 0 W while fresh readings confirm the total. In Zero Export To Load, the balance can also confirm an older reading from any GRID port phase. When two readings are older, the controller can confirm their sum while diagnostics continues to mark the individual phase readings as stale.
 
-With a three-phase inverter and connection in Zero Export To Load, the controller budgets against the aggregate LOAD reading and checks import on aggregate internal CT. Conversion headroom uses the total inverter rating. Neither phase imbalance nor the Asymmetric Phase Feeding switch changes these limits. In three-phase Zero Export To CT, aggregate internal CT measures inverter GRID import and aggregate external CT measures utility import. Deye Load Power already includes demand between the meters. EMS uses CT minus GRID to display that portion and estimate backup output power. With three-phase Zero Export To CT, a negative phase difference between fresh, internally consistent meter batches taken at separate instants is a diagnostic warning rather than a zero-current trigger, provided the aggregate balance is valid. Negative aggregate balance, simultaneous negative phase differences, missing or excessively separated readings and actual limit violations retain protection.
+With a three-phase inverter and connection in Zero Export To Load, the controller budgets against the aggregate LOAD reading and checks import on aggregate internal CT. Conversion headroom uses the total inverter rating. Neither phase imbalance nor the Asymmetric Phase Feeding switch changes these limits. In three-phase Zero Export To CT, aggregate internal CT measures bidirectional inverter GRID exchange and aggregate external CT measures utility import. The nominal inverter conversion rating is not a GRID input power ceiling. Deye Load Power already includes demand between the meters. EMS uses CT minus GRID to display that portion and estimate backup output power. With three-phase Zero Export To CT, a negative phase difference between fresh, internally consistent meter batches taken at separate instants is a diagnostic warning rather than a zero-current trigger, provided the aggregate balance is valid. Negative aggregate balance, simultaneous negative phase differences, missing or excessively separated readings and actual limit violations retain protection.
 
 ![Diagnostics for older GRID readings](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/4.6.2/technical/diagnostyka-grid.png)
 

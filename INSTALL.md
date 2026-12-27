@@ -397,7 +397,7 @@ Do nowej sesji TOP BALANCE przygotuj identyfikator encji rzeczywistego prądu w 
 
 ### Przełączniki Grid Charge i obserwacja
 
-- Ręczne przejście do obserwacji przekazuje nastawę ładowania z sieci na poziomie 90% odczytanego limitu baterii, bez zmieniania przełączników slotów.
+- Ręczne przejście do obserwacji przekazuje dokładną odczytaną nastawę maksymalnego prądu Deye (w zakresie i kroku encji), bez zmieniania przełączników slotów.
 - Zapisana taryfa wyznacza godziny TOU i dozwolone stany Grid Charge. Aktywny EMS przywraca je po ręcznej zmianie w Deye. W obserwacji możesz wprowadzać zmiany bez automatycznego przywracania.
 - Gdy TOP BALANCE oddaje slot, przywraca stan Grid Charge właściwy dla zapisanej taryfy.
 

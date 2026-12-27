@@ -3481,8 +3481,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         step = _number(state.attributes.get("step")) or 1
         if minimum is None or maximum is None or step <= 0:
             return None
-        # Round down to the actuator step so the handoff never exceeds 90%.
-        target = min(raw * 0.9, maximum)
+        # Hand off the configured Deye limit without an artificial percentage.
+        target = min(raw, maximum)
         limit = round(minimum + math.floor((target - minimum) / step + 1e-9) * step, 6)
         return limit if 0 < limit <= maximum and limit >= minimum else None
 
@@ -4224,13 +4224,16 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 "last_attempt_ts": ledger.get("at", 0), "last_attempt_a": ledger.get("a", 0),
                 "total_limit_w": self._options["grid_import_limit_kw"] * 1000,
                 "phase_limit_w": self._options["grid_phase_limit_kw"] * 1000,
-                # Retain the user's conservative GRID-port policy. Catalog
-                # passthrough is displayed separately and never raises it.
-                "inverter_grid_import_limit_w": limits["inverter_max_power_kw"] * 1000,
+                # In CT mode the utility supplies the branch outside LOAD.
+                # Nominal conversion output (LOAD + GRID towards CT) is not
+                # an import limit. Deye enforces its own hardware limits.
+                # In LOAD-only topology retain the configured inverter budget.
+                "inverter_grid_import_limit_w": (None if self._options["topology"] == "load_with_external_ct"
+                    else limits["inverter_max_power_kw"] * 1000),
                 # A three-phase GRID input uses its own sum. The asymmetric
                 # output rating cannot stand in for a GRID input rating.
                 "inverter_grid_phase_limit_w": (limits["inverter_phase_max_power_kw"] * 1000
-                    if self._options.get("inverter_phases", 3) == 1 else None),
+                    if self._options.get("inverter_phases", 3) == 1 and self._options["topology"] == "load_only" else None),
                 "conversion_total_limit_w": min(limits["inverter_max_power_kw"],
                     limits["combined_output_limit_kw"] if self._options["topology"] == "load_with_external_ct"
                     else limits["inverter_max_power_kw"]) * 1000,
@@ -5020,6 +5023,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 "grid_max_soc_percent": self._options["grid_max_soc_percent"],
                   "minimum_soc_lower_bound": self._soc_lower_bound() if self._soc_lower_bound() is not None else 40,
                   "grid_import_max_kw": self._options["grid_import_limit_kw"],
+                  "grid_import_through_inverter": self._options["topology"] == "load_only",
                   "inverter_max_kw": rated, "grid_export_max_kw": min(
                       self._options["summer_export_limit_kw"] if config["summer_period"] else 9, rated)})
         soc_inputs = inputs if inputs["soc_valid"] else charging_inputs

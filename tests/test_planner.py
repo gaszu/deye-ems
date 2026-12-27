@@ -58,6 +58,22 @@ class PlannerTests(unittest.TestCase):
         self.assertGreater(result["p10"]["protected_import_kwh"], 0)
         self.assertTrue(any(r["protected"] and r["grid_import_kw"] > 0 for r in result["rows"]))
 
+    def test_ct_load_above_converter_rating_does_not_invent_grid_limit(self):
+        data = fixture(soc=40, load=14)
+        data["config"].update(grid_import_max_kw=20, inverter_max_kw=12)
+        load = plan_energy(data)
+        data["config"]["grid_import_through_inverter"] = False
+        ct = plan_energy(data)
+        self.assertEqual(load["rows"][0]["grid_charge_kw"], 0)
+        self.assertAlmostEqual(ct["rows"][0]["grid_charge_kw"], 6 * .96)
+        self.assertAlmostEqual(ct["rows"][0]["grid_import_kw"], 20)
+        self.assertEqual(ct["rows"][0]["load_kw"], 14)
+        data["config"]["grid_import_max_kw"] = 13
+        excess = plan_energy(data)
+        self.assertEqual(excess["rows"][0]["grid_charge_kw"], 0)
+        self.assertEqual(excess["rows"][0]["grid_import_kw"], 14)
+        self.assertGreater(excess["p10"]["grid_limit_excess_kwh"], 0)
+
     def test_no_grid_charge_in_protected_windows(self):
         result = plan_energy(fixture(soc=60, load=1))
         self.assertTrue(all(r["grid_charge_kw"] == 0 for r in result["rows"] if r["protected"]))

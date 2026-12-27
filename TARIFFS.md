@@ -70,6 +70,6 @@ W trybach Zero Export To Load i Zero Export To CT ostatni odrzucony bilans w Dia
 
 ### Przełączniki Grid Charge i obserwacja
 
-- Ręczne przejście do obserwacji przekazuje nastawę ładowania z sieci na poziomie 90% odczytanego limitu baterii, bez zmieniania przełączników slotów.
+- Ręczne przejście do obserwacji przekazuje dokładną odczytaną nastawę maksymalnego prądu Deye (w zakresie i kroku encji), bez zmieniania przełączników slotów.
 - Zapis taryfy i sezonowa zmiana programu synchronizują godziny TOU oraz domyślne stany Grid Charge. Panel pokazuje trwałe rozbieżności dla pozostałych ręcznych zmian.
 - Gdy TOP BALANCE oddaje slot, przywraca stan Grid Charge właściwy dla zapisanej taryfy.

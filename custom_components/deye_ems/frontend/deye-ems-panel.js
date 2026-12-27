@@ -2290,12 +2290,12 @@ class DeyeEMSPanel extends HTMLElement {
       (topologyError?'<p class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+'Błąd pomiarów układu. '+esc(savedMode??"Sprawdź konfigurację pomiarów")+'. '+(ct?'Sprawdź bilans wyjścia LOAD, portu GRID i zewnętrznego licznika CT.':'Sprawdź odczyty wyjścia LOAD i portu GRID.')+'</p>':'')+
       (known?'<div class="meter-grid">'+
         (ct?this.meteringTile("Przyłącze","grid_power","Zewnętrzny CT",this.meteringPhases()):"")+
-        this.meteringTile("Port GRID falownika","grid_port_power","Wewnętrzny CT · limit sumaryczny w układzie trójfazowym",this.meteringPhases(true))+
+        this.meteringTile("Port GRID falownika","grid_port_power",ct?"Wewnętrzny CT · dwukierunkowy przepływ":"Wewnętrzny CT · pobór przez falownik",this.meteringPhases(true))+
         this.meteringTile(ct?"Dom · łącznie":"Dom · LOAD",ct?"load_power":"raw_load_power",
           ct?"Wyjście LOAD (z bilansu): "+num(this.topologyKw("raw_load_power"))+" kW":"Odbiory za wyjściem LOAD")+
         (ct?this.meteringTile("Odbiory między GRID a CT","outside_load_w","Pobór poza falownikiem"):"")+'</div>':"")+
       (known?'<p class="legend">Fazy: + pobór, − oddawanie.</p>':'')+
-      '<p class="legend">Wspólny limit LOAD i oddawania przez GRID: '+this.historyValue("inverter_max_power_kw",num(numeric(o.inverter_max_power_kw))+' kW',"Moc falownika")+'.</p>'+
+      '<p class="legend">'+(ct?"Wspólny limit mocy wyjściowej LOAD + GRID → CT: ":"Limit mocy falownika dla LOAD: ")+this.historyValue("inverter_max_power_kw",num(ct&&numeric(o.combined_output_limit_kw)!==null&&numeric(o.inverter_max_power_kw)!==null?Math.min(numeric(o.combined_output_limit_kw),numeric(o.inverter_max_power_kw)):numeric(o.inverter_max_power_kw))+' kW',"Moc falownika")+'.</p>'+
       '</section>';
   }
   topologyEditReady(){

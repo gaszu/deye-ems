@@ -99,6 +99,24 @@ class SinglePhaseControl(unittest.TestCase):
             inverter_grid_phase_limit_w=2500.))
         self.assertEqual(result["cap_a"], 21)
 
+    def test_single_phase_ct_does_not_invent_import_limit_from_conversion_rating(self):
+        g = single_snapshot(connection=1, external_ct=True,
+            inverter_grid_import_limit_w=None, inverter_grid_phase_limit_w=None,
+            total_limit_w=12000, phase_limit_w=12000,
+            load_w=8000, load_phases_w=[8000, 0, 0],
+            grid_w=8000, grid_phases_w=[8000, 0, 0],
+            grid_port_w=7000, grid_port_phases_w=[7000, 0, 0],
+            grid_port_load_w=7000, grid_port_load_phases_w=[7000, 0, 0])
+        cap = calculate_grid_charge_cap(g)
+        self.assertTrue(cap["telemetry_ok"])
+        self.assertFalse(cap["inverter_port_limit_applies"])
+        self.assertEqual(cap["cap_a"], 66)
+        self.assertEqual(calculate_grid_charge_increase_cap(g)["increase_cap_a"], 66)
+        self.assertEqual(calculate_grid_charge_cap({**g, "bms_cap_a": 10})["cap_a"], 10)
+        # Missing rather than explicitly inapplicable limits remain invalid.
+        g.pop("inverter_grid_import_limit_w")
+        self.assertFalse(calculate_grid_charge_cap(g)["telemetry_ok"])
+
     def test_bms_and_deye_limits_remain_exact(self):
         for changes, expected in (({"bms_cap_a": 12.}, 12),
                                   ({"deye_cap_a": 17.}, 17),

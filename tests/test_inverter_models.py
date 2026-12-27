@@ -43,7 +43,7 @@ class InverterModels(unittest.TestCase):
                     inputs = h.co._read_inputs(h.now)
                     grid = h.co._grid_input(inputs, h.now, 75, False)
                     self.assertEqual(grid["conversion_phase_limit_w"], 6000)
-                    self.assertEqual(grid["inverter_grid_import_limit_w"], 12000)
+                    self.assertEqual(grid["inverter_grid_import_limit_w"], 12000 if topology == "load_only" else None)
                     self.assertIsNone(grid["inverter_grid_phase_limit_w"])
 
     def test_sun10k_replaces_legacy_phase_limit_without_mutating_other_settings(self):

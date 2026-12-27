@@ -511,7 +511,7 @@ class RuntimeSafety(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(await h.co._grid_attempt(2, h.now.timestamp()))
         self.assertEqual(h.calls, [])
 
-    async def test_explicit_shadow_hands_off_90_percent_only_while_still_owner(self):
+    async def test_explicit_shadow_hands_off_exact_deye_setting_only_while_still_owner(self):
         for conflict in (False, True):
             h = Harness()
             h.active()
@@ -525,7 +525,7 @@ class RuntimeSafety(unittest.IsolatedAsyncioTestCase):
             if conflict:
                 self.assertEqual(h.calls, [])
             else:
-                self.assertEqual(h.current_calls(), [162])
+                self.assertEqual(h.current_calls(), [180])
                 self.assertEqual(h.states[SOURCES["tou_gc_6"]].state, "on")
 
     async def test_tariff_boundary_during_store_blocks_positive_request(self):

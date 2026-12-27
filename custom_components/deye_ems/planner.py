@@ -62,6 +62,7 @@ DEFAULTS = {
     "battery_voltage_v": None,
     "discharge_max_kw": 10.0, "grid_import_max_kw": 12.0,
     "grid_export_max_kw": 9.0, "inverter_max_kw": 12.0,
+    "grid_import_through_inverter": True,
     "eta_charge": .95, "eta_discharge": .95,
     "eta_ac_dc": .96, "eta_dc_ac": .96,
     "pv_peak_kwp": None, "pv_forecast_reference_kwp": None,
@@ -97,8 +98,10 @@ def _settings(raw, *, target_only=False):
         cfg["zone"] = _ZONES[cfg["timezone"]]
     except (ValueError, TypeError, KeyError):
         raise ValueError("invalid_timezone") from None
+    if type(cfg["grid_import_through_inverter"]) is not bool:
+        raise ValueError("invalid_grid_import_topology")
     for key in DEFAULTS:
-        if key not in ("timezone", "pv_forecast_mode"):
+        if key not in ("timezone", "pv_forecast_mode", "grid_import_through_inverter"):
             if key in ("battery_voltage_v", "battery_charge_max_a", "grid_current_max_a") and cfg[key] is None and target_only:
                 # Fallback may choose a reserve target without inventing
                 # measured voltage/current. It returns no energy projection.
@@ -459,10 +462,15 @@ def _simulate(rows, now, soc, cfg, targets=None, quantile="pv_p10_kw"):
         if charge_allowed:
             remaining = (forthcoming["at"].timestamp() - ts) / 3600
             paced = max(threshold - energy, 0.) / cfg["eta_charge"] / remaining
+            # CT household load may exceed inverter output power: the utility
+            # feeds the external branch directly. Only in LOAD-only mode is
+            # every imported household watt routed through the inverter.
+            conversion_room = (max(cfg["inverter_max_kw"] - grid_load, 0.)
+                               if cfg["grid_import_through_inverter"] else cfg["inverter_max_kw"])
             grid_charge = min(paced, cfg["grid_charge_max_kw"],
                               max(cfg["battery_charge_max_kw"] - pv_charge, 0.),
                               max(cfg["grid_import_max_kw"] - grid_load, 0.) * cfg["eta_ac_dc"],
-                              max(cfg["inverter_max_kw"] - grid_load, 0.) * cfg["eta_ac_dc"])
+                              conversion_room * cfg["eta_ac_dc"])
             energy += grid_charge * cfg["eta_charge"] * hours
         imported = grid_load + grid_charge / cfg["eta_ac_dc"]
         exported = min(max(surplus - pv_charge, 0.) * cfg["eta_dc_ac"],

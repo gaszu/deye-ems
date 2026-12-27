@@ -1616,7 +1616,7 @@ test("LOAD topology information is visible in the main panel and does not invent
   assert.match(meteringTile(section,"Dom · LOAD"),/<strong>2,8 /);
   assert.match(meteringTile(section,"Port GRID falownika"),/<strong>0 .*Brak przepływu/);
   assert.doesNotMatch(section,/<h3>Przyłącze|<h3>Odbiory między GRID a CT/);
-  assert.match(section,/Wspólny limit LOAD i oddawania przez GRID: 12 kW/);
+  assert.match(section,/Limit mocy falownika dla LOAD: 12 kW/);
   assert.match(panel.shadowRoot.innerHTML,/dom: pomiar LOAD/);
   assert.doesNotMatch(panel.shadowRoot.innerHTML,/dom: wszystkie wybrane obwody/);
   assert.equal(calls.length,0);
