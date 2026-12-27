@@ -30,6 +30,8 @@ Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID
 
 Podgląd dokumentuje wydanie **4.6.2** i ładuje panel z bieżącego drzewa kodu. Wyśrodkowane zakładki mają zielono-turkusowy gradient i jasną ramkę aktywnej sekcji. Nagłówek korzysta z motywu Home Assistanta. Na wąskim ekranie strzałki przewijają zakładki w obie strony. Kliknięcie zakładki przełącza zawartość panelu.
 
+W Taryfie odczytaj aktualną strefę, dopuszczalne okno i najbliższy cel EMS. Wykres pokazuje pomiar, prognozę i rezerwę, a zwięzłe wiersze szczegółów pozostają widoczne. / The Tariff view shows the current tariff zone, permitted charging window and next EMS target, with measured, projected and reserve levels on one chart.
+
 W Sezonach komunikat korekty terminu jest bezpośrednio pod nagłówkiem. Wykres zaczyna się od ostatnich 14 dni, zakres całego archiwum jest dostępny z wyboru. Średnia 7 dni nie łączy luk.
 
 Odświeżenie strony zachowuje ostatnią wybraną zakładkę w bieżącej sesji przeglądarki (ustawienia scenariusza syntetycznego nadal wracają do wartości początkowych). / Refresh restores the selected tab within the current browser session; the synthetic scenario still resets.

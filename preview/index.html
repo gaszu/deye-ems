@@ -741,7 +741,10 @@
       }else example.options[message.key]=message.value;
     }
     example.data.updated_at=new Date().toISOString();
-    example.data.control.target_soc=Math.max(75,example.options.min_soc_percent);
+    // Status reads must not replace the target set by the selected synthetic
+    // scenario. A changed reserve only raises the current example target.
+    if(message.command==="option"&&message.key==="min_soc_percent")
+      example.data.control.target_soc=Math.max(example.data.control.target_soc??75,example.options.min_soc_percent);
     return structuredClone(example);
   }};
   // Use the loaded panel’s registration so the demo follows future version bumps.

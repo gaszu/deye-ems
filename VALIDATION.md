@@ -56,6 +56,8 @@ Automatyczne sprawdzenia obejmują testy silnika w Pythonie, testy panelu w Node
 
 Sprawdź położenie zakładek względem środka panelu na komputerze i telefonie.
 
+W Taryfie sprawdź stan strefy, okno dopuszczone przez kalendarz i cel EMS. Okno całodobowe nie ma sztucznego końca, a koniec poza dostępnym horyzontem jest oznaczony jako „co najmniej do”. Rezerwa ma odrębną linię; wiersze szczegółów rozdzielają cel, pomiar i prognozę. Wartości niepotwierdzone mają opis przyczyny. Sprawdź widoczność wszystkich elementów na telefonie.
+
 W Sezonach wymuś komunikat korekty i wykluczenie encji Recorder: komunikaty muszą poprzedzać dane w swoich sekcjach. Sprawdź również ostrzeżenia układu, falownika, prognozy i Solcast. Wykres domyślnie 14 dni; przełącz na 42 i z powrotem. Przy braku pełnych siedmiu kolejnych dni nie rysuj średniej. Zweryfikuj wyróżnienie aktywnej zakładki, fokus klawiatury, dostęp do obu końców listy strzałkami oraz przejście do wybranej sekcji.
 
 Sprawdź F5 po wyborze każdej sekcji na komputerze i telefonie. Aktywna sekcja i jej zakładka muszą pozostać wskazane; na małym ekranie zakładka pozostaje widoczna po odświeżeniu. Przy wyłączonym magazynie sesji panel działa normalnie bez trwałego wyboru. Karty Lovelace zachowują własną nawigację. W Home Assistant sprawdź zaznaczenie integracji w bocznym menu i górny pasek widoków z kolejnością i widocznością skonfigurowaną przez administratora.

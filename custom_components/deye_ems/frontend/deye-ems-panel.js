@@ -2391,7 +2391,8 @@ class DeyeEMSPanel extends HTMLElement {
   tariffPermission(value){return value===true?"Dozwolone według polityki EMS":value===false?"Zablokowane":"Niepotwierdzone";}
   slotNumberHtml(value,label,tone="neutral",historyKey){
     const n=soc(value),known=n!==null;
-    return '<div class="slot-number '+tone+'" aria-label="'+esc(label+': '+(known?num(n)+'%':'brak danych'))+'"><b>'+this.historyValue(historyKey,num(n),label)+'</b>'+(known?'%':'')+'</div>';
+    const reason=label==="Rzeczywisty SoC"?"Brak pomiaru":label==="Minimalny zapas"?"Niepotwierdzony próg":label==="Przedział miniony"?"Brak zapisu":"Brak wyliczeń";
+    return '<div class="slot-number '+tone+'" aria-label="'+esc(label+': '+(known?num(n)+'%':'brak danych'))+'"><b>'+this.historyValue(historyKey,known?num(n):reason,label)+'</b>'+(known?'%':'')+'</div>';
   }
   slotDateKey(value){return new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Warsaw",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(value));}
   tariffPlanWindow(now=Date.now()){
@@ -2421,6 +2422,51 @@ class DeyeEMSPanel extends HTMLElement {
     const label=this.tariffZone(row);
     return (tier===0?"tania strefa":"droga strefa")+(label==="Niepotwierdzona strefa"?"":" · "+label.toLocaleLowerCase("pl-PL"));
   }
+  tariffChargingWindow(calendar,now){
+    if(!this.snapshotFresh())return {text:"Brak aktualnego odczytu kalendarza"};
+    if(calendar?.valid===false||calendar?.within_validity===false||calendar?.preview_only===true||calendar?.runtime_allowed===false)
+      return {text:"Taryfa niepotwierdzona – brak zgody na ładowanie"};
+    const unique=new Map();
+    for(const row of [calendar?.current_interval,...["yesterday","today","tomorrow"].flatMap(key=>Array.isArray(calendar?.[key])?calendar[key]:[])]){
+      const start=updateTimestamp(row?.start),end=updateTimestamp(row?.end);
+      if(start===null||end===null||end<=start||end<=now||row.within_validity===false||typeof row.grid_charge_allowed!=="boolean")continue;
+      const key=start+":"+end;
+      const previous=unique.get(key);
+      if(previous&&previous.allowed!==row.grid_charge_allowed)return {text:"Rozbieżne przedziały taryfy"};
+      unique.set(key,{start,end,allowed:row.grid_charge_allowed});
+    }
+    const rows=[...unique.values()].sort((a,b)=>a.start-b.start);
+    if(rows.some((row,index)=>index>0&&row.start<rows[index-1].end))return {text:"Rozbieżne przedziały taryfy"};
+    const currentInterval=calendar.current_interval??(Array.isArray(calendar.today)?calendar.today.find(row=>updateTimestamp(row.start)<=now&&updateTimestamp(row.end)>now):null);
+    if(currentInterval?.zone==="flat"&&currentInterval.within_validity!==false&&currentInterval.grid_charge_allowed===true&&
+      updateTimestamp(currentInterval.start)<=now&&updateTimestamp(currentInterval.end)>now)
+      return {text:"Całodobowo – taryfa płaska",current:true};
+    const first=rows.findIndex(row=>row.allowed);
+    if(first<0)return {text:"Brak dozwolonego okna w dostępnym kalendarzu"};
+    const window={...rows[first]};
+    let i=first+1;
+    for(;i<rows.length&&rows[i].allowed&&rows[i].start===window.end;i++)window.end=rows[i].end;
+    const current=window.start<=now;
+    // A window that runs beyond the published two-day horizon must not be
+    // presented as definitely ending at the horizon boundary.
+    const knownEnd=rows[i]?.start===window.end&&rows[i].allowed===false;
+    return {text:(current?"Teraz · ":"Od "+time(window.start)+" · ")+(knownEnd?"do ":"co najmniej do ")+time(window.end),current};
+  }
+
+  tariffCockpitHtml(calendar,now,ctrl){
+    // Separate actual tariff, permission and the engine's target.
+    const zone=this.snapshotFresh()?this.tariffImportZone(calendar,now):"Brak aktualnego odczytu strefy";
+    const currentZone=zone.charAt(0).toUpperCase()+zone.slice(1);
+    const window=this.tariffChargingWindow(calendar,now);
+    const target=this.snapshotFresh()?soc(ctrl.target_soc):null,deadline=updateTimestamp(ctrl.target_deadline);
+    const targetHtml=target===null?"Brak aktualnego celu EMS":this.historyValue("selected_soc",num(target)+"%","Najbliższy cel EMS");
+    const goalTime=target===null?"Oczekiwanie na plan":deadline===null?"Termin celu niedostępny":"Na "+this.historyValue("selected_soc_deadline",esc(time(ctrl.target_deadline)),"Termin celu EMS");
+    const tile=(label,value,detail,tone)=>'<div class="tn-kpi '+tone+'"><span>'+label+'</span><b>'+value+'</b>'+(detail?'<small>'+detail+'</small>':"")+'</div>';
+    return '<div class="tn-cockpit" aria-label="Bieżąca taryfa i plan">'+
+      tile("Aktualna strefa",esc(currentZone),"",zone.startsWith("tania")?"low":zone.startsWith("droga")?"high":"")+
+      tile("Dozwolone okno taryfy",esc(window.text),"",window.current?"low":"")+
+      tile("Najbliższy cel EMS",targetHtml,goalTime,"target")+'</div>';
+  }
   tariffLiveImportHtml(calendar,now,level){
     const inputs=this.payload?.data?.inputs,options=this.payload?.options||{},source=this.payload?.sources||{};
     // Prefer the floor used by the control snapshot, not a forecast target
@@ -2439,7 +2485,7 @@ class DeyeEMSPanel extends HTMLElement {
     const value=grid===null?"":this.entityHistoryValue(entity,esc(reading),"Pomiar mocy z sieci");
     const zone=esc(this.tariffImportZone(calendar,now));
     const message=grid>0?"Pobór z sieci: "+value+" ("+zone+").":
-      reached?(grid===null?"Brak potwierdzonego pomiaru poboru z sieci.":grid<0?"Oddawanie do sieci: "+value+".":"Brak poboru z sieci."):"";
+      grid===null?"Brak potwierdzonego pomiaru poboru z sieci.":grid<0?"Oddawanie do sieci: "+value+".":"Brak poboru z sieci.";
     return {reached,html:reserve+(message?'<div class="tn-live-info" data-tariff-grid="'+(grid>0?"import":grid<0?"export":grid===0?"zero":"unknown")+'">'+message+'</div>':"")};
   }
   tariffTimelineHtml(calendar,window){
@@ -2490,7 +2536,10 @@ class DeyeEMSPanel extends HTMLElement {
     }
     const final=forecast.find(p=>p.at===end);
     const percent=(p,big=false)=>{
-      if(p?.v==null)return "—";
+      if(p?.v==null){
+        const reason=p===actual.at(-1)?"Brak pomiaru SoC":"Brak prognozy";
+        return big?'<small class="tn-missing">'+reason+'</small>':reason;
+      }
       const val=num(p.v,big?0:1)+(big?"<small>%</small>":"%");
       const label=(p.i==null?"Pomiar":"Prognoza")+" o "+fmt(p.at)+", "+num(p.v)+"%";
       return p.i==null?this.entityHistoryValue(source.soc,val,label):this.historyValue(key(p.i),val,label);
@@ -2503,9 +2552,10 @@ class DeyeEMSPanel extends HTMLElement {
         const a=updateTimestamp(row?.start),b=updateTimestamp(row?.end);
         if(a===null||b===null||a>=end||b<=start||b<=a)continue;
         const zone=this.tariffZone(row);
-        const cheap=row.tier===0||["off_peak","low","night","cheap"].includes(row.zone);
-        const peak=row.tier>0||["afternoon_peak","morning_peak","peak","high"].includes(row.zone);
-        const name=row.zone==="flat"?"Cała doba":cheap?"Poza szczytem":peak?"Szczyt":zone;
+        const confirmed=row.within_validity!==false&&calendar.valid!==false&&calendar.within_validity!==false&&calendar.preview_only!==true&&calendar.runtime_allowed!==false;
+        const cheap=confirmed&&Number.isInteger(row.tier)&&row.tier===0;
+        const peak=confirmed&&Number.isInteger(row.tier)&&row.tier>0;
+        const name=!confirmed?"Strefa niepotwierdzona":row.zone==="flat"?"Całodobowa":cheap?"Tania strefa":peak?"Droga strefa":zone;
         const previous=bands.at(-1);
         if(previous&&previous.b===a&&previous.name===name)previous.b=Math.min(end,b);
         else bands.push({a:Math.max(start,a),b:Math.min(end,b),name,tone:row.zone==="flat"?"":cheap?"low":peak?"high":"",id:"calendar_"+day+"_"+i+"_zone"});
@@ -2535,9 +2585,9 @@ class DeyeEMSPanel extends HTMLElement {
     };
     const historyGap=events.length&&(events[0].a>start||events.at(-1).to.at<now||events.some((e,i)=>i>0&&events[i-1].to.at!==e.a));
     const list=(items,missing)=>{
-      const shown=items===events?items.slice(-4):items.slice(0,4),other=items===events?items.slice(0,-4):items.slice(4);
+      const shown=items===events?items.slice(-2):items.slice(0,2),other=items===events?items.slice(0,-2):items.slice(2);
       const visible=shown.map(event).join("");
-      return (visible||'<p class="legend">'+missing+'</p>')+(items.length>4?'<details><summary>Pokaż pozostałe okresy ('+(items.length-4)+')</summary>'+other.map(event).join("")+'</details>':'');
+      return (visible||'<p class="legend">'+missing+'</p>')+(items.length>2?'<details><summary>Pokaż pozostałe okresy ('+(items.length-2)+')</summary>'+other.map(event).join("")+'</details>':'');
     };
     const ctrl=data.control??{},gridOn=ctrl.grid_charge_enabled===true&&this.measurement("current_a")>0;
     const gridIn=this.kw("grid_port_power")??this.kw("grid_power"),pv=numeric(data.pv_observation?.actual_kw);
@@ -2551,6 +2601,9 @@ class DeyeEMSPanel extends HTMLElement {
       note="Według planu ładowanie potrwa do "+fmt(first.to.at)+". Wtedy magazyn osiągnie "+percent(first.to)+".";
     else if(!live.reached&&level!==null&&target!==null&&level>=target&&power===0)
       note="Cel ładowania został osiągnięty. "+note;
+    const nextGrid=flow.find(f=>f.a>now&&(f.action==="Ładowanie z sieci"||f.action==="Ładowanie z sieci i paneli"));
+    if(nextGrid&&!charging)note="Planowane ładowanie z sieci od "+fmt(nextGrid.a)+". "+note;
+    if(this.payload?.mode==="shadow"&&fresh&&forecast.length)note="Symulacja (obserwacja): "+note;
     const x=t=>100*(t-start)/(end-start),y=v=>100-v;
     const path=(points,kind)=>{
       let last=null,line="";
@@ -2563,9 +2616,14 @@ class DeyeEMSPanel extends HTMLElement {
       return line?'<path class="'+kind+'" vector-effect="non-scaling-stroke" d="'+line+'"/>':"";
     };
     const current=x(now),tick=(p,tone,align)=>'<div class="tn-point '+tone+' '+align+'" style="left:'+x(p.at)+'%;top:'+y(p.v)+'%">'+percent(p)+'</div>';
+    const floor=soc(data.inputs?.effective_min_soc_percent??this.payload?.options?.effective_min_soc_percent);
+    const reserveLine=fresh&&floor!==null&&floor>=5&&floor<=90?'<line class="tn-reserve-line" x1="0" x2="100" y1="'+y(floor)+'" y2="'+y(floor)+'" vector-effect="non-scaling-stroke"/>':"";
     const marked=[current,0,100];
     let labels="";
-    for(const p of [byTime.get(start),...events.map(e=>e.to),flow[0]?.to,final]){
+    // Mark first/lowest measured level, next planned milestone and final
+    // level, not every transition competing for space on the phone.
+    const low=history.reduce((best,p)=>p.v!==null&&(!best||p.v<best.v)?p:best,null);
+    for(const p of [byTime.get(start),low,flow[0]?.to,final]){
       if(p?.v==null)continue;
       const pos=x(p.at),edge=pos===0||pos===100;
       if(Math.abs(pos-current)<6||(!edge&&marked.some(m=>Math.abs(pos-m)<8)))continue;
@@ -2591,9 +2649,10 @@ class DeyeEMSPanel extends HTMLElement {
     return '<div class="tn-wrap"><div class="tn-head '+(discharging?'out':'')+'">'+battery+
       '<div class="tn-status"><span>● &nbsp;Teraz · '+fmt(now)+'</span><h3>'+title+watts+'</h3>'+live.html+'<div>'+note+'</div></div>'+
       '<div class="tn-nums"><span>Teraz<strong>'+percent(actual.at(-1),true)+'</strong></span><i>→</i><span>Prognoza na 07:00<strong>'+percent(final,true)+'</strong></span></div></div>'+
-      '<div class="tn-chart"><div class="tn-key"><h3>Poziom naładowania</h3><div><span>Pomiar</span><span>Prognoza</span></div></div>'+
+      this.tariffCockpitHtml(calendar,now,ctrl)+
+      '<div class="tn-chart"><div class="tn-key"><h3>Poziom naładowania</h3><div><span>Pomiar</span><span>Prognoza</span>'+(reserveLine?'<span class="reserve-key">Rezerwa '+this.historyValue("min_soc_percent",num(floor)+"%","Rezerwa EMS")+'</span>':"")+'</div></div>'+
       '<div class="tn-plot">'+bandHtml+[0,25,50,75,100].map(v=>'<div class="tn-grid" style="top:'+y(v)+'%"><span>'+v+'%</span></div>').join("")+
-      '<svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Poziom naładowania od '+date(start)+' do '+date(end)+'">'+path(actual,"measured")+(forecast.length?path([actual.at(-1),...forecast],"predicted"):"")+'</svg>'+
+      '<svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Poziom naładowania od '+date(start)+' do '+date(end)+'">'+reserveLine+path(actual,"measured")+(forecast.length?path([actual.at(-1),...forecast],"predicted"):"")+'</svg>'+
       axis.join("")+labels+'<div class="tn-now" style="left:'+current+'%"></div><span class="tn-clock" style="--at:'+current+'%">Teraz · '+fmt(now)+'</span>'+
       (level!==null?tick(actual.at(-1),"live "+(level>13?"under":""),current<8?"left":current>92?"right":""):"")+'</div></div>'+
       '<div class="tn-story"><div><h3>Co było</h3>'+list(events,"Brak historii naładowania dla tego okresu.")+(historyGap?'<p class="legend">Część pomiarów jest niedostępna.</p>':'')+
@@ -2804,18 +2863,21 @@ class DeyeEMSPanel extends HTMLElement {
       const completeProjection=projection&&projectedStart!==null&&projectedEnd!==null;
       const calculatedValue=projectedEnd!==null?projectedEnd:target;
       const calculatedLabel=projectedEnd!==null||target===null?'Wyliczony SoC':'Wyliczony cel SoC';
-      const calculatedNumber='<div>'+this.slotNumberHtml(calculatedValue,calculatedLabel,'charge',historyKey(projectedEnd!==null?'projected_soc_end_percent':'charge_target_soc_percent'))+'<p class="slot-role">'+calculatedLabel+'</p><p class="slot-explanation">'+(projectedEnd!==null?'Prognoza SoC na '+value('end',esc(time(row.end)),'Koniec przedziału'):target!==null?'Cel planu'+(historical?' zapisany wcześniej':'')+'; brak projekcji końca okna':'Brak zapisanych wyliczeń')+'</p></div>';
       const current=!past&&start<=now&&now<end;
       const dynamicReserve=cheap&&DYNAMIC_RESERVE_PROFILES.has(this.payload?.options?.tariff_profile);
       const ringLabel=past&&!historical?'Przedział miniony':protectedSlot?'Minimalny zapas':dynamicReserve?'Rezerwa na szczyt':'Cel ładowania';
       const slotValue=past&&!historical?null:protectedSlot?reserve:target;
       const permission=cheap?'Możliwe doładowanie z sieci':protectedSlot?'Bez doładowania z sieci':'Zgoda na doładowanie niepotwierdzona';
       const deadline=known&&updateTimestamp(row.deadline)!==null&&updateTimestamp(row.deadline)<=window.end?time(row.deadline):null;
-      return '<article class="slot-card '+(past?'is-past':current?'is-current':'')+'" data-tariff-slot="true"'+(current?' aria-current="time"':'')+'><div class="slot-card-top"><span class="slot-zone">'+value('zone',esc(this.tariffZone(row)),'Strefa przedziału')+'</span>'+(current?'<span class="slot-badge current">Teraz</span>':past?'<span class="slot-badge">Zakończony</span>':'')+'</div><h4 title="'+esc(this.tariffInterval(row))+'">'+value('interval',esc(this.tariffSlotHours(endsInWindow?row:{...row,end:new Date(window.end).toISOString()})),'Przedział taryfy')+'</h4><p class="slot-permission '+(cheap?'charge-allowed':'charge-protected')+'">'+value('grid_charge_allowed',permission,'Zgoda na ładowanie')+'</p>'+(past?'<div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap">'+calculatedNumber+'<div>'+this.slotNumberHtml(soc(row.actual_soc_end_percent),'Rzeczywisty SoC','reserve',historyKey('actual_soc_end_percent'))+'<p class="slot-role">Rzeczywisty SoC</p></div></div>':'<div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap"><div>'+this.slotNumberHtml(slotValue,ringLabel,cheap?'charge':'reserve',historyKey(protectedSlot?'reserve_soc_percent':'charge_target_soc_percent'))+'<p class="slot-role">'+ringLabel+'</p></div>'+calculatedNumber+'</div>')+
-        (past?'<p class="slot-explanation">'+(historical?'Zapisany cel'+(deadline?' na '+value('deadline',esc(deadline),'Termin celu'):'')+'.':'Przedział miniony — brak zapisanych wyliczeń.')+'</p>':protectedSlot?'<p class="slot-explanation">'+(reserve!==null?'Dom może korzystać z baterii do tego poziomu.':'Brak potwierdzonego minimalnego zapasu.')+'</p>':target!==null?'<p class="slot-explanation">'+(dynamicReserve?'Dom może korzystać z baterii powyżej tej rezerwy.'+(deadline?' Termin celu '+value('deadline',esc(deadline),'Termin celu')+'.':''):deadline?'Cel ładowania na '+value('deadline',esc(deadline),'Termin celu'):'Cel wybranego planu')+'</p>':'<p class="slot-explanation">Brak celu SoC</p>')+
-        (fallback&&target!==null?'<p class="slot-badge fallback">Cel zachowawczy</p>':'')+
-        ((!past||historical)&&cheap?'<p class="slot-reserve">Rezerwa: '+value('reserve_soc_percent',num(reserve)+(reserve!==null?'%':''),'Rezerwa SoC')+'</p>':'')+
-        '<div class="slot-projection"><span>'+(historical?'Zapisana prognoza SoC':'Prognoza SoC')+'</span><b>'+(completeProjection?value('projected_soc_start_percent',num(projectedStart)+'%','Początkowy SoC')+' → '+value('projected_soc_end_percent',num(projectedEnd)+'%','Końcowy SoC'):'—')+'</b><small>'+(completeProjection?'Od '+value('projection_from',esc(time(row.projection_from)),'Początek prognozy')+' do '+value('end',esc(time(row.end)),'Koniec przedziału'):past?'Brak zapisanej prognozy':fallback?'Brak wyliczonej prognozy':'Brak prognozy dla tego przedziału')+'</small></div>'+'</article>';
+      const activeLabel=past&&!historical?"Przedział miniony":ringLabel;
+      const sourceDetail=past?(historical?"Zapisany cel"+(deadline?" na "+value("deadline",esc(deadline),"Termin celu"):"")+".":"Przedział miniony — brak zapisanych wyliczeń."):protectedSlot?(reserve!==null?"Dom może korzystać z baterii do tego poziomu.":"Brak potwierdzonego minimalnego zapasu."):target!==null?(dynamicReserve?"Dom może korzystać z baterii powyżej tej rezerwy."+(deadline?" Termin celu "+value("deadline",esc(deadline),"Termin celu")+".":""):deadline?"Cel ładowania na "+value("deadline",esc(deadline),"Termin celu"):"Cel wybranego planu"):"Brak celu SoC";
+      const goal=past?'<div class="slot-col"><span>Rzeczywisty SoC</span>'+this.slotNumberHtml(soc(row.actual_soc_end_percent),"Rzeczywisty SoC","reserve",historyKey("actual_soc_end_percent"))+(soc(row.actual_soc_end_percent)===null?'<small>Brak odczytu historycznego dla zakończenia okna</small>':"")+'</div>':
+        '<div class="slot-col"><span>'+activeLabel+'</span>'+this.slotNumberHtml(slotValue,ringLabel,cheap?"charge":"reserve",historyKey(protectedSlot?"reserve_soc_percent":"charge_target_soc_percent"))+(fallback&&target!==null?'<small>Cel zachowawczy</small>':"")+(!past&&cheap&&reserve!==null?'<small>Rezerwa: '+value("reserve_soc_percent",num(reserve)+"%","Rezerwa SoC")+'</small>':"")+'</div>';
+      const projectionLabel=historical?"Zapisana prognoza SoC":"Prognoza SoC";
+      const projectionHtml=completeProjection?'<div class="slot-col" aria-label="'+esc(calculatedLabel+': '+num(projectedEnd)+"%")+'"><span>'+projectionLabel+'</span><b>'+value("projected_soc_start_percent",num(projectedStart)+"%","Początkowy SoC")+" → "+value("projected_soc_end_percent",num(projectedEnd)+"%","Końcowy SoC")+'</b><small>Prognoza SoC na '+value("end",esc(time(row.end)),"Koniec przedziału")+' · Od '+value("projection_from",esc(time(row.projection_from)),"Początek prognozy")+' do '+value("end",esc(time(row.end)),"Koniec przedziału")+'</small></div>':
+        '<div class="slot-col" aria-label="'+esc(calculatedLabel+': '+(calculatedValue!==null?num(calculatedValue)+"%":"brak danych"))+'"><span>'+projectionLabel+'</span>'+(target!==null&&historical?'<b>'+value("charge_target_soc_percent",num(target)+"%",calculatedLabel)+'</b><small>Cel planu zapisany wcześniej; brak projekcji końca okna</small>':"")+'<small>'+(past?"Brak zapisanej prognozy":fallback?"Brak wyliczonej prognozy":"Brak prognozy dla tego przedziału")+'</small></div>';
+      return '<article class="slot-card '+(past?"is-past":current?"is-current":"")+'" data-tariff-slot="true"'+(current?' aria-current="time"':"")+'><div class="slot-col slot-time"><h4 title="'+esc(this.tariffInterval(row))+'">'+value("interval",esc(this.tariffSlotHours(endsInWindow?row:{...row,end:new Date(window.end).toISOString()})),"Przedział taryfy")+'</h4><span class="slot-zone">'+value("zone",esc(this.tariffZone(row)),"Strefa przedziału")+'</span>'+(current?'<span class="slot-badge current">Teraz</span>':past?'<span class="slot-badge">Zakończony</span>':"")+'<p class="slot-permission '+(cheap?"charge-allowed":"charge-protected")+'">'+value("grid_charge_allowed",permission,"Zgoda na ładowanie")+'</p></div>'+goal+projectionHtml+'<p class="slot-row-note">'+sourceDetail+'</p></article>';
+
     }).join("")+'</div></div>';
     }).join("")+'<p class="legend slot-plan-note">Taryfa wyznacza możliwe okna. O ładowaniu decydują też SoC, produkcja PV i limity.</p>';
   }
@@ -2961,14 +3023,14 @@ class DeyeEMSPanel extends HTMLElement {
     const tariffSummary=this.infoListHtml("Taryfa",[
       ["forecast","Operator i taryfa",esc(operator)+" · "+esc(calendar.tariff||calendar.label||"Zachowany harmonogram")],
       ["source","Aktualna strefa",esc(this.snapshotFresh()?this.tariffZone({zone:calendar.current_zone,zone_label:calendar.current_interval?.zone_label}):"Brak bieżącego odczytu")],
-      ["read","Następna zmiana",esc(time(this.snapshotFresh()?calendar.next_change:null))]
+      ["read","Następna zmiana",this.snapshotFresh()&&updateTimestamp(calendar.next_change)!==null?esc(time(calendar.next_change)):"Brak potwierdzonego terminu zmiany"]
     ]);
     const dayLabel=t=>new Intl.DateTimeFormat("pl-PL",{timeZone:"Europe/Warsaw",day:"numeric",month:"short"}).format(t);
     const dates=dayLabel(window.start)+" – "+dayLabel(window.end);
     return heading.replace("</h2>",'<small class="tn-dates">'+esc(dates)+'</small></h2>')+
       (calendar.valid===false||calendar.preview_only===true||calendar.runtime_allowed===false||calendar.within_validity===false?'<p class="notice warning" data-severity="warning">'+this.noticeSeverityLabel("warning")+esc(warning)+' Ten podgląd nie potwierdza zgody na sterowanie.</p>':'')+
       (calendar.profile_id==="legacy_g13"?'<p class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+'Zachowany własny harmonogram G13 z wcześniejszej wersji. Reguły operatora zaczną obowiązywać po wyborze i potwierdzeniu taryfy.</p>':'')+
-      renewal+this.tariffTimelineHtml(calendar,window)+
+      renewal+this.touOverrideHtml()+this.tariffTimelineHtml(calendar,window)+
       '<div class="tn-details" role="region" aria-labelledby="tariff-zone-details-heading"><h3 id="tariff-zone-details-heading">Strefy taryfy i szczegóły wyliczeń</h3>'+noticeHtml+tariffSummary+
       (targetTable||tables)+'<p class="legend">'+esc(this.tariffClock(calendar.clock_basis))+'. Godziny: Europe/Warsaw. Wersja reguł: '+esc(calendar.version||"niepotwierdzona")+'.'+(source?' <a href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Dokument taryfowy</a>.':'')+'</p>'+notes+'</div></section>'+this.tariffCostsHtml();
   }
@@ -4083,6 +4145,7 @@ class DeyeEMSPanel extends HTMLElement {
       ":host([dashboard-embedded]){min-height:0}:host([dashboard-embedded]) main{padding-top:14px}"+
       "@media(max-width:760px){main{padding:24px 14px}.grid,.stats,.fields{grid-template-columns:repeat(2,minmax(0,1fr))}header{align-items:flex-start}h1{font-size:24px}header,article,section{padding:16px}strong{font-size:27px}}@media(max-width:600px){header{flex-direction:column;gap:10px}.mode-controls{width:100%;justify-content:space-between}}@media(max-width:420px){.fields{grid-template-columns:1fr}.pill{font-size:12px;padding:8px}header{gap:8px}.sub{font-size:11px}}"+
       TECHNICAL_PANEL_CSS+sectionStyles+
+      ".tn-cockpit{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--tn-line);border-top:1px solid var(--tn-line)}.tn-kpi{background:var(--ems-surface);padding:14px 18px;min-width:0}.tn-kpi>span,.tn-kpi small{display:block;color:var(--secondary-text-color);font-size:13px}.tn-nums strong .tn-missing{font-size:14px;letter-spacing:normal;line-height:1.35;display:block;white-space:normal;max-width:130px}.tn-kpi b{display:block;font-size:clamp(15px,2.1cqw,20px);line-height:1.35;margin:5px 0;overflow-wrap:anywhere}.tn-kpi.low b{color:var(--tn-good)}.tn-kpi.high b{color:var(--tn-bad)}.tn-kpi.target b{color:var(--tn-proj)}.tn-key>div{flex-wrap:wrap;gap:8px 14px!important}.tn-key .reserve-key:before{border-top:2px dashed #e2a351!important}.tn-plot .tn-reserve-line{stroke:#e2a351;stroke-dasharray:4 4;stroke-width:1.5}.tn-wrap .tn-band.low{background-color:color-mix(in srgb,var(--tn-good) 10%,transparent)!important}.tn-wrap .tn-band.high{background-color:color-mix(in srgb,var(--tn-bad) 10%,transparent)!important}.slot-grid{display:grid;grid-template-columns:1fr!important;gap:7px}.slot-grid .slot-card{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.8fr) minmax(0,1.25fr);gap:8px 14px;text-align:left;padding:12px 14px;border:1px solid var(--divider-color);border-inline-start-width:3px;border-radius:6px;min-width:0}.slot-grid .slot-card:has(.charge-allowed){border-inline-start-color:var(--success-color,#4caf85)}.slot-grid .slot-card:has(.charge-protected){border-inline-start-color:var(--info-color,#64a6e8)}.slot-grid .slot-card.is-current{border-color:var(--primary-color);border-inline-start-width:3px}.slot-col{min-width:0}.slot-col>span,.slot-col>small{display:block;font-size:12px;line-height:1.35;color:var(--secondary-text-color);margin:2px 0 4px;overflow-wrap:anywhere}.slot-col>b,.slot-grid .slot-number{font-size:17px;font-weight:650;line-height:1.35;overflow-wrap:anywhere}.slot-grid .slot-number b{font:inherit}.slot-time h4{margin:0 0 4px;font-size:16px}.slot-time .slot-badge{display:inline-block;margin:4px 0}.slot-time .slot-permission{margin:3px 0;font-size:12px}.slot-row-note{grid-column:1/-1;margin:0;font-size:12px;color:var(--secondary-text-color);overflow-wrap:anywhere}.slot-col .history-value{max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere}@container(max-width:500px){.tn-cockpit{grid-template-columns:1fr}.tn-kpi{padding:9px 13px}.tn-kpi b{font-size:16px}.tn-kpi small{font-size:12px}}@media(max-width:580px){.slot-grid .slot-card{grid-template-columns:1fr 1fr}.slot-time{grid-column:1/-1}.slot-col>small{font-size:11px}.slot-row-note{font-size:11px}}"+
       ".tn-head .tn-battery{height:auto!important;aspect-ratio:68 / 42}.tn-wrap .tn-row strong{font-size:1em!important;font-weight:650;line-height:1.35}.tn-wrap .tn-row span{font-size:1em!important}.tn-wrap .tn-point .history-value,.tn-wrap .tn-band .history-value{padding:0!important;min-height:0!important}.tn-wrap .tn-story h3{margin-bottom:5px!important}.tn-wrap .tn-status>div{font-size:15px}.tn-plot .tn-point.trough{margin-top:calc(1.4em + 17px)}.tn-plot .tn-point.trough:after{top:-14px}.tn-dates{font-weight:500;display:inline-block;font-size:15px;opacity:.88;margin-left:12px}.tn-wrap .tn-band.low{background-color:color-mix(in srgb,var(--tn-good) 6%,transparent)}@container(max-width:500px){.tn-wrap .tn-status>div{font-size:14px}.tn-chart .tn-plot .tn-band span{font-size:11px}.tn-wrap .tn-row time{font-size:12px}}"+
       ".tn-wrap{--tn-good:light-dark(#00604f,#68f0ce);--tn-proj:light-dark(#245593,#b8d5ff);--tn-bad:light-dark(#942c3d,#ffb5b6);--tn-line:color-mix(in srgb,currentColor 18%,transparent);--tn-now:light-dark(#925400,#ffda8c);container-type:inline-size;margin:12px 0 18px;font-size:15px;line-height:1.4;border:1px solid var(--tn-line);border-radius:13px;background:color-mix(in srgb,var(--ems-surface) 86%,#1b4577 14%);font-variant-numeric:tabular-nums}\n.tn-wrap h3{margin:0!important;font-size:18px!important;letter-spacing:normal;text-align:left}\n.tn-head,.tn-nums,.tn-key,.tn-key>div,.tn-story{display:flex;align-items:center;gap:21px}\n.tn-head{padding:21px 26px;background:linear-gradient(95deg,#17d8ab1e,transparent 68%)}\n.tn-battery{width:63px;color:var(--tn-good);flex-shrink:0}\n.tn-status{flex:1}.tn-live-info{font-weight:650;margin-block:3px}\n.tn-status>span,.tn-nums>span:first-child strong{color:var(--tn-good);font-weight:650}\n.tn-status>span{font-size:14px}\n.tn-status h3{font-size:clamp(20px,2.4cqw,26px)!important;margin:3px 0!important;line-height:1.26}\n.tn-nums{gap:26px;font-size:14px;flex-shrink:0}\n.tn-nums strong{display:block;font-size:clamp(34px,4cqw,48px);letter-spacing:-1px;line-height:1.14;margin-top:3px}\n.tn-nums i{font-size:32px;font-style:normal;opacity:.72}\n.tn-nums small{font-size:.65em}\n.tn-wrap .history-value{font:inherit!important;color:inherit!important;text-decoration:none!important;letter-spacing:inherit}\n.tn-head.out .tn-battery,.tn-head.out .tn-nums>span:first-child strong{color:var(--tn-bad)}\n.tn-chart{padding:18px 26px;border-block:1px solid var(--tn-line)}\n.tn-key{justify-content:space-between;font-size:14px}\n.tn-key>div span:before{content:\"\";display:inline-block;width:25px;border-top:3px solid var(--tn-good);vertical-align:middle;margin-right:7px}\n.tn-key>div span+span:before{border-top:3px dashed var(--tn-proj)}\n.tn-plot{position:relative;margin:56px 10px 33px 46px;height:clamp(175px,18cqw,230px);font-size:13px}\n.tn-plot>svg,.tn-band,.tn-now,.tn-grid,.tn-plot time,.tn-grid span,.tn-clock,.tn-point{position:absolute}\n.tn-plot>svg{inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}\n.tn-plot path{stroke:var(--tn-good);fill:none;stroke-width:3.3;stroke-linecap:round;stroke-linejoin:round}\n.tn-plot path.predicted{stroke:var(--tn-proj);stroke-dasharray:7 7}\n.tn-grid{left:0;right:0;border-top:1px solid var(--tn-line);pointer-events:none}\n.tn-grid span{right:calc(100% + 6px);transform:translateY(-55%)}\n.tn-band{top:0;bottom:0;background:color-mix(in srgb,currentColor 6%,transparent);border-bottom:4px solid currentColor;box-shadow:inset 1px 0 var(--tn-line);display:flex;align-items:flex-end;justify-content:center;padding-bottom:7px;box-sizing:border-box}\n.tn-band span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:96%;font-weight:600}\n.tn-band.low{color:var(--tn-good)}.tn-band.high{color:var(--tn-bad)}\n.tn-now{top:-13px;bottom:30px;border-left:1.6px dashed var(--tn-now);pointer-events:none}\n.tn-clock,.tn-plot time{transform:translateX(-50%);white-space:nowrap}\n.tn-clock{top:-44px;color:#152239;background:#ffda8c;padding:4px 11px;font-weight:700;border-radius:6px;left:clamp(52px,var(--at),100% - 52px)}\n.tn-plot time{top:calc(100% + 9px)}\n.tn-point{color:var(--tn-good);font-size:14px;font-weight:700;transform:translate(-50%,calc(-100% - 7px));white-space:nowrap}\n.tn-point:after{content:\"\";position:absolute;left:50%;bottom:-12px;width:9px;height:9px;transform:translateX(-50%);border-radius:50%;background:currentColor;box-shadow:0 0 0 2px var(--ems-surface)}\n.tn-point.pred{color:var(--tn-proj)}\n.tn-point.live{color:var(--tn-now);z-index:1}\n.tn-point.live:after{box-shadow:0 0 0 2px var(--ems-surface),0 0 0 6px #ffda8c47}\n.tn-point.under{margin-top:calc(1.4em + 17px)}.tn-point.under:after{top:-14px}\n.tn-plot .left{translate:50% 0}.tn-plot .right{translate:-50% 0}\n.tn-point.left:after{left:0}.tn-point.right:after{left:100%}\n.tn-story{align-items:stretch;padding:19px 26px;gap:26px}\n.tn-story>div{flex:1;min-width:0}.tn-story>div+div{border-left:1px solid var(--tn-line);padding-left:26px}\n.tn-row{display:grid;grid-template-columns:110px 1fr max-content;gap:8px;align-items:center;font-size:15px;padding:11px 0;border-bottom:1px solid var(--tn-line)}\n.tn-row:last-child{border-bottom:none}.tn-row time{font-size:14px}\n.tn-row span{display:flex;align-items:center;gap:9px}.tn-row span b{font-size:18px}\n.tn-row .plus{color:var(--tn-good)}.tn-row .minus{color:var(--tn-bad)}.tn-row strong{white-space:nowrap}\n.tn-story details,.tn-details{padding:8px 0}.tn-details>h3{margin:0 0 8px}.tn-story summary{cursor:pointer;font-weight:600}\n.tn-wrap :focus-visible{outline:2px solid currentColor;outline-offset:3px}\n@container(max-width:1040px){.tn-row{grid-template-columns:1fr max-content;gap:3px 6px}.tn-row time{grid-column:1/-1}.tn-nums{gap:14px}.tn-head{gap:14px}.tn-battery{width:48px}}\n@container(max-width:760px){.tn-head{display:grid;grid-template-columns:1fr auto;padding:15px;gap:8px}.tn-status{display:contents}.tn-status h3,.tn-status>div,.tn-nums{grid-column:1/-1}.tn-battery{grid-column:2;grid-row:1;width:40px}.tn-nums{justify-content:space-between;border-top:1px solid var(--tn-line);padding-top:10px;font-size:13px}.tn-nums>span+ i+span{text-align:right}.tn-nums i{font-size:23px}\n.tn-chart,.tn-story{padding:14px}.tn-story{display:block}.tn-story>div+div{border:none;border-top:1px solid var(--tn-line);padding:14px 0 0;margin-top:7px}.tn-row,.tn-status>div{font-size:14px}.tn-row time{font-size:13px}.tn-plot{margin:54px 4px 30px 32px;font-size:11px}.tn-key{flex-direction:column;align-items:flex-start;gap:7px;font-size:13px}.tn-plot .secondary{display:none}.tn-point{font-size:12px}.tn-band span{font-size:10px}.tn-clock{padding:4px 8px}.tn-nums strong{font-size:32px}}\n@container(max-width:400px){.tn-row{font-size:13px}.tn-row span{gap:4px}.tn-nums{gap:3px}.tn-nums strong{font-size:29px}.tn-nums i{font-size:19px}.tn-head,.tn-story,.tn-chart{padding:12px}.tn-nums{font-size:12px}}"+
       ".ems-engine-overview,.ems-engine-diagnostics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:12px}.ems-engine-overview section,.ems-engine-diagnostics section{margin-bottom:0!important}.ems-engine-overview .panel-info-list,.ems-engine-diagnostics .panel-info-list{margin-bottom:0}#tariff-cost-form>button{margin:4px 8px 4px 0}.flow-values:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:10px;margin:12px 0}.flow-values strong{display:block;font-size:1.13em;margin-top:3px}.flow-values i{display:inline-block;width:19px;border-width:2px 0 0;vertical-align:middle;margin-right:6px}.flow-scroll{overflow:auto}.flow-grid{display:grid;grid-template-columns:60px 1fr 54px;min-width:716px;margin:18px 0 35px;gap:6px}.flow-scale{display:flex;flex-direction:column;justify-content:space-between;font-size:12px;line-height:0;text-align:right}.flow-scale:last-child{text-align:left}.flow-plot{height:240px;position:relative}.flow-plot svg,.flow-hours{width:100%;height:100%;position:absolute;inset:0;overflow:visible}.flow-hours{display:flex}.flow-hours .flow-hour{flex:1;min-width:0;padding:0;border:0;border-radius:0;box-shadow:none;background:transparent;color:inherit;position:relative}.flow-hours .flow-hour:hover,.flow-hours .flow-hour[aria-pressed=true]{background:rgba(78,187,230,.16);box-shadow:inset 0 -3px #38c7ed}.flow-hour:focus-visible{outline:2px solid currentColor;outline-offset:-2px}.flow-hour span{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);font:12px sans-serif}.season-data{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 18px;margin:12px 0 16px}.season-data>div{border-left:2px solid var(--primary-color);padding-left:10px;overflow-wrap:anywhere}.season-data strong{display:block;font-size:1.04em;margin-top:3px}#ems-seasons .ems-message-body>.history-value{display:block;width:100%;text-align:left}@media(max-width:850px){.season-data{grid-template-columns:repeat(2,minmax(0,1fr))}}.season-dates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px;margin:12px 0}.season-dates fieldset{margin:0;padding:8px 10px 12px;border:1px solid var(--divider-color);border-radius:6px;min-width:0}.season-dates legend{font-size:13px;font-weight:650;padding-inline:4px}.season-date{display:grid;grid-template-columns:minmax(60px,.7fr) minmax(0,1.3fr);gap:8px}.season-date select{padding:7px}.season-date label{min-width:0}.ems-section-content{display:contents}.ems-message-row{display:flex;align-items:flex-start;gap:8px;margin-block:4px}.ems-message-label{flex:0 0 125px;padding:5px 2px;font-size:13px;font-weight:600}.ems-message-body{flex:1;min-width:0}.ems-message-body .notice{min-height:27px}:is(.notice,.ems-message)[data-severity=info]{--ems-tone:#43b963;--ems-tint:#43b96326}:is(.notice,.ems-message)[data-severity=warning]{--ems-tone:#f49735;--ems-tint:#f4973530}:is(.notice,.ems-message):is([data-severity=error],[data-severity=blocking]){--ems-tone:#ef5350;--ems-tint:#ef535032}.ems-severity-label{font-size:.875em;margin-inline-end:.4em}@media(max-width:580px){.ems-message-row{display:block}.ems-message-label{display:block;padding:2px}.ems-message-body{display:block}}" +
@@ -4106,7 +4169,7 @@ class DeyeEMSPanel extends HTMLElement {
       this.modelChartHtml(chart.points,floor,chart.limited)+this.pvPriorityHtml()+
       '</section>'+
       '<section class="solcast-panel" aria-label="Solcast"><h2>Solcast</h2>'+this.solcastForecastHtml()+this.solcastUsageHtml()+'</section>')+
-      view('ems-tariff',this.touOverrideHtml()+this.tariffCalendarHtml())+
+      view('ems-tariff',this.tariffCalendarHtml())+
       // Only the embedded card uses a shared disclosure. Standalone tabs own their content.
       (this.dashboardEmbedded?settingsDisclosure:'<div class="ems-section-content">')+
       // Standalone tabs isolate the calendar; the embedded card keeps it with settings.

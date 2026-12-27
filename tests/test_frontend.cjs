@@ -3349,7 +3349,7 @@ test("slot circles distinguish a protected minimum from a charge goal and never 
 test("numeric tariff details distinguish unknown values and a genuine zero without gauges",()=>{
   const {panel}=fixture();
   let html=panel.slotNumberHtml(null,"Cel ładowania");
-  assert.match(html,/brak danych/);assert.match(html,/>—<\/b>/);
+  assert.match(html,/brak danych/);assert.match(html,/>Brak wyliczeń<\/b>/);
   assert.doesNotMatch(html,/gauge-value|stroke-dasharray/);
   html=panel.slotNumberHtml(0,"Cel ładowania");
   assert.match(html,/aria-label="Cel ładowania: 0%"/);
@@ -4572,4 +4572,40 @@ test("season analysis explains unknowns and distinguishes fallback factor from a
   assert.match(html,/Brak porównania uzysku i prognozy/);
   assert.match(html,/bez kalibracji: potrzeba 3 dni z dodatnią prognozą/);
   assert.doesNotMatch(html,/>—</);
+});
+
+
+test("tariff cockpit distinctly shows actual zone, authorized window and selected EMS target",()=>{
+  const {panel,advance}=fixture(),now=NOW;
+  const iso=hours=>new Date(now+hours*3600000).toISOString();
+  const row=(start,end,allowed,tier=allowed?0:2,zone=allowed?"off_peak":"afternoon_peak")=>({
+    start:iso(start),end:iso(end),grid_charge_allowed:allowed,tier,zone,within_validity:true
+  });
+  const calendar={valid:true,within_validity:true,runtime_allowed:true,preview_only:false,
+    current_interval:row(-1,1,false),today:[row(-1,1,false),row(1,2,true)],tomorrow:[row(2,7,true),row(7,8,false)]};
+  const ctrl=panel.payload.data.control;
+  let html=panel.tariffCockpitHtml(calendar,now,ctrl);
+  assert.match(html,/Droga strefa · szczyt popołudniowy/);
+  assert.match(html,/Od 10\.11, 23:00 · do 11\.11, 05:00/);
+  assert.match(html,/75%/);
+  assert.match(html,/Dozwolone okno taryfy/);
+  calendar.valid=false;assert.match(panel.tariffCockpitHtml(calendar,now,ctrl),/Taryfa niepotwierdzona/);
+  calendar.valid=true;calendar.current_interval=row(-1,2,true);calendar.today=[calendar.current_interval];calendar.tomorrow=[row(2,7,true)];
+  assert.match(panel.tariffCockpitHtml(calendar,now,ctrl),/Teraz · co najmniej do/);
+  calendar.current_interval=row(-1,2,true,0,"flat");calendar.today=[calendar.current_interval];
+  assert.match(panel.tariffCockpitHtml(calendar,now,ctrl),/Całodobowo – taryfa płaska/);
+  ctrl.target_soc=null;assert.match(panel.tariffCockpitHtml(calendar,now,ctrl),/Brak aktualnego celu EMS/);
+  advance(30001);assert.match(panel.tariffCockpitHtml(calendar,now,ctrl),/Brak aktualnego odczytu kalendarza/);
+});
+
+test("tariff current measurement and true reserve reference are distinct from projections",()=>{
+  const {panel}=fixture();const o=panel.payload.options,d=panel.payload.data;
+  o.effective_min_soc_percent=30;
+  const html=panel.tariffTimelineHtml({},panel.tariffPlanWindow());
+  assert.match(html,/tn-reserve-line/);assert.match(html,/Rezerwa 30%/);
+  assert.match(html,/Brak prognozy na 07:00/);
+  d.inputs.soc_valid=false;
+  assert.match(panel.tariffTimelineHtml({},panel.tariffPlanWindow()),/Brak pomiaru SoC/);
+  o.effective_min_soc_percent=null;
+  assert.doesNotMatch(panel.tariffTimelineHtml({},panel.tariffPlanWindow()),/tn-reserve-line/);
 });

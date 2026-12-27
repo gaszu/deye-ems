@@ -253,6 +253,21 @@ def verify_interactions(browser,port):
             page.wait_for_function("example.options.topology === 'load_with_external_ct'")
             page.locator("#recalculate").click();tab(page,"tariff")
             assert page.locator('button[form="tariff-cost-form"]').evaluate("el=>el.form?.id")=="tariff-cost-form"
+            cockpit=page.locator(".tn-cockpit")
+            assert cockpit.locator(".tn-kpi").count()==3
+            assert cockpit.get_by_text("Najbliższy cel EMS",exact=True).is_visible()
+            assert cockpit.get_by_text("Aktualna strefa",exact=True).is_visible()
+
+            # One graph plus the always-open, compact detail rows. The
+            # current display and next permitted window must not be hidden.
+            assert page.locator(".tn-plot").count()==1
+            assert page.locator(".tn-details").is_visible()
+            assert cockpit.evaluate("""el=>el.getBoundingClientRect().right<=innerWidth+1"""),width
+            assert page.locator(".tn-plot").evaluate("""el=>el.getBoundingClientRect().right<=innerWidth+1"""),width
+            assert page.locator(".tn-details").evaluate("""el=>el.getBoundingClientRect().right<=innerWidth+1"""),width
+            page.evaluate("""() => {example.options.tariff_calendar.runtime_allowed=false;previewPanel.refresh()}""")
+            page.get_by_text("Taryfa niepotwierdzona – brak zgody na ładowanie",exact=True).wait_for(timeout=5000)
+
             print(f"8 tabs, header interactions and source clearance verified at {width}px",flush=True)
         finally: page.close()
 
