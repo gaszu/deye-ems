@@ -1665,7 +1665,13 @@ class DeyeEMSPanel extends HTMLElement {
       ["Plan EMS",[
         row("source","Stan planu",planState,"engine_plan_state"),
         row("read","Obliczony o",fresh?timestamp(plan.generated_at):"—","engine_plan_generated_at"),
-        row("forecast","Źródło celu SoC",fresh?selectedSource:"—","engine_target_source")
+        row("forecast","Źródło celu SoC",fresh?selectedSource:"—","engine_target_source"),
+        ...(fresh&&updateTimestamp(plan.forecast_coverage?.forecast_until)!==null?[
+          row("forecast","Prognoza dostępna do",timestamp(plan.forecast_coverage.forecast_until),"engine_forecast_until")
+        ]:[]),
+        ...(fresh&&updateTimestamp(plan.forecast_coverage?.partial_protected_window?.start)!==null?[
+          row("forecast","Niepełne przyszłe okno (bez celu)",timestamp(plan.forecast_coverage.partial_protected_window.start),"engine_forecast_partial_window")
+        ]:[])
       ]],
       ["Polecenie i odczyt nastawy",[
         row("forecast","Nastawa żądana w śladzie poleceń",amps(readback?.read.intent_a),"command_intent_value"),
@@ -2976,9 +2982,16 @@ class DeyeEMSPanel extends HTMLElement {
   modelTargetNoticesHtml(){
     const plan=this.payload?.data?.plan||{};
     if(plan.quality!=="valid"||!this.snapshotFresh())return "";
-    const coverage=plan.forecast_coverage,partial=coverage?.partial_protected_window;
-    const info=coverage?'<div class="notice" data-severity="info">Dane prognozy do '+esc(time(coverage.forecast_until))+
-      (partial?' · od '+esc(time(partial.start))+' kolejne okno nie jest objęte w całości. Nie wyliczono dla niego celu.':'')+'</div>':"";
+    // The rolling 48-hour horizon normally ends in a partial future window.
+    // It is diagnostic metadata, not an operator warning. Only a missing
+    // nearest real target within the next day is operationally relevant.
+    const now=Date.now(),partial=updateTimestamp(plan.forecast_coverage?.partial_protected_window?.start);
+    const targetBefore=Object.values(plan.targets||{}).some(row=>{
+      const deadline=updateTimestamp(row?.deadline);
+      return row?.virtual_checkpoint!==true&&deadline!==null&&deadline>now&&deadline<=partial;
+    });
+    const info=partial!==null&&partial>now&&partial<=now+86400000&&!targetBefore
+      ?'<p class="notice warning" data-severity="warning">'+this.noticeSeverityLabel("warning")+'Brak pełnej prognozy potrzebnej do wyliczenia najbliższego celu SoC.</p>':"";
     const maintenance=plan.maintenance_active===true||this.payload?.data?.top_balance?.enabled===true?'<p class="notice" data-severity="info">TOP BALANCE działa. Wykres przewiduje zwykłą pracę EMS, bez założenia kiedy zakończy się wyrównywanie.</p>':"";
     return info+maintenance;
   }

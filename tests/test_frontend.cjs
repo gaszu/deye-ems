@@ -181,15 +181,26 @@ test("model chart includes conservative curve, real elapsed time and SoC goals",
   assert.doesNotMatch(gap,/M0.0,220.0/);
 });
 
-test("extended coverage and TOP BALANCE are explained before future target cards",()=>{
+test("distant partial forecast coverage is diagnostic only; TOP BALANCE stays above targets",()=>{
   const {panel}=fixture();
-  Object.assign(panel.payload.data.plan,{quality:"valid",forecast_coverage:{forecast_until:new Date(NOW+86400000).toISOString(),partial_protected_window:{start:new Date(NOW+82000000).toISOString()}},maintenance_active:true,
-    targets:{a:{soc_percent:95,deadline:new Date(NOW+3600000).toISOString(),maximum_prefix_deficit_kwh:7.25}}});
-  const html=panel.modelTargetsHtml();
-  assert.match(html,/kolejne okno nie jest objęte w całości/);
+  const stamp=hours=>new Date(NOW+hours*3600000).toISOString();
+  const plan=panel.payload.data.plan;
+  Object.assign(plan,{quality:"valid",forecast_coverage:{forecast_until:stamp(48),partial_protected_window:{start:stamp(44)}},maintenance_active:true,
+    targets:{a:{soc_percent:95,deadline:stamp(1),maximum_prefix_deficit_kwh:7.25}}});
+  let html=panel.modelTargetsHtml();
+  assert.doesNotMatch(html,/Dane prognozy do|kolejne okno nie jest objęte|Brak pełnej prognozy/);
   assert.match(html,/TOP BALANCE działa/);
   assert.match(html,/Energia potrzebna na okno: 7,3 kWh/);
-  assert.ok(html.indexOf("Dane prognozy")<html.indexOf("Modelowy cel SoC"));
+  assert.ok(html.indexOf("TOP BALANCE")<html.indexOf("Modelowy cel SoC"));
+  const diagnostics=panel.engineDiagnosticsHtml({readSetting:null,selectedSource:"Plan EMS",balancing:false,restoring:false});
+  assert.match(diagnostics,/Prognoza dostępna do/);
+  assert.match(diagnostics,/Niepełne przyszłe okno/);
+  plan.forecast_coverage.partial_protected_window.start=stamp(6);
+  assert.doesNotMatch(panel.modelTargetsHtml(),/Brak pełnej prognozy/);
+  plan.targets={};
+  assert.match(panel.modelTargetsHtml(),/Brak pełnej prognozy potrzebnej do wyliczenia najbliższego celu SoC/);
+  plan.forecast_coverage.partial_protected_window.start=stamp(44);
+  assert.doesNotMatch(panel.modelTargetsHtml(),/Brak pełnej prognozy/);
 });
 
 test("model chart labels local time and tracks cursor and predicted SoC separately",()=>{
