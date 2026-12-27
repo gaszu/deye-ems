@@ -1,4 +1,5 @@
 """Check both embedded screenshots and links used by GitHub and HACS."""
+import hashlib
 import json
 import re
 import unittest
@@ -26,17 +27,32 @@ class GalleryTest(unittest.TestCase):
             page = (ROOT / doc).read_text(encoding="utf-8")
             links = re.findall(r"\]\(([^)\s]*screenshots/[^)\s]+)\)", page)
             self.assertTrue(links, doc)
-            # If a renderer is unavailable, published docs must explicitly label
-            # the unmodified gallery as a previous release rather than pretend
-            # older screenshots were captured from the current panel.
-            caption = re.search(r"Zrzuty ekranu w galerii przedstawiają wydanie (\d+\.\d+\.\d+)\. Kod i podgląd lokalny są aktualne dla (\d+\.\d+\.\d+)\.", page)
+            # HACS selects the installed tag. Stale documentation cannot be
+            # fixed by a ZIP attached later or by a different branch.
             gallery_version = version
-            if caption:
-                gallery_version, preview_version = caption.groups()
-                self.assertEqual(preview_version, version)
-                self.assertLess(tuple(map(int, gallery_version.split("."))), tuple(map(int, version.split("."))))
+            self.assertNotIn("Zrzuty ekranu w galerii przedstawiają wydanie", page, doc)
             for link in links:
                 with self.subTest(doc=doc, link=link):
                     path = "screenshots/" + link.split("screenshots/")[-1]
                     self.assertTrue(path.startswith(f"screenshots/{gallery_version}/technical/"))
                     self.assertTrue((ROOT / "preview" / path).is_file())
+
+    def test_gallery_capture_manifest_matches_current_sources(self):
+        manifest = ROOT / "custom_components/deye_ems/manifest.json"
+        version = json.loads(manifest.read_text(encoding="utf-8"))["version"]
+        gallery = ROOT / "preview" / "screenshots" / version / "technical"
+        capture = json.loads((gallery / "gallery.json").read_text(encoding="utf-8"))
+        self.assertEqual(capture["version"], version)
+        for relative in (
+            "custom_components/deye_ems/frontend/deye-ems-panel.js",
+            "custom_components/deye_ems/frontend/appearance.css",
+            "preview/index.html", "tools/capture_gallery.py",
+        ):
+            self.assertEqual(capture["sources"][relative], hashlib.sha256((ROOT / relative).read_bytes()).hexdigest())
+        image_hashes = capture["images"]
+        self.assertEqual(set(image_hashes), {p.name for p in gallery.glob("*.png")})
+        self.assertGreaterEqual(len(image_hashes), 73)
+        for name, digest in image_hashes.items():
+            raw = (gallery / name).read_bytes()
+            self.assertTrue(raw.startswith(b"\x89PNG\r\n\x1a\n"), name)
+            self.assertEqual(hashlib.sha256(raw).hexdigest(), digest, name)

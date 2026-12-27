@@ -1,0 +1,44 @@
+name: Prepare current release gallery
+on:
+  push:
+    branches:
+      - 'release-candidate/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ems-gallery-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  capture:
+    if: github.repository == 'gaszu/deye-ems' && startsWith(github.ref, 'refs/heads/release-candidate/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify actual panel and capture current gallery
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          python tools/capture_gallery.py --verify-only
+          python tools/capture_gallery.py
+          python -m unittest discover -s tests -p test_readme_gallery.py
+      - name: Commit only validated current gallery to candidate branch
+        run: |
+          set -euo pipefail
+          version="$(python -c 'import json; print(json.load(open("custom_components/deye_ems/manifest.json"))["version"])')"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "${GITHUB_REF_NAME}" == "release-candidate/$version" ]]
+          git add -- "preview/screenshots/$version/technical"
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Capture verified Deye EMS $version gallery"
+            git push origin "HEAD:${GITHUB_REF}"
+          fi

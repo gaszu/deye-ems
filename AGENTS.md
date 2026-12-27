@@ -1,6 +1,6 @@
 # Deye EMS — development guidance
 
-Current Deye EMS release: **4.6.0**.
+Current Deye EMS release: **4.6.1**.
 
 - Maintain an independently installable Home Assistant custom integration with a local engine. Runtime must not depend on EMHASS, auxiliary helpers or user automations.
 - Preserve the engine contract documented in SPECIFICATION.md. Treat source mappings, safety settings, capacity and power ratings as private configuration. Do not change live settings as part of interface work.
@@ -53,4 +53,10 @@ When the standalone sidebar panel opens, keep the configured Home Assistant dash
 
 - Place essential section-specific information and current warnings immediately below the section heading, before tables, fields and detailed records. Omit repetitive explanations. Preserve historical status as informational rather than live alerts.
 
-- Use the same Technical action-button geometry as the main Start/Stop control throughout all sections: 13px, 8 × 12px padding, 5px radius, one-pixel border and a consistent minimum height. Preserve meaningful primary/secondary, warning and disabled states. Data/history links, navigation and chart hit targets are not action buttons. Check narrow phone and desktop layouts.
+- Use the same Technical action-button geometry as the main Start/Stop control throughout all sections: 13px, 8 × 12px padding, 5px radius, one-pixel border and a consistent minimum height. Match the actual computed Start/Stop fill, text color, font weight, border, padding, minimum height, radius and hover appearance for every enabled operational button, including secondary actions, edit/remove, save/cancel and TOP BALANCE. Distinguish meaning by label and disabled/focus states. Data/history links, navigation, icon-only dismissal and chart hit targets are not action buttons. Verify computed styles against Start/Stop in rendered desktop and phone layouts.
+
+- HACS reads documentation from the installed or selected release tag, not merely main. Before every release generate the complete current Technical gallery using `tools/capture_gallery.py` and commit the images and capture manifest under `preview/screenshots/<manifest-version>/technical/` in the exact commit tagged for installation. All active README, INSTALL and preview documentation screenshot paths must reference the same version and existing PNGs. The capture manifest must match the current panel, fixture and stylesheet hashes. Never fall back to old screenshots, never relabel older PNGs, and never rely on a separately attached ZIP. A failing gallery check blocks publication. Historical releases remain untouched.
+
+- Every section or subcard with a primary action uses the same shared section-header component: title on the left, action on the right, vertically aligned in the same row, including narrow phones. Keep essential active warnings immediately below the heading, editor below it, and per-field save buttons beside their fields. Do not scatter primary actions beneath lists or tables. Verify real DOM positions on 1200, 412 and 320 px alongside Start/Stop computed style. Add at least 10px of clearance below the source group Edit entities action before measurement rows.
+
+- Prepare the explicit release-candidate/<version> branch when local screenshot transfer is expensive. The gallery workflow renders and validates it, then commits only the verified gallery folder to that branch. Inspect the completed candidate commit before advancing main. Do not tag or publish until the exact candidate tree contains the verified current gallery.

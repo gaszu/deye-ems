@@ -1,0 +1,257 @@
+"""Render current public gallery and verify actual responsive panel actions.
+
+All data are synthetic. A fixed Warsaw clock makes night/afternoon scenarios
+reproducible; generated images are never copied from an older release.
+"""
+import hashlib
+import json
+import os
+import sys
+from datetime import datetime
+from functools import partial
+from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+from playwright.sync_api import sync_playwright
+
+ROOT=Path(__file__).resolve().parents[1]
+VERSION=json.loads((ROOT/"custom_components/deye_ems/manifest.json").read_text())["version"]
+TARGET=ROOT/"preview"/"screenshots"/VERSION/"technical"
+TARGET.mkdir(parents=True,exist_ok=True)
+# scenario | tab | query | action | heading | width
+RAW="""bateria-yambms|settings||yambms_saved|Źródła danych|1200
+bilans-zero-export-to-ct|meters||ct||1200
+diagnostyka-baterii|diagnostics|||Diagnostyka pomiarów|1200
+diagnostyka-ct-rozne-czasy|diagnostics|diagnostyka=ct-rozne-czasy||Diagnostyka pomiarów|1200
+diagnostyka-grid|diagnostics|pomiary=grid||Diagnostyka pomiarów|1200
+dostepna-moc-ladowania|overview|diagnostyka=moc-ladowania|||1200
+edycja-encji|settings||edit_battery|Źródła danych|1200
+falownik|settings|||Falownik i ograniczenia|1200
+grid-ct|meters||ct||1200
+grid-load|meters||||1200
+komunikat|overview|ladowanie=pomiar|||1200
+komunikaty|overview|komunikaty=top-balance|||1200
+konfiguracja|settings|konfiguracja=blokada|||1200
+koszty-taryf|tariff|koszt=auto||Oszczędność na G13|1200
+kreator-yambms|settings||yambms|Źródła danych|1200
+kreator-zwiniety|settings||yambms_other|Źródła danych|1200
+letni-plan|forecast|letni=plan|||1200
+limit-soc|settings||limits|Magazyn energii|1200
+niedobor-pv|forecast||pv-shortfall||1200
+okno-taryfy|overview|komunikaty=otwarte-okno|||1200
+plan-dolny-prog|tariff|plan=prog|||1200
+plan-telefon|tariff|plan=noc|||412
+plan|tariff|plan=noc|||1200
+po-starcie|diagnostics|diagnostyka=po-starcie|||1200
+podsumowanie-pv|overview||||1200
+podsumowanie-telefon|overview||||412
+podsumowanie|overview||||1200
+potwierdzenie-encji|settings||review_battery|Źródła danych|1200
+prognoza-pv-noca|forecast||pv-shortfall-night||1200
+przeplywy|forecast|planista=48h||Prognozowane przepływy · 24 h|1200
+regulacja-ct|overview||ct|Regulacja prądu|1200
+regulacja-ladowania|overview|||Regulacja prądu|1200
+rezerwa-g12|tariff||g12||1200
+rezerwa-g12w|tariff||g12w||1200
+rezerwa-g13|tariff||g13||1200
+sezony-pv|seasons|sezony=adaptacja|||1200
+sezony-telefon|seasons|sezony=zima|||412
+sezony|seasons|sezony=zima|||1200
+solar-sell|settings|konfiguracja=solar-sell|||1200
+solcast|forecast|planista=48h||Solcast|1200
+start-tou|overview|diagnostyka=tou|||1200
+summary-lovelace|overview||lovelace||1200
+taryfa|settings|||Taryfa energii|1200
+time-of-use|settings|konfiguracja=tou|||1200
+top-balance-hold|balance|top-balance=grid-hold|||1200
+top-balance-start|balance|top-balance=start|||1200
+top-balance-telefon|balance|top-balance=moduly|||412
+top-balance|balance|top-balance=zakonczony|||1200
+tou-invalid|overview|diagnostyka=tou-invalid|||1200
+tou|diagnostics|tou=rozbieznosc||Plan wpisów TOU falownika|1200
+tryby-falownika|diagnostics|diagnostyka=zatrzymanie-tryby||Zatrzymania doładowania|1200
+uzgadnianie-top-balance|diagnostics|diagnostyka=uzgodnienie-top-balance|||1200
+uzgadnianie-ustawien|diagnostics|diagnostyka=uzgodnienie|||1200
+zatrzymanie-doladowania|diagnostics|diagnostyka=zatrzymanie||Zatrzymania doładowania|1200
+zatrzymanie-odzyskane|diagnostics|diagnostyka=zatrzymanie-odzyskane||Zatrzymania doładowania|1200
+zrodla-blad-encji|settings||bad_entity|Źródła danych|1200
+zrodla-encje|settings||source_ids|Źródła danych|1200
+zrodla-komunikaty|settings||missing_source|Źródła danych|1200
+zrodla-pelna-edycja|settings||all_sources|Źródła danych|1200
+zrodla-pv|settings||solar|Źródła danych|1200
+zrodla-telefon|settings|||Źródła danych|412
+zrodla|settings|||Źródła danych|1200
+konfiguracja-wersja|settings|||Wersja i aktualizacje|1200
+konfiguracja-pomiar|settings|||Pomiar i sterowanie|1200
+konfiguracja-solcast|settings|||Fotowoltaika i Solcast|1200
+konfiguracja-odbiorniki|settings|||Dodatkowe źródła zużycia|1200
+konfiguracja-limity|settings|||Limity ładowania i parametry falownika|1200
+konfiguracja-limity-telefon|settings|||Limity ładowania i parametry falownika|412
+konfiguracja-limity-waski-telefon|settings|||Limity ładowania i parametry falownika|320
+konfiguracja-wersja-telefon|settings|||Wersja i aktualizacje|412
+planista-desktop|forecast|planista=48h|||1200
+planista-telefon|forecast|planista=48h|||412
+planista-waski-telefon|forecast|planista=48h|||320"""
+SPECS={name:(tab,query,action,heading,int(width)) for name,tab,query,action,heading,width in (line.split("|") for line in RAW.splitlines())}
+
+class PreviewHandler(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if self.path.split("?",1)[0]=="/deye_ems_static/appearance.css":
+            self.path="/custom_components/deye_ems/frontend/appearance.css"
+        super().do_GET()
+    def log_message(self,*_): pass
+
+def click_text(page,text):
+    page.get_by_role("button",name=text,exact=True).filter(visible=True).first.click(timeout=5000)
+
+def perform(page,action):
+    if action in ("ct","g12","g12w","g13","pv-shortfall","pv-shortfall-night"):
+        selector,value=("#preview-topology","load_with_external_ct") if action=="ct" else (("#preview-quality",action) if action.startswith("pv-") else ("#preview-schedule",action))
+        page.locator(selector).select_option(value)
+    elif action=="source_ids": page.locator("#source-identifiers").click()
+    elif action=="solar": page.locator("#source-choice-solar").click()
+    elif action=="missing_source":
+        page.evaluate("()=>{example.options.inverter_phases=1;example.sources.voltage='sensor.demo_missing_voltage';previewPanel.refresh();}")
+        page.locator("#source-identifiers").click()
+    elif action=="limits":
+        page.evaluate("()=>{example.options.winter_weather_soc_percent=100;example.options.grid_max_soc_percent=100;previewPanel.refresh();}")
+    elif action=="all_sources": page.locator("#sources-open").click()
+    elif action in ("edit_battery","review_battery","bad_entity"):
+        page.locator('[data-edit-sources="battery"]').click()
+        voltage=page.locator('[data-source-field="voltage"]')
+        voltage.wait_for(timeout=5000)
+        if action!="edit_battery":
+            voltage.fill("sensor.deye_inverter_battery_voltage" if action=="review_battery" else "sensor.demo_nonexistent_voltage")
+            click_text(page,"Sprawdź zmiany");page.wait_for_timeout(200)
+            if action=="bad_entity": click_text(page,"Potwierdź i zapisz")
+    elif action.startswith("yambms"):
+        page.locator("#sources-profile").click()
+        page.locator('[data-source-field="battery_source_profile"]').select_option("yambms")
+        click_text(page,"Pokaż przypisania dla prefiksu")
+        page.locator("#sources-other").wait_for(timeout=5000)
+        if action=="yambms_other": page.locator("#sources-other-toggle").click()
+        if action=="yambms_saved": click_text(page,"Zapisz profil i przypisania")
+    elif action=="lovelace":
+        page.evaluate("()=>{const card=document.createElement('deye-ems-dashboard-card');card.setConfig({type:'custom:deye-ems-dashboard-card',section:'overview'});document.getElementById('preview').replaceChildren(card);card.hass=previewHass;}")
+        page.locator("deye-ems-dashboard-card").wait_for()
+
+def verify_button_style(page):
+    problems=page.evaluate("""() => {
+      const root=previewPanel.shadowRoot,ref=root.querySelector('#mode');
+      if(!ref||ref.disabled)return [];
+      const selector=':is(button,.button-link):not([data-history-entity],.flow-hour,.ems-scroll-views,#ems-ha-menu,.ems-menu-toggle,.source-groups button,[data-dismiss-hardware-notice]):not(:disabled):not([aria-disabled=true])';
+      const properties=['backgroundColor','backgroundImage','color','borderTopWidth','borderTopStyle','borderTopColor','borderRadius','fontSize','fontWeight','paddingTop','paddingRight','paddingBottom','paddingLeft','minHeight','lineHeight','boxShadow'];
+      const expected=getComputedStyle(ref);
+      return [...root.querySelectorAll(selector)].filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden').flatMap(el=>{
+        const actual=getComputedStyle(el),differences=properties.filter(key=>actual[key]!==expected[key]);
+        return differences.length?[{label:(el.innerText||el.id||'').trim(),differences:differences.map(key=>[key,actual[key],expected[key]])}]:[];
+      });
+    }""")
+    assert not problems, problems
+
+def verify_section_headers(page):
+    problems=page.evaluate("""() => {
+      const root=previewPanel.shadowRoot,errors=[];
+      for(const row of root.querySelectorAll('.ems-section-heading')){
+        if(!row.getClientRects().length)continue;
+        const title=row.querySelector(':scope > h2,:scope > h3'),actions=row.querySelector(':scope > .ems-section-actions');
+        if(!title||!actions)continue;
+        const a=actions.getBoundingClientRect(),t=title.getBoundingClientRect(),r=row.getBoundingClientRect();
+        if(a.left<t.right-1||Math.abs(a.right-r.right)>2||Math.abs((a.top+a.bottom-t.top-t.bottom)/2)>2||a.right>r.right+2)errors.push(title.textContent);
+      }
+      for(const ids of [['hardware-open','hardware-cancel'],['tariff-open','tariff-cancel'],['updates-check'],['topology-save'],['solcast-open','solcast-cancel'],['load-add'],['recalculate'],['top-balance'],['season-edit'],['season-retention-save']]){
+        const button=ids.map(id=>root.getElementById(id)).find(el=>el&&el.getClientRects().length);
+        if(button&&!button.closest('.ems-section-heading'))errors.push(button.id);
+      }
+      const cost=root.querySelector('button[form="tariff-cost-form"]');
+      if(cost&&cost.getClientRects().length&&cost.form?.id!=='tariff-cost-form')errors.push('cost form association');
+      return errors;
+    }""")
+    assert not problems, problems
+
+def open_page(browser,port,width,query="",height=1050):
+    page=browser.new_page(viewport={"width":width,"height":height},device_scale_factor=1,timezone_id="Europe/Warsaw")
+    hour="02:15:00" if "plan=noc" in query else "18:00:00"
+    page.clock.install(time=datetime.fromisoformat(f"2026-12-22T{hour}+01:00"))
+    page.goto(f"http://127.0.0.1:{port}/preview/?styl=techniczny&{query}")
+    page.locator('[data-panel-section="ems-overview"]').first.wait_for(timeout=10000)
+    page.locator("#preview-theme-mode").select_option("dark")
+    return page
+
+def tab(page,name):
+    page.locator(f'.ems-dashboard-links [data-panel-section="ems-{name}"]').click(timeout=5000)
+    page.locator(f'main[data-ems-section="ems-{name}"]').wait_for()
+    page.mouse.move(1,1)
+
+def verify_interactions(browser,port):
+    for width in (1200,412,320):
+        page=open_page(browser,port,width,"planista=48h",1200)
+        try:
+            for name in ("overview","meters","balance","forecast","tariff","seasons","settings","diagnostics"):
+                tab(page,name);verify_button_style(page);verify_section_headers(page)
+            tab(page,"settings")
+            for group in ("battery","inverter","power","solar","tou"):
+                page.locator("#source-choice-"+group).click()
+                spacing=page.locator("#source-sheet-"+group).evaluate("""sheet=>{
+                  const action=sheet.querySelector('.source-edit-tools'),first=sheet.querySelector('.source-record');
+                  return action&&first?first.getBoundingClientRect().top-action.getBoundingClientRect().bottom:null;
+                }""")
+                if spacing is not None: assert spacing>=9,(width,group,spacing)
+            page.locator("#source-choice-battery").click()
+            for opening,cancel in (("hardware-open","hardware-cancel"),("tariff-open","tariff-cancel"),("solcast-open","solcast-cancel"),("load-add","load-cancel")):
+                page.locator("#"+opening).click();page.locator("#"+cancel).wait_for(timeout=5000)
+                page.mouse.move(1,1);verify_button_style(page);verify_section_headers(page)
+                page.locator("#"+cancel).click();page.locator("#"+opening).wait_for(timeout=5000)
+            page.locator("#updates-check").click()
+            page.get_by_text("Ostatnie sprawdzenie: brak nowszego wydania.",exact=True).wait_for(timeout=5000)
+            page.locator("#topology").select_option("load_with_external_ct")
+            page.locator("#topology-save").click()
+            page.wait_for_function("example.options.topology === 'load_with_external_ct'")
+            page.locator("#recalculate").click();tab(page,"tariff")
+            assert page.locator('button[form="tariff-cost-form"]').evaluate("el=>el.form?.id")=="tariff-cost-form"
+            print(f"8 tabs, header interactions and source clearance verified at {width}px",flush=True)
+        finally: page.close()
+
+def capture(names,verify_only=False):
+    server=ThreadingHTTPServer(("127.0.0.1",0),partial(PreviewHandler,directory=ROOT))
+    Thread(target=server.serve_forever,daemon=True).start()
+    try:
+        with sync_playwright() as pw:
+            executable=os.environ.get("EMS_CHROMIUM_EXECUTABLE")
+            browser=pw.chromium.launch(**({"executable_path":executable,"args":["--no-sandbox","--disable-dev-shm-usage","--no-zygote"]} if executable else {}))
+            if verify_only: verify_interactions(browser,server.server_port)
+            else:
+                for name in names:
+                    section,query,action,heading,width=SPECS[name]
+                    page=open_page(browser,server.server_port,width,query,1700 if width<=412 else (1400 if name.startswith("planista-") else 1050))
+                    try:
+                        tab(page,section);perform(page,action);page.wait_for_timeout(150)
+                        if action!="lovelace":
+                            page.mouse.move(1,1);verify_button_style(page);verify_section_headers(page)
+                        if heading:
+                            h=page.get_by_role("heading",name=heading,exact=True).filter(visible=True).first
+                            h.wait_for(timeout=5000)
+                            h.evaluate("""e=>{
+                              const controls=e.getRootNode().querySelector('.ems-controls'),heading=e.closest('.ems-section-heading')||e;
+                              window.scrollBy(0,heading.getBoundingClientRect().top-(controls?.getBoundingClientRect().bottom??56)-24);
+                            }""")
+                            page.wait_for_timeout(120)
+                            box=h.bounding_box();controls=page.locator('.ems-controls').first.bounding_box()
+                            if box and controls: assert box['y']>=controls['y']+controls['height']-1,name
+                        if name.startswith("planista-"):
+                            assert page.locator(".model-p10").is_visible() and page.locator(".model-p50").is_visible()
+                        page.screenshot(path=TARGET/f"{name}.png",animations="disabled")
+                        print("Captured",name,flush=True)
+                    finally: page.close()
+            browser.close()
+    finally: server.shutdown()
+
+if __name__=="__main__":
+    if "--verify-only" in sys.argv: capture([],True)
+    else:
+        capture(sys.argv[1:] or SPECS)
+        if not sys.argv[1:]:
+            sources=("custom_components/deye_ems/frontend/deye-ems-panel.js","custom_components/deye_ems/frontend/appearance.css","preview/index.html","tools/capture_gallery.py")
+            sha=lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+            manifest={"version":VERSION,"sources":{name:sha(ROOT/name) for name in sources},"images":{name+".png":sha(TARGET/(name+".png")) for name in SPECS}}
+            (TARGET/"gallery.json").write_text(json.dumps(manifest,indent=2,sort_keys=True)+"\n",encoding="utf-8")

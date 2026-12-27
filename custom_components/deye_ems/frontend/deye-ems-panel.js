@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "4.6.0";
+const PANEL_VERSION = "4.6.1";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
   ["G12",[["low","Tania"],["high","Droga"]]],
@@ -324,7 +324,7 @@ const TECHNICAL_PANEL_CSS = `
 .source-panel .history-value{max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere}
 .source-panel button:focus-visible{outline:2px solid #ffe08c;outline-offset:2px}
 #sources-editor,#loads-section{scroll-margin-top:calc(var(--ems-ha-offset,56px) + var(--ems-sticky-height,120px) + 12px)}
-.source-edit-tools{grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.source-edit-tools{grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between;margin-bottom:10px}.source-edit-tools button{margin-inline-start:auto}
 .source-edit-tools button{padding:9px 14px;background:#165950;color:white;border:1px solid #53baa9}
 .source-edit-tools button:hover:not(:disabled){background:#18776b}
 .source-edit-tools span{font-size:13px;color:var(--console-muted)}
@@ -377,15 +377,27 @@ h3{font-size:15px!important}.grid.stats strong,.meter-tile strong{font-variant-n
 table{font-variant-numeric:tabular-nums}th{background:#13202d}tr:hover td{background:#243647}
 button,.button-link{border-radius:5px!important}
 .model-p50{stroke:#40ce91}.model-p10{stroke:#f3b359;stroke-dasharray:6 3}.model-target-marker{fill:#63b5ef;stroke:var(--primary-background-color);stroke-width:1}.model-key{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;margin:12px 0}.target-projection{display:grid;gap:8px;margin-top:12px}.target-scenario{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center;font-size:13px}.target-scenario b{font-size:15px}.target-gauge{grid-column:1/-1;height:6px;border-radius:4px;background:var(--divider-color);overflow:hidden}.target-gauge i{display:block;height:100%;border-radius:4px}.target-gauge .p10{background:#f3b359}.target-gauge .p50{background:#40ce91}.target-risk{font-size:13px;line-height:1.35;margin:5px 0 0}.target-risk[data-target-risk=warning]{color:#f3b359}.target-risk[data-target-risk=ok]{color:#40ce91}.model-key span::before{content:"";display:inline-block;width:12px;height:4px;margin-right:5px;vertical-align:middle;border-radius:2px;background:currentColor}.key-p50{color:#40ce91}.key-p10{color:#f3b359}.key-target{color:#63b5ef}.key-reserve{color:var(--secondary-text-color)}
-/* All section actions use the same geometry as the main EMS stop/start button.
-   History links, graph hit targets, navigation and icon controls are not actions. */
+/* A card's heading, primary action and explanatory content use one layout.
+   On narrow screens the title and action wrap internally, not onto separate rows. */
+.ems-section-heading{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:nowrap;margin:0 0 12px;min-width:0}
+.ems-section-heading>h2,.ems-section-heading>h3{margin:0!important;font-size:19px!important;font-weight:650!important;line-height:1.35;color:var(--primary-text-color);flex:1 1 0;min-width:0;overflow-wrap:anywhere}
+.ems-section-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;flex:0 1 auto;max-width:55%;min-width:0;margin-inline-start:auto}
+.ems-section-actions>:is(button,.button-link){margin:0!important;min-width:0;max-width:100%;overflow-wrap:anywhere;text-align:center}.ems-section-actions .panel-line-icon{width:16px;height:16px;flex:none;margin-inline-end:6px}#ems-seasons .ems-section-heading>h3{margin:0!important}
+@media(max-width:420px){.ems-section-heading{gap:6px 8px}.ems-section-actions{max-width:56%}}
+/* All operational actions follow the main EMS Start/Stop control. */
 :is(button,.button-link):not([data-history-entity],.flow-hour,.ems-scroll-views,#ems-ha-menu,.ems-menu-toggle,.source-groups button,[data-dismiss-hardware-notice]){
- font-size:13px!important;font-weight:600;line-height:1.2!important;min-height:32px;
+ font-size:13px!important;font-weight:600!important;line-height:1.2!important;min-height:32px!important;
  padding:8px 12px!important;border-radius:5px!important;border-width:1px!important;
- max-width:100%;white-space:normal;box-sizing:border-box
+ border-style:solid!important;max-width:100%;white-space:normal;box-sizing:border-box
 }
-#top-balance.secondary:not(:disabled){background:var(--ems-button-background,var(--ha-color-fill-primary-normal-resting,var(--secondary-background-color)));color:var(--ems-button-text,var(--ha-color-on-primary-normal,var(--primary-color)));border-color:transparent}
-#top-balance.secondary:hover:not(:disabled){background:var(--ems-button-hover,var(--ha-color-fill-primary-normal-hover,var(--secondary-background-color)))}
+:is(button,.button-link):not([data-history-entity],.flow-hour,.ems-scroll-views,#ems-ha-menu,.ems-menu-toggle,.source-groups button,[data-dismiss-hardware-notice]):not(:disabled):not([aria-disabled=true]){
+ background:var(--ems-button-background,var(--ha-color-fill-primary-normal-resting,var(--secondary-background-color)))!important;
+ color:var(--ems-button-text,var(--ha-color-on-primary-normal,var(--primary-color)))!important;
+ border-color:transparent!important;box-shadow:var(--ha-button-box-shadow,none)!important
+}
+:is(button,.button-link):not([data-history-entity],.flow-hour,.ems-scroll-views,#ems-ha-menu,.ems-menu-toggle,.source-groups button,[data-dismiss-hardware-notice]):hover:not(:disabled):not([aria-disabled=true]){
+ background:var(--ems-button-hover,var(--ha-color-fill-primary-normal-hover,var(--secondary-background-color)))!important
+}
 `;
 
 class DeyeEMSPanel extends HTMLElement {
@@ -1103,9 +1115,8 @@ class DeyeEMSPanel extends HTMLElement {
   seasonRetentionHtml(calendar){
     const value=calendar.retention??{measurements:42,forecasts:21},draft=this.drafts.seasonRetention??{};
     const field=(key,label,min,max)=>'<label>'+label+'<input data-season-retention="'+key+'" type="number" min="'+min+'" max="'+max+'" step="1" required value="'+esc(draft[key]??value[key])+'"'+(this.busy?' disabled':'')+'></label>';
-    return '<div class="season-adjust"><h3 class="season-section-heading">Retencja danych sezonowych</h3>'+
-      '<div class="season-retention-form">'+field("measurements","Pomiary (dni)",21,42)+field("forecasts","Porównania prognoz (dni)",3,21)+
-      '<button class="secondary" id="season-retention-save" '+(this.busy||!Object.keys(draft).length?'disabled':'')+'>Zapisz retencję</button></div>'+
+    return '<div class="season-adjust">'+this.sectionHeaderHtml("Retencja danych sezonowych",'<button class="secondary" id="season-retention-save" '+(this.busy||!Object.keys(draft).length?'disabled':'')+'>Zapisz retencję</button>',3,"season-section-heading")+
+      '<div class="season-retention-form">'+field("measurements","Pomiary (dni)",21,42)+field("forecasts","Porównania prognoz (dni)",3,21)+'</div>'+
       this.infoListHtml("Archiwum sezonowe",[
         ["read","Retencja danych EMS",esc(value.measurements)+" dni pomiarów · "+esc(value.forecasts)+" dni prognoz"],
         ["read","Ostatnia tabela dobowa w EMS",this.historyValue("season_archive",esc(calendar.archive_date??"Oczekiwanie na zapis"),"Archiwum PV")]
@@ -1129,7 +1140,7 @@ class DeyeEMSPanel extends HTMLElement {
     }).join("");
     const editing=this.seasonEditing||Object.keys(draft).length>0;
     return heading+this.seasonOverviewHtml(calendar)+
-      '<div class="season-heading"><h3 class="season-section-heading">Daty bazowe</h3><button type="button" class="secondary" id="season-edit" '+(this.busy?'disabled':'')+' aria-controls="season-editor" aria-expanded="'+editing+'">'+(editing?"Anuluj":"Zmień daty")+'</button></div>'+
+      this.sectionHeaderHtml("Daty bazowe",'<button type="button" class="secondary" id="season-edit" '+(this.busy?'disabled':'')+' aria-controls="season-editor" aria-expanded="'+editing+'">'+(editing?"Anuluj":"Zmień daty")+'</button>',3,"season-section-heading")+
       this.seasonBaseHtml(calendar)+
       '<div id="season-editor"'+(editing?'':' hidden')+'><div class="season-dates">'+controls+'</div>'+
       '<button class="secondary" id="season-dates-save" '+(this.busy||!Object.keys(draft).length?'disabled':'')+'>Zapisz daty okresów</button></div>'+
@@ -1391,7 +1402,7 @@ class DeyeEMSPanel extends HTMLElement {
       (editor.original?'<button type="button" id="top-balance-module-cancel" class="secondary"'+buttonsDisabled+'>Anuluj</button>':'')+'</div></li></ul>'+
       (balancing||restoring?'<p class="legend">Zmiany listy obowiązują od następnej sesji.</p>':'')+'</div>';
     const sessionButton='<button id="top-balance" class="'+(balancing?'secondary':'')+'" '+(this.busy||restoring||!balancing&&(!active||!fresh||!balanceModules.length)?'disabled':'')+'>'+(restoring?'Przywracanie nastaw…':balancing?'Zakończ wyrównywanie':'Uruchom wyrównywanie')+'</button>';
-    return '<section class="top-balance" id="ems-balance" tabindex="-1" aria-label="TOP BALANCE"><div class="balance-header"><h2 class="balance-heading">TOP BALANCE - Wyrównywanie ogniw</h2>'+sessionButton+'</div>'+
+    return '<section class="top-balance" id="ems-balance" tabindex="-1" aria-label="TOP BALANCE">'+this.sectionHeaderHtml("TOP BALANCE - Wyrównywanie ogniw",sessionButton)+
       this.infoListHtml("Stan wyrównywania ogniw",[
         [tone,"Stan",esc(status)],["forecast","Co robi EMS",esc(detail)],...endTime,
         ["read","Aktualne napięcie baterii",voltageHtml],
@@ -1899,6 +1910,11 @@ class DeyeEMSPanel extends HTMLElement {
     const messages={checking:"Sprawdzanie metadanych naszego repozytorium w Marketplace…",updated:"Marketplace otrzymał aktualne metadane wydania.",current:"Marketplace zna już to wydanie.",checked:"Metadane Marketplace odświeżono. Sprawdź dostępne wersje i zgodność wydania w Marketplace.",not_found:"Nie potwierdzono zainstalowanego repozytorium Deye EMS w Marketplace.",permission:"Odświeżenie metadanych Marketplace wymaga uprawnień administratora.",unsupported:"Ta instancja nie udostępnia obsługi odświeżania metadanych Marketplace.",rate_limited:"Limit zapytań Marketplace: ponowna próba później.",retry:"Nie odświeżono metadanych Marketplace. Próba zostanie ponowiona w ograniczonym zakresie."};
     return Object.hasOwn(messages,this.storeSyncStatus)?'<p class="legend">'+esc(messages[this.storeSyncStatus])+'</p>':"";
   }
+  sectionHeaderHtml(title,actions="",level=2,headingClass=""){
+    // Section titles and their main actions share one responsive row.
+    const tag=level===3?"h3":"h2";
+    return '<div class="ems-section-heading"><'+tag+(headingClass?' class="'+headingClass+'"':'')+'>'+esc(title)+'</'+tag+'>'+(actions?'<div class="ems-section-actions">'+actions+'</div>':'')+'</div>';
+  }
   updatesHtml(){
     const p=this.payload||{},u=p.updates||{},running=releaseVersion(p.backend_version),latest=releaseVersion(u.latest_version);
     const checked=updateTimestamp(u.checked_at),knownCheck=checked!==null&&checked<=Date.now();
@@ -1924,9 +1940,10 @@ class DeyeEMSPanel extends HTMLElement {
     const rows=[["forecast","Uruchomiona w HA",esc(running)],["forecast","Interfejs tej karty",PANEL_VERSION],
       [mismatch||u.status==="error"?"warning":"source","Stan aktualizacji",'<span role="status">'+esc(message)+'</span>']];
     if(knownCheck)rows.push(["read","Ostatnia próba sprawdzenia",esc(time(u.checked_at))+(u.stale===true?" · wynik nieaktualny":"")]);
-    return '<section aria-label="Wersja i aktualizacje"><h2>Wersja i aktualizacje</h2>'+this.infoListHtml("Wersje",rows)+warning+lastKnown+
+    const check='<button id="updates-check" class="secondary" '+(disabled?'disabled':'')+'>'+(pending?'Sprawdzanie…':'Sprawdź aktualizacje')+'</button>';
+    return '<section aria-label="Wersja i aktualizacje">'+this.sectionHeaderHtml("Wersja i aktualizacje",check)+warning+this.infoListHtml("Wersje",rows)+lastKnown+
       (retry?'<p class="legend">Ponowne sprawdzenie za '+retry+' s.</p>':'')+automaticNote+this.storeSyncHtml()+
-      '<div class="actions"><button id="updates-check" class="secondary" '+(disabled?'disabled':'')+'>'+(pending?'Sprawdzanie…':'Sprawdź aktualizacje')+'</button><a class="button-link secondary" href="/marketplace">Otwórz Marketplace</a>'+releaseLink+
+      '<div class="actions"><a class="button-link secondary" href="/marketplace">Otwórz Marketplace</a>'+releaseLink+
       '<button id="updates-reload" class="secondary" '+(this.busy||this.hasUnsavedChanges()?'disabled':'')+'>Odśwież interfejs</button></div><p class="legend">Aktualizacje instalujesz w Marketplace. Przed odświeżeniem zapisz lub anuluj zmiany.</p></section>';
   }
   bindUpdates(){
@@ -2203,12 +2220,10 @@ class DeyeEMSPanel extends HTMLElement {
       [matches?"source":"warning","Odczyt z falownika",this.historyValue("inverter_work_mode",esc(actual??"Brak aktualnego odczytu"),"Odczyt trybu falownika")]
     ]);
     const pause="";
-    return '<section aria-label="Pomiar i sterowanie"><h2>Pomiar i sterowanie</h2>'+summary+pause+
+    const action='<button type="button" id="topology-save" '+(ready?'':'disabled')+'>Zapisz tryb pomiaru</button>';
+    return '<section aria-label="Pomiar i sterowanie">'+this.sectionHeaderHtml("Pomiar i sterowanie",action)+(this.drafts.topology!==undefined&&selected!==saved?'<p role="status" class="legend">Niezapisana zmiana.</p>':'')+summary+pause+
       '<label>Tryb pomiaru EMS<select id="topology" data-topology="true" '+(ready?'':'disabled')+'><option value="load_only" '+(selected==="load_only"?'selected':'')+'>Zero Export To Load</option><option value="load_with_external_ct" '+(selected==="load_with_external_ct"?'selected':'')+'>Zero Export To CT</option></select></label>'+
-      (this.drafts.topology!==undefined&&selected!==saved?'<p role="status" class="legend">Niezapisana zmiana.</p>':'')+
-      '<p class="legend">W trybie Zero Export To Load zużycie domu pochodzi z wyjścia LOAD. W trybie Zero Export To CT odczyt Load Power z Deye już obejmuje odbiory między CT a portem GRID. Zewnętrzny CT mierzy przyłącze.</p>'+
-      '<p class="legend">EMS zapisze układ pomiarowy po zgodnym odczycie trybu falownika i sprawdzi przypisania encji.</p>'+
-      '<button type="button" id="topology-save" '+(ready?'':'disabled')+'>Zapisz tryb pomiaru</button></section>';
+      '</section>';
   }
   hardwareHtml(){
     const o=this.payload?.options||{},h=o.hardware_profile||{},limits=o.effective_hardware_limits||{};
@@ -2241,7 +2256,7 @@ class DeyeEMSPanel extends HTMLElement {
     const action=this.hardwareOpen?'<button id="hardware-cancel" type="button" class="secondary" '+(this.hardwareCommitting?'disabled':'')+'>Anuluj zmianę</button>':
       '<button id="hardware-open" type="button" class="secondary" '+(this.busy?'disabled':'')+'>'+(h.model_id?"Zmień model falownika":"Wybierz model falownika")+'</button>';
     // Keep the action and its wizard at the top; selecting a model never implicitly stops control.
-    return '<section aria-label="Falownik i ograniczenia"><div class="hardware-heading"><h2>Falownik i ograniczenia</h2>'+action+'</div>'+this.hardwareEditorHtml()+device+
+    return '<section aria-label="Falownik i ograniczenia">'+this.sectionHeaderHtml("Falownik i ograniczenia",action)+this.hardwareEditorHtml()+device+
       '<div class="hardware-summary-grid"><div><h3>Parametry producenta</h3>'+this.infoListHtml("Parametry producenta",catalog)+
       '</div>'+
       '<div><h3>Limity używane przez EMS</h3>'+effective+
@@ -2542,7 +2557,7 @@ class DeyeEMSPanel extends HTMLElement {
             link("diff_"+t,money.format(Math.abs(difference)))+' · '+link("pct_"+t,percentLabel)+'</b></li>';
         }).join('')+'</ul>';
     };
-    return '<section aria-label="Oszczędność na G13"><h2>Oszczędność na G13</h2>'+
+    return '<section aria-label="Oszczędność na G13">'+this.sectionHeaderHtml("Oszczędność na G13",'<button type="submit" form="tariff-cost-form" '+(this.tariffCostBusy?'disabled':'')+'>'+(this.tariffCostBusy?'Odczytuję historię…':'Odśwież wynik')+'</button>')+
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px;align-items:start">'+
       '<form id="tariff-cost-form">'+entityField+
       (ratesCollapsed
@@ -2556,7 +2571,6 @@ class DeyeEMSPanel extends HTMLElement {
               return '<label style="min-width:0">'+label+'<input name="'+id+
                 '" type="number" step="any" min="0" max="100" required value="'+esc(draft[id]??"")+'"></label>';
             }).join('')+'</div></fieldset>').join(''))+
-      '<button type="submit" '+(this.tariffCostBusy?'disabled':'')+'>'+(this.tariffCostBusy?'Odczytuję historię…':'Odśwież wynik')+'</button>'+
       '<p class="legend">Po wybraniu licznika i stawek koszt aktualizuje się automatycznie po zmianie danych i po każdej pełnej godzinie w otwartej zakładce.</p></form>'+
       '<div aria-label="Wyniki porównania"><p class="legend">Porównanie stosuje stawki za energię pobraną po wyczerpaniu wirtualnego magazynu w systemie opustów. Wszystkie taryfy są liczone dla tych samych zakończonych godzin poboru. Kwoty nie obejmują opłat stałych ani rozliczenia energii oddanej do sieci.</p>'+
       '<div id="tariff-cost-result" aria-live="polite">'+(this.tariffCostError?this.runtimeNoticeHtml("warning",this.tariffCostError):'')+
@@ -3121,11 +3135,16 @@ class DeyeEMSPanel extends HTMLElement {
     return this.infoListHtml("Stan konfiguracji Solcast",rows)+(error?this.runtimeNoticeHtml("warning",
       api.reason==="daily_quota_exhausted"?"Limit zapytań API EMS wyczerpany.":"Nie udało się odświeżyć całej prognozy Solcast. Sprawdź prognozę i limit zapytań."):"");
   }
-  solcastHtml(){
+  solcastActionHtml(){
     const api=this.payload?.data?.solcast||{};
     const action=api.api_configured||api.api_enabled?"Zmień ustawienia Solcast":api.status==="ha_entities"?"Ustawienia Solcast w EMS":
       api.api_configured===false?"Połącz z Solcast":"Ustawienia Solcast";
-    if(!this.solcastOpen)return '<button id="solcast-open" class="secondary" '+(this.busy?'disabled':'')+'>'+action+'</button>';
+    return this.solcastOpen?'<button id="solcast-cancel" type="button" class="secondary" '+(this.solcastCommitting?'disabled':'')+'>Anuluj kreator</button>':
+      '<button id="solcast-open" class="secondary" '+(this.busy?'disabled':'')+'>'+action+'</button>';
+  }
+  solcastHtml(){
+    if(!this.solcastOpen)return "";
+    const api=this.payload?.data?.solcast||{};
     const flow=this.solcastFlow,active=this.payload?.mode==="active",disabled=this.busy||active;
     const locked="";
     let body='';
@@ -3133,7 +3152,7 @@ class DeyeEMSPanel extends HTMLElement {
     if(flow?.type==="form")body='<form id="solcast-form"><fieldset '+(disabled?'disabled':'')+'><div class="fields">'+flow.data_schema.map(field=>this.solcastFieldHtml(field)).join("")+'</div></fieldset>'+flow.errors.map(message=>'<p role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(message)+'</p>').join("")+(flow.note?'<p class="notice solcast-note" data-severity="info">'+this.noticeSeverityLabel("info")+esc(flow.note)+'</p>':'')+'<p class="legend">Pobieranie po zapisie może zużyć limit API. Nieznane wykorzystanie pozostaw jako pełny limit doby UTC. Import nie wyłącza pobierania przez inne integracje.</p><div class="actions"><button type="submit" '+(disabled?'disabled':'')+'>'+(flow.step_id==="solcast_import"?'Wczytaj ustawienia do podglądu':'Zapisz i włącz pobieranie API')+'</button></div></form>';
     if(this.solcastConfirmDisable)body='<div role="alert" class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+'Wyłączyć pobieranie prognozy przez EMS? Zapisany klucz i kalibracja pozostaną zachowane.<div class="actions"><button id="solcast-disable-confirm" '+(disabled?'disabled':'')+'>Tak, wyłącz pobieranie</button><button id="solcast-disable-back" class="secondary" '+(this.busy?'disabled':'')+'>Wróć</button></div></div>';
     if(flow?.type==="abort")body='<button id="solcast-reopen" class="secondary" '+(disabled?'disabled':'')+'>Otwórz kreator ponownie</button>';
-    return '<div class="solcast-editor"><h3>Konfiguracja Solcast</h3>'+locked+(this.solcastError?'<p role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(this.solcastError)+'</p>':'')+(this.solcastNotice?'<p role="status" class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+esc(this.solcastNotice)+'</p>':'')+(this.solcastBusy?'<p role="status">'+(this.solcastCommitting?'Zapisywanie ustawień w HA…':'Łączenie z kreatorem HA…')+'</p>':'')+body+'<div class="actions"><button id="solcast-cancel" type="button" class="secondary" '+(this.solcastCommitting?'disabled':'')+'>'+'Anuluj kreator'+'</button></div></div>';
+    return '<div class="solcast-editor"><h3>Konfiguracja Solcast</h3>'+locked+(this.solcastError?'<p role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(this.solcastError)+'</p>':'')+(this.solcastNotice?'<p role="status" class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+esc(this.solcastNotice)+'</p>':'')+(this.solcastBusy?'<p role="status">'+(this.solcastCommitting?'Zapisywanie ustawień w HA…':'Łączenie z kreatorem HA…')+'</p>':'')+body+'</div>';
   }
   bindSolcast(){
     const root=this.shadowRoot;
@@ -3266,8 +3285,12 @@ class DeyeEMSPanel extends HTMLElement {
     const selected=this.tariffOpen?'<p role="status">Wybrana taryfa: <b id="tariff-selected">'+esc(this.tariffSelection||"Nie wybrano taryfy")+'</b></p>':'';
     return '<p>Zapisana taryfa: <b>'+this.historyValue("saved_tariff",esc(savedLabel),"Zapisana taryfa")+'</b></p>'+selected;
   }
+  tariffActionHtml(){
+    if(this.tariffOpen)return '<button id="tariff-cancel" type="button" class="secondary" '+(this.tariffCommitting?'disabled':'')+'>Anuluj kreator</button>';
+    return '<button id="tariff-open" class="secondary" '+(this.busy?'disabled':'')+'>'+(this.payload?.options?.tariff_contract_confirmed===true?"Zmień taryfę":"Wybierz taryfę TAURON")+'</button>';
+  }
   tariffEditorHtml(){
-    if(!this.tariffOpen)return '<button id="tariff-open" class="secondary" '+(this.busy?'disabled':'')+'>'+(this.payload?.options?.tariff_contract_confirmed===true?"Zmień taryfę":"Wybierz taryfę TAURON")+'</button>';
+    if(!this.tariffOpen)return "";
     const flow=this.tariffFlow,active=this.payload?.mode==="active",disabled=this.busy||active;
     let body="";
     if(flow?.type==="form"){
@@ -3277,7 +3300,7 @@ class DeyeEMSPanel extends HTMLElement {
       body+='<form id="tariff-form">'+(flow.note?'<p class="notice solcast-note" data-severity="info">'+this.noticeSeverityLabel("info")+esc(flow.note)+'</p>':'')+'<fieldset '+(disabled?'disabled':'')+'><div class="fields">'+fields+'</div></fieldset>'+flow.errors.map(error=>'<p role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(error)+'</p>').join("")+'<p class="legend">'+stages[flow.step_id]+'</p><button type="submit" '+(disabled?'disabled':'')+'>'+buttons[flow.step_id]+'</button></form>';
     }
     if(flow?.type==="abort")body+='<button id="tariff-reopen" class="secondary" '+(disabled?'disabled':'')+'>Otwórz kreator ponownie</button>';
-    return '<div class="tariff-editor"><h3>Taryfa TAURON</h3><p>Operator: <b>TAURON Dystrybucja</b> · dostępne taryfy: G11, G13, G12w i G12.</p>'+(this.tariffError?'<p role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(this.tariffError)+'</p>':'')+(this.tariffNotice?'<p role="status" class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+esc(this.tariffNotice)+'</p>':'')+(this.tariffBusy?'<p role="status">'+(this.tariffCommitting?'Zapisywanie taryfy w HA…':'Otwieranie podglądu taryfy…')+'</p>':'')+body+'<div class="actions"><button id="tariff-cancel" type="button" class="secondary" '+(this.tariffCommitting?'disabled':'')+'>'+'Anuluj kreator'+'</button></div></div>';
+    return '<div class="tariff-editor"><h3>Taryfa TAURON</h3><p>Operator: <b>TAURON Dystrybucja</b> · dostępne taryfy: G11, G13, G12w i G12.</p>'+(this.tariffError?'<p role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(this.tariffError)+'</p>':'')+(this.tariffNotice?'<p role="status" class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+esc(this.tariffNotice)+'</p>':'')+(this.tariffBusy?'<p role="status">'+(this.tariffCommitting?'Zapisywanie taryfy w HA…':'Otwieranie podglądu taryfy…')+'</p>':'')+body+'</div>';
   }
   bindTariff(){
     const root=this.shadowRoot;
@@ -3651,10 +3674,9 @@ class DeyeEMSPanel extends HTMLElement {
     const tools=(id,name)=>{
       if(this.sourceOpen)return "";
       const action=id==="loads"?"Edytuj odbiorniki":"Edytuj encje";
-      const hint=id==="loads"?"Wybierz odbiornik w sekcji Dodatkowe zużycia.":
-        "Każde przypisanie można edytować niezależnie od profilu.";
-      return '<div class="source-edit-tools" role="row"><button type="button" data-edit-sources="'+id+'" aria-label="'+action+' · '+esc(name)+'" '+
-        (this.busy?"disabled":"")+'>'+action+'</button><span>'+hint+'</span></div>';
+      const hint=id==="loads"?"Wybierz odbiornik w sekcji Dodatkowe źródła zużycia.":"";
+      return '<div class="source-edit-tools" role="row">'+(hint?'<span>'+hint+'</span>':'')+'<button type="button" data-edit-sources="'+id+'" aria-label="'+action+' · '+esc(name)+'" '+
+        (this.busy?"disabled":"")+'>'+action+'</button></div>';
     };
     const sheets=groups.map(([id,name,,rows])=>
       '<div class="source-sheet" id="source-sheet-'+id+'" role="table" aria-label="'+esc(name)+'"'+(id===current?'':' hidden')+'>'+tools(id,name)+rows+'</div>').join("");
@@ -3670,9 +3692,9 @@ class DeyeEMSPanel extends HTMLElement {
       panelLineIcon("M4 16L16 4l4 4L8 20H4z M14 6l4 4")+'Zmień przypisania</button> <button type="button" id="sources-profile" '+(this.busy?'disabled':'')+'>Wybierz profil</button>';
     const toggle='<button type="button" id="source-identifiers" aria-controls="source-readings" aria-expanded="'+
       Boolean(this.showSourceIds)+'">'+(this.showSourceIds?"Ukryj encje":"Pokaż encje")+'</button>';
-    return '<div class="source-heading"><div><h2>Źródła danych</h2><div class="source-meta">'+
+    return this.sectionHeaderHtml("Źródła danych",toggle+edit)+'<div class="source-meta">'+
       '<span>Profil baterii <b>'+this.historyValue("battery_source_profile",esc(profile),"Źródło danych baterii")+'</b></span>'+
-      '<span>Prefiks encji <b>'+this.historyValue("entity_prefix",esc(prefix),"Prefiks encji Deye")+'</b></span></div></div><div class="source-actions">'+toggle+edit+'</div></div>';
+      '<span>Prefiks encji <b>'+this.historyValue("entity_prefix",esc(prefix),"Prefiks encji Deye")+'</b></span></div>';
   }
   sourcesHtml(sourceStageChanged=true){
     const active=this.payload?.mode==="active",disabled=this.busy||active,flow=this.sourceFlow;
@@ -3823,16 +3845,17 @@ class DeyeEMSPanel extends HTMLElement {
       const toggle='<label class="load-switch"><input type="checkbox" data-load-toggle="'+index+
         '" aria-label="Uwzględniaj '+esc(name)+' w prognozie SoC" '+(enabled?'checked':'')+' '+attrs+
         '><b>'+(enabled?'W prognozie SoC':'Poza prognozą SoC')+'</b></label>';
-      return '<li class="meter-tile load-row"><div class="load-title"><h3>'+esc(name)+'</h3>'+toggle+'</div>'+
+      const actions='<button class="secondary" data-load-edit="'+index+'" '+attrs+'>Edytuj</button><button class="secondary" data-load-delete="'+index+'" '+attrs+'>Usuń</button>';
+      return '<li class="meter-tile load-row">'+this.sectionHeaderHtml(name,actions,3)+toggle+
         '<div class="load-readings">'+reading(load.energy_entity,false)+(load.power_entity?reading(load.power_entity,true):'')+'</div>'+
-        this.loadProfileHtml(load)+'<div class="actions"><button class="secondary" data-load-edit="'+index+'" '+attrs+
-        '>Edytuj</button><button class="secondary" data-load-delete="'+index+'" '+attrs+'>Usuń</button></div></li>';
+        this.loadProfileHtml(load)+'</li>';
     }).join("");
     const choices=units=>Object.entries(this._hass?.states||{}).filter(([id,s])=>id.startsWith("sensor.")&&units.includes(s.attributes?.unit_of_measurement)).map(([id,s])=>'<option value="'+esc(id)+'" label="'+esc(s.attributes?.friendly_name||id)+' · '+esc(s.attributes?.unit_of_measurement)+'"></option>').join("");
     const draft=this.loadDraft;
     const editor=draft?'<form id="load-form"><h3>'+(draft.original_energy_entity?'Edytuj odbiornik':'Nowy odbiornik')+'</h3><fieldset '+(disabled?'disabled':'')+'><div class="fields"><label>Nazwa odbiornika<input data-load-field="name" required maxlength="80" value="'+esc(draft.name)+'"></label><label>Encja licznika energii (Wh / kWh)<input data-load-field="energy_entity" required pattern="sensor\\.[a-z0-9_]+" list="load-energy-options" placeholder="sensor.licznik_energii" value="'+esc(draft.energy_entity)+'"></label><label>Encja pomiaru mocy (W / kW, opcjonalna)<input data-load-field="power_entity" pattern="sensor\\.[a-z0-9_]+" list="load-power-options" placeholder="Opcjonalna" value="'+esc(draft.power_entity)+'"></label></div><p class="legend">Profil odbiornika trafia do prognozy SoC. Zużycie musi być w bilansie domu.</p></fieldset><div class="actions"><button type="submit" '+(disabled?'disabled':'')+'>Zapisz odbiornik</button><button type="button" id="load-cancel" class="secondary" '+(this.busy?'disabled':'')+'>Anuluj</button></div><datalist id="load-energy-options">'+choices(["Wh","kWh"])+'</datalist><datalist id="load-power-options">'+choices(["W","kW"])+'</datalist></form>':'';
     const confirmation=this.loadDelete?'<div role="alert" class="notice" data-severity="warning">'+this.noticeSeverityLabel("warning")+'Usunąć „'+esc(this.loadDelete.name)+'” z EMS? Źródłowe encje pomiarowe i ich historia pozostaną w HA.<div class="actions"><button id="load-confirm-delete" '+(disabled?'disabled':'')+'>Usuń z EMS</button><button id="load-cancel-delete" class="secondary" '+(this.busy?'disabled':'')+'>Anuluj</button></div></div>':'';
-    return '<section id="loads-section"><h2>Dodatkowe zużycia</h2>'+locked+(this.loadError?'<div role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(this.loadError)+'</div>':'')+(loads.length?'<ul class="loads">'+list+'</ul>':'<p class="legend">'+(ready?'Brak skonfigurowanych odbiorników. Podstawą pozostaje pomiar domu.':'Oczekiwanie na listę odbiorników…')+'</p>')+confirmation+(!draft?'<button id="load-add" class="secondary" '+(disabled?'disabled':'')+'>Dodaj odbiornik</button>':'')+editor+'</section>';
+    const action=!draft?'<button id="load-add" class="secondary" '+(disabled?'disabled':'')+'>Dodaj odbiornik</button>':'';
+    return '<section id="loads-section">'+this.sectionHeaderHtml("Dodatkowe źródła zużycia",action)+locked+(this.loadError?'<div role="alert" class="notice error" data-severity="error">'+this.noticeSeverityLabel("error")+esc(this.loadError)+'</div>':'')+confirmation+editor+(loads.length?'<ul class="loads">'+list+'</ul>':'<p class="legend">'+(ready?'Brak skonfigurowanych odbiorników. Podstawą pozostaje pomiar domu.':'Oczekiwanie na listę odbiorników…')+'</p>')+'</section>';
   }
   bindLoads(){
     const root=this.shadowRoot,loads=this.payload?.effective_loads||[],revision=this.payload?.loads_revision;
@@ -3982,7 +4005,7 @@ class DeyeEMSPanel extends HTMLElement {
       (this.dashboardEmbedded?"":view("ems-seasons",this.seasonSettingsHtml()))+
       view('ems-settings',this.startupControlHtml()+this.postSaveHtml()+(this.actionError&&!this.actionErrorVisible()?'<details><summary>Ostatnia nieudana akcja · historia</summary><p>'+esc(this.actionError.message)+'</p><button id="action-error-dismiss" class="secondary">Usuń wpis</button></details>':'')+'<section id="ems-settings" tabindex="-1" aria-label="O panelu"><div><h2>Konfiguracja EMS</h2></div></section>'+(this.dashboardEmbedded?this.seasonSettingsHtml():""))+
       // Keep tariff selection with the configuration wizards; the tariff plan remains an independent read-only view.
-      view('ems-settings','<section><h2>Taryfa energii</h2>'+this.tariffSelectionHtml()+this.tariffEditorHtml()+'</section>')+
+      view('ems-settings','<section>'+this.sectionHeaderHtml("Taryfa energii",this.tariffActionHtml())+this.tariffSelectionHtml()+this.tariffEditorHtml()+'</section>')+
       view('ems-settings',this.hardwareHtml()+this.updatesHtml()+
       this.meteringSettingsHtml()+
       this.sourcesHtml(sourceStageChanged)+
@@ -3991,10 +4014,10 @@ class DeyeEMSPanel extends HTMLElement {
         [reserveWritable?"forecast":"warning","Minimum obliczone z bieżącego progu Deye",boundValid?this.historyValue("minimum_soc_bound",num(lowerBound)+"%","Minimum obliczone z bieżącego progu Deye"):"Brak poprawnego odczytu Battery Low SOC"],
         ["source","Skuteczna rezerwa",this.historyValue("min_soc_percent",num(floor)+"%","Skuteczna rezerwa")]
       ])+'</section>'+
-      '<section><h2>Fotowoltaika i Solcast</h2><div class="fields">'+basicField("pv_peak_kwp","Zapisz moc PV")+'</div>'+this.solcastSettingsHtml()+this.solcastHtml()+'</section>'+
+      '<section>'+this.sectionHeaderHtml("Fotowoltaika i Solcast",this.solcastActionHtml())+this.solcastHtml()+this.solcastSettingsHtml()+'<div class="fields">'+basicField("pv_peak_kwp","Zapisz moc PV")+'</div></section>'+
       '<section><h2>Przyłącze sieciowe</h2><div class="fields">'+basicField("grid_import_limit_kw","Zapisz limit łączny")+basicField("grid_phase_limit_kw","Zapisz limit fazowy")+'</div><p class="legend">Maksymalny dozwolony pobór całej instalacji z sieci, niezależny od mocy falownika. Obowiązuje w trybach Zero Export To Load i Zero Export To CT. W trybie Zero Export To CT obejmuje również odbiory między przyłączem a portem GRID. Regulator zachowuje zapas 0,5 kW na całym przyłączu. Dla falownika jednofazowego uwzględnia także limit fazowy z zapasem 0,25 kW. Moc falownika, limit ładowarki i BMS pozostają osobnymi ograniczeniami.</p></section>'+
       this.loadsHtml()+
-      '<section><h2>Limity ładowania i parametry falownika</h2><div class="fields">'+Object.entries(labels).filter(([key])=>!["min_soc_percent","capacity_kwh","pv_peak_kwp","grid_import_limit_kw","grid_phase_limit_kw"].includes(key)&&(key!=="pv_forecast_reference_kwp"||o.pv_forecast_mode==="specific_profile")).map(([key,label])=>{
+      '<section>'+this.sectionHeaderHtml("Limity ładowania i parametry falownika",'<button id="recalculate" class="secondary" '+(this.busy?'disabled':'')+'>Przelicz plan</button>')+'<div class="fields">'+Object.entries(labels).filter(([key])=>!["min_soc_percent","capacity_kwh","pv_peak_kwp","grid_import_limit_kw","grid_phase_limit_kw"].includes(key)&&(key!=="pv_forecast_reference_kwp"||o.pv_forecast_mode==="specific_profile")).map(([key,label])=>{
         // Use the saved profile so an unconfirmed wizard choice cannot lock these fields.
         const model=o.hardware_profile?.model_id;
         const locked=Boolean(model&&model!=="custom"&&
@@ -4007,7 +4030,7 @@ class DeyeEMSPanel extends HTMLElement {
         const reference=key==="pv_forecast_reference_kwp";
         const defaultHint=reference?' placeholder="'+esc(this.drafts.pv_peak_kwp??o.pv_peak_kwp??"")+'"':'';
         return '<label>'+esc(label)+(reference?' <small>(domyślnie moc paneli PV)</small>':'')+'<input'+defaultHint+' data-key="'+key+'" type="number" min="'+r[0]+'" max="'+r[1]+'" step="'+r[2]+'" value="'+esc(value)+'"'+(locked?' disabled':'')+'><button data-save="'+key+'" class="secondary" '+(locked||this.busy?'disabled':'')+'>Zapisz</button>'+this.settingHistory(key,label)+'</label>';
-      }).join("")+'</div><p class="legend">Cele zimowy i ładowania z sieci: 45–100%. Letni cel przed produkcją PV: 5–100%, z nadrzędną rezerwą. Letni cel sam nie zezwala na pobór z sieci.</p><button id="recalculate" class="secondary" '+(this.busy?'disabled':'')+'>Przelicz plan</button></section>')+
+      }).join("")+ '</div></section>')+
       view('ems-diagnostics',this.engineDiagnosticsHtml({readSetting,selectedSource,balancing,restoring})+this.telemetryDiagnosticsHtml()+this.summerControlHtml()+this.chargeStopsHtml()+this.commandDiagnosticsHtml()+this.physicalTariffHtml())+
       view('ems-meters','<section aria-label="Regulacja ładowania"><h2>Regulacja ładowania</h2>'+this.infoListHtml("Nastawy ładowania",[
         ["forecast","Żądany limit ładowania",this.historyValue("charge_request",num(request,2)+" A","Żądany limit ładowania")],

@@ -1,5 +1,5 @@
 name: Test and release integration
-# Deye EMS release: 4.6.0
+# Deye EMS release: 4.6.1
 
 on:
   push:
@@ -89,10 +89,10 @@ jobs:
               output.write(f'version={version}\n')
           PY
       - name: Render current desktop and phone previews
-        continue-on-error: true
         run: |
           python -m pip install playwright
           python -m playwright install --with-deps chromium
+          python tools/capture_gallery.py --verify-only
           python tools/capture_release_views.py
       - name: Publish new version once
         env:
