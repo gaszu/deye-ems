@@ -154,6 +154,16 @@ def verify_button_style(page):
             paletteErrors.push({label:query,actual:getComputedStyle(element).color,expected:color});
         }
       }
+      const reserve=root.querySelector('#model-chart .model-reserve-line');
+      const reserveKey=root.querySelector('.model-key .key-reserve');
+      if(reserve&&reserve.getClientRects().length){
+        if(!reserveKey||!reserveKey.getClientRects().length)paletteErrors.push({label:'missing reserve legend'});
+        else{
+          const line=getComputedStyle(reserve),swatch=getComputedStyle(reserveKey,'::before');
+          if(line.stroke!==swatch.borderTopColor||swatch.borderTopStyle!=='dashed'||line.strokeDasharray==='none')
+            paletteErrors.push({label:'reserve legend differs from dashed chart line',actual:[line.stroke,line.strokeDasharray,swatch.borderTopColor,swatch.borderTopStyle]});
+        }
+      }
       return paletteErrors.concat([...root.querySelectorAll(selector)].filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden').flatMap(el=>{
         const actual=getComputedStyle(el),differences=properties.filter(key=>actual[key]!==expected[key]);
         return differences.length?[{label:(el.innerText||el.id||'').trim(),differences:differences.map(key=>[key,actual[key],expected[key]])}]:[];

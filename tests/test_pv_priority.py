@@ -33,6 +33,20 @@ class PVPriority(unittest.TestCase):
                 self.assertAlmostEqual(result["net_grid_need_w"], 5000)
                 self.assertEqual(result["need_a"], 100)
 
+    def test_unavailable_net_need_has_a_specific_reason_and_is_not_zero(self):
+        for changes, expected in (({"safety_only": True}, "safety_only"),
+                                  ({"telemetry_valid": False}, "telemetry_invalid"),
+                                  ({"soc_valid": False}, "soc_invalid"),
+                                  ({"remaining_h": 0}, "deadline_invalid"),
+                                  ({"target_soc": None}, "target_invalid")):
+            with self.subTest(changes=changes):
+                result = calculate_grid_charge(charging(**changes))
+                self.assertIsNone(result["net_grid_need_w"])
+                self.assertEqual(result["net_grid_need_status"], expected)
+        result = calculate_grid_charge(charging(soc=75, target_soc=69))
+        self.assertEqual(result["net_grid_need_w"], 0)
+        self.assertEqual(result["net_grid_need_status"], "calculated")
+
     def test_pv_credit_subtracts_all_native_import_and_storage_efficiency_once(self):
         result = calculate_grid_charge(charging(battery_power_w=-7000,
             grid_port_w=3500, grid_port_phases_w=[1200, 1200, 1100]))

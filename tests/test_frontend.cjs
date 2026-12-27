@@ -176,6 +176,8 @@ test("model chart includes conservative curve, real elapsed time and SoC goals",
   assert.match(html,/class="model-p10"/);
   assert.match(html,/class="model-target-marker" cx="240.0"/);
   assert.match(html,/P10 — ostrożna prognoza/);
+  assert.match(html,/class="model-reserve-line"[^>]+stroke-dasharray="7 7"/);
+  assert.match(html,/class="key-reserve">Minimalna rezerwa/);
   assert.match(html,/P50 — typowa prognoza/);
   const gap=panel.modelChartHtml([{...rows[0],soc_percent:null},rows[1],rows[2]],5);
   assert.doesNotMatch(gap,/M0.0,220.0/);
@@ -726,7 +728,8 @@ test("PV priority preserves genuine zero and never renders malformed diagnostics
   for(const value of [undefined,null,true,false,"2300","",-1,NaN,Infinity]){
     Object.assign(panel.payload.data.control,{pv_surplus_credit_w:value,net_grid_need_w:value});
     const html=panel.pvPriorityHtml();
-    assert.equal((html.match(/<strong class="model-power-value">— <small>kW/g)||[]).length,2,String(value));
+    assert.equal((html.match(/<strong class="model-power-value model-power-unavailable">Brak wyliczenia/g)||[]).length,2,String(value));
+    assert.match(html,/Silnik nie zwrócił wyliczonego zapotrzebowania/);
     assert.doesNotMatch(html,/<strong class="model-power-value">0 <small>kW/);
   }
 });
@@ -736,13 +739,28 @@ test("PV priority hides stale future and telemetry-invalid powers",()=>{
   Object.assign(panel.payload.data.control,{pv_surplus_credit_w:2300,net_grid_need_w:1700});
   for(const updated of [new Date(NOW-30001).toISOString(),new Date(NOW+1).toISOString(),null,"malformed"]){
     panel.payload.data.updated_at=updated;
-    assert.equal((panel.pvPriorityHtml().match(/<strong class="model-power-value">— <small>kW/g)||[]).length,2);
+    assert.equal((panel.pvPriorityHtml().match(/<strong class="model-power-value model-power-unavailable">Brak wyliczenia/g)||[]).length,2);
   }
   panel.payload.data.updated_at=new Date(NOW).toISOString();
   panel.payload.data.inputs.telemetry_valid=false;
-  assert.equal((panel.pvPriorityHtml().match(/<strong class="model-power-value">— <small>kW/g)||[]).length,2);
+  assert.equal((panel.pvPriorityHtml().match(/<strong class="model-power-value model-power-unavailable">Brak wyliczenia/g)||[]).length,2);
   panel.payload.data.inputs.telemetry_valid=true;
   assert.match(panel.pvPriorityHtml(),/<strong class="model-power-value">2,3 <small>kW/);
+});
+
+test("PV priority explains which guard or mode prevents calculation",()=>{
+  const {panel}=fixture(),data=panel.payload.data;
+  data.control.net_grid_need_w=null;
+  for(const [status,reason] of [["deadline_invalid","Brak poprawnego terminu"],["target_invalid","Brak poprawnego celu"],["soc_invalid","Brak poprawnego odczytu SoC"],["safety_only","Silnik sprawdza zabezpieczenia"]]){
+    data.control.net_grid_need_status=status;
+    assert.ok(panel.pvPriorityHtml().includes(reason));
+  }
+  data.control.top_balance_phase="waiting_for_taper";
+  assert.match(panel.pvPriorityHtml(),/TOP BALANCE steruje ładowaniem zamiast zwykłego planu/);
+  data.inputs.telemetry_valid=false;
+  assert.match(panel.pvPriorityHtml(),/Brak poprawnych, aktualnych pomiarów/);
+  data.updated_at=new Date(NOW-30001).toISOString();
+  assert.match(panel.pvPriorityHtml(),/Brak świeżego odczytu silnika EMS/);
 });
 
 test("PV priority uses runtime attribution without substituting CT raw PV or a register-derived power",()=>{
@@ -755,7 +773,7 @@ test("PV priority uses runtime attribution without substituting CT raw PV or a r
   assert.equal(panel.pvPriorityHtml(),initial);
   delete panel.payload.data.control.pv_surplus_credit_w;
   delete panel.payload.data.control.net_grid_need_w;
-  assert.equal((panel.pvPriorityHtml().match(/<strong class="model-power-value">— <small>kW/g)||[]).length,2);
+  assert.equal((panel.pvPriorityHtml().match(/<strong class="model-power-value model-power-unavailable">Brak wyliczenia/g)||[]).length,2);
 });
 
 test("PV-covered charge need is distinct from a reached SoC target",()=>{

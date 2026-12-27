@@ -378,7 +378,7 @@ h3{font-size:15px!important}.grid.stats strong,.meter-tile strong{font-variant-n
 .panel-info-list{gap:3px!important}.panel-info-list li{border-radius:3px!important;padding:8px 10px!important}
 table{font-variant-numeric:tabular-nums}th{background:#13202d}tr:hover td{background:#243647}
 button,.button-link{border-radius:5px!important}
-.model-p50{stroke:#40ce91}.model-p10{stroke:#f3b359;stroke-dasharray:6 3}.model-target-marker{fill:#63b5ef;stroke:var(--primary-background-color);stroke-width:1}.model-key{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;margin:12px 0}.target-projection{display:grid;gap:8px;margin-top:12px}.target-scenario{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center;font-size:13px}.target-scenario b{font-size:15px}.target-gauge{grid-column:1/-1;height:6px;border-radius:4px;background:var(--divider-color);overflow:hidden}.target-gauge i{display:block;height:100%;border-radius:4px}.target-gauge .p10{background:#f3b359}.target-gauge .p50{background:#40ce91}.target-risk{font-size:13px;line-height:1.35;margin:5px 0 0}.target-risk[data-target-risk=warning]{color:#f3b359}.target-risk[data-target-risk=ok]{color:#40ce91}.model-key span::before{content:"";display:inline-block;width:12px;height:4px;margin-right:5px;vertical-align:middle;border-radius:2px;background:currentColor}.key-p50{color:#40ce91}.key-p10{color:#f3b359}.key-target{color:#63b5ef}.key-reserve{color:var(--secondary-text-color)}
+.model-p50{stroke:#40ce91}.model-p10{stroke:#f3b359;stroke-dasharray:6 3}.model-target-marker{fill:#63b5ef;stroke:var(--primary-background-color);stroke-width:1}.model-key{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;margin:12px 0}.target-projection{display:grid;gap:8px;margin-top:12px}.target-scenario{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center;font-size:13px}.target-scenario b{font-size:15px}.target-gauge{grid-column:1/-1;height:6px;border-radius:4px;background:var(--divider-color);overflow:hidden}.target-gauge i{display:block;height:100%;border-radius:4px}.target-gauge .p10{background:#f3b359}.target-gauge .p50{background:#40ce91}.target-risk{font-size:13px;line-height:1.35;margin:5px 0 0}.target-risk[data-target-risk=warning]{color:#f3b359}.target-risk[data-target-risk=ok]{color:#40ce91}.model-key span::before{content:"";display:inline-block;width:12px;height:4px;margin-right:5px;vertical-align:middle;border-radius:2px;background:currentColor}.key-p50{color:#40ce91}.key-p10{color:#f3b359}.key-target{color:#63b5ef}#model-chart .model-reserve-line{stroke:var(--ems-reserve-line,#e2a351);stroke-dasharray:7 7;stroke-width:1.5}.key-reserve{color:var(--ems-reserve-line,#e2a351)}.model-key .key-reserve::before{width:20px;height:0;border-top:2px dashed var(--ems-reserve-line,#e2a351);background:none;border-radius:0}
 /* A card's heading, primary action and explanatory content use one layout.
    On narrow screens the title and action wrap internally, not onto separate rows. */
 .ems-section-heading{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:nowrap;margin:0 0 12px;min-width:0}
@@ -776,13 +776,13 @@ class DeyeEMSPanel extends HTMLElement {
     return '<div class="model-chart"><div class="model-chart-scale" aria-hidden="true"><span>100%</span><span>50%</span><span>0%</span></div>'+
       '<div class="model-chart-body"><div class="model-chart-plot">'+
       '<svg id="model-chart" viewBox="0 20 960 200" preserveAspectRatio="none" role="img" aria-label="Prognozowany SoC w procentach w czasie lokalnym">'+
-      (floor!==null?'<line x1="0" x2="960" y1="'+(220-floor*2)+'" y2="'+(220-floor*2)+'" stroke-dasharray="7 7"/>':'')+
+      (floor!==null?'<line class="model-reserve-line" x1="0" x2="960" y1="'+(220-floor*2)+'" y2="'+(220-floor*2)+'" stroke-dasharray="7 7" vector-effect="non-scaling-stroke"/>':'')+
       typical+conservative+markers+
       '<g id="model-chart-crosshair" visibility="hidden" aria-hidden="true"><line x1="0" x2="0" y1="20" y2="220"/><line x1="0" x2="960" y1="20" y2="20"/></g>'+
       '</svg><output id="model-chart-readout" aria-live="off" hidden></output></div>'+
       '<div class="model-chart-times">'+ticks.map(index=>'<time style="left:'+(100*pos(rows[index],index))+'%">'+esc(time(rows[index].timestamp))+'</time>').join("")+'</div>'+
       '<p class="legend">Czas lokalny (data i godzina)</p></div></div>'+
-      '<div class="model-key"><span class="key-p50">P50 — typowa prognoza</span>'+(conservative?'<span class="key-p10">P10 — ostrożna prognoza</span>':"")+'<span class="key-reserve">Minimalna rezerwa</span>'+(markers?'<span class="key-target">Cel SoC</span>':"")+'</div><p class="legend">To prognoza zwykłej pracy EMS, nie pomiar.</p>'+
+      '<div class="model-key"><span class="key-p50">P50 — typowa prognoza</span>'+(conservative?'<span class="key-p10">P10 — ostrożna prognoza</span>':"")+(floor!==null?'<span class="key-reserve">Minimalna rezerwa</span>':"")+(markers?'<span class="key-target">Cel SoC</span>':"")+'</div><p class="legend">To prognoza zwykłej pracy EMS, nie pomiar.</p>'+
       (limited?'<p class="legend">Wykres kończy się na ostatnim okresie taryfowym z wyliczonym celem. Późniejsze okna są w planie taryfy.</p>':'');
   }
   bindModelChart(rows){
@@ -2023,7 +2023,29 @@ class DeyeEMSPanel extends HTMLElement {
     const d=this.payload?.data,c=d?.control;
     const ready=this.snapshotFresh()&&d?.inputs?.telemetry_valid===true;
     const power=key=>ready&&typeof c?.[key]==="number"&&Number.isFinite(c[key])&&c[key]>=0?c[key]/1000:null;
-    const card=(label,key)=>'<article><span class="label">'+label+'</span><strong class="model-power-value">'+this.historyValue(key,num(power(key))+' <small>kW</small>',label)+'</strong></article>';
+    // Distinguish invalid inputs, a mode that does not calculate ordinary
+    // demand, and actual zero. An older backend may omit the reason code.
+    const unavailable=key=>{
+      if(!this.snapshotFresh())return "Brak świeżego odczytu silnika EMS.";
+      if(d?.inputs?.telemetry_valid!==true)return "Brak poprawnych, aktualnych pomiarów. Sprawdź Diagnostykę.";
+      if(c?.top_balance_phase||d?.top_balance?.enabled===true)return "TOP BALANCE steruje ładowaniem zamiast zwykłego planu.";
+      const reasons={safety_only:"Silnik sprawdza zabezpieczenia, nie wylicza zwykłego doładowania.",
+        telemetry_invalid:"Pomiary nie przeszły kontroli regulatora.",
+        battery_power_inputs_invalid:"Brak prawidłowych danych napięcia lub sprawności ładowania.",
+        soc_invalid:"Brak poprawnego odczytu SoC baterii.",
+        deadline_invalid:"Brak poprawnego terminu najbliższego celu SoC.",
+        target_invalid:"Brak poprawnego celu SoC lub danych magazynu."};
+      if(key==="net_grid_need_w"&&Object.hasOwn(reasons,c?.net_grid_need_status))return reasons[c.net_grid_need_status];
+      if(c?.runtime_reason==="waiting_for_startup_control")return "EMS czeka na zakończenie kontroli rozruchu.";
+      if(c?.runtime_reason==="correcting_inverter_settings")return "EMS uzgadnia nastawy falownika.";
+      return key==="net_grid_need_w"?"Silnik nie zwrócił wyliczonego zapotrzebowania.":"Silnik nie zwrócił wyliczonej nadwyżki PV.";
+    };
+    const card=(label,key)=>{
+      const value=power(key);
+      return '<article><span class="label">'+label+'</span>'+(value===null
+        ?'<strong class="model-power-value model-power-unavailable">Brak wyliczenia</strong><span class="sub">'+esc(unavailable(key))+'</span>'
+        :'<strong class="model-power-value">'+this.historyValue(key,num(value)+' <small>kW</small>',label)+'</strong>')+'</article>';
+    };
     return '<div class="model-power" aria-label="Priorytet PV"><div class="grid">'+
       card("Nadwyżka PV do ładowania (szacunek zachowawczy)","pv_surplus_credit_w")+
       card("Wyliczona potrzeba doładowania z sieci","net_grid_need_w")+
@@ -4189,6 +4211,7 @@ class DeyeEMSPanel extends HTMLElement {
       main :is(.history-value,.history-value:hover:not(:disabled)){color:inherit}
       main :is(button,.button-link):not([data-history-entity],.flow-hour,.ems-scroll-views,#ems-ha-menu,.ems-menu-toggle,.source-groups button,[data-dismiss-hardware-notice]):focus-visible{outline:2px solid var(--ems-value-setting);outline-offset:3px}
       main :is(button,.button-link):not([data-history-entity],.flow-hour,.ems-scroll-views,#ems-ha-menu,.ems-menu-toggle,.source-groups button,[data-dismiss-hardware-notice]):is(:disabled,[aria-disabled=true]){background:#25282c!important;color:#a8aeb5!important;border-color:#575b61!important}
+      main .model-power strong.model-power-unavailable{font-size:clamp(16px,2.1vw,21px)!important;letter-spacing:0;color:var(--ems-value-setting)}
       .tn-wrap{--tn-good:var(--ems-value-read);--tn-proj:var(--ems-value-setting)}`+
       '</style>'+this.homeAssistantBarHtml()+'<main'+(this.dashboardEmbedded?'':' data-ems-section="'+this.activePanelSection+'"')+'><div class="ems-controls"><header class="ems-header" aria-label="Sterowanie EMS"><div class="mode-controls">'+this.modeControlsHtml()+'</div>' +(this.dashboardEmbedded?'<button class="secondary ems-menu-toggle" id="ems-menu-toggle" aria-controls="ems-section-menu" aria-expanded="'+Boolean(this.sectionMenuOpen)+'">Sekcje</button>':'')+'</header><div class="ems-current-message">'+this.hardwareNoticesHtml()+this.runtimeMessagesHtml()+this.seasonStatusHtml()+'</div></div>'+
       '<div class="ems-layout">'+(this.dashboardEmbedded?'<nav id="ems-section-menu" aria-label="Sekcje Deye EMS" class="ems-side-nav'+(this.sectionMenuOpen?' menu-open':'')+'">'+

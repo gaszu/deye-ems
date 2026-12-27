@@ -396,7 +396,8 @@ def calculate_grid_charge(g: dict, *, ordinary_policy=None) -> dict:
                     write=change and (not same_attempt or age >= 10), safety=True,
                     reason="safety_" + cap["reason"] if change else "safety_hold",
                     unreachable=False, gap_kwh=0, projected_soc=None,
-                    total_charge_pace_w=None, net_grid_need_w=None)
+                    total_charge_pace_w=None, net_grid_need_w=None,
+                    net_grid_need_status="safety_only")
     soc, target, hours = g.get("soc"), g.get("target_soc"), g.get("remaining_h")
     capacity = g.get("capacity_kwh", 66)
     minimum = g.get("minimum_soc_percent", 40)
@@ -433,11 +434,19 @@ def calculate_grid_charge(g: dict, *, ordinary_policy=None) -> dict:
                    and scheduled_pace > cap["cap_a"] * voltage + cap["pv_surplus_credit_w"])
     projected = (min(100, soc + cap["cap_a"] * voltage / 1000 * hours * storage_eta / (capacity / 100))
                  if soc_ok and power_valid else None)
+    # Missing demand is not a measured zero. Report which prerequisite was
+    # unavailable, independently of the actuator's later stop/hold reason.
+    net_status = ("telemetry_invalid" if not cap["telemetry_ok"] else
+                  "battery_power_inputs_invalid" if not power_valid else
+                  "soc_invalid" if g.get("soc_valid") is not True or not _number(soc) or not 0 <= soc <= 100 else
+                  "deadline_invalid" if not _number(hours) or not 0 < hours <= 24 else
+                  "target_invalid" if not soc_ok else "calculated")
     result = dict(cap, need_a=need, next_a=current, write=False, safety=False,
                   unreachable=bool(unreachable),
                   gap_kwh=round(gap, 6), projected_soc=round(projected, 3) if projected is not None else None,
                   total_charge_pace_w=round(total_pace, 6) if power_valid and soc_ok else None,
-                  net_grid_need_w=round(net_need, 6) if net_need is not None and power_valid and soc_ok else None)
+                  net_grid_need_w=round(net_need, 6) if net_need is not None and power_valid and soc_ok else None,
+                  net_grid_need_status=net_status)
     # No charge, a failed snapshot and lower load/BMS limits take precedence
     # over all time/ramp gates. Identical failed writes are retried, not flooded.
     force_zero = not allowed or (need == 0 and g.get("taper_to_zero") is not True) or not cap["telemetry_ok"] or not pending_ok
