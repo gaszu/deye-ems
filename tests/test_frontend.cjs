@@ -336,11 +336,12 @@ test("the model compares source P50 with actual production and warns only during
   const controls=markup.split('<div class="ems-controls">')[1].split('<div class="ems-layout">')[0];
   assert.doesNotMatch(controls,/class="pv-metrics"/);
   const overview=markup.split('id="ems-overview"')[1].split('<div data-ems-view="ems-meters"')[0];
-  assert.match(overview,/<dl class="pv-metrics"/);
+  assert.match(overview,/data-flow-node="pv"/);assert.match(overview,/P10 · bieżące 30 min/);
   assert.match(markup,/<h2 id="ems-forecast"[^>]*>Prognoza modelu<\/h2><div role="status" class="notice pv-observation[\s\S]*?<dl class="pv-metrics"/);
   for(const [key,value] of [["pv_power","0,2"],["forecast_p10","2,1"],["forecast_p50","4"]]){
     const valueLink=new RegExp('data-history-entity="sensor.demo_'+key+'"[^>]+>'+value+' <small>kW','g');
-    assert.equal([...markup.matchAll(valueLink)].length,2);
+    assert.equal([...markup.matchAll(valueLink)].length,key==="pv_power"?1:2);
+    if(key==="pv_power")assert.match(overview,/data-history-entity="sensor.demo_pv_power"[^>]+>200 <small>W/);
   }
   panel.payload.data.plan.quality="invalid";
   panel.render();
@@ -1205,21 +1206,22 @@ test("battery tiles and balancing use Deye sensor values and native history",()=
   assert.match(section("ems-balance"),/data-history-entity="sensor.my_deye_battery_voltage"[^>]+>53,62 V/);
   assert.match(section("ems-balance"),/data-history-entity="sensor.my_deye_battery_current"[^>]+>19,47 A/);
   assert.match(section("ems-overview"),/Ładuje się/);
-  current.state="10.2";
+  current.state="10.2";panel.payload.data.inputs.battery_power=550;
   assert.match(section("ems-overview"),/Rozładowuje się/);
-  current.state="0";
+  current.state="0";panel.payload.data.inputs.battery_power=0;
   assert.match(section("ems-overview"),/Brak przepływu/);
-  current.state="unavailable";
+  current.state="unavailable";panel.payload.data.inputs.battery_power=null;
   assert.match(section("ems-overview"),/Brak odczytu/);
   assert.match(section("ems-balance"),/data-history-entity="sensor.my_deye_battery_current"[^>]+>— A/);
 });
 
-test("renders four simple primary facts and leaves technical settings collapsed",()=>{
+test("renders the live primary flow and leaves technical settings collapsed",()=>{
   const {panel}=fixture([],NOW,true);
   const html=panel.shadowRoot.innerHTML;
-  const stats=html.split('<div class="grid stats" id="ems-overview" tabindex="-1" aria-label="Podsumowanie">')[1].split('</div>')[0];
-  assert.equal((stats.match(/<article class="meter-tile meter-/g)||[]).length,4);
-  assert.match(stats,/Akumulator/);assert.match(stats,/Sieć \/ dom/);assert.match(stats,/Następny cel baterii/);assert.match(stats,/Doładowanie z sieci/);
+  const stats=html.split('id="ems-overview"')[1].split('</section>')[0];
+  assert.equal((stats.match(/data-flow-node="/g)||[]).length,5);
+  for(const node of ["pv","utility","inverter","load","battery"])assert.ok(stats.includes('data-flow-node="'+node+'"'));
+  assert.match(html,/Następny cel baterii/);assert.match(html,/Doładowanie z sieci/);
   const charging = html.split('<h2>Ładowanie akumulatora z sieci</h2>')[1].split('</section>')[0];
   assert.ok(html.indexOf('id="ems-meters"') < html.indexOf('<h2>Ładowanie akumulatora z sieci</h2>'));
   assert.ok(html.indexOf('<h2>Ładowanie akumulatora z sieci</h2>') < html.indexOf('id="ems-balance" tabindex'));
@@ -1618,7 +1620,7 @@ test("CT topology separates zero utility exchange from GRID export feeding an ex
   assert.equal(panel.kw("grid_power"),0);
   assert.equal(panel.kw("grid_port_power"),-2);
   assert.equal(panel.kw("load_power"),5);
-  assert.match(panel.shadowRoot.innerHTML,/Sieć mierzona na CT/);
+  assert.match(panel.shadowRoot.innerHTML,/Sieć \/ CT/);assert.match(panel.shadowRoot.innerHTML,/data-gaszu-edge="ct" data-direction="idle"/);assert.match(panel.shadowRoot.innerHTML,/data-gaszu-edge="grid" data-direction="reverse"/);assert.match(panel.shadowRoot.innerHTML,/data-gaszu-edge="outside" data-direction="forward"/);
   assert.match(meteringTile(topologySection(panel),"Port GRID falownika"),/<strong>2 .*Oddawanie z falownika/);
   panel.payload.data.inputs.telemetry_valid=false;
   Object.assign(panel.payload.data.inputs,{outside_power_valid:false,topology_error:"invalid_ct_grid_balance"});
@@ -1648,7 +1650,7 @@ test("LOAD topology information is visible in the main panel and does not invent
   assert.match(meteringTile(section,"Port GRID falownika"),/<strong>0 .*Brak przepływu/);
   assert.doesNotMatch(section,/<h3>Przyłącze|<h3>Odbiory między GRID a CT/);
   assert.match(section,/Limit mocy falownika dla LOAD: 12 kW/);
-  assert.match(panel.shadowRoot.innerHTML,/dom: pomiar LOAD/);
+  assert.match(panel.shadowRoot.innerHTML,/Odbiory za wyjściem LOAD/);assert.doesNotMatch(panel.shadowRoot.innerHTML,/data-flow-node="outside"/);
   assert.doesNotMatch(panel.shadowRoot.innerHTML,/dom: wszystkie wybrane obwody/);
   assert.equal(calls.length,0);
 });
@@ -1832,7 +1834,7 @@ test("escapes names, source errors and user-visible data",async()=>{
   panel.payload.data.control.reason=attack;
   panel.error=attack;
   panel.render();
-  assert.doesNotMatch(panel.shadowRoot.innerHTML,/<img/);
+  assert.doesNotMatch(panel.shadowRoot.innerHTML.replaceAll('<img src="/deye_ems_static/gaszu-mark.svg" width="38" height="38" alt="GASZU">',""),/<img/);
   assert.match(panel.shadowRoot.innerHTML,/&lt;img/);
   assert.match(panel.shadowRoot.innerHTML,/&quot;alert\(1\)&quot;/);
 });
@@ -3026,7 +3028,7 @@ test("failed action stays visible through normal polling and is escaped until ex
   const {panel}=fixture();panel._hass.callWS=async()=>{throw Error('Brak świeżych pomiarów <img src=x>');};
   assert.equal(await panel.command({command:"mode",mode:"active"}),false);
   panel._hass.callWS=async()=>panel.payload;for(let i=0;i<4;i++)await panel.refresh();
-  assert.match(panel.shadowRoot.innerHTML,/EMS odmówił włączenia sterowania/);assert.doesNotMatch(panel.shadowRoot.innerHTML,/Brak świeżych pomiarów|<img/);
+  assert.match(panel.shadowRoot.innerHTML,/EMS odmówił włączenia sterowania/);assert.doesNotMatch(panel.shadowRoot.innerHTML.replaceAll('<img src="/deye_ems_static/gaszu-mark.svg" width="38" height="38" alt="GASZU">',""),/Brak świeżych pomiarów|<img/);
   await panel.shadowRoot.getElementById("action-error-dismiss").events.click();assert.equal(panel.actionError,null);assert.doesNotMatch(panel.shadowRoot.innerHTML,/EMS odmówił włączenia sterowania/);
 });
 test("only a successful related command clears a persistent action error",async()=>{
@@ -3980,8 +3982,8 @@ test("the compact summary and relocated engine diagnostics are rendered in both 
   for(const embedded of [false,true]){
     const {panel}=fixture([],NOW,embedded);
     const html=panel.shadowRoot.innerHTML;
-    assert.equal((html.match(/<div class="ems-engine-overview">/g)||[]).length,1);
-    const overview=html.split('<div class="ems-engine-overview">')[1].split('</section></div>')[0];
+    assert.equal((html.match(/<div class="ems-engine-overview gaszu-summary-details">/g)||[]).length,1);
+    const overview=html.split('<div class="ems-engine-overview gaszu-summary-details">')[1].split('</section></div>')[0];
     const diagnostics=html.split('<div class="ems-engine-diagnostics">')[1].split('</section></div>')[0];
     for(const heading of ["Plan i taryfa","Regulacja prądu"])assert.ok(overview.includes("<h2>"+heading+"</h2>"),heading);
     for(const heading of ["Silnik i zabezpieczenia","Plan EMS","Polecenie i odczyt nastawy"])assert.ok(diagnostics.includes("<h2>"+heading+"</h2>"),heading);
@@ -3990,7 +3992,7 @@ test("the compact summary and relocated engine diagnostics are rendered in both 
       assert.ok(!overview.includes(label),label);
     }
     assert.ok(!overview.includes("Automatyczny limit Deye"));
-    assert.ok(html.indexOf('<div class="ems-engine-overview">')<html.indexOf('id="ems-meters"'));
+    assert.ok(html.indexOf('<div class="ems-engine-overview gaszu-summary-details">')<html.indexOf('id="ems-meters"'));
   }
 });
 
@@ -4018,11 +4020,11 @@ test("summary displays the saved tariff and prioritizes measured charging curren
     assert.doesNotMatch(section("Plan i taryfa"),/legacy_g13/);
     panel.payload.options.tariff_calendar={issue:"invalid_tariff_configuration"};
     panel.render();
-    assert.match(section("Plan i taryfa"),/<span>Taryfa<\/span><b>—<\/b>/);
+    assert.match(section("Plan i taryfa"),/<span>Taryfa<\/span><b>Taryfa niepotwierdzona<\/b>/);
     panel.payload.options.tariff_calendar=calendar;
     advance(300000);
     panel.render();
-    assert.match(section("Plan i taryfa"),/<span>Taryfa<\/span><b>—<\/b>/);
+    assert.match(section("Plan i taryfa"),/<span>Taryfa<\/span><b>Brak bieżącego odczytu taryfy<\/b>/);
   }
 });
 
@@ -4643,4 +4645,52 @@ test("tariff current measurement and true reserve reference are distinct from pr
   assert.match(panel.tariffTimelineHtml({},panel.tariffPlanWindow()),/Brak pomiaru SoC/);
   o.effective_min_soc_percent=null;
   assert.doesNotMatch(panel.tariffTimelineHtml({},panel.tariffPlanWindow()),/tn-reserve-line/);
+});
+
+
+test("GASZU energy flow follows independently measured signs, treats zero honestly and never animates stale PV",()=>{
+  const {panel,advance}=fixture();
+  const inputs=panel.payload.data.inputs;
+  const diagram=()=>panel.energyFlowHtml({floor:35,chargePaused:false});
+  const edge=(name,dir)=>new RegExp('data-gaszu-edge="'+name+'" data-direction="'+dir+'"');
+  Object.assign(inputs,{grid_power:4600,grid_port_power:4600,raw_load_power:2800,load_power:2800,battery_power:-1200,voltage:52.55});
+  panel.payload.data.pv_observation={actual_kw:null,last_kw:0,last_at:new Date(NOW-180000).toISOString()};
+  let html=diagram();
+  assert.match(html,edge("pv","historical"));assert.match(html,/Przepływ niepotwierdzony/);
+  assert.match(html,edge("grid","forward"));assert.match(html,edge("load","forward"));assert.match(html,edge("battery","forward"));
+  assert.match(html,/Ładuje się/);assert.match(html,/Brak świeżego prądu/);
+  panel.payload.data.pv_observation={actual_kw:0};
+  Object.assign(inputs,{grid_power:-2500,grid_port_power:-2500,battery_power:1000,raw_load_power:0,load_power:0});
+  html=diagram();
+  assert.match(html,edge("pv","idle"));assert.match(html,edge("grid","reverse"));assert.match(html,edge("battery","reverse"));assert.match(html,edge("load","idle"));
+  assert.match(html,/Rozładowuje się/);
+  panel.payload.data.pv_observation={actual_kw:3.5};
+  html=diagram();assert.match(html,edge("pv","forward"));
+  advance(31000);html=diagram();
+  assert.match(html,edge("pv","unknown"));assert.match(html,edge("grid","unknown"));assert.match(html,edge("battery","unknown"));
+  assert.doesNotMatch(html,/marker-(start|end)=/);assert.match(html,/Kierunki przepływu niepotwierdzone/);
+});
+
+test("GASZU CT flow distinguishes the external meter, inverter GRID and the outside LOAD branch",()=>{
+  const {panel}=fixture();
+  panel.payload.options.topology="load_with_external_ct";
+  Object.assign(panel.payload.data.inputs,{topology:"load_with_external_ct",grid_power:0,grid_port_power:-2000,outside_load_w:2000,outside_power_valid:true,load_power:5000,raw_load_power:3000});
+  let html=panel.energyFlowHtml({floor:35,chargePaused:false});
+  for(const [name,dir] of [["ct","idle"],["grid","reverse"],["outside","forward"],["load","forward"]])assert.match(html,new RegExp('data-gaszu-edge="'+name+'" data-direction="'+dir+'"'));
+  assert.match(html,/data-flow-node="outside"/);assert.match(html,/data-flow-node="port"/);assert.match(html,/Dom łącznie:/);
+  panel.payload.data.inputs.outside_power_valid=false;html=panel.energyFlowHtml({floor:35,chargePaused:false});
+  assert.match(html,/data-gaszu-edge="outside" data-direction="unknown"/);assert.match(html,/Brak potwierdzonego bilansu CT–GRID/);
+  panel.payload.data.inputs.topology_error="invalid_ct_grid_balance";html=panel.energyFlowHtml({floor:35,chargePaused:false});
+  assert.doesNotMatch(html,/marker-(start|end)=/);
+});
+
+test("GASZU direct Deye current is shown only when its own reporting timestamp is fresh",()=>{
+  const {panel,advance}=fixture();
+  panel.payload.sources.battery_power="sensor.my_deye_battery_power";
+  panel._hass.states["sensor.my_deye_battery_current"]={state:"-23.47",last_reported:new Date(NOW).toISOString(),attributes:{unit_of_measurement:"A"}};
+  assert.equal(panel.flowBatteryCurrent().value,-23.47);
+  assert.match(panel.energyFlowHtml({floor:35,chargePaused:false}),/23,47 A/);
+  advance(31000);panel.payload.data.updated_at=new Date(NOW+31000).toISOString();
+  assert.equal(panel.flowBatteryCurrent().value,null);
+  assert.match(panel.energyFlowHtml({floor:35,chargePaused:false}),/Brak świeżego prądu/);
 });

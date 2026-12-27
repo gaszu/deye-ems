@@ -596,7 +596,7 @@
     "switch.demo_tou":{state:"on",attributes:{}},
     "sensor.demo_battery_soc":{get state(){return String(example.data.inputs.soc)},attributes:{unit_of_measurement:"%"}},
     "sensor.demo_battery_voltage":{state:"52.55",attributes:{unit_of_measurement:"V"}},
-    "sensor.demo_battery_current":{get state(){return String(example.data.inputs.battery_power/52.55)},attributes:{unit_of_measurement:"A"}},
+    "sensor.demo_battery_current":{get state(){return String(example.data.inputs.battery_power/(example.data.inputs.voltage||52.55))},get last_reported(){return example.data.updated_at},attributes:{unit_of_measurement:"A"}},
     "sensor.demo_battery_power":{get state(){return String(example.data.inputs.battery_power)},attributes:{unit_of_measurement:"W"}},
     "number.demo_battery_low_soc":{state:"50",attributes:{unit_of_measurement:"%"}},
     "sensor.demo_bms_limit":{state:"180",attributes:{unit_of_measurement:"A"}},
@@ -605,7 +605,7 @@
     "sensor.demo_load_power":{get state(){return String(example.data.inputs.load_power)},attributes:{unit_of_measurement:"W"}},
     "sensor.demo_pv_power":{get state(){return String(example.data.pv_observation.actual_kw??"unknown")},attributes:{unit_of_measurement:"kW"}},
     "sensor.deye_inverter_battery_voltage":{state:"52.55",attributes:{unit_of_measurement:"V"}},
-    "sensor.deye_inverter_battery_current":{state:/top-balance=grid-hold/.test(globalThis.location?.search??"")?"0":"-23.47",attributes:{unit_of_measurement:"A"}},
+    "sensor.deye_inverter_battery_current":{state:/top-balance=grid-hold/.test(globalThis.location?.search??"")?"0":"-23.47",get last_reported(){return example.data.updated_at},attributes:{unit_of_measurement:"A"}},
     "sensor.demo_water_heater_energy":{state:"123",attributes:{friendly_name:"Bojler — energia",unit_of_measurement:"kWh"}},
     "sensor.demo_cwu_energy":{state:"456",attributes:{friendly_name:"CWU — energia",unit_of_measurement:"kWh"}},
     "sensor.demo_cwu_power":{state:"500",attributes:{friendly_name:"CWU — moc",unit_of_measurement:"W"}}

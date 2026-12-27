@@ -554,7 +554,7 @@ class DeyeEMSPanel extends HTMLElement {
   }
   modeControlsHtml(){
     const {active,pending,style,mode}=this.modePresentation();
-    return '<div class="pill '+style+(active?'':' shadow')+'">'+this.historyValue('engine_mode',mode,'Tryb pracy EMS')+'</div><button id="mode" '+(this.busy?'disabled':'')+'>'+(active||pending||this.configurationEditId?'Zatrzymaj i obserwuj':'Włącz sterowanie')+'</button>';
+    return '<div class="ems-brand"><img src="/deye_ems_static/gaszu-mark.svg" width="38" height="38" alt="GASZU"><span>Deye EMS</span></div><div class="pill '+style+(active?'':' shadow')+'">'+this.historyValue('engine_mode',mode,'Tryb pracy EMS')+'</div><button id="mode" '+(this.busy?'disabled':'')+'>'+(active||pending||this.configurationEditId?'Zatrzymaj i obserwuj':'Włącz sterowanie')+'</button>';
   }
   bindLiveControls(root=this.shadowRoot,modeRoot=root){
     root.querySelectorAll("[data-dismiss-hardware-notice]").forEach(button=>button.addEventListener("click",()=>
@@ -1616,30 +1616,140 @@ class DeyeEMSPanel extends HTMLElement {
       read.value_a>1000||read.value_a!==read.intent_a||reported===null||reported>now))return null;
     return {read,label:labels[read.status],observed};
   }
-  engineOverviewHtml({request,batteryChargeAmps,chargeCurrentHtml}){
-    const control=this.payload?.data?.control||{};
-    const fresh=this.snapshotFresh(),calendar=this.payload?.options?.tariff_calendar;
-    // The engine confirms the saved tariff; a wizard preview or target-plan source does not.
+  flowBatteryCurrent(){
+    // The direct Deye current has its own report clock; a fresh coordinator
+    // snapshot is not proof that this separate entity is fresh.
+    const reading=this.deyeBatteryReadings().current;
+    const state=reading.entity&&this._hass?.states?.[reading.entity];
+    const stamp=updateTimestamp(state?.last_reported??state?.last_updated);
+    return this.snapshotFresh()&&stamp!==null&&stamp<=Date.now()&&Date.now()-stamp<=30000?reading:{...reading,value:null};
+  }
+  energyFlowHtml({floor,voltageHtml,chargePaused}){
+    const p=this.payload||{},d=p.data||{},o=p.options||{};
+    const {ct,known,topology,fresh,savedMode,mismatch}=this.topologyModes();
+    const matching=known&&fresh&&!mismatch&&!d.inputs?.topology_error&&d.inputs?.topology===topology;
+    const kw=key=>matching?this.topologyKw(key):null;
+    const battery=this.kw("battery_power"),soc=this.measurement("soc");
+    const pv=fresh?d.pv_observation:null,actual=numeric(pv?.actual_kw);
+    const pvNow=actual!==null&&actual>=0?actual:null,stamp=updateTimestamp(pv?.last_at),last=numeric(pv?.last_kw);
+    const historical=pvNow===null&&last!==null&&last>=0&&stamp!==null&&stamp<=Date.now();
+    const utility=kw("grid_power"),port=kw("grid_port_power"),load=kw("raw_load_power"),outside=ct?kw("outside_load_w"):null;
+    const current=this.flowBatteryCurrent(),voltage=this.measurement("voltage");
+    // All arrow directions are independent, signed meter readings. A line
+    // can remain visible as part of the installed topology without an arrow.
+    // In particular CT is never equated to the inverter's GRID port.
+    const direction=(value,positive,negative)=>value===null?"unknown":value===0?"idle":value>0?positive:negative;
+    const arrow=(name,coords,dir)=>{
+      const wire='<path data-gaszu-edge="'+name+'" data-direction="'+dir+'" d="M'+coords.replaceAll(" "," L")+'"></path>';
+      if(dir!=="forward"&&dir!=="reverse")return wire;
+      // Put the directional marker in the middle of the longest visible
+      // connector segment rather than under a node edge. This keeps both
+      // directions readable on narrow screens with compact CT junctions.
+      const points=coords.split(" ").map(pair=>pair.split(",").map(Number));
+      const segments=points.slice(1).map((end,i)=>({start:points[i],end,length:Math.hypot(end[0]-points[i][0],end[1]-points[i][1])}));
+      const segment=segments.sort((a,b)=>b.length-a.length)[0];
+      const position=fraction=>segment.start.map((value,i)=>value+(segment.end[i]-value)*fraction).join(",");
+      return wire+'<path class="gaszu-flow-head" aria-hidden="true" d="M'+position(dir==="forward"?.35:.65)+' L'+position(.5)+'" marker-end="url(#gaszu-arrow)"></path>';
+    };
+    const g=direction(utility,"forward","reverse"),q=direction(port,"forward","reverse"),b=direction(battery,"reverse","forward");
+    const l=direction(load,"forward","unknown"),x=direction(outside,"forward","unknown");
+    const v=pvNow===null?(historical?"historical":"unknown"):direction(pvNow,"forward","unknown");
+    const showDiagram=matching;
+    const edge=(name,coords,dir)=>arrow(name,coords,showDiagram?dir:"unknown");
+    const svg=(layout,paths)=>'<svg class="gaszu-wires gaszu-wires-'+layout+'" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"><defs>'+
+      // Unique marker IDs per responsive layout avoid cross-SVG references.
+      '<marker id="gaszu-arrow-'+layout+'" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10Z"/></marker>'+
+      '<marker id="gaszu-arrow-start-'+layout+'" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10Z"/></marker></defs>'+
+      paths.join("").replaceAll("#gaszu-arrow)","#gaszu-arrow-"+layout+")").replaceAll("#gaszu-arrow-start)","#gaszu-arrow-start-"+layout+")")+'</svg>';
+    const desktop=ct?[
+      edge("pv","260,166 330,166 330,450 360,450",v),edge("ct","260,500 310,500",g),
+      edge("grid","310,500 360,500",q),edge("outside","310,500 310,833 260,833",x),
+      edge("load","640,450 690,450 690,166 740,166",l),edge("battery","640,550 690,550 690,833 740,833",b)
+    ]:[
+      edge("pv","260,250 320,250 320,450 360,450",v),edge("grid","260,750 320,750 320,550 360,550",q),
+      edge("load","640,450 680,450 680,250 740,250",l),edge("battery","640,550 680,550 680,750 740,750",b)
+    ];
+    const mobile=ct?[
+      edge("ct","460,125 500,125",g),edge("outside","500,125 540,125",x),
+      edge("grid-branch","500,125 500,250 750,250 750,280",q),edge("pv","250,470 250,500 400,500 400,525",v),
+      edge("grid","750,470 750,500 600,500 600,525",q),
+      edge("load","400,725 400,750 250,750 250,780",l),edge("battery","600,725 600,750 750,750 750,780",b)
+    ]:[
+      edge("pv","250,300 250,333 400,333 400,365",v),edge("grid","750,300 750,333 600,333 600,365",q),
+      edge("load","400,635 400,666 250,666 250,700",l),edge("battery","600,635 600,666 750,666 750,700",b)
+    ];
+    const iconPaths={solar:"M5 5h14l3 13H2L5 5Zm-2 7h18M10 5 9 18M14 5l1 13M12 18v4m-5 0h10",grid:"M12 2 3 22h18L12 2Zm-5 8h10M5 15h14M1 6h22M1 6v4M23 6v4",home:"M2 11 12 2l10 9M5 9v13h14V9M10 22v-8h4v8",battery:"M2 7h18v10H2zM20 10h2v4h-2M5 12h4m5 0h4m-2-2v4",inverter:"M3 3h18v18H3zM6 12l3-4 3 8 3-8 3 4"};
+    const icon=key=>panelLineIcon(iconPaths[key]);
+    const node=(key,title,kind,value,detail,extra="",tone="read")=>'<div class="gaszu-node gaszu-node-'+key+'" data-flow-node="'+key+'" data-flow-tone="'+tone+'"><h3>'+icon(kind)+esc(title)+'</h3><div class="gaszu-value">'+value+'</div><div class="gaszu-node-detail">'+detail+'</div>'+(extra?'<small>'+extra+'</small>':"")+'</div>';
+    const watts=value=>esc(num(Math.abs(value)*1000,1))+' <small>W</small>';
+    const power=(key,value,label)=>value===null?'<span class="gaszu-missing">Brak odczytu</span>':this.historyValue("measurement_"+key,watts(value),label);
+    const phaseText=keys=>keys.filter(x=>x.power!==null).map(x=>esc(x.name)+" "+esc(num(x.power*1000,0))+" W").join(" · ");
+    const pvValue=pvNow===null&&!historical?'<span class="gaszu-missing">Brak danych</span>':this.entityHistoryValue(p.sources?.pv_power,watts(historical?last:pvNow),historical?"Ostatni pomiar PV":"Aktualna moc PV");
+    const pvLabel=historical?"Ostatni pomiar "+new Date(stamp).toLocaleString("pl-PL",{timeZone:"Europe/Warsaw",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):pvNow===null?"Brak świeżego pomiaru":pvNow===0?"Brak produkcji":"Aktualna produkcja";
+    const gridLabel=value=>value===null?"Kierunek niepotwierdzony":value===0?"Brak przepływu":value>0?"Pobór z sieci":"Oddawanie do sieci";
+    const portLabel=value=>value===null?"Port GRID niepotwierdzony":value===0?"Brak przepływu":value>0?"Pobór przez falownik":"Oddawanie z falownika";
+    const batteryLabel=battery===null?"Brak odczytu":battery===0?"Brak przepływu":battery<0?"Ładuje się":"Rozładowuje się";
+    const batteryValue=soc===null?'<span class="gaszu-missing">Brak SoC</span>':this.historyValue("measurement_soc",num(soc,1)+"%","Stan akumulatora");
+    const amps=current.value===null?"Brak świeżego prądu":this.entityHistoryValue(current.entity,num(Math.abs(current.value),2)+" A","Prąd baterii Deye");
+    const volts=voltage===null?"Brak świeżego napięcia":this.entityHistoryValue(p.sources?.voltage,num(voltage,2)+" V","Napięcie baterii");
+    const capacity=numeric(o.capacity_kwh);
+    const model=o.hardware_profile?.label??o.hardware_profile?.model_id;
+    const shownModel=typeof model==="string"&&model.trim()?esc(model):"Model niepotwierdzony";
+    const heading='<section id="ems-overview" tabindex="-1" aria-label="Podsumowanie"><div class="ems-section-heading"><h2>Przepływ energii</h2><span class="gaszu-topology">'+esc(savedMode??"Układ niepotwierdzony")+'</span></div>';
+    const notice=!matching?'<p class="notice warning" data-severity="warning">'+this.noticeSeverityLabel("warning")+'Brak świeżych pomiarów zgodnych z układem. Kierunki przepływu niepotwierdzone.</p>':ct&&outside===null?'<p class="notice warning" data-severity="warning">'+this.noticeSeverityLabel("warning")+'Brak potwierdzonego bilansu CT–GRID. Nie można ustalić mocy odbiorów poza LOAD.</p>':"";
+    const diagram='<div class="gaszu-flow-grid" data-gaszu-topology="'+(ct?"ct":"load")+'">'+svg("desktop",desktop)+svg("mobile",mobile)+
+      node("pv","Fotowoltaika","solar",pvValue,esc(pvLabel),historical?"Przepływ niepotwierdzony":"",historical?"historical":pvNow===null?"missing":"read")+
+      node("utility",ct?"Sieć / CT":"Sieć / GRID","grid",power(ct?"grid_power":"grid_port_power",ct?utility:port,"Moc sieci"),esc(ct?gridLabel(utility):portLabel(port)),phaseText(this.meteringPhases(!ct)),(ct?utility:port)===null?"missing":"read")+
+      (ct?node("outside","Odbiory poza LOAD","home",power("outside_load_w",outside,"Moc odbiorów poza LOAD"),outside===null?"Bilans CT–GRID niepotwierdzony":"Bilans CT–GRID",outside===null?"Nie wyliczamy z niezgodnych pomiarów":"Moc z bilansu",outside===null?"missing":"read")+node("port","Port GRID","grid",power("grid_port_power",port,"Moc portu GRID"),esc(portLabel(port)),phaseText(this.meteringPhases(true)),port===null?"missing":"read"):"")+
+      '<div class="gaszu-node gaszu-node-inverter" data-flow-node="inverter"><h3>'+icon("inverter")+'Falownik Deye</h3><div class="gaszu-model">'+shownModel+'</div>'+
+      (ct?'<div class="gaszu-desktop-port"><b>Port GRID: '+power("grid_port_power",port,"Moc portu GRID")+'</b><small>'+esc(portLabel(port))+'</small></div>':"<small>GRID · LOAD · bateria</small>")+'</div>'+
+      node("load","Dom / LOAD","home",power("raw_load_power",load,"Moc wyjścia LOAD"),load===null?"Brak odczytu":ct?"Wyjście LOAD z bilansu":"Odbiory za wyjściem LOAD",ct?"Dom łącznie: "+power("load_power",kw("load_power"),"Moc domu"):"",load===null?"missing":"read")+
+      node("battery","Magazyn energii","battery",batteryValue,esc(batteryLabel)+" · "+power("battery_power",battery,"Moc baterii"),amps+" · "+volts+(capacity!==null?" · "+num(capacity,1)+" kWh":""),soc===null?"missing":"read")+
+      '</div><p class="gaszu-flow-legend"><span>Linia ze strzałką: potwierdzony kierunek mocy.</span><span>Przerywana: brak świeżego lub zgodnego odczytu.</span></p>';
+    return heading+notice+diagram+'</section>';
+  }
+  engineOverviewHtml({request,batteryChargeAmps,chargeCurrentHtml,floor,chargePaused}){
+    const d=this.payload?.data??{},control=d.control??{},fresh=this.snapshotFresh(),calendar=this.payload?.options?.tariff_calendar;
     const savedTariff=calendar?.profile_id==="legacy_g13"?calendar.label:calendar?.tariff||calendar?.label;
-    const tariffName=savedTariff?(calendar.profile_id==="legacy_g13"?savedTariff:[calendar.operator_label,savedTariff].filter(Boolean).join(" · ")):"—";
-    const amps=value=>numeric(value)===null?"—":num(value,2)+" A";
-    const timestamp=value=>updateTimestamp(value)===null?"—":time(value);
+    const tariffName=savedTariff?(calendar.profile_id==="legacy_g13"?savedTariff:[calendar.operator_label,savedTariff].filter(Boolean).join(" · ")):"Taryfa niepotwierdzona";
+    const amps=value=>numeric(value)===null?"Brak odczytu":num(value,2)+" A";
+    const timestamp=value=>updateTimestamp(value)===null?"Brak terminu":time(value);
+    const percent=value=>numeric(value)===null?"Brak odczytu":num(value,1)+"%";
     const row=(tone,label,value,key)=>[tone,label,this.historyValue(key,esc(value),label)];
-    // Summary is a live cockpit; configuration limits and forensic readback
-    // stay in Measurements and Diagnostics rather than competing with it.
+    const charge=chargePaused?"Wstrzymane":fresh&&typeof control.grid_charge_enabled==="boolean"?(control.grid_charge_enabled?"Włączone":"Wyłączone"):"Brak potwierdzenia";
+    const current=this.flowBatteryCurrent();
     const groups=[
       ["Plan i taryfa",[
-        row("forecast","Taryfa",fresh?tariffName:"—","saved_tariff"),
-        row("source","Aktualna strefa",fresh&&calendar?this.tariffZone({zone:calendar.current_zone,zone_label:calendar.current_interval?.zone_label}):"—","engine_tariff_zone"),
-        row("read","Następna zmiana strefy",fresh?timestamp(calendar?.next_change):"—","engine_tariff_next_change")
+        row("forecast","Taryfa",fresh?tariffName:"Brak bieżącego odczytu taryfy","saved_tariff"),
+        row("source","Aktualna strefa",fresh&&calendar?this.tariffImportZone(calendar,Date.now()):"Strefa niepotwierdzona","engine_tariff_zone"),
+        row("read","Następna zmiana strefy",fresh?timestamp(calendar?.next_change):"Brak terminu","engine_tariff_next_change"),
+        row("forecast","Następny cel baterii",percent(fresh?control.target_soc:null),"selected_soc"),
+        row("forecast","Termin celu",fresh?timestamp(control.target_deadline):"Brak terminu","selected_soc_deadline"),
+        row("source","Rezerwa EMS",percent(floor),"min_soc_percent"),
+        row("read","Doładowanie z sieci",charge,"grid_charge_enabled")
       ]],
       ["Regulacja prądu",[
-        ["read","Zmierzony prąd ładowania",batteryChargeAmps===null?"—":chargeCurrentHtml],
+        ["read","Zmierzony prąd ładowania",current.value===null?"Brak świeżego odczytu":this.entityHistoryValue(current.entity,num(Math.max(0,-current.value),2)+" A","Prąd ładowania baterii Deye")],
         row("forecast","Żądany prąd ładowania",amps(request),"charge_request"),
-        row("source","Dostępny prąd ładowania",amps(fresh?control.cap_a:null),"charge_cap")
+        row("source","Dostępny prąd ładowania",amps(fresh?control.cap_a:null),"charge_cap"),
+        row("source","Limit BMS",amps(fresh&&d.inputs?.bms_valid===true?d.inputs.bms_cap_a:null),"battery_bms_cap")
       ]]
     ];
-    return '<div class="ems-engine-overview">'+groups.map(([heading,values])=>
+    const pv=fresh?d.pv_observation:null,power=value=>numeric(value)===null?"Brak danych":this.meteringPowerHtml(numeric(value));
+    const summary=fresh?d.solcast?.forecast_summary:null;
+    const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Warsaw",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(Date.now()));
+    const daily=summary?.date===today&&summary?.today?.complete===true?summary.today:null;
+    const forecast=(key,value,label)=>this.historyValue(key,value,label);
+    const dailyValue=value=>numeric(value)===null?"Brak pełnej prognozy":num(value,1)+" kWh";
+    const forecastRows=[
+      ["forecast","P10 · bieżące 30 min",forecast("forecast_pv_current_p10",power(pv?.expected_p10_kw),"Bieżąca prognoza PV P10")],
+      ["forecast","P50 · bieżące 30 min",forecast("forecast_pv_current",power(pv?.expected_kw),"Bieżąca prognoza PV P50")],
+      ["forecast","P10 · dziś",forecast("solcast_today_p10_kwh",dailyValue(daily?.p10_kwh),"Prognoza P10 dziś")],
+      ["forecast","P50 · dziś",forecast("solcast_today_p50_kwh",dailyValue(daily?.p50_kwh),"Prognoza P50 dziś")],
+      ["read","Aktualizacja źródła",updateTimestamp(summary?.source_updated_at)===null?"Brak terminu":esc(time(summary.source_updated_at))]
+    ];
+    groups.push(["Prognoza PV",forecastRows]);
+    return '<div class="ems-engine-overview gaszu-summary-details">'+groups.map(([heading,values])=>
       '<section><h2>'+heading+'</h2>'+this.infoListHtml(heading,values)+'</section>').join("")+'</div>';
   }
   engineDiagnosticsHtml({readSetting,selectedSource,balancing,restoring}){
@@ -4112,24 +4222,18 @@ class DeyeEMSPanel extends HTMLElement {
     // The signed Deye reading is negative during charging. Only interpret
     // its sign for the status and the charging-only display.
     const batteryChargeAmps=current.value===null?null:Math.max(0,-current.value);
-    const batteryDirection=current.value===null?"Brak odczytu":Math.abs(current.value)<0.005?"Brak przepływu":current.value<0?"Ładuje się":"Rozładowuje się";
     const voltageHtml=this.entityHistoryValue(voltage.entity,num(voltage.value,2)+" V","Napięcie baterii Deye");
     const chargeCurrentHtml=this.entityHistoryValue(current.entity,num(batteryChargeAmps,2)+" A","Prąd ładowania baterii Deye");
-    const batteryDetails=voltageHtml+" · "+
-      this.entityHistoryValue(current.entity,num(current.value,2)+" A","Prąd baterii Deye")+'<br>'+
-      this.entityHistoryValue(current.entity,batteryDirection,"Kierunek przepływu baterii");
     const deyeLimitValid=fresh&&d.inputs?.grid_charge_limit_valid===true;
     const deyeLimit=deyeLimitValid?numeric(d.inputs.deye_grid_charge_limit_a):null;
     const deyeSetting=deyeLimitValid?numeric(d.inputs.deye_max_charge_current_a):null;
     // A validated readback remains useful in observation while control awaits telemetry.
     const observedDeyeSetting=!deyeLimitValid?this.observedChargeSetting("max_charge_current_number"):null;
-    const ctTopology=o.topology==="load_with_external_ct",loadTopology=o.topology==="load_only";
     const card=(name,value,unit,sub,tone,historyKey,valueHtml,subHtml)=>'<article class="meter-tile meter-'+tone+'"><span class="label">'+esc(name)+'</span><strong>'+(valueHtml??this.historyValue(historyKey,esc(value)+'<small>'+esc(unit)+'</small>',name))+'</strong><span class="sub">'+(subHtml??esc(sub||""))+'</span></article>';
     const deyeLimitCard=observedDeyeSetting===null
       ?card("Maksymalny prąd ładowania Deye",num(deyeLimit,2),"A",'Nastawa Deye: '+num(deyeSetting,2)+' A.','load','deye_grid_charge_limit')
       :card("Maksymalny prąd ustawiony w Deye",num(observedDeyeSetting,2),"A","Odczyt nastawy falownika. Automatyczny limit czeka na komplet pomiarów.","load","diagnostic_max_charge_current_number_value");
     // Use the same confirmed pause condition for the label and its warning tile.
-    const batterySoc=this.measurement("soc");
     const chargePaused=fresh&&active&&d.inputs?.telemetry_valid===true&&Object.hasOwn(chargePauseMessages,c.current_hold_reason);
     const sourceNames={own_plan:"bieżący plan",dated_cache:"ostatni poprawny plan",dated_cache_with_retained_raise:"plan z dodatkowym zapasem",unreachable_plan_raise:"podwyższony zapas",winter_fallback:"zapas na zimę",summer_emergency_fallback:"awaryjne doładowanie",own_deterministic_planner:"bieżący plan"};
     const selectedSource=Object.hasOwn(sourceNames,c.target_source)?sourceNames[c.target_source]:"oczekiwanie na plan";
@@ -4218,14 +4322,122 @@ class DeyeEMSPanel extends HTMLElement {
       .tn-key .reserve-key{color:var(--ems-reserve-line,#e2a351)}
       .flow-values .flow-missing{font-size:13px;font-weight:500;line-height:1.35;color:var(--ems-value-setting)}
       .flow-plot>svg>line{stroke:currentColor}`+
+      `/* GASZU shared emerald surface. Preserve semantic series colors and all
+   existing controls. The HA host is not restyled; embedded cards stay transparent. */
+:host{
+  --gaszu-bg:#091210;--gaszu-panel:#0e241c;--gaszu-node:#194b38;--gaszu-edge:#337b5e;
+  --gaszu-ink:#e0fff3;--gaszu-muted:#a6c4be;--gaszu-live:#b5ed9c;--gaszu-gold:#ffe18a;
+  --console-line:var(--gaszu-edge);--console-panel:var(--gaszu-panel);--console-ink:var(--gaszu-ink);
+  --console-muted:var(--gaszu-muted);--console-cyan:#69d5a5;--ems-surface:var(--gaszu-panel);
+  --primary-text-color:var(--gaszu-ink);--secondary-text-color:var(--gaszu-muted);
+  --primary-color:#69d5a5;--primary-background-color:var(--gaszu-bg);--secondary-background-color:#132f25;
+  --card-background-color:var(--gaszu-panel);--ha-card-background:var(--gaszu-panel);--divider-color:#356954;
+  --input-fill-color:#122f25;--input-ink-color:var(--gaszu-ink);--input-idle-line-color:#43826a;
+  --input-label-ink-color:var(--gaszu-muted);--ems-button-hover:#3c4147;
+  --app-header-background-color:#091210;--app-header-text-color:var(--gaszu-ink);
+  --ems-section-text:var(--gaszu-ink);--ems-section-border:#337b5e;
+  --ems-section-active-border:#a5ffe0;--ems-section-fill:linear-gradient(180deg,#194b38,#112d23);
+  --ems-section-active-fill:linear-gradient(180deg,#27855c,#175b40);
+}
+:host{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+:host(:not([dashboard-embedded])){background:var(--gaszu-bg);color:var(--gaszu-ink);color-scheme:dark}
+:host([dashboard-embedded]){background:transparent;color:var(--gaszu-ink)}
+main{color:var(--gaszu-ink);color-scheme:dark}
+.ems-controls{background:#112e24;border-color:var(--gaszu-edge);border-radius:11px}
+.ems-header{background:transparent}
+.ems-side-nav{background:#142f26;border-color:var(--gaszu-edge)}
+.ems-side-nav a:hover,.ems-side-nav a:focus-visible{background:#18432e;color:var(--gaszu-ink)}
+.ems-ha-bar{border-bottom:1px solid var(--gaszu-edge)}
+section,article{--console-card-start:var(--gaszu-panel);--console-card-end:var(--gaszu-panel);--console-card-line:var(--gaszu-edge);border-radius:11px!important}
+.meter-info{--console-card-start:#252d21;--console-card-end:#172b22;--console-card-line:#8d8350}
+.meter-good,.meter-load,.meter-target{--console-card-start:var(--gaszu-node);--console-card-end:#153d2d;--console-card-line:#3b8565}
+.meter-alert{--console-card-start:#402824;--console-card-end:#292422;--console-card-line:#b26d66}
+.season-summary,.season-base>div,.season-share>div{background:#173e30;border-color:#337b5e}
+.source-groups button,.source-record{background:#193a2e;border-color:#337b5e;color:var(--gaszu-ink)}
+.source-record:hover,.source-record:focus-within,.source-groups button:hover:not(:disabled){background:#23513c}
+.source-groups button[aria-pressed=true],.source-groups button[aria-pressed=true]:hover{background:#196347;border-color:#69bda6;color:var(--gaszu-ink)}
+#source-identifiers{color:#b1e6cd}
+.meter-phases div,.load-reading{background:#112c22!important}
+th{background:#132f25}tr:hover td{background:#1d4434}
+.pv-metrics div{--pv-accent:var(--gaszu-ink);--pv-border:#438b6c;--pv-start:#194b38;--pv-end:#153d2d}
+.pv-metrics:not(.pv-energy) div:first-child{--pv-accent:var(--gaszu-ink);--pv-border:#69bda6;--pv-start:#206a5a;--pv-end:#12453e}
+.panel-info-list li{--metadata-tone:#71aa91;--metadata-tint:#1d4b333f}
+.panel-info-list .info-read,.panel-info-list .solcast-meta-read{--metadata-tone:#76ba95;--metadata-tint:#2967432c}
+.panel-info-list .info-source,.panel-info-list .solcast-meta-source{--metadata-tone:#69bda6;--metadata-tint:#269e842b}
+.ems-brand{display:flex;align-items:center;gap:8px;min-width:0;font-size:19px;font-weight:720;letter-spacing:-.3px}
+.ems-brand img{display:block;width:38px;height:38px;flex:none}
+.mode-controls{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px}
+.mode-controls #mode{justify-self:end}
+.gaszu-topology{font-size:13px;color:var(--gaszu-muted);text-align:end;max-width:48%}
+.gaszu-flow-grid{position:relative;display:grid;grid-template-columns:26% 10% 28% 10% 26%;grid-template-rows:repeat(2,minmax(150px,1fr));min-width:0;isolation:isolate}
+.gaszu-flow-grid[data-gaszu-topology=ct]{grid-template-rows:repeat(3,minmax(126px,1fr))}
+.gaszu-node{z-index:1;position:relative;align-self:stretch;min-width:0;padding:13px 15px;margin-block:8px;border:1px solid var(--gaszu-edge);border-radius:11px;background:var(--gaszu-node);display:flex;flex-direction:column;justify-content:center;gap:6px;overflow-wrap:anywhere;line-height:1.35}
+.gaszu-node h3{display:flex;align-items:center;gap:7px;margin:0!important;font-size:15px!important;line-height:1.3}
+.gaszu-node .panel-line-icon{color:var(--gaszu-gold);width:23px;height:23px;flex:none}
+.gaszu-node .gaszu-value{font-size:clamp(23px,3vw,34px);font-weight:750;color:var(--gaszu-live);line-height:1.18;font-variant-numeric:tabular-nums}
+.gaszu-node[data-flow-tone=historical] .gaszu-value{color:var(--gaszu-gold)}
+.gaszu-node[data-flow-tone=missing] .gaszu-value,.gaszu-missing{font-size:clamp(14px,2vw,20px);color:var(--gaszu-gold);font-weight:650}
+.gaszu-node-detail{font-size:13px;color:var(--gaszu-ink)}
+.gaszu-node small{display:block;font-size:12px;line-height:1.35;color:var(--gaszu-muted)}
+.gaszu-node .history-value{white-space:normal;overflow-wrap:anywhere;color:inherit}
+.gaszu-node .gaszu-value small{display:inline;font-size:.57em;color:inherit}
+.gaszu-node-detail small,.gaszu-node small small,.gaszu-desktop-port b small{display:inline;color:inherit;font-size:.9em}
+.gaszu-node-detail .history-value,.gaszu-node small .history-value{display:inline}
+.gaszu-node-pv{grid-column:1;grid-row:1}.gaszu-node-utility{grid-column:1;grid-row:2}
+.gaszu-node-inverter{grid-column:3;grid-row:1/3;align-self:center;min-height:110px;background:#196347;border:2px solid #69bda6}
+.gaszu-node-inverter h3{font-size:18px!important}.gaszu-model,.gaszu-node-inverter small{font-size:12px;color:var(--gaszu-ink)}
+.gaszu-node-load{grid-column:5;grid-row:1}.gaszu-node-battery{grid-column:5;grid-row:2}
+.gaszu-flow-grid[data-gaszu-topology=ct] .gaszu-node-inverter{grid-row:2;align-self:stretch}
+.gaszu-flow-grid[data-gaszu-topology=ct] .gaszu-node-battery{grid-row:3}
+.gaszu-node-outside{grid-column:1;grid-row:3}
+.gaszu-node-port{display:none}
+.gaszu-desktop-port{font-variant-numeric:tabular-nums;color:var(--gaszu-ink);font-size:13px}
+.gaszu-wires{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;overflow:visible}
+.gaszu-wires path[data-gaszu-edge]{fill:none;stroke:#93e5ad;stroke-width:2.5;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.gaszu-wires marker path{fill:#93e5ad;stroke:none}
+.gaszu-wires .gaszu-flow-head{stroke:#93e5ad;stroke-width:2.5;fill:none;vector-effect:non-scaling-stroke}
+.gaszu-wires path[data-direction=idle]{stroke:#739d87}
+.gaszu-wires path:is([data-direction=unknown],[data-direction=historical]){stroke:#739d87;stroke-dasharray:6 5}
+.gaszu-wires-mobile{display:none}
+.gaszu-flow-legend{display:flex;justify-content:space-between;flex-wrap:wrap;gap:5px 16px;font-size:12px;color:var(--gaszu-muted);margin:7px 0 0}
+.gaszu-summary-details{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:14px}
+.gaszu-summary-details .panel-info-list{font-size:13px}
+@media(max-width:850px){
+  .gaszu-summary-details{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .gaszu-node{padding:10px 11px}
+  .gaszu-flow-grid{grid-template-columns:46% 8% 46%;grid-template-rows:repeat(3,minmax(142px,1fr))}
+  .gaszu-flow-grid[data-gaszu-topology=ct]{grid-template-rows:repeat(4,minmax(138px,1fr))}
+  .gaszu-node-pv{grid-column:1;grid-row:1}.gaszu-node-utility{grid-column:3;grid-row:1}
+  .gaszu-node-inverter{grid-column:1/4;grid-row:2;justify-self:center;width:70%;align-self:center}
+  .gaszu-node-load{grid-column:1;grid-row:3}.gaszu-node-battery{grid-column:3;grid-row:3}
+  .gaszu-flow-grid[data-gaszu-topology=ct] .gaszu-node-utility{grid-column:1;grid-row:1}
+  .gaszu-flow-grid[data-gaszu-topology=ct] .gaszu-node-outside{grid-column:3;grid-row:1}
+  .gaszu-flow-grid[data-gaszu-topology=ct] .gaszu-node-pv{grid-column:1;grid-row:2}
+  .gaszu-flow-grid[data-gaszu-topology=ct] .gaszu-node-port{display:flex;grid-column:3;grid-row:2}
+  .gaszu-flow-grid[data-gaszu-topology=ct] .gaszu-node-inverter{grid-row:3;align-self:center}
+  .gaszu-flow-grid[data-gaszu-topology=ct] .gaszu-node-load,.gaszu-flow-grid[data-gaszu-topology=ct] .gaszu-node-battery{grid-row:4}
+  .gaszu-desktop-port{display:none}
+  .gaszu-wires-desktop{display:none}.gaszu-wires-mobile{display:block}
+}
+@media(max-width:560px){
+  .gaszu-summary-details{grid-template-columns:minmax(0,1fr)}
+  .gaszu-node{font-size:12px;padding:8px;gap:4px}
+  .gaszu-node h3{font-size:13px!important;gap:5px}
+  .gaszu-node .panel-line-icon{width:18px;height:18px}
+  .gaszu-node .gaszu-value{font-size:clamp(20px,5.4vw,25px)}
+  .gaszu-node[data-flow-tone=missing] .gaszu-value{font-size:15px}
+  .gaszu-node small,.gaszu-node-detail{font-size:11px}
+  .mode-controls{grid-template-columns:minmax(0,1fr) auto}
+  .ems-brand{font-size:16px}.ems-brand img{width:32px;height:32px}
+  .mode-controls .pill{grid-column:1/2;grid-row:2;justify-self:start}
+  .mode-controls #mode{grid-column:2;grid-row:1/3}
+}
+`+
       '</style>'+this.homeAssistantBarHtml()+'<main'+(this.dashboardEmbedded?'':' data-ems-section="'+this.activePanelSection+'"')+'><div class="ems-controls"><header class="ems-header" aria-label="Sterowanie EMS"><div class="mode-controls">'+this.modeControlsHtml()+'</div>' +(this.dashboardEmbedded?'<button class="secondary ems-menu-toggle" id="ems-menu-toggle" aria-controls="ems-section-menu" aria-expanded="'+Boolean(this.sectionMenuOpen)+'">Sekcje</button>':'')+'</header><div class="ems-current-message">'+this.hardwareNoticesHtml()+this.runtimeMessagesHtml()+this.seasonStatusHtml()+'</div></div>'+
       '<div class="ems-layout">'+(this.dashboardEmbedded?'<nav id="ems-section-menu" aria-label="Sekcje Deye EMS" class="ems-side-nav'+(this.sectionMenuOpen?' menu-open':'')+'">'+
       this.navigationHtml(this.panelSections())+'</nav>':'')+'<div class="ems-content">'+
       (this.actionErrorVisible()?'<div role="alert" class="notice error" data-action-error="true" data-severity="error">'+this.noticeSeverityLabel("error")+'<p><b>Ostatnia nieudana akcja</b></p><p>'+esc(this.actionError.message)+'</p><button id="action-error-dismiss" class="secondary">Zamknij komunikat</button></div>':'')+
-      view('ems-overview','<div class="grid stats" id="ems-overview" tabindex="-1" aria-label="Podsumowanie">'+card("Akumulator",num(batterySoc),"%","",batterySoc===null?"info":batterySoc<floor?"alert":"good","measurement_soc",null,this.historyValue("min_soc_percent","Rezerwa EMS "+num(floor)+"%","Rezerwa EMS")+'<br>'+batteryDetails)+
-      card("Sieć / dom",num(this.topologyKw("grid_power"))+' / '+num(this.topologyKw("load_power")),"kW",ctTopology?"Sieć mierzona na CT · dom: łączny odczyt Deye Load Power":loadTopology?"Sieć na porcie GRID: + pobór, − eksport · dom: pomiar LOAD":"Oczekiwanie na rozpoznanie zapisanego układu","load",null,this.historyValue("measurement_grid_power",num(this.topologyKw("grid_power")),"Moc sieci")+" / "+this.historyValue("measurement_load_power",num(this.topologyKw("load_power")),"Moc domu")+" <small>kW</small>")+
-      card("Następny cel baterii",num(fresh?c.target_soc:null),"%",time(fresh?c.target_deadline:null),'target','selected_soc',null,this.historyValue('selected_soc_deadline',esc(time(fresh?c.target_deadline:null)),'Termin następnego celu'))+
-      card("Doładowanie z sieci",chargePaused?"Wstrzymane":fresh&&typeof c.grid_charge_enabled==="boolean"?(c.grid_charge_enabled?"Włączone":"Wyłączone"):fresh&&c.top_balance_phase?"Brak potwierdzenia":"—","",fresh?"":"Oczekiwanie na odczyt",chargePaused?"alert":fresh&&c.grid_charge_enabled===true?"good":"info","grid_charge_enabled")+'</div>'+this.pvMetricsHtml()+this.engineOverviewHtml({request,batteryChargeAmps,chargeCurrentHtml}))+
+      view('ems-overview',this.energyFlowHtml({floor,voltageHtml,chargePaused})+this.engineOverviewHtml({request,batteryChargeAmps,chargeCurrentHtml,floor,chargePaused}))+
       view('ems-meters',this.topologyHtml()+
       '<section><h2>Ładowanie akumulatora z sieci</h2>'+(!deyeLimitValid?'<p class="notice warning" data-severity="warning">'+this.noticeSeverityLabel("warning")+'EMS czeka na komplet pomiarów, żeby wyznaczyć automatyczny limit i dostępny prąd.</p>':'')+'<div class="grid stats">'+deyeLimitCard+card(batteryLimit.label,num(fresh&&d.inputs?.bms_valid===true?d.inputs.bms_cap_a:null,2),"A",batteryLimit.note,"info","battery_bms_cap")+card("Bieżący dostępny prąd",num(deyeLimitValid&&d.inputs?.telemetry_valid===true?c.cap_a:null,2),"A","Po uwzględnieniu ograniczeń baterii, falownika i przyłącza.",deyeLimitValid&&d.inputs?.telemetry_valid===true&&c.cap_a>0?"good":"info","charge_cap")+card("Aktualny prąd ładowania baterii",num(batteryChargeAmps,2),"A","Dane pobrane z falownika Deye.",batteryChargeAmps>0?"good":"info",null,chargeCurrentHtml)+'</div><p class="legend">Ładowanie z PV i z sieci korzysta ze wspólnego limitu baterii.</p>'+this.observationChargeReadingsHtml()+'</section>')+
       view('ems-balance',this.topBalanceHtml({balancing,restoring,balanceTarget,balanceVoltage,balanceEndCurrent,balanceModules,completed:d.top_balance_completed===true,endedAt:d.top_balance_ended_at,active,fresh,inputs:d.inputs,control:c,voltageHtml,chargeCurrentHtml}))+

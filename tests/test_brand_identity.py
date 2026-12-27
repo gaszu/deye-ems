@@ -18,6 +18,7 @@ class BrandIdentityTest(unittest.TestCase):
         self.assertEqual(hashlib.sha256(raster).hexdigest(),
                          "03c12f18257d61575f66fd20a4ad0c29c22a5f583e1c46bb9f3f19beb2a9a034")
         self.assertEqual((BRAND / "dark_icon.svg").read_bytes(), svg)
+        self.assertEqual((BRAND.parent / "frontend" / "gaszu-mark.svg").read_bytes(), svg)
         self.assertIn("![GASZU](custom_components/deye_ems/brand/icon-128.png)",
                       (ROOT / "README.md").read_text(encoding="utf-8"))
 

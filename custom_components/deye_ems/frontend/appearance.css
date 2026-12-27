@@ -1,9 +1,9 @@
-/* Deye EMS default appearance, shipped with the integration. */
+/* GASZU default emerald appearance; optional user CSS may override the stock navigation. */
 :host {
   --ems-section-text: #e0fff3;
-  --ems-section-border: #69bda6;
+  --ems-section-border: #337b5e;
   --ems-section-active-border: #a5ffe0;
   --ems-section-radius: 6px;
-  --ems-section-fill: linear-gradient(180deg, #206a5a, #12453e);
-  --ems-section-active-fill: linear-gradient(180deg, #288672, #155f52);
+  --ems-section-fill: linear-gradient(180deg, #194b38, #112d23);
+  --ems-section-active-fill: linear-gradient(180deg, #27855c, #175b40);
 }

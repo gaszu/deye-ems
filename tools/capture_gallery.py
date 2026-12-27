@@ -96,8 +96,9 @@ SPECS={name:(tab,query,action,heading,int(width)) for name,tab,query,action,head
 
 class PreviewHandler(SimpleHTTPRequestHandler):
     def do_GET(self):
-        if self.path.split("?",1)[0]=="/deye_ems_static/appearance.css":
-            self.path="/custom_components/deye_ems/frontend/appearance.css"
+        asset=self.path.split("?",1)[0]
+        if asset in ("/deye_ems_static/appearance.css","/deye_ems_static/gaszu-mark.svg"):
+            self.path="/custom_components/deye_ems/frontend/"+asset.rsplit("/",1)[1]
         super().do_GET()
     def log_message(self,*_): pass
 

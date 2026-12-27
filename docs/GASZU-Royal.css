@@ -1,0 +1,15 @@
+/* GASZU Royal v1.0 – shared visual tokens, not executable control logic. */
+:root {
+  --gaszu-bg: #091210;
+  --gaszu-surface: #0e241c;
+  --gaszu-node: #194b38;
+  --gaszu-node-highlight: #196347;
+  --gaszu-border: #337b5e;
+  --gaszu-text: #e0fff3;
+  --gaszu-muted: #a6c4be;
+  --gaszu-gold: #ffe18a;
+  --gaszu-reading: #b5ed9c;
+  --gaszu-flow: #93e5ad;
+  --gaszu-unconfirmed: #739d87;
+  --gaszu-logo-gradient: linear-gradient(135deg, #206a5a, #12453e);
+}
