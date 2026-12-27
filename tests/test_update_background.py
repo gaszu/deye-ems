@@ -190,6 +190,19 @@ class UpdateLifecycle(unittest.IsolatedAsyncioTestCase):
             "EVENT_HOMEASSISTANT_STOP": "stop"})
         return module, hass, manager
 
+    async def test_annual_checker_shares_start_stop_lifecycle_without_device_actions(self):
+        module, hass, manager = self.fixture()
+        renewal = SimpleNamespace(async_start=Mock(), async_stop=AsyncMock())
+        hass.data["deye_ems_tariff_renewal"] = renewal
+        await module["_async_enable_update_checks"](hass)
+        renewal.async_start.assert_not_called()
+        await hass.bus.fire("started")
+        renewal.async_start.assert_called_once_with()
+        manager.async_start.assert_called_once_with()
+        await hass.bus.fire("stop")
+        renewal.async_stop.assert_awaited_once_with()
+        manager.async_stop.assert_awaited_once_with()
+
     async def test_waits_for_started_and_stops_on_ha_shutdown(self):
         module, hass, manager = self.fixture()
         await module["_async_enable_update_checks"](hass)

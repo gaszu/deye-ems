@@ -19,6 +19,7 @@ from .lovelace_resource import async_remove_legacy_panel_view, async_refresh_pan
 from .panel_history import async_hide_legacy_history_sensors
 from .post_save import cancel_post_save, get_post_save_manager
 from .updates import UpdateManager, DATA_UPDATES
+from .tariff_renewal import TariffRenewalManager, DATA_TARIFF_RENEWAL
 from .websocket import async_register
 
 PANEL_PATH = "deye-ems"
@@ -77,6 +78,9 @@ async def async_setup_entry(hass, entry):
     if DATA_UPDATES not in hass.data:
         # Release checks are app-wide and never run in the EMS refresh path.
         hass.data[DATA_UPDATES] = UpdateManager(hass)
+    if DATA_TARIFF_RENEWAL not in hass.data:
+        hass.data[DATA_TARIFF_RENEWAL] = TariffRenewalManager(hass)
+    await hass.data[DATA_TARIFF_RENEWAL].async_load()
     if DATA_APPEARANCE not in hass.data:
         appearance = AppearanceManager(hass)
         await appearance.async_load()
@@ -112,7 +116,10 @@ async def async_setup_entry(hass, entry):
 
 async def _async_enable_update_checks(hass):
     """Tie the independent checker to HA lifecycle, not the control driver."""
-    manager = hass.data[DATA_UPDATES]
+    def start_checks():
+        hass.data[DATA_UPDATES].async_start()
+        if renewal := hass.data.get(DATA_TARIFF_RENEWAL):
+            renewal.async_start()
     if DOMAIN + "_updates_stop" not in hass.data:
         async def stop_updates(_event):
             await _async_disable_update_checks(hass)
@@ -120,11 +127,11 @@ async def _async_enable_update_checks(hass):
         hass.data[DOMAIN + "_updates_stop"] = hass.bus.async_listen_once(
             EVENT_HOMEASSISTANT_STOP, stop_updates)
     if hass.is_running:
-        manager.async_start()
+        start_checks()
     elif DOMAIN + "_updates_start" not in hass.data:
         async def start_updates(_event):
             hass.data.pop(DOMAIN + "_updates_start", None)
-            manager.async_start()
+            start_checks()
 
         hass.data[DOMAIN + "_updates_start"] = hass.bus.async_listen_once(
             EVENT_HOMEASSISTANT_STARTED, start_updates)
@@ -137,6 +144,8 @@ async def _async_disable_update_checks(hass):
             cancel()
     if manager := hass.data.get(DATA_UPDATES):
         await manager.async_stop()
+    if renewal := hass.data.get(DATA_TARIFF_RENEWAL):
+        await renewal.async_stop()
 
 
 async def async_update_panel(hass):

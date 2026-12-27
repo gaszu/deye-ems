@@ -356,6 +356,7 @@ class PostSaveTests(unittest.IsolatedAsyncioTestCase):
         manager.begin.side_effect = begin
         get_manager = Mock(return_value=manager)
         namespace = {"DATA_UPDATES": "updates", "DATA_APPEARANCE": "appearance", "DOMAIN": "deye_ems",
+            "DATA_TARIFF_RENEWAL": "annual", "TariffRenewalManager": lambda _: SimpleNamespace(async_load=AsyncMock()),
             "PLATFORMS": ["sensor"], "Platform": lambda p:p, "DeyeEMSCoordinator": lambda *_:coordinator,
             "get_post_save_manager": get_manager, "_async_enable_update_checks": checks,
             "_async_options_changed": Mock()}

@@ -20,7 +20,7 @@ Każde dozwolone okno może wykorzystać dostępny zapas mocy po potwierdzeniu t
 
 ## Godziny zapisane w profilach EMS
 
-Godziny w tabeli odnoszą się do wybranego zegara taryfowego. Profile TAURON G11, G12, G12w i G13 oraz wcześniej zapisane G12as i G13s mają ciągły zakres ważności od 1 stycznia 2026 do 31 grudnia 2027 r. na podstawie [kalendarza TAURON 2027](https://www.tauron-dystrybucja.pl/-/media/offer-documents/dystrybucja/aktualna-taryfa/wyciag-dla-odbiorcow-g-z-taryfy-td-sa-2027.ashx). Identyfikatory profilów z 2026 r. pozostają bez zmian, aby zachować istniejące konfiguracje i ciągłość prognozy. Pozostałe historyczne profile zachowują dotychczasowe daty ważności. Po upływie ważności EMS blokuje sterowanie oparte na wygasłym profilu do czasu wyboru i potwierdzenia aktualnego kalendarza. [Katalog profili i źródeł](custom_components/deye_ems/tariff_profiles.json)
+Godziny w tabeli odnoszą się do wybranego zegara taryfowego. Profile TAURON G11, G12, G12w i G13 oraz wcześniej zapisane G12as i G13s mają ciągły zakres ważności od 1 stycznia 2026 do 31 grudnia 2027 r. na podstawie [kalendarza TAURON 2027](https://www.tauron-dystrybucja.pl/-/media/offer-documents/dystrybucja/aktualna-taryfa/wyciag-dla-odbiorcow-g-z-taryfy-td-sa-2027.ashx). Identyfikatory profilów z 2026 r. pozostają bez zmian, aby zachować istniejące konfiguracje i ciągłość prognozy. Pozostałe historyczne profile zachowują dotychczasowe daty ważności. EMS automatycznie pobiera potwierdzone odnowienia TAURON na kolejne lata. Po upływie ważności bez nowego potwierdzenia EMS blokuje sterowanie oparte na wygasłym profilu; nie wymyśla nowych godzin. [Katalog profili i źródeł](custom_components/deye_ems/tariff_profiles.json)
 
 | Profil | Okna taryfowe używane przez EMS | Weekendy i święta ustawowe |
 | --- | --- | --- |
@@ -28,6 +28,16 @@ Godziny w tabeli odnoszą się do wybranego zegara taryfowego. Profile TAURON G1
 | **G12** | Niższa strefa 13:00–15:00 oraz 22:00–06:00. | Te same godziny każdego dnia. |
 | **G12w** | W dni robocze niższa strefa 13:00–15:00 oraz 22:00–06:00. | Niższa strefa przez całe soboty, niedziele i święta ustawowe w zegarze licznika. |
 | **G13** | Szczyt poranny 07:00–13:00. Szczyt wieczorny 16:00–21:00 od października do marca oraz 19:00–22:00 od kwietnia do września. Pozostałe godziny są pozaszczytowe w harmonogramie EMS. | EMS stosuje te same godziny sterowania przez cały dany sezon. |
+
+## Automatyczne odnowienie kalendarza TAURON
+
+EMS raz dziennie sprawdza [zweryfikowane dane roczne](tariffs/tauron_annual_updates.json) z własnego repozytorium i zachowuje ostatni prawidłowy katalog w trwałym magazynie danych HA. Nie jest potrzebne ponowne przejście kreatora, pobieranie integracji co roku ani restart w noc sylwestrową. Brak internetu nie usuwa już zweryfikowanego okresu. Przedłużenie ważności dotyczy tylko sześciu dotychczas potwierdzonych profilów TAURON. Nie zmienia wybranego profilu ani jego trwałego identyfikatora, umowy, zegara, godzin TOU, rezerwy SoC ani pracy G13 we wszystkie dni sezonu.
+
+Weryfikator korzysta z [oficjalnego wykazu taryf TAURON Dystrybucja](https://www.tauron-dystrybucja.pl/uslugi-dystrybucyjne/stawki-oplat-dystrybucyjnych), pobiera wyciąg dla odbiorców G i sprawdza numer decyzji URE, datę jej wydania, pełny nowy rok, reguły stref i warunki oraz kolejność stawek dystrybucyjnych. Do katalogu trafia tylko informacja o zweryfikowanej ważności, z adresem i skrótem źródłowego dokumentu. Jeśli godziny, warunki umowy, kolejność stref albo układ dokumentu się zmienią, potrzebna jest weryfikacja nowej taryfy i wydanie EMS. Nie są automatycznie stosowane nieznane zasady ani nowe ceny.
+
+Na 45 dni przed upływem zweryfikowanej ważności, gdy nie ma jeszcze kolejnego roku, panel informuje o oczekiwaniu na potwierdzony kalendarz. Dotychczasowy działa do ostatniego zweryfikowanego dnia; po nim mechanizm pozostaje bezpiecznie zablokowany aż do potwierdzenia. Stawki z indywidualnej umowy w porównaniu kosztów trzeba nadal sprawdzać oddzielnie.
+
+*English:* The data-only updater downloads verified date extensions daily, retains the last valid data offline and preserves IDs, TOU clocks, meter confirmation, SoC reserves and the every-day G13 control policy. Actual changes to hours, conditions or rate ordering are not installed blindly; they require a reviewed EMS release. The panel warns 45 days before expiry. User-specific prices remain separate.
 
 ## Zegar licznika i rodzaj dnia
 

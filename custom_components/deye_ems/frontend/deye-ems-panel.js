@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "4.3.1";
+const PANEL_VERSION = "4.3.2";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
   ["G12",[["low","Tania"],["high","Droga"]]],
@@ -2626,7 +2626,7 @@ class DeyeEMSPanel extends HTMLElement {
     ).split("\n").map(line=>line.trim()).filter(Boolean).join("\n"):"";
   }
   tariffCalendarWarning(calendar){
-    const issues={tariff_contract_confirmation_required:"Brak potwierdzenia zgodności taryfy z umową. Otwórz wybór operatora i taryfy, sprawdź podgląd oraz zapisz potwierdzenie.",tariff_clock_confirmation_required:"Brak potwierdzonego zegara licznika. Wybierz czas lokalny albo stały CET i zapisz potwierdzenie.",tariff_outside_validity:"Profil taryfy jest poza okresem ważności. Wybierz aktualny profil.",unverified_region_schedule:"Brak zweryfikowanego harmonogramu dla regionu; ten profil nie może sterować ładowaniem.",dynamic_feed_required:"Ta taryfa wymaga zewnętrznego źródła aktualnych cen lub stref.",invalid_tariff_configuration:"Konfiguracja taryfy jest nieprawidłowa. Sprawdź operatora, taryfę i zegar."};
+    const issues={tariff_contract_confirmation_required:"Brak potwierdzenia zgodności taryfy z umową. Otwórz wybór operatora i taryfy, sprawdź podgląd oraz zapisz potwierdzenie.",tariff_clock_confirmation_required:"Brak potwierdzonego zegara licznika. Wybierz czas lokalny albo stały CET i zapisz potwierdzenie.",tariff_outside_validity:"Brak zweryfikowanego kalendarza na tę datę. EMS nie przyjmuje niepotwierdzonych godzin; sprawdź aktualizację taryfy.",unverified_region_schedule:"Brak zweryfikowanego harmonogramu dla regionu; ten profil nie może sterować ładowaniem.",dynamic_feed_required:"Ta taryfa wymaga zewnętrznego źródła aktualnych cen lub stref.",invalid_tariff_configuration:"Konfiguracja taryfy jest nieprawidłowa. Sprawdź operatora, taryfę i zegar."};
     return Object.hasOwn(issues,calendar.issue)?issues[calendar.issue]:calendar.within_validity===false?issues.tariff_outside_validity:calendar.valid===false?"Kalendarz taryfy nie jest zatwierdzony do sterowania. Sprawdź konfigurację.":"Profil wymaga sprawdzenia warunków umowy lub zegara.";
   }
   tariffCalendarHtml(){
@@ -2645,6 +2645,9 @@ class DeyeEMSPanel extends HTMLElement {
     const source=typeof calendar.source_url==="string"&&/^https:\/\/[A-Za-z0-9.-]+\/[^\s<>"']*$/.test(calendar.source_url)?calendar.source_url:null;
     const targetTable=this.tariffSlotTargetsHtml(window);
     const warning=this.tariffCalendarWarning(calendar);
+    const annual=calendar.annual_update;
+    const renewal=annual?.pending===true&&calendar.within_validity!==false&&Number.isInteger(annual.next_year)
+      ?'<p class="notice warning" data-severity="warning">'+this.noticeSeverityLabel("warning")+'EMS oczekuje na zweryfikowany kalendarz TAURON na '+esc(annual.next_year)+' r. Dotychczasowe reguły obowiązują do '+esc(annual.validated_until)+'.</p>':"";
     const requirements=(Array.isArray(calendar.requirements)?calendar.requirements:[]).filter(value=>typeof value==="string").slice(0,12);
     const notice=this.tariffNoticeText(calendar.notice);
     const notes=(notice?'<p class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+esc(notice)+'</p>':'')+(requirements.length?'<p class="legend">Warunki profilu: '+requirements.map(esc).join("; ")+'.</p>':'')+(calendar.valid_from||calendar.valid_until?'<p class="legend">Ważność profilu: '+esc(calendar.valid_from||"niepotwierdzona")+' – '+esc(calendar.valid_until||"bez podanej daty końcowej")+'.</p>':'');
@@ -2659,7 +2662,7 @@ class DeyeEMSPanel extends HTMLElement {
     return heading.replace("</h2>",'<small class="tn-dates">'+esc(dates)+'</small></h2>')+
       (calendar.valid===false||calendar.preview_only===true||calendar.runtime_allowed===false||calendar.within_validity===false?'<p class="notice warning" data-severity="warning">'+this.noticeSeverityLabel("warning")+esc(warning)+' Ten podgląd nie potwierdza zgody na sterowanie.</p>':'')+
       (calendar.profile_id==="legacy_g13"?'<p class="notice" data-severity="info">'+this.noticeSeverityLabel("info")+'Zachowany własny harmonogram G13 z wcześniejszej wersji. Reguły operatora zaczną obowiązywać po wyborze i potwierdzeniu taryfy.</p>':'')+
-      this.tariffTimelineHtml(calendar,window)+
+      renewal+this.tariffTimelineHtml(calendar,window)+
       '<details class="tn-details"'+(opened?' open':'')+'><summary>Strefy taryfy i szczegóły wyliczeń</summary>'+tariffSummary+
       (targetTable||tables)+'<p class="legend">'+esc(this.tariffClock(calendar.clock_basis))+'. Godziny: Europe/Warsaw. Wersja reguł: '+esc(calendar.version||"niepotwierdzona")+'.'+(source?' <a href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Dokument taryfowy</a>.':'')+'</p>'+notes+'</details></section>'+this.tariffCostsHtml();
   }

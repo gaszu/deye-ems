@@ -8,8 +8,11 @@ from __future__ import annotations
 
 from copy import deepcopy
 from datetime import date, datetime, time, timedelta, timezone
+from hashlib import sha256
 import json
 from pathlib import Path
+import re
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 
@@ -41,6 +44,153 @@ for _item in _PROFILES.values():
     _item.setdefault("requirements", [])
     if _item["operator"] != "custom":
         _item["requires_contract_confirmation"] = True
+
+
+# This data-only renewal can extend the reviewed 2026–2027 operating rules,
+# never rewrite them. Changed rules require a normal reviewed EMS release.
+ANNUAL_BASE_YEAR = 2027
+ANNUAL_PROFILE_IDS = frozenset(f"tauron_{name}_2026" for name in
+                               ("g11", "g12", "g12w", "g13", "g12as", "g13s"))
+ANNUAL_OFFICIAL_PAGE = "https://www.tauron-dystrybucja.pl/uslugi-dystrybucyjne/stawki-oplat-dystrybucyjnych"
+# SHA-256 of the normalized 2027 extract's conditions, qualification, time zones and
+# settlement rules. The annual verifier checks this exact block and relative
+# tariff ordering, not monetary values or the name of a downloaded PDF alone.
+ANNUAL_DOCUMENT_FINGERPRINT = "591226554edac6e8c2d310086bcb684db577074427499461d641717af6bcdbee"
+_ANNUAL_RECORDS = []
+_ANNUAL_MUTABLE_METADATA = frozenset(("source", "source_url", "source_pages", "previous_source",
+    "previous_source_pages", "valid_from", "valid_until", "label", "version", "schedule_status"))
+
+
+def annual_calendar_fingerprint():
+    """Fingerprint every operating/contract rule of the six embedded profiles."""
+    profiles = {item["profile_id"]: {k: v for k, v in item.items() if k not in _ANNUAL_MUTABLE_METADATA}
+                for item in _CATALOG["profiles"] if item["profile_id"] in ANNUAL_PROFILE_IDS}
+    if set(profiles) != ANNUAL_PROFILE_IDS:
+        raise ValueError("annual_profile_mismatch")
+    return sha256(json.dumps(profiles, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def annual_validity_revision():
+    """Invalidate only cached calendar contexts, not established SoC targets."""
+    return len(_ANNUAL_RECORDS)
+
+
+def annual_manifest(as_of, records=()):
+    """Construct the strict wire format; useful for the offline repository verifier."""
+    result = {"schema_version": 1, "base_year": ANNUAL_BASE_YEAR,
+              "calendar_fingerprint": annual_calendar_fingerprint(),
+              "document_fingerprint": ANNUAL_DOCUMENT_FINGERPRINT,
+              "years": deepcopy(list(records))}
+    return validate_annual_manifest(result, as_of)
+
+
+def annual_source_url(url, year):
+    if not isinstance(url, str) or not re.fullmatch(r"https://www\.tauron-dystrybucja\.pl/[-A-Za-z0-9_/.]+", url):
+        raise ValueError("annual_source_url")
+    parts = urlsplit(url)
+    if (parts.netloc != "www.tauron-dystrybucja.pl" or not parts.path.startswith("/-/media/offer-documents/dystrybucja/")
+            or not re.search(r"(?<![0-9])" + str(year) + r"(?![0-9])", parts.path)
+            or not parts.path.lower().endswith((".ashx", ".pdf"))
+            or ".." in parts.path):
+        raise ValueError("annual_source_url")
+    return url
+
+
+def parse_annual_json(raw):
+    """Reject duplicate fields and nonstandard JSON values, even in a cache."""
+    def pairs(items):
+        result = {}
+        for key, value in items:
+            if key in result:
+                raise ValueError("annual_duplicate_key")
+            result[key] = value
+        return result
+    def invalid(_value):
+        raise ValueError("annual_invalid_json")
+    if not isinstance(raw, (str, bytes, bytearray)) or len(raw) > 65536:
+        raise ValueError("annual_invalid_json")
+    return json.loads(raw, object_pairs_hook=pairs, parse_constant=invalid)
+
+
+def validate_annual_manifest(manifest, as_of):
+    """Accept only contiguous, past-published annual evidence for identical rules."""
+    if not isinstance(as_of, date) or isinstance(as_of, datetime):
+        raise ValueError("annual_invalid_date")
+    if (not isinstance(manifest, dict) or set(manifest) != {"schema_version", "base_year",
+            "calendar_fingerprint", "document_fingerprint", "years"}
+            or type(manifest["schema_version"]) is not int or manifest["schema_version"] != 1
+            or type(manifest["base_year"]) is not int or manifest["base_year"] != ANNUAL_BASE_YEAR
+            or manifest["calendar_fingerprint"] != annual_calendar_fingerprint()
+            or manifest["document_fingerprint"] != ANNUAL_DOCUMENT_FINGERPRINT
+            or not isinstance(manifest["years"], list) or len(manifest["years"]) > 50):
+        raise ValueError("annual_manifest_mismatch")
+    for year, row in enumerate(manifest["years"], ANNUAL_BASE_YEAR + 1):
+        if (not isinstance(row, dict) or set(row) != {"year", "published_on", "verified_on",
+                "decision", "source_url", "source_sha256"}
+                or type(row["year"]) is not int or row["year"] != year or year > as_of.year + 1):
+            raise ValueError("annual_year_gap")
+        for field in ("published_on", "verified_on"):
+            if not isinstance(row[field], str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", row[field]):
+                raise ValueError("annual_invalid_date")
+        published, verified = date.fromisoformat(row["published_on"]), date.fromisoformat(row["verified_on"])
+        if not (date(year - 1, 1, 1) <= published < date(year, 1, 1) and published <= verified <= as_of):
+            raise ValueError("annual_unpublished_year")
+        if (not isinstance(row["decision"], str)
+                or not re.fullmatch(r"DRE\.WRE\.4211\.[0-9.]+\." + str(year - 1) + r"\.[A-Za-z0-9]+", row["decision"])
+                or not isinstance(row["source_sha256"], str) or not re.fullmatch(r"[0-9a-f]{64}", row["source_sha256"])):
+            raise ValueError("annual_missing_evidence")
+        annual_source_url(row["source_url"], year)
+    return deepcopy(manifest)
+
+
+def prepare_annual_renewal(manifest, as_of):
+    """Validate before the durable cache write; no calendar change until commit."""
+    checked = validate_annual_manifest(manifest, as_of)
+    records = checked["years"]
+    if records[:len(_ANNUAL_RECORDS)] != _ANNUAL_RECORDS:
+        # Never roll a previously verified year back or replace evidence silently.
+        raise ValueError("annual_catalog_rollback")
+    return checked
+
+
+def apply_annual_renewal(manifest, as_of):
+    """Publish a whole extension atomically; the calendar continues unchanged."""
+    global _PROFILES, _ANNUAL_RECORDS
+    checked = prepare_annual_renewal(manifest, as_of)
+    records = checked["years"]
+    if records == _ANNUAL_RECORDS:
+        return False
+    last = records[-1]
+    until = f"{last['year']}-12-31"
+    # The operating-rule version remains unchanged. Existing accepted reserves
+    # and TOU signatures refer to identical rules; do not zero charging or
+    # invalidate a plan merely because another year was independently verified.
+    replacement = dict(_PROFILES)
+    for profile_id in ANNUAL_PROFILE_IDS:
+        profile = deepcopy(_PROFILES[profile_id])
+        if profile["valid_until"] < until:
+            first_year = profile["valid_from"][:4]
+            profile.update(valid_until=until,
+                           label=f"TAURON Dystrybucja — {profile['tariff']} ({first_year}–{last['year']})",
+                           source=f"TAURON-{last['year']}", source_url=last["source_url"],
+                           source_pages=[1, 2, 3, 4], annual_sources=deepcopy(records))
+            if profile_id != "tauron_g13_2026":
+                profile["schedule_status"] = "verified_annual_extension"
+        replacement[profile_id] = profile
+    _PROFILES = replacement
+    _ANNUAL_RECORDS = records
+    return True
+
+
+def annual_update_metadata(day, profile_id, profile):
+    """Warn before expiry while preserving the verified operating interval."""
+    if profile_id not in ANNUAL_PROFILE_IDS:
+        return None
+    until = date.fromisoformat(profile["valid_until"])
+    remaining = (until - day).days
+    return {"validated_until": until.isoformat(), "next_year": until.year + 1,
+            "days_remaining": remaining, "pending": remaining <= 45,
+            "last_verified_year": _ANNUAL_RECORDS[-1]["year"] if _ANNUAL_RECORDS else None}
 
 
 def calendar_operators():
@@ -359,6 +509,7 @@ def describe_calendar(now, profile_id="legacy_g13", clock_basis="local"):
             "runtime_allowed": bool(profile["runtime_allowed"] and valid),
             "timezone": "Europe/Warsaw", "local_date": local.date().isoformat(),
             "within_validity": valid, "holiday_source_url": HOLIDAYS_SOURCE,
+            "annual_update": annual_update_metadata(now.astimezone(clock_tz).date(), profile_id, profile),
             "yesterday": yesterday, "today": today, "tomorrow": tomorrow, "current_interval": current,
             "day_summary": {"today": _day_summary(local.date(), today),
                             "tomorrow": _day_summary(local.date() + timedelta(days=1), tomorrow)},

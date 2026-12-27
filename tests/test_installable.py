@@ -19,7 +19,10 @@ from uuid import uuid4
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1] / "custom_components/deye_ems"
-C = {"logging": logging, "LOVELACE_DATA": "lovelace", "MODE_STORAGE": "storage"}
+C = {"logging": logging, "LOVELACE_DATA": "lovelace", "MODE_STORAGE": "storage",
+     "DATA_TARIFF_RENEWAL": "deye_ems_tariff_renewal",
+     "TariffRenewalManager": lambda _: SimpleNamespace(async_load=AsyncMock(),
+         async_start=Mock(), async_stop=AsyncMock())}
 exec((ROOT/"const.py").read_text(encoding="utf-8"), C)
 spec = importlib.util.spec_from_file_location("offline_solcast", ROOT/"solcast.py")
 SOLCAST = importlib.util.module_from_spec(spec)

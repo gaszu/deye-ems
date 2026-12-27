@@ -39,7 +39,7 @@ from .slot_history import add_actual_soc, timeline_samples
 from .topology import CTBalanceError, ct_load_balance
 from .soc_policy import reserve_lower_bound, writable_reserves
 from .inverter_models import hardware_profile, applied_limits
-from .tariff_calendar import describe_calendar
+from .tariff_calendar import describe_calendar, annual_validity_revision
 from .tariff_settings import DYNAMIC_RESERVE_PROFILES
 from .telemetry_diagnostics import describe_telemetry, activation_diagnostics, POWER_TIME_SKEW_SECONDS
 from .runtime_messages import (
@@ -3797,7 +3797,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
 
     def _tariff_context(self, now):
         key = (self._options.get("tariff_profile"), self._options.get("tariff_clock_basis"),
-               self._options.get("tariff_contract_confirmed"), self._tariff_clock_explicit, int(now.timestamp()) // 60)
+               self._options.get("tariff_contract_confirmed"), self._tariff_clock_explicit, annual_validity_revision(), int(now.timestamp()) // 60)
         if self._tariff_runtime_cache.get("key") != key:
             self._tariff_runtime_cache = {"key": key, "context": tariff_context(now, self._calendar_options())}
         return self._tariff_runtime_cache["context"]

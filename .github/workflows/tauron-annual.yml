@@ -1,0 +1,47 @@
+name: Verify annual TAURON calendars
+
+on:
+  schedule:
+    # Weeks outside year-end; daily while decisions for the new year arrive.
+    - cron: '17 5 * * 1'
+    - cron: '37 5 * 11,12,1 *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tauron-annual-calendar
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'gaszu/deye-ems' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install PDF text extractor
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
+      - name: Test verifier and validate official annual document
+        run: |
+          python -m unittest discover -s tests -p 'test_tariff_annual*.py'
+          python tools/renew_tauron.py
+      - name: Publish only independently verified calendar evidence
+        run: |
+          # A verifier error fails the job before this step. No EMS release,
+          # other tracked file, tag, or hardware setting is ever changed here.
+          if git diff --quiet -- tariffs/tauron_annual_updates.json; then
+            echo 'No additional verified year found.'
+            exit 0
+          fi
+          test "$(git diff --name-only)" = 'tariffs/tauron_annual_updates.json'
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add tariffs/tauron_annual_updates.json
+          git commit -m 'Verify unchanged TAURON calendar for additional year'
+          git push origin HEAD:main
