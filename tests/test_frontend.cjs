@@ -3769,7 +3769,7 @@ test("TOP BALANCE shows preparation and distinguishes the HA command from invert
   assert.match(html("voltage_limit"),/poniżej 56,2 V/);
   assert.match(html("waiting_for_taper"),/poniżej 2,5 A/);
   const archived=panel.topBalanceHtml({active:true,fresh:true,completed:true});
-  assert.match(archived,/Wyrównywanie zakończone/);
+  assert.match(archived,/class="info-success"><span>Stan<\/span><b>Wyrównywanie zakończone/);
   assert.doesNotMatch(archived,/Koniec ostatniej sesji/);
   const endedAt="2026-11-10T16:12:34Z";
   const result=panel.topBalanceHtml({active:true,fresh:true,completed:true,endedAt});
@@ -4207,8 +4207,8 @@ test("historical charge stops have the current notice design without becoming li
     return panel.chargeStopsHtml();
   };
   assert.match(show("telemetry_invalid","Brak poprawnych, świeżych pomiarów"),/<div class="command-attempt" data-stop-event="[^"]+"><h3>Ostatnie zatrzymanie · historia · [^<]+<\/h3>/);
-  assert.match(show("target_reached","Cel SoC osiągnięty"),/class="notice ems-message" data-severity="info">[\s\S]*?Info[\s\S]*?Cel SoC osiągnięty/);
-  assert.match(show("maximum_soc_reached","Osiągnięto maksymalny SoC"),/data-severity="info"/);
+  assert.match(show("target_reached","Cel SoC osiągnięty"),/class="notice ems-message" data-severity="success">[\s\S]*?Gotowe[\s\S]*?Cel SoC osiągnięty/);
+  assert.match(show("maximum_soc_reached","Osiągnięto maksymalny SoC"),/data-severity="success"/);
   assert.match(show("telemetry_invalid","Brak poprawnych, świeżych pomiarów"),/data-severity="warning">[\s\S]*?Ostrzeżenie/);
   assert.match(show("target_reached","Cel SoC osiągnięty","uncertain"),/data-severity="warning"/);
   assert.doesNotMatch(show("hardware_mode_mismatch","Tryby falownika wymagają sprawdzenia"),/role="alert"/);

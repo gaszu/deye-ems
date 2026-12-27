@@ -142,10 +142,22 @@ def verify_button_style(page):
       const selector=':is(button,.button-link):not([data-history-entity],.flow-hour,.ems-scroll-views,#ems-ha-menu,.ems-menu-toggle,.source-groups button,[data-dismiss-hardware-notice]):not(:disabled):not([aria-disabled=true])';
       const properties=['backgroundColor','backgroundImage','color','borderTopWidth','borderTopStyle','borderTopColor','borderRadius','fontSize','fontWeight','paddingTop','paddingRight','paddingBottom','paddingLeft','minHeight','lineHeight','boxShadow'];
       const expected=getComputedStyle(ref);
-      return [...root.querySelectorAll(selector)].filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden').flatMap(el=>{
+      const paletteErrors=[];
+      if(expected.backgroundColor!=='rgb(43, 46, 50)'||expected.color!=='rgb(255, 225, 138)')
+        paletteErrors.push({label:'main action palette',actual:[expected.backgroundColor,expected.color]});
+      // Check real rendered values, not just the presence of CSS declarations.
+      for(const [query,color] of [['.meter-good strong','rgb(181, 237, 156)'],
+        ['.meter-target strong','rgb(255, 225, 138)'],['.source-record code','rgb(255, 225, 138)'],
+        ['.balance-module-name','rgb(255, 225, 138)'],['.panel-info-list .info-success b','rgb(181, 237, 156)']]){
+        for(const element of root.querySelectorAll(query)){
+          if(element.getClientRects().length&&getComputedStyle(element).visibility!=='hidden'&&getComputedStyle(element).color!==color)
+            paletteErrors.push({label:query,actual:getComputedStyle(element).color,expected:color});
+        }
+      }
+      return paletteErrors.concat([...root.querySelectorAll(selector)].filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden').flatMap(el=>{
         const actual=getComputedStyle(el),differences=properties.filter(key=>actual[key]!==expected[key]);
         return differences.length?[{label:(el.innerText||el.id||'').trim(),differences:differences.map(key=>[key,actual[key],expected[key]])}]:[];
-      });
+      }));
     }""")
     assert not problems, problems
 

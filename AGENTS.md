@@ -77,3 +77,5 @@ When the standalone sidebar panel opens, keep the configured Home Assistant dash
 - Nie odejmować arbitralnych procentów ani watów na żadnym etapie, również przy ręcznym przekazaniu sterowania do Deye. Sprawności konwersji i rezerwa energii użytkownika pozostają osobnymi parametrami.
 
 - Forecast coverage at the normal end of the rolling horizon is diagnostic metadata, not an operational alert. Display a concise missing-forecast warning in the main view only when the nearest real upcoming SoC target (within 24 hours) cannot be calculated.
+
+- Visual data palette across every EMS tab: measured/valid values light green; settings, targets, assigned entity identifiers warm yellow; action buttons charcoal with yellow text and one shared layout. Confirmed completion green, ongoing information yellow, warnings amber, errors red. Preserve neutral labels, contrast, readable mobile widths and semantic text; never rely on color alone. Verify computed styles in the real browser gallery.

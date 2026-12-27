@@ -393,9 +393,9 @@ button,.button-link{border-radius:5px!important}
  border-style:solid!important;max-width:100%;white-space:normal;box-sizing:border-box
 }
 :is(button,.button-link):not([data-history-entity],.flow-hour,.ems-scroll-views,#ems-ha-menu,.ems-menu-toggle,.source-groups button,[data-dismiss-hardware-notice]):not(:disabled):not([aria-disabled=true]){
- background:var(--ems-button-background,var(--ha-color-fill-primary-normal-resting,var(--secondary-background-color)))!important;
- color:var(--ems-button-text,var(--ha-color-on-primary-normal,var(--primary-color)))!important;
- border-color:transparent!important;box-shadow:var(--ha-button-box-shadow,none)!important
+ background:var(--ems-action-bg)!important;
+ color:var(--ems-value-setting)!important;
+ border-color:#6b6d70!important;box-shadow:var(--ha-button-box-shadow,none)!important
 }
 :is(button,.button-link):not([data-history-entity],.flow-hour,.ems-scroll-views,#ems-ha-menu,.ems-menu-toggle,.source-groups button,[data-dismiss-hardware-notice]):hover:not(:disabled):not([aria-disabled=true]){
  background:var(--ems-button-hover,var(--ha-color-fill-primary-normal-hover,var(--secondary-background-color)))!important
@@ -877,7 +877,7 @@ class DeyeEMSPanel extends HTMLElement {
   dismissActionError(){const message=this.actionError?.message;this.actionError=null;if(this.error===message)this.error="";this.render();}
   noticeSeverityLabel(level){
     // Use real text so the meaning is available independently of the color.
-    const label={info:"Info",warning:"Ostrzeżenie",error:"Błąd",blocking:"Blokada"}[level];
+    const label={info:"Info",success:"Gotowe",warning:"Ostrzeżenie",error:"Błąd",blocking:"Blokada"}[level];
     return '<strong class="ems-severity-label">'+label+'</strong> ';
   }
   runtimeNoticeHtml(level,message,marker=""){
@@ -1189,7 +1189,7 @@ class DeyeEMSPanel extends HTMLElement {
     return heading+(calendar.period!=="winter"&&calendar.control_enabled===true&&calendar.winter_percent>0?
         '<p class="season-note">Reguły zimowe obowiązują też od października do marca. Ich udział zmienia się stopniowo.</p>':"")+this.seasonOverviewHtml(calendar)+
       this.sectionHeaderHtml("Daty bazowe",'<button type="button" class="secondary" id="season-edit" '+(this.busy?'disabled':'')+' aria-controls="season-editor" aria-expanded="'+editing+'">'+(editing?"Anuluj":"Zmień daty")+'</button>',3,"season-section-heading")+
-      (this.seasonSaved?'<div id="season-dates-saved" class="ems-current-message ems-message-body">'+this.runtimeNoticeHtml("info","Zapisano daty okresów.")+'</div>':'')+
+      (this.seasonSaved?'<div id="season-dates-saved" class="ems-current-message ems-message-body">'+this.runtimeNoticeHtml("success","Zapisano daty okresów.")+'</div>':'')+
       this.seasonBaseHtml(calendar)+
       '<div id="season-editor"'+(editing?'':' hidden')+'><div class="season-dates">'+controls+'</div>'+
       '<button class="secondary" id="season-dates-save" '+(this.busy||!Object.keys(draft).length?'disabled':'')+'>Zapisz daty okresów</button></div>'+
@@ -1306,7 +1306,8 @@ class DeyeEMSPanel extends HTMLElement {
     const error=message=>this.runtimeNoticeHtml("error",message);
     const timestamp=data.updated_at&&Number.isFinite(new Date(data.updated_at).getTime())
       ?new Date(data.updated_at).toLocaleString("pl-PL",{timeZone:"Europe/Warsaw",...(fresh?{}:{day:"2-digit",month:"2-digit"}),hour:"2-digit",minute:"2-digit",second:"2-digit"}):null;
-    const activityHtml=this.runtimeNoticeHtml("info",activity,"activity")+
+    const activityTone=fresh&&["target_reached","maximum_soc_reached","top_balance_completed"].includes(reason)?"success":"info";
+    const activityHtml=this.runtimeNoticeHtml(activityTone,activity,"activity")+
       (timestamp?'<small class="sub">'+(fresh?'Stan silnika z ':'Ostatni odczyt: ')+esc(timestamp)+'</small>':"");
     const runtime=this.runtimeErrorHtml();
     const runtimeAlert=runtime.includes("runtime-idle")||(!fresh&&runtime.includes("Oczekiwanie na aktualny stan silnika."))?"":runtime;
@@ -1421,7 +1422,7 @@ class DeyeEMSPanel extends HTMLElement {
       waiting_for_grid_headroom:["warning","Oczekiwanie na zapas mocy","EMS wznowi TOP BALANCE po odzyskaniu zapasu na GRID lub przyłączu."],
       waiting_for_headroom:["warning","Brak dostępnego prądu","EMS czeka na zapas w limitach instalacji."],
       reducing_current:["warning","Ograniczanie prądu","EMS dostosowuje nastawę do limitów instalacji."],
-      charging_allowed:["source","Nastawa ładowania aktywna","Falownik zgłasza dodatnią nastawę prądu ładowania z sieci."],
+      charging_allowed:["forecast","Nastawa ładowania aktywna","Falownik zgłasza dodatnią nastawę prądu ładowania z sieci."],
       waiting_for_safety:["warning","Oczekiwanie na bezpieczne warunki","Cel jest zapisany. EMS wznowi sesję po potwierdzeniu pomiarów, limitów i stanu falownika."],
       waiting_for_settings:["warning","Uzgadnianie ustawień falownika","Cel jest zapisany. EMS wznowi sesję po potwierdzeniu ustawień i warunków ładowania."],
       waiting_for_slot:["warning","Oczekiwanie na odczyt nowego slotu","Cel jest zapisany. EMS czeka na potwierdzenie nastaw bieżącego slotu."],
@@ -1436,7 +1437,7 @@ class DeyeEMSPanel extends HTMLElement {
       balancing?(Object.hasOwn(states,phase)?states[phase]:["forecast","Uruchamianie","EMS sprawdza nastawy i warunki ładowania."]):
       !active?["read","Tryb obserwacji","Włącz sterowanie EMS, aby uruchomić wyrównywanie."]:
       inputs?.telemetry_valid===false||inputs?.soc_valid===false?["warning","Brak poprawnych pomiarów","Sprawdź Diagnostykę pomiarów."]:
-      completed?["source","Wyrównywanie zakończone","Prąd ładowania spadł poniżej zadanego progu. EMS przywrócił nastawy taryfy."]:
+      completed?["success","Wyrównywanie zakończone","Prąd ładowania spadł poniżej zadanego progu. EMS przywrócił nastawy taryfy."]:
       ["source","Gotowy do uruchomienia","Wpisz cel SoC, limit napięcia baterii i prąd końcowy."];
     const [tone,status,detail]=state;
     const ended=updateTimestamp(endedAt);
@@ -1459,7 +1460,7 @@ class DeyeEMSPanel extends HTMLElement {
     const sessionButton='<button id="top-balance" class="'+(balancing?'secondary':'')+'" '+(this.busy||restoring||!balancing&&(!active||!fresh||!balanceModules.length)?'disabled':'')+'>'+(restoring?'Przywracanie nastaw…':balancing?'Zakończ wyrównywanie':'Uruchom wyrównywanie')+'</button>';
     return '<section class="top-balance" id="ems-balance" tabindex="-1" aria-label="TOP BALANCE">'+this.sectionHeaderHtml("TOP BALANCE - Wyrównywanie ogniw",sessionButton)+
       this.infoListHtml("Stan wyrównywania ogniw",[
-        [tone,"Stan",esc(status)],["forecast","Co robi EMS",esc(detail)],...endTime,
+        [tone,"Stan",esc(status)],[tone==="success"?"success":"forecast","Co robi EMS",esc(detail)],...endTime,
         ["read","Aktualne napięcie baterii",voltageHtml],
         ["read","Aktualny prąd ładowania baterii",chargeCurrentHtml]
       ])+moduleEditor+
@@ -1690,7 +1691,8 @@ class DeyeEMSPanel extends HTMLElement {
     // warnings. Use controlled reason codes rather than parsing Polish text.
     if(["uncertain","not_sent"].includes(row.outcome))return "warning";
     const code=typeof row.reason_code==="string"?row.reason_code:"";
-    const normal=new Set(["maximum_soc_reached","target_reached","target_hysteresis","target_taper",
+    if(["maximum_soc_reached","target_reached","top_balance_completed"].includes(code))return "success";
+    const normal=new Set(["target_hysteresis","target_taper",
       "pv_covers_charge_need","tariff_window_closed","summer_charge_not_needed","tariff_program_transition",
       "top_balance_prepare","top_balance_voltage","top_balance_slot_transition","top_balance_completed",
       "top_balance_manual_stop","mode_stop","grid_charge_disabled"]);
@@ -3789,7 +3791,7 @@ class DeyeEMSPanel extends HTMLElement {
       const alarm=key==="battery_alarm"||key==="battery_fault";
       const value=alarm&&raw==="off"?"Brak":alarm&&raw==="on"?"Aktywny":this.sourceReading(entity);
       const missing=(alarm&&raw==="on")||["Niedostępna","Brak odczytu","Sprawdź stan w HA"].includes(value);
-      reading='<strong'+(missing?' class="source-missing"':'')+'>'+
+      reading='<strong'+(missing?' class="source-missing'+(alarm&&raw==="on"?' source-alarm':'')+'"':'')+'>'+
         this.entityHistoryValue(entity,esc(value),label+" · "+value)+'</strong>';
       identifier=this.entityHistoryValue(entity,'<code>'+esc(entity)+'</code>',label+" · "+entity);
     }
@@ -4166,6 +4168,28 @@ class DeyeEMSPanel extends HTMLElement {
       '.pv-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}.pv-metrics.pv-energy{grid-template-columns:repeat(2,minmax(0,1fr))}.pv-metrics div{--pv-accent:#d9e3ff;--pv-border:#8caaff;--pv-start:#3559aa;--pv-end:#263c74;min-width:0;padding:8px 10px 6px;border:1px solid var(--pv-border);border-radius:5px;background:linear-gradient(135deg,var(--pv-start),var(--pv-end));box-shadow:inset 0 2px var(--pv-border)}.pv-metrics:not(.pv-energy) div:first-child{--pv-accent:#bcffe9;--pv-border:#6de3c0;--pv-start:#176a59;--pv-end:#204b5a}.pv-metrics dt{font-size:12px;font-weight:650;color:var(--pv-accent);line-height:1.25}.pv-metrics dd{margin:2px 0 0;font-weight:750;font-size:clamp(15px,2.1vw,21px);font-variant-numeric:tabular-nums}.pv-metrics .history-value{display:inline}.pv-metrics small{font-size:.77em}.ems-controls .pv-metrics{margin-bottom:0}@media(max-width:540px){.solcast-panel .solcast-forecast-grid{grid-template-columns:1fr}}@media(max-width:420px){.pv-metrics div{padding:6px 5px 5px}.pv-metrics dt{font-size:11px}.grid.stats strong{font-size:clamp(19px,5.6vw,23px)!important}}'+
       '.charge-stop-list{display:grid;gap:12px}.charge-stop-list summary{cursor:pointer;padding:6px 0}.charge-stop-list table td:first-child{white-space:normal;overflow-wrap:anywhere}'+
       '.hardware-notices{display:grid;gap:6px;margin-block:6px}.ems-current-message .hardware-notice{display:flex;align-items:center;justify-content:space-between;gap:8px}.hardware-notice>span{min-width:0;flex:1}.hardware-notice [data-dismiss-hardware-notice]{min-width:32px;min-height:32px;padding:0;flex:none;font-size:20px;line-height:1}'+
+      /* A restrained data palette. Labels remain neutral; reading, setting,
+         and fault colors are independent of navigation and card backgrounds. */
+      `:host{--ems-value-read:#b5ed9c;--ems-value-setting:#ffe18a;--ems-value-fault:#ffb1b1;--ems-value-muted:#c0ccdf;--ems-action-bg:#2b2e32;--ems-action-hover:#3c4147}
+      main :is(.meter-tile strong,.grid.stats strong,.flow-values strong,.model-power strong,.meter-phases dd,.load-reading b,.season-summary strong,.season-base strong,.season-complete-tile strong,.panel-info-list b,.source-record strong,.command-attempt-setting strong,.pv-metrics dd,.tn-row strong){color:var(--ems-value-read)}
+      main :is(.meter-target strong,.model-target-grid strong,.panel-info-list .info-forecast b,.panel-info-list .info-source b,.source-record code,.source-meta b,.source-id,.balance-module-name,.load-reading small,.slot-card .slot-col strong,.tn-kpi.target b){color:var(--ems-value-setting)}
+      main :is(input:not([type=checkbox],[type=radio],[type=range],[type=hidden],[type=button],[type=submit]),select):not(:disabled){color:var(--ems-value-setting);caret-color:var(--ems-value-setting)}
+      main :is(input[data-key=inverter_max_power_kw],input[data-key=inverter_phase_max_power_kw]):disabled{color:var(--ems-value-setting);-webkit-text-fill-color:var(--ems-value-setting)}
+      main :is(.source-empty,.source-record .source-empty){color:var(--ems-value-muted)}
+      main :is(.source-missing,.panel-info-list .info-warning b,.panel-info-list .is-missing b,.meter-info strong){color:var(--ems-value-setting)}
+      main :is(.meter-alert strong,.source-record .source-alarm,.tn-kpi.high b,.tn-head.out .tn-nums>span:first-child strong){color:var(--ems-value-fault)}
+      main :is(.notice,.ems-message,[role=alert]) :is(b,strong){color:inherit}
+      main :is(.notice,.ems-message)[data-severity=info]{--ems-tone:#e5c76a;--ems-tint:#e5c76a1a;color:var(--ems-value-setting)}
+      main :is(.notice,.ems-message)[data-severity=success]{--ems-tone:#80d982;--ems-tint:#80d98226;color:var(--ems-value-read)}
+      main :is(.notice,.ems-message)[data-severity=warning]{--ems-tone:#f5ae5d;--ems-tint:#f5ae5d24;color:#ffca91}
+      main :is(.notice,.ems-message):is([data-severity=error],[data-severity=blocking]){--ems-tone:#f37c7c;--ems-tint:#f37c7c26;color:var(--ems-value-fault)}
+      main .panel-info-list .info-success{--metadata-tone:#80d982;--metadata-tint:#80d98222}
+      main .panel-info-list .info-success :is(span,b){color:var(--ems-value-read)}
+      main .top-balance .panel-info-list .info-warning b{color:#ffca91}
+      main :is(.history-value,.history-value:hover:not(:disabled)){color:inherit}
+      main :is(button,.button-link):not([data-history-entity],.flow-hour,.ems-scroll-views,#ems-ha-menu,.ems-menu-toggle,.source-groups button,[data-dismiss-hardware-notice]):focus-visible{outline:2px solid var(--ems-value-setting);outline-offset:3px}
+      main :is(button,.button-link):not([data-history-entity],.flow-hour,.ems-scroll-views,#ems-ha-menu,.ems-menu-toggle,.source-groups button,[data-dismiss-hardware-notice]):is(:disabled,[aria-disabled=true]){background:#25282c!important;color:#a8aeb5!important;border-color:#575b61!important}
+      .tn-wrap{--tn-good:var(--ems-value-read);--tn-proj:var(--ems-value-setting)}`+
       '</style>'+this.homeAssistantBarHtml()+'<main'+(this.dashboardEmbedded?'':' data-ems-section="'+this.activePanelSection+'"')+'><div class="ems-controls"><header class="ems-header" aria-label="Sterowanie EMS"><div class="mode-controls">'+this.modeControlsHtml()+'</div>' +(this.dashboardEmbedded?'<button class="secondary ems-menu-toggle" id="ems-menu-toggle" aria-controls="ems-section-menu" aria-expanded="'+Boolean(this.sectionMenuOpen)+'">Sekcje</button>':'')+'</header><div class="ems-current-message">'+this.hardwareNoticesHtml()+this.runtimeMessagesHtml()+this.seasonStatusHtml()+'</div></div>'+
       '<div class="ems-layout">'+(this.dashboardEmbedded?'<nav id="ems-section-menu" aria-label="Sekcje Deye EMS" class="ems-side-nav'+(this.sectionMenuOpen?' menu-open':'')+'">'+
       this.navigationHtml(this.panelSections())+'</nav>':'')+'<div class="ems-content">'+
