@@ -2,6 +2,8 @@
 
 [Planista 48 h — syntetyczne okna i projekcje P10/P50](index.html?styl=techniczny&planista=48h#ems-forecast).
 
+Na bieżącej gałęzi przechowujemy tylko trzy ostatnie galerie. Starsze wersje pozostają w tagach i archiwalnych wydaniach.
+
 > Wszystkie zrzuty galerii pochodzą z bieżącego wydania 5.1.4 wyłącznie w kolorystyce Techniczny; dane syntetyczne. / All gallery screenshots show the current 5.1.4 release in the Technical palette with synthetic data.
 
 W **Konfiguracja → Źródła danych → Bateria** otwórz [Edytuj encje](screenshots/5.1.4/technical/edycja-encji.png). Zmień napięcie na `sensor.deye_inverter_battery_voltage`, [sprawdź różnice](screenshots/5.1.4/technical/potwierdzenie-encji.png) i wróć do edycji albo potwierdź. Symulacja zmienia tylko dane strony.

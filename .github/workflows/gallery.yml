@@ -30,14 +30,15 @@ jobs:
           python tools/verify_royal_ui.py
           python tools/verify_color_schemes.py
           python tools/capture_gallery.py
+          python tools/prune_gallery.py
           python -m unittest discover -s tests -p test_readme_gallery.py
-      - name: Commit only validated current gallery to candidate branch
+      - name: Commit verified gallery and retain three latest versions
         run: |
           set -euo pipefail
           version="$(python -c 'import json; print(json.load(open("custom_components/deye_ems/manifest.json"))["version"])')"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           [[ "${GITHUB_REF_NAME}" == "release-candidate/$version" ]]
-          git add -- "preview/screenshots/$version/technical"
+          git add -A -- preview/screenshots
           if ! git diff --cached --quiet; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

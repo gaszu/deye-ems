@@ -12,6 +12,8 @@ class GalleryTest(unittest.TestCase):
     def test_current_repository_contains_only_technical_views(self):
         # The first historical Technical capture predates the technical folder.
         root = ROOT / "preview" / "screenshots"
+        directories = [p for p in root.iterdir() if p.is_dir() and re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", p.name)]
+        self.assertLessEqual(len(directories),3,"Only the newest three versioned galleries belong in the current tree")
         for path in root.rglob("*"):
             if path.suffix.lower() not in (".png", ".jpg", ".jpeg", ".webp"):
                 continue
@@ -33,6 +35,8 @@ class GalleryTest(unittest.TestCase):
             self.assertNotIn("Zrzuty ekranu w galerii przedstawiają wydanie", page, doc)
             for link in links:
                 with self.subTest(doc=doc, link=link):
+                    if doc == "README.md":
+                        self.assertTrue(link.startswith(f"https://raw.githubusercontent.com/gaszu/deye-ems/v{version}/preview/screenshots/"),link)
                     path = "screenshots/" + link.split("screenshots/")[-1]
                     self.assertTrue(path.startswith(f"screenshots/{gallery_version}/technical/"))
                     self.assertTrue((ROOT / "preview" / path).is_file())

@@ -172,6 +172,10 @@ Kalendarz 2027: [testy przełomu lat](tests/test_tariff_rollover.py) obejmują 2
 
 Testy wszystkich czterech taryf TAURON sprawdzają brak niezbędnego parametru lub źródła: start automatyczny i ręczny są blokowane, a komunikat identyfikuje brak. Test czystego G11 zachowuje wszystkie istniejące godziny, SoC, Grid Charge i prąd Deye, również przez zapis lokalnych parametrów, aż do jawnego zapisu sześciu slotów. Sprawdza wznowienie po uzupełnieniu i nadrzędność ręcznego STOP.
 
+### Retencja galerii
+
+Workflow zachowuje trzy najnowsze katalogi wersji w preview/screenshots; starsze znikają jedynie z bieżącego drzewa Git. Testy sprawdzają kolejność wersji, komplet aktualnej galerii i linki README na niezmienny tag wydania.
+
 ### Paczka Marketplace
 
 Test instalacyjny uruchamia generator, porównuje zawartość obu ZIP-ów do plików integracji i wypakowuje automatyczną paczkę bezpośrednio do katalogu custom_components/deye_ems, zgodnie z mechanizmem HA. Sprawdza manifest, pliki panelu, tłumaczenia, brak dodatkowych katalogów i stałą nazwę assetu w poleceniu publikacji.
