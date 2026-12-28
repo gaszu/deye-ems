@@ -1,4 +1,4 @@
-# Testy Deye EMS 5.0.2
+# Testy Deye EMS 5.0.3
 
 [Testy grup](test_entity_prefix.py) sprawdzają zakres pól, edycję encji dobranych przez kreator, ochronę innych grup i odrzucanie nieaktualnych zmian. [Testy panelu](test_frontend.cjs) sprawdzają rozwinięcie „Pozostałych źródeł”, kursor, powrót do edycji i potwierdzanie zmian.
 
@@ -12,11 +12,13 @@ Testy wyłączności używają fikcyjnych nazw sterowników i sprawdzają blokad
 
 [Testy planowania](test_tariff_runtime.py) i [regulatora](test_scheduled_current.py) sprawdzają cel 100% i histerezę. [Testy panelu](test_frontend.cjs) sprawdzają odczyty źródeł, Solcast i edycję już zapisanych ustawień. [Historia](test_panel_history.py) rozróżnia zapis ustawień i czas pobrania.
 
-W 5.0.2 [testy rezerwy](test_dynamic_soc.py) sprawdzają przypisanie Battery Low SOC w stosunku 1:1, zachowanie starej rezerwy do czasu potwierdzenia, migrację i granice nastawy. Testy panelu obejmują wykres, koszt G13, sezon TOU i zachowanie historii zatrzymań.
+W 5.0.3 [testy rezerwy](test_dynamic_soc.py) sprawdzają przypisanie Battery Low SOC w stosunku 1:1, zachowanie starej rezerwy do czasu potwierdzenia, migrację i granice nastawy. Testy panelu obejmują wykres, koszt G13, sezon TOU i zachowanie historii zatrzymań.
 
 [Testy adaptacji](test_season_adaptation.py) sprawdzają także rotację dat w archiwum Recorder, symulację 15-dniowego purge i restart, niekompletne doby, zamrożenie prognoz i retencję bez wywołań falownika. Sprawdzają godzinowe pomiary, pełne dni prognozy, zmianę czasu, zgodność kierunku, krótkie zachmurzenie, potwierdzanie i blokadę terminu, restart oraz niezależność od pojemności baterii. [Testy Solcast](test_solcast.py) oddzielają horyzont sezonowy od 72 godzin planisty. [Testy panelu](test_frontend.cjs) sprawdzają encje historii i brakujące wartości.
 
 Testy w [test_season_control.py](test_season_control.py) sprawdzają oba warianty planisty, granice zimy, zmianę czasu, pokrycie niedoboru P10, plany awaryjne i ponowne uruchomienie. Próby na danych syntetycznych nie wysyłają poleceń do falownika.
+
+Testy kolorystyki obejmują trwały zapis, odrzucenie nieprawidłowej wartości, nieudany zapis, zmianę przy aktywnym silniku i zgodność identycznego logo. `tools/verify_color_schemes.py` sprawdza realny panel na szerokościach 1200, 412 i 320 px.
 
 Testy korzystają z danych syntetycznych. W katalogu głównym repozytorium uruchom:
 

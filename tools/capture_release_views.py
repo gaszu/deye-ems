@@ -1,8 +1,9 @@
-"""Capture the current offline technical EMS panel; no HA credentials or network data."""
+"""Capture both EMS palettes from the offline panel; no HA credentials or network data."""
 from functools import partial
 from http.server import ThreadingHTTPServer
 from capture_gallery import PreviewHandler
 import json
+import os
 from pathlib import Path
 from threading import Thread
 import zipfile
@@ -20,7 +21,8 @@ url = f"http://127.0.0.1:{server.server_port}/preview/?styl=techniczny&sezony=zi
 
 try:
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
+        executable = os.environ.get("EMS_CHROMIUM_EXECUTABLE")
+        browser = pw.chromium.launch(**({"executable_path": executable, "args": ["--no-sandbox", "--disable-dev-shm-usage", "--no-zygote"]} if executable else {}))
         for width, label in ((1200, "desktop"), (412, "telefon"), (320, "waski-telefon")):
             page = browser.new_page(viewport={"width": width, "height": 1050}, device_scale_factor=1)
             page.goto(url)
@@ -54,6 +56,16 @@ try:
                 if section == "diagnostics":
                     page.locator(".charge-stop-list").screenshot(path=OUTPUT / f"zatrzymanie-{label}.png")
 
+            # Keep existing Royal filenames for compatibility and add all eight
+            # Technical views using the same public settings path.
+            page.locator('.ems-dashboard-links [data-panel-section="ems-settings"]').click()
+            page.locator("#color-scheme-technical").check()
+            page.locator("#color-scheme-save").click()
+            page.wait_for_function("previewPanel.getAttribute('data-ems-color-scheme') === 'technical'")
+            for section in SECTIONS:
+                page.locator(f'.ems-dashboard-links [data-panel-section="ems-{section}"]').click()
+                page.locator(f'main[data-ems-section="ems-{section}"]').wait_for()
+                page.screenshot(path=OUTPUT / f"technical-{section}-{label}.png")
             page.close()
         browser.close()
     with zipfile.ZipFile(ROOT / "dist" / f"ems-screenshots-{VERSION}.zip", "w", zipfile.ZIP_DEFLATED) as archive:

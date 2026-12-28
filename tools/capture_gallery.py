@@ -95,7 +95,10 @@ konfiguracja-limity-waski-telefon|settings|||Limity ładowania i parametry falow
 konfiguracja-wersja-telefon|settings|||Wersja i aktualizacje|412
 planista-desktop|forecast|planista=48h|||1200
 planista-telefon|forecast|planista=48h|||412
-planista-waski-telefon|forecast|planista=48h|||320"""
+planista-waski-telefon|forecast|planista=48h|||320
+kolorystyka-techniczny|overview||technical_overview||1200
+kolorystyka-techniczny-telefon|overview||technical_overview||412
+kolorystyka-ustawienia|settings|||Kolorystyka EMS|1200"""
 SPECS={name:(tab,query,action,heading,int(width)) for name,tab,query,action,heading,width in (line.split("|") for line in RAW.splitlines())}
 
 class PreviewHandler(SimpleHTTPRequestHandler):
@@ -113,6 +116,12 @@ def perform(page,action):
     if action in ("ct","g12","g12w","g13","pv-shortfall","pv-shortfall-night"):
         selector,value=("#preview-topology","load_with_external_ct") if action=="ct" else (("#preview-quality",action) if action.startswith("pv-") else ("#preview-schedule",action))
         page.locator(selector).select_option(value)
+    elif action=="technical_overview":
+        tab(page,"settings")
+        page.locator("#color-scheme-technical").check()
+        page.locator("#color-scheme-save").click()
+        page.wait_for_function("previewPanel.getAttribute('data-ems-color-scheme')==='technical'")
+        tab(page,"overview")
     elif action=="source_ids": page.locator("#source-identifiers").click()
     elif action=="solar": page.locator("#source-choice-solar").click()
     elif action=="missing_source":
@@ -148,12 +157,13 @@ def verify_button_style(page):
       const properties=['backgroundColor','backgroundImage','color','borderTopWidth','borderTopStyle','borderTopColor','borderRadius','fontSize','fontWeight','paddingTop','paddingRight','paddingBottom','paddingLeft','minHeight','lineHeight','boxShadow'];
       const expected=getComputedStyle(ref);
       const paletteErrors=[];
-      if(expected.backgroundColor!=='rgb(43, 46, 50)'||expected.color!=='rgb(231, 223, 199)')
+      const settingColor=previewPanel.getAttribute('data-ems-color-scheme')==='technical'?'rgb(255, 225, 138)':'rgb(231, 223, 199)';
+      if(expected.backgroundColor!=='rgb(43, 46, 50)'||expected.color!==settingColor)
         paletteErrors.push({label:'main action palette',actual:[expected.backgroundColor,expected.color]});
       // Check real rendered values, not just the presence of CSS declarations.
       for(const [query,color] of [['.meter-good strong','rgb(181, 237, 156)'],
-        ['.meter-target strong','rgb(231, 223, 199)'],['.source-record code','rgb(231, 223, 199)'],
-        ['.balance-module-name','rgb(231, 223, 199)'],['.panel-info-list .info-success b','rgb(181, 237, 156)']]){
+        ['.meter-target strong',settingColor],['.source-record code',settingColor],
+        ['.balance-module-name',settingColor],['.panel-info-list .info-success b','rgb(181, 237, 156)']]){
         for(const element of root.querySelectorAll(query)){
           if(element.getClientRects().length&&getComputedStyle(element).visibility!=='hidden'&&getComputedStyle(element).color!==color)
             paletteErrors.push({label:query,actual:getComputedStyle(element).color,expected:color});

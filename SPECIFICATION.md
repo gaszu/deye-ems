@@ -32,7 +32,7 @@ Kafelki w zakładce Układ instalacji pokazują moc i kierunek przepływu portu 
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów.
 
-Specyfikacja wydania [Deye EMS 5.0.2](https://github.com/gaszu/deye-ems/releases/tag/v5.0.2). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
+Specyfikacja wydania [Deye EMS 5.0.3](https://github.com/gaszu/deye-ems/releases/tag/v5.0.3). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
 
 Ręczny zapis trybu w obserwacji używa `select.select_option` na przypisanej encji **System Work Mode**. EMS zapisuje układ po odczycie zgodnego stanu encji. Gdy stan już odpowiada żądanemu trybowi, polecenie jest zbędne. Potwierdzeniem jest stan encji w HA. Fizyczny tryb można dodatkowo sprawdzić w odczycie rejestru falownika.
 
@@ -42,13 +42,13 @@ Zakres pola w panelu, kreatorze i encji liczbowej to 45–100% z krokiem 1 p.p. 
 
 Panel pobiera przypisania używane przez silnik i stany tych encji w HA. Formularz edycji przechowuje propozycje oddzielnie. Informacja o konfiguracji Solcast pochodzi z zapisanych ustawień. Wynik pobierania i czas prognozy pochodzą z danych klienta. Dla kilku instalacji wyświetlany czas odpowiada najstarszemu pobraniu użytemu we wspólnej prognozie. Otwieranie sekcji nie wywołuje zapytania do Solcast.
 
-## Rezerwa i prezentacja planu w 5.0.2
+## Rezerwa i prezentacja planu w 5.0.3
 
 Dla rezerwy 30% silnik żąda Battery Low SOC 30%. Zakres rezerwy EMS to 5–90%, ograniczony dodatkowo przez zakres i krok encji oraz maksymalny cel. Dolna granica 5% jest absolutna. Do odczytu nie dodajemy punktów procentowych. W czasie niepotwierdzonego zapisu zachowujemy wcześniejszą granicę. Nowe cele P10, korekty pogodowe, cele awaryjne i obliczenia energii wystarczającej do odłożenia ładowania pomijają dawny bufor. Przed uruchomieniem koordynatora integracja usuwa stare ustawienie bufora. Platforma liczbowa usuwa własny wpis bufora po sprawdzeniu identyfikatora integracji i właściciela. Po zmianie polityki odrzucamy wcześniejsze cele. Histereza restartu i ograniczenia prądu działają niezależnie.
 
 Wykres przepływów zachowuje dotychczasowe próbki godzinowe z pierwszych 24 godzin planu. Braki przerywają linię. Okres godzin TOU pochodzi z szablonu taryfy. Historia HA przechowuje okres TOU oraz ostatnie udane porównania kosztów miesięcznych i rocznych. Odczyty kosztów są oddzielone od regulatora. Panel pokazuje tylko ostatni poprawny wpis zatrzymania, a encja historii zachowuje kolejne zdarzenia w zakresie retencji Recorder.
 
-## Sterowanie sezonowe w 5.0.2
+## Sterowanie sezonowe w 5.0.3
 
 W zakładce **Sezony** ustaw początek zimy i wiosny. Domyślnie zima trwa od 15 listopada do 14 lutego włącznie. Poza nią EMS zachowuje wcześniejsze sterowanie, które od października do marca również stosuje reguły zimowe. Przy ustawieniach domyślnych bez korekt PV udział tych reguł zmienia się wokół 1 kwietnia i 1 października. Przejście trwa 7 dni przed zmianą i 7 dni po niej. Krótsze okresy mogą skrócić przejście. Wskaźnik udziału reguł zimowych w górnym pasku pokazuje wpływ na planowany zapas energii. Harmonogram taryfy i minimalny SoC pozostają niezależne.
 
@@ -80,7 +80,7 @@ Mediana ilorazów potwierdzonego pomiaru i dodatniej P50 z poprzedniego dnia po 
 
 ### Decyzja o terminie
 
-Poniższe progi są ustawieniami algorytmu 5.0.2, bez kalibracji dla konkretnego domu. L oznacza średnią energię z ostatniego tygodnia podzieloną przez R, a T zmianę tygodniową jako ułamek R. Dodatni wynik oznacza wcześniejszy termin, ujemny późniejszy.
+Poniższe progi są ustawieniami algorytmu 5.0.3, bez kalibracji dla konkretnego domu. L oznacza średnią energię z ostatniego tygodnia podzieloną przez R, a T zmianę tygodniową jako ułamek R. Dodatni wynik oznacza wcześniejszy termin, ujemny późniejszy.
 
 | Początek | Sygnał |
 | --- | --- |
@@ -193,7 +193,7 @@ EMS porównuje świeżą łączną moc PV z P50 w bieżącym półgodzinnym prze
 
 Przypisanie pomiaru mocy PV ma oddzielny kontekst wykrywania niedoboru. Uaktualnienie domyślnego przypisania nie zmienia zapisanego trybu pracy silnika.
 
-**Podsumowanie** w stylu GASZU Royal pokazuje żywy diagram PV, GRID, LOAD i baterii. W układzie CT oddziela przyłącze, dwukierunkowy port GRID i odgałęzienie poza LOAD. Strzałki wynikają z aktualnych, zgodnych odczytów, a nieświeży odczyt PV ma czas i niepotwierdzoną linię. **Prognoza modelu** i **Podsumowanie** pokazują świeży pomiar PV oraz źródłowe P10 i P50 z bieżącego półgodzinnego przedziału po przeskalowaniu na moc instalacji. Brak wartości jest widoczny oddzielnie dla każdego odczytu. Kliknięcie pomiaru otwiera źródłową encję, a każde z P10 i P50 otwiera historię własnego czujnika Recorder. Bilans planu może w tym samym czasie używać 0 kW jako założenia ochronnego. Wykrywanie niedoboru i powrotu produkcji nadal opiera się na porównaniu pomiaru z P50. Po zachodzie, ustalonym ze stanu encji Słońce w Home Assistant, panel podaje informację o nocy, a silnik przerywa zbieranie dowodów niedoboru lub powrotu PV. Bez tej encji prognoza 0 kW lub niewielka prognozowana produkcja daje neutralną informację. Brak danych, bieżący niedobór i powrót produkcji mają własne komunikaty.
+**Podsumowanie** w obu kolorystykach pokazuje żywy diagram PV, GRID, LOAD i baterii. W układzie CT oddziela przyłącze, dwukierunkowy port GRID i odgałęzienie poza LOAD. Strzałki wynikają z aktualnych, zgodnych odczytów, a nieświeży odczyt PV ma czas i niepotwierdzoną linię. **Prognoza modelu** i **Podsumowanie** pokazują świeży pomiar PV oraz źródłowe P10 i P50 z bieżącego półgodzinnego przedziału po przeskalowaniu na moc instalacji. Brak wartości jest widoczny oddzielnie dla każdego odczytu. Kliknięcie pomiaru otwiera źródłową encję, a każde z P10 i P50 otwiera historię własnego czujnika Recorder. Bilans planu może w tym samym czasie używać 0 kW jako założenia ochronnego. Wykrywanie niedoboru i powrotu produkcji nadal opiera się na porównaniu pomiaru z P50. Po zachodzie, ustalonym ze stanu encji Słońce w Home Assistant, panel podaje informację o nocy, a silnik przerywa zbieranie dowodów niedoboru lub powrotu PV. Bez tej encji prognoza 0 kW lub niewielka prognozowana produkcja daje neutralną informację. Brak danych, bieżący niedobór i powrót produkcji mają własne komunikaty.
 
 Górny pasek oraz encja „Komunikat silnika” pokazują błędy wykonania i ważne powody wstrzymania sterowania, w tym brak zapasu na przyłączu lub porcie GRID, brak pomiarów i przerwy TOP BALANCE. Pole w osobnym panelu pokazuje wszystkie aktywne komunikaty w kolejności: blokady i błędy, korekty wymagające reakcji, bieżąca praca silnika. Puste grupy są pomijane. Zielony oznacza informację, pomarańczowy ostrzeżenie, a czerwony błąd lub blokadę. Przy nieaktualnym odczycie panel informuje o oczekiwaniu na stan silnika. Stan panelu jest pobierany po zmianie natywnej encji komunikatu lub trybu EMS i co 5 s niezależnie od tych zdarzeń. Jedno żądanie naraz; po 8 s bez odpowiedzi panel oznacza utratę aktualności i automatycznie ponawia odczyt. Po powrocie do karty pobiera aktualny stan, a w trakcie edycji taryfy aktualizuje górną belkę bez wymiany formularza. Czas decyzji pozostaje czasem raportu silnika, nie czasem odczytu przez przeglądarkę. Przeliczanie planu w tle nie zasłania bieżącego pomiaru baterii ani oczekiwania na następne polecenie. Potwierdzone ładowanie baterii nie jest dowodem ładowania z sieci; ograniczenie nastawy nie oznacza fizycznego zatrzymania. Interwały i zabezpieczenia sterowania falownikiem nie zmieniają się.
 
@@ -229,7 +229,7 @@ Techniczne encje poszczególnych komórek i punktów wykresów pozostają źród
 
 W **Diagnostyka → Zatrzymania doładowania** wpis „Ostatnie zatrzymanie · historia” jest stale widoczny i opisuje zdarzenie z podanego czasu, a nie aktualny stan silnika. Tabela pomiarów pokazuje wiek i status w chwili zatrzymania. Gdy EMS nie potwierdzi zgodności trybów, zapisuje nazwę ustawienia, encję, odczyt i wymaganą wartość. Sekcja „Tryby falownika teraz” pokazuje osobno aktualny wynik kontroli Time of Use, priorytetu energii i trybu pracy. Brak świeżych danych nie oznacza potwierdzenia zgodności. Starsze wpisy mogą nie zawierać szczegółów.
 
-## Algorytm letni – ustalona zasada 5.0.2
+## Algorytm letni – ustalona zasada 5.0.3
 
 - Celem nadrzędnym jest możliwie mały rzeczywisty pobór z sieci przez całą dobę, nie tylko w drogich godzinach. Dom ma pierwszeństwo, a energia z PV nie jest kupowana z sieci w celu eksportu.
 - Operator ustawia poranny cel SoC, domyślnie 40%, osiągany przed początkiem kolejnej produkcji PV, po pokryciu nocnego zużycia. Rezerwa bezpiecznego SoC użytkownika i niezależne limity sprzętu są nadrzędne; plan nie zaniża rezerwy do celu.

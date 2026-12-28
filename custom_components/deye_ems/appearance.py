@@ -1,4 +1,4 @@
-"""Sidebar visibility, stored separately from energy configuration."""
+"""Panel appearance, stored separately from energy configuration."""
 from __future__ import annotations
 
 import asyncio
@@ -18,10 +18,15 @@ class AppearanceManager:
         self._lock = asyncio.Lock()
         self._saved_preferences = {}
         self._sidebar_visible = True
+        self._color_scheme = "royal"
 
     @property
     def sidebar_visible(self):
         return self._sidebar_visible
+
+    @property
+    def color_scheme(self):
+        return self._color_scheme
 
     async def async_load(self):
         async with self._lock:
@@ -34,6 +39,8 @@ class AppearanceManager:
             if isinstance(saved, dict):
                 if isinstance(saved.get("sidebar_visible"), bool):
                     self._sidebar_visible = saved["sidebar_visible"]
+                if saved.get("color_scheme") in ("technical", "royal"):
+                    self._color_scheme = saved["color_scheme"]
                 # Retain old appearance keys for users who roll back.
                 self._saved_preferences = dict(saved)
 
@@ -48,3 +55,16 @@ class AppearanceManager:
                 raise HomeAssistantError("Nie udało się zapisać widoczności panelu.") from error
             self._saved_preferences = preferences
             self._sidebar_visible = visible
+
+    async def async_set_color_scheme(self, scheme):
+        # Cosmetic preferences never acquire an energy configuration edit lease.
+        async with self._lock:
+            if scheme not in ("technical", "royal"):
+                raise ValueError("Wybierz Techniczny lub Royal.")
+            preferences = {**self._saved_preferences, "color_scheme": scheme}
+            try:
+                await self._store.async_save(preferences)
+            except Exception as error:
+                raise HomeAssistantError("Nie udało się zapisać kolorystyki EMS.") from error
+            self._saved_preferences = preferences
+            self._color_scheme = scheme

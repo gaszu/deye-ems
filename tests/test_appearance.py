@@ -57,3 +57,34 @@ class SidebarStorageTests(unittest.IsolatedAsyncioTestCase):
         factory.assert_called_once_with(hass, 1, "deye_ems_appearance")
         await manager.async_load()
         self.assertTrue(manager.sidebar_visible)
+
+
+class ColorSchemeStorageTests(unittest.IsolatedAsyncioTestCase):
+    async def test_defaults_to_royal_and_preserves_legacy_keys(self):
+        cls = load_appearance()["AppearanceManager"]
+        store = MemoryStore({"sidebar_visible": False, "theme": "legacy"})
+        manager = cls(None, store=store)
+        await manager.async_load()
+        self.assertEqual(manager.color_scheme, "royal")
+        await manager.async_set_color_scheme("technical")
+        self.assertEqual(store.saved, {"sidebar_visible": False, "theme": "legacy", "color_scheme": "technical"})
+        restored = cls(None, store=store)
+        await restored.async_load()
+        self.assertEqual(restored.color_scheme, "technical")
+        self.assertFalse(restored.sidebar_visible)
+        await restored.async_set_sidebar_visible(True)
+        self.assertEqual(store.saved["color_scheme"], "technical")
+
+    async def test_validation_and_failed_save_leave_previous_scheme(self):
+        cls = load_appearance()["AppearanceManager"]
+        store = MemoryStore({"color_scheme": "technical"})
+        manager = cls(None, store=store)
+        await manager.async_load()
+        with self.assertRaises(ValueError):
+            await manager.async_set_color_scheme("unknown")
+        self.assertEqual(store.writes, [])
+        store.fail = True
+        with self.assertRaises(HomeAssistantError):
+            await manager.async_set_color_scheme("royal")
+        self.assertEqual(manager.color_scheme, "technical")
+        self.assertEqual(store.saved["color_scheme"], "technical")

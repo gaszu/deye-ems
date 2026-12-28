@@ -78,7 +78,7 @@
     return {days,actual_days:days.filter(d=>d.actual_kwh!==null).length,forecast_days:days.filter(d=>d.p50_kwh!==null).length,
       p10_days:days.filter(d=>d.p10_kwh!==null).length,matched_days:days.filter(d=>d.actual_kwh!==null&&d.p50_kwh!==null).length};
   };
-  const example={season_calendar:{...calendarFor(previewDates),retention:{measurements:42,forecasts:21},archive_date:forecastDate,archive_display:sampleSeasonArchive({measurements:42,forecasts:21})},entry_id:"preview-entry",backend_version:PANEL_VERSION,top_balance_modules:[],updates:{status:"not_checked",latest_version:null,checked_at:null,retry_at:null,reason:null,release_url:null,marketplace_url:"/marketplace"},mode:"shadow",loads_revision:"demo-1",effective_loads:[{id:"demo-heater",name:"Bojler (przykład)",energy_entity:"sensor.demo_water_heater_energy",power_entity:"",included_in_load:true}],options:{min_soc_percent:50,min_soc_lower_bound:50,min_soc_bound_valid:true,min_soc_inverter_threshold:50,min_soc_write_min:5,min_soc_write_max:90,min_soc_write_step:1,effective_min_soc_percent:50,capacity_kwh:24,
+  const example={season_calendar:{...calendarFor(previewDates),retention:{measurements:42,forecasts:21},archive_date:forecastDate,archive_display:sampleSeasonArchive({measurements:42,forecasts:21})},entry_id:"preview-entry",appearance:{color_scheme:"royal"},backend_version:PANEL_VERSION,top_balance_modules:[],updates:{status:"not_checked",latest_version:null,checked_at:null,retry_at:null,reason:null,release_url:null,marketplace_url:"/marketplace"},mode:"shadow",loads_revision:"demo-1",effective_loads:[{id:"demo-heater",name:"Bojler (przykład)",energy_entity:"sensor.demo_water_heater_energy",power_entity:"",included_in_load:true}],options:{min_soc_percent:50,min_soc_lower_bound:50,min_soc_bound_valid:true,min_soc_inverter_threshold:50,min_soc_write_min:5,min_soc_write_max:90,min_soc_write_step:1,effective_min_soc_percent:50,capacity_kwh:24,
     grid_import_limit_kw:12,grid_phase_limit_kw:5,inverter_max_power_kw:12,inverter_phase_max_power_kw:4,tariff_contract_confirmed:true,pv_peak_kwp:8,
     hardware_profile:{model_id:"custom",label:"Własny / dotychczasowe parametry",phases:3,connection_phases:3,battery_min_v:40,battery_max_v:65},
     effective_hardware_limits:{inverter_max_power_kw:12,inverter_phase_max_power_kw:4},
@@ -693,6 +693,7 @@
       };
       return {month:summarize(1,240),year:summarize(8,7400)};
     }
+    if(message.command==="color_scheme")example.appearance={color_scheme:message.value};
     if(message.command==="season_dates")example.season_calendar={...example.season_calendar,...calendarFor(message.season_dates)};
     if(message.command==="season_retention"){example.season_calendar.retention={...message.season_retention};example.season_calendar.archive_display=sampleSeasonArchive(message.season_retention);}
     if(message.command==="dismiss_hardware_notice")example.hardware_notices=example.hardware_notices?.filter(row=>row.id!==message.notice_id);

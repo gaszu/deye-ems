@@ -155,6 +155,26 @@ def coordinator():
 
 
 class WebSocketTests(unittest.IsolatedAsyncioTestCase):
+    async def test_color_scheme_changes_only_appearance_in_active_mode(self):
+        module, _ = load_module()
+        co = coordinator()
+        co.mode = "active"
+        hass, connection = Hass(co), Connection(SimpleNamespace(is_admin=True))
+        manager = SimpleNamespace(color_scheme="royal")
+        async def change(value):
+            manager.color_scheme = value
+        manager.async_set_color_scheme = AsyncMock(side_effect=change)
+        hass.data["deye_ems_appearance"] = manager
+        module["command"](hass, connection, {"id": 71, "type": "deye_ems/command", "command": "color_scheme", "value": "technical"})
+        await hass.drain()
+        manager.async_set_color_scheme.assert_awaited_once_with("technical")
+        self.assertEqual(connection.errors, [])
+        self.assertEqual(connection.results[0][1]["appearance"], {"color_scheme": "technical"})
+        self.assertEqual(connection.results[0][1]["mode"], "active")
+        co.async_set_mode.assert_not_awaited()
+        co.async_set_option.assert_not_awaited()
+        co.async_recalculate.assert_not_awaited()
+
     async def test_activation_refusal_returns_only_the_safe_description(self):
         module, _ = load_module()
         co = coordinator()

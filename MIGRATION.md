@@ -1,5 +1,9 @@
 # Aktualizacja, migracja i powrót do poprzedniej wersji
 
+## Aktualizacja do 5.0.3
+
+Zmiana dotyczy wyłącznie kolorystyki interfejsu. Royal pozostaje domyślny po aktualizacji; w Konfiguracja → Kolorystyka EMS można wybrać Techniczny. Zapis zachowuje tryb silnika, dotychczasowe ustawienia i encje. Powrót do [wydania 5.0.2](https://github.com/gaszu/deye-ems/releases/tag/v5.0.2) nie zmienia konfiguracji energetycznej; starszy panel używa Royal.
+
 ## Aktualizacja do 5.0.2
 
 EMS odróżnia zapisany zamiar aktywnego sterowania od chwilowej obserwacji podczas edycji. Ręczny STOP pozostaje nadrzędny. Jeżeli starsza instalacja była zapisana jako obserwacja bez informacji o zamiarze operatora, pozostaje w obserwacji; po sprawdzeniu warunków włącz sterowanie raz ręcznie. Od tej pory zamiar jest zachowywany po restarcie, a wznowienie wymaga zwykłej kontroli pomiarów, konfiguracji i własności sterowania. Nie zmieniaj nastaw falownika ani przypisań encji na potrzeby migracji. Powrót do [wydania 5.0.1](https://github.com/gaszu/deye-ems/releases/tag/v5.0.1) zachowuje dotychczasową konfigurację, ale starszy silnik nie korzysta z nowego zapisu zamiaru.
@@ -31,7 +35,7 @@ Przejście z 4.2.14 do 4.3.0 zachowuje tryb, przypisania, cele, rezerwę i taryf
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Jeżeli zmieniły się efektywne źródła, EMS przechodzi do obserwacji. Przed ponowną aktywacją sprawdź przypisania i bilans mocy.
 
-Instrukcja dla wydania [Deye EMS 5.0.2](https://github.com/gaszu/deye-ems/releases/tag/v5.0.2). Wybierz niżej procedurę odpowiednią do tego, czy aktualizujesz istniejący Deye EMS, przechodzisz z innego sterownika, czy wracasz do poprzedniej wersji.
+Instrukcja dla wydania [Deye EMS 5.0.3](https://github.com/gaszu/deye-ems/releases/tag/v5.0.3). Wybierz niżej procedurę odpowiednią do tego, czy aktualizujesz istniejący Deye EMS, przechodzisz z innego sterownika, czy wracasz do poprzedniej wersji.
 
 W 4.3.0 pozostają zapisane limity, rezerwa, tryb pracy, ręcznie dodane odbiorniki i ustawienia Solcast. Przed aktualizacją zachowaj kopię ustawień bez danych dostępu. Przy powrocie do 4.2.1 obniż zimowy cel do najwyżej 95%, jeśli wybrano więcej. Przed powrotem do 4.2.0 przywróć poprzedni maksymalny cel ładowania z sieci, jeśli wybrano powyżej 95%. Starsza wersja dopuszcza najwyżej 95%. Sprawdź plan i odczyty po zmianie.
 

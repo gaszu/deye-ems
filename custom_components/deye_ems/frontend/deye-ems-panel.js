@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "5.0.2";
+const PANEL_VERSION = "5.0.3";
 const PANEL_SECTION_STORAGE = "deye_ems:last-panel-section";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
@@ -4237,8 +4237,17 @@ class DeyeEMSPanel extends HTMLElement {
     root.querySelectorAll("[data-load-field]").forEach(input=>input.addEventListener("input",()=>{if(this.loadDraft)this.loadDraft[input.dataset.loadField]=input.value;}));
     root.getElementById("load-form")?.addEventListener("submit",event=>{event.preventDefault();this.saveLoad();});
   }
+  colorScheme(){return this.payload?.appearance?.color_scheme==="technical"?"technical":"royal";}
+  colorSchemeHtml(){
+    const scheme=this.colorSchemeDraft??this.colorScheme();
+    // This is a presentation preference, not an inverter/energy setting.
+    const choice=(value,label)=>'<label for="color-scheme-'+value+'"><input type="radio" name="ems-color-scheme" id="color-scheme-'+value+'" value="'+value+'"'+(scheme===value?" checked":"")+(this.busy?" disabled":"")+'>'+label+'</label>';
+    return '<section aria-label="Kolorystyka EMS">'+this.sectionHeaderHtml("Kolorystyka EMS",'<button id="color-scheme-save"'+(this.busy?" disabled":"")+'>Zapisz</button>')+'<div role="radiogroup" aria-label="Motyw" class="color-scheme-options">'+choice("technical","Techniczny")+choice("royal","Royal")+'</div></section>';
+  }
   render(){
     this.restorePanelSection();
+    const technical=this.colorScheme()==="technical";
+    this.setAttribute?.("data-ems-color-scheme",this.colorScheme());
     // A polling response must not replace a focused input or its caret. Drafts
     // also survive rendering after blur, failed commands and later refreshes.
     const solcastStage=[this.solcastOpen,this.solcastFlow?.type,this.solcastFlow?.step_id,this.solcastConfirmDisable].join(":");
@@ -4352,7 +4361,7 @@ class DeyeEMSPanel extends HTMLElement {
       '.hardware-notices{display:grid;gap:6px;margin-block:6px}.ems-current-message .hardware-notice{display:flex;align-items:center;justify-content:space-between;gap:8px}.hardware-notice>span{min-width:0;flex:1}.hardware-notice [data-dismiss-hardware-notice]{min-width:32px;min-height:32px;padding:0;flex:none;font-size:20px;line-height:1}'+
       /* A restrained data palette. Labels remain neutral; reading, setting,
          and fault colors are independent of navigation and card backgrounds. */
-      `:host{--ems-value-read:#b5ed9c;--ems-value-setting:var(--gaszu-gold);--ems-value-fault:#ffb1b1;--ems-value-muted:#c0ccdf;--ems-action-bg:#2b2e32;--ems-action-hover:#3c4147}
+      `:host{--ems-value-read:#b5ed9c;--ems-value-setting:${technical?"#ffe18a":"var(--gaszu-gold)"};--ems-value-fault:#ffb1b1;--ems-value-muted:#c0ccdf;--ems-action-bg:#2b2e32;--ems-action-hover:#3c4147}
       main :is(.meter-tile strong,.grid.stats strong,.flow-values strong,.model-power strong,.meter-phases dd,.load-reading b,.season-summary strong,.season-base strong,.season-complete-tile strong,.panel-info-list b,.source-record strong,.command-attempt-setting strong,.pv-metrics dd,.tn-row strong){color:var(--ems-value-read)}
       main :is(.meter-target strong,.model-target-grid strong,.panel-info-list .info-forecast b,.panel-info-list .info-source b,.source-record code,.source-meta b,.source-id,.balance-module-name,.load-reading small,.slot-card .slot-col strong,.tn-kpi.target b){color:var(--ems-value-setting)}
       main :is(input:not([type=checkbox],[type=radio],[type=range],[type=hidden],[type=button],[type=submit]),select):not(:disabled){color:var(--ems-value-setting);caret-color:var(--ems-value-setting)}
@@ -4361,7 +4370,7 @@ class DeyeEMSPanel extends HTMLElement {
       main :is(.source-missing,.panel-info-list .info-warning b,.panel-info-list .is-missing b,.meter-info strong){color:var(--ems-value-setting)}
       main :is(.meter-alert strong,.source-record .source-alarm,.tn-kpi.high b,.tn-head.out .tn-nums>span:first-child strong){color:var(--ems-value-fault)}
       main :is(.notice,.ems-message,[role=alert]) :is(b,strong){color:inherit}
-      main :is(.notice,.ems-message)[data-severity=info]{--ems-tone:#c8c0a8;--ems-tint:#c8c0a81a;color:var(--ems-value-setting)}
+      main :is(.notice,.ems-message)[data-severity=info]{--ems-tone:${technical?"#e5c76a":"#c8c0a8"};--ems-tint:${technical?"#e5c76a1a":"#c8c0a81a"};color:var(--ems-value-setting)}
       main :is(.notice,.ems-message)[data-severity=success]{--ems-tone:#80d982;--ems-tint:#80d98226;color:var(--ems-value-read)}
       main :is(.notice,.ems-message)[data-severity=warning]{--ems-tone:#f5ae5d;--ems-tint:#f5ae5d24;color:#ffca91}
       main :is(.notice,.ems-message):is([data-severity=error],[data-severity=blocking]){--ems-tone:#f37c7c;--ems-tint:#f37c7c26;color:var(--ems-value-fault)}
@@ -4378,11 +4387,13 @@ class DeyeEMSPanel extends HTMLElement {
       .tn-key .reserve-key{color:var(--ems-reserve-line,#e2a351)}
       .flow-values .flow-missing{font-size:13px;font-weight:500;line-height:1.35;color:var(--ems-value-setting)}
       .flow-plot>svg>line{stroke:currentColor}`+
-      `/* GASZU shared emerald surface. Preserve semantic series colors and all
+      (technical?`/* Technical palette: retain the pre-Royal HA background and blue console cards. */
+:host{--gaszu-panel:#192d50;--gaszu-node:#284e98;--gaszu-edge:#617fbc;--gaszu-ink:#f4f8ff;--gaszu-muted:#d1dff6;--gaszu-live:#b5ed9c;--gaszu-gold:#ffe18a;--gaszu-inverter:#165b50;--gaszu-inverter-border:#54ae99;--gaszu-wire:#63dfc7;--gaszu-idle-wire:#8194b2;--ems-section-text:#e0fff3;--ems-section-border:#69bda6;--ems-section-active-border:#a5ffe0;--ems-section-radius:6px;--ems-section-fill:linear-gradient(180deg,#206a5a,#12453e);--ems-section-active-fill:linear-gradient(180deg,#288672,#155f52)}
+`:`/* GASZU shared emerald surface. Preserve semantic series colors and all
    existing controls. The HA host is not restyled; embedded cards stay transparent. */
 :host{
   --gaszu-bg:#091210;--gaszu-panel:#0e241c;--gaszu-node:#194b38;--gaszu-edge:#337b5e;
-  --gaszu-ink:#e0fff3;--gaszu-muted:#a6c4be;--gaszu-live:#b5ed9c;--gaszu-gold:#e7dfc7;
+  --gaszu-ink:#e0fff3;--gaszu-muted:#a6c4be;--gaszu-live:#b5ed9c;--gaszu-gold:#e7dfc7;--gaszu-inverter:#196347;--gaszu-inverter-border:#69bda6;--gaszu-wire:#93e5ad;--gaszu-idle-wire:#739d87;
   --console-line:var(--gaszu-edge);--console-panel:var(--gaszu-panel);--console-ink:var(--gaszu-ink);
   --console-muted:var(--gaszu-muted);--console-cyan:#69d5a5;--ems-surface:var(--gaszu-panel);--ems-info:var(--gaszu-gold);
   --primary-text-color:var(--gaszu-ink);--secondary-text-color:var(--gaszu-muted);
@@ -4395,7 +4406,6 @@ class DeyeEMSPanel extends HTMLElement {
   --ems-section-active-border:#a5ffe0;--ems-section-fill:linear-gradient(180deg,#194b38,#112d23);
   --ems-section-active-fill:linear-gradient(180deg,#27855c,#175b40);
 }
-:host{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 :host(:not([dashboard-embedded])){background:var(--gaszu-bg);color:var(--gaszu-ink);color-scheme:dark}
 :host([dashboard-embedded]){background:transparent;color:var(--gaszu-ink)}
 main{color:var(--gaszu-ink);color-scheme:dark}
@@ -4420,6 +4430,9 @@ th{background:#132f25}tr:hover td{background:#1d4434}
 .panel-info-list li{--metadata-tone:#71aa91;--metadata-tint:#1d4b333f}
 .panel-info-list .info-read,.panel-info-list .solcast-meta-read{--metadata-tone:#76ba95;--metadata-tint:#2967432c}
 .panel-info-list .info-source,.panel-info-list .solcast-meta-source{--metadata-tone:#69bda6;--metadata-tint:#269e842b}
+`)+`/* Shared branding and diagram layout, independent of color palette. */
+:host{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.color-scheme-options{display:flex;flex-wrap:wrap;gap:12px 24px}.color-scheme-options label{display:flex;align-items:center;gap:8px;min-height:36px;color:var(--console-ink);font-size:15px;cursor:pointer}.color-scheme-options input[type=radio]{appearance:auto;width:18px;height:18px;margin:0;padding:0;accent-color:var(--ems-value-setting);flex:none}.color-scheme-options input:focus-visible{outline:2px solid var(--ems-value-setting);outline-offset:3px}
 .ems-brand{display:flex;align-items:center;gap:8px;min-width:0;font-size:19px;font-weight:720;letter-spacing:-.3px}
 .ems-brand img{display:block;width:38px;height:38px;flex:none}
 .mode-controls{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px}
@@ -4440,7 +4453,7 @@ th{background:#132f25}tr:hover td{background:#1d4434}
 .gaszu-node-detail small,.gaszu-node small small,.gaszu-desktop-port b small{display:inline;color:inherit;font-size:.9em}
 .gaszu-node-detail .history-value,.gaszu-node small .history-value{display:inline}
 .gaszu-node-pv{grid-column:1;grid-row:1}.gaszu-node-utility{grid-column:1;grid-row:2}
-.gaszu-node-inverter{grid-column:3;grid-row:1/3;align-self:center;min-height:110px;background:#196347;border:2px solid #69bda6}
+.gaszu-node-inverter{grid-column:3;grid-row:1/3;align-self:center;min-height:110px;background:var(--gaszu-inverter);border:2px solid var(--gaszu-inverter-border)}
 .gaszu-node-inverter h3{font-size:18px!important}.gaszu-model,.gaszu-node-inverter small{font-size:12px;color:var(--gaszu-ink)}
 .gaszu-node-load{grid-column:5;grid-row:1}.gaszu-node-battery{grid-column:5;grid-row:2}
 .gaszu-flow-grid[data-gaszu-topology=ct] .gaszu-node-inverter{grid-row:2;align-self:stretch}
@@ -4449,11 +4462,11 @@ th{background:#132f25}tr:hover td{background:#1d4434}
 .gaszu-node-port{display:none}
 .gaszu-desktop-port{font-variant-numeric:tabular-nums;color:var(--gaszu-ink);font-size:13px}
 .gaszu-wires{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;overflow:visible}
-.gaszu-wires path[data-gaszu-edge]{fill:none;stroke:#93e5ad;stroke-width:2.5;stroke-linejoin:round;vector-effect:non-scaling-stroke}
-.gaszu-wires marker path{fill:#93e5ad;stroke:none}
-.gaszu-wires .gaszu-flow-head{stroke:#93e5ad;stroke-width:2.5;fill:none;vector-effect:non-scaling-stroke}
-.gaszu-wires path[data-direction=idle]{stroke:#739d87}
-.gaszu-wires path:is([data-direction=unknown],[data-direction=historical]){stroke:#739d87;stroke-dasharray:6 5}
+.gaszu-wires path[data-gaszu-edge]{fill:none;stroke:var(--gaszu-wire);stroke-width:2.5;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.gaszu-wires marker path{fill:var(--gaszu-wire);stroke:none}
+.gaszu-wires .gaszu-flow-head{stroke:var(--gaszu-wire);stroke-width:2.5;fill:none;vector-effect:non-scaling-stroke}
+.gaszu-wires path[data-direction=idle]{stroke:var(--gaszu-idle-wire)}
+.gaszu-wires path:is([data-direction=unknown],[data-direction=historical]){stroke:var(--gaszu-idle-wire);stroke-dasharray:6 5}
 .gaszu-wires-mobile{display:none}
 .gaszu-flow-legend{display:flex;justify-content:space-between;flex-wrap:wrap;gap:5px 16px;font-size:12px;color:var(--gaszu-muted);margin:7px 0 0}
 .gaszu-summary-details{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:14px}
@@ -4507,7 +4520,7 @@ th{background:#132f25}tr:hover td{background:#1d4434}
       (this.dashboardEmbedded?settingsDisclosure:'<div class="ems-section-content">')+
       // Standalone tabs isolate the calendar; the embedded card keeps it with settings.
       (this.dashboardEmbedded?"":view("ems-seasons",this.seasonSettingsHtml()))+
-      view('ems-settings',this.startupControlHtml()+this.postSaveHtml()+(this.actionError&&!this.actionErrorVisible()?'<details><summary>Ostatnia nieudana akcja · historia</summary><p>'+esc(this.actionError.message)+'</p><button id="action-error-dismiss" class="secondary">Usuń wpis</button></details>':'')+'<section id="ems-settings" tabindex="-1" aria-label="O panelu"><div><h2>Konfiguracja EMS</h2></div></section>'+(this.dashboardEmbedded?this.seasonSettingsHtml():""))+
+      view('ems-settings',this.startupControlHtml()+this.postSaveHtml()+(this.actionError&&!this.actionErrorVisible()?'<details><summary>Ostatnia nieudana akcja · historia</summary><p>'+esc(this.actionError.message)+'</p><button id="action-error-dismiss" class="secondary">Usuń wpis</button></details>':'')+'<section id="ems-settings" tabindex="-1" aria-label="O panelu"><div><h2>Konfiguracja EMS</h2></div></section>'+this.colorSchemeHtml()+(this.dashboardEmbedded?this.seasonSettingsHtml():""))+
       // Keep tariff selection with the configuration wizards; the tariff plan remains an independent read-only view.
       view('ems-settings','<section>'+this.sectionHeaderHtml("Taryfa energii",this.tariffActionHtml())+this.tariffSelectionHtml()+this.tariffEditorHtml()+'</section>')+
       view('ems-settings',this.hardwareHtml()+this.updatesHtml()+
@@ -4576,6 +4589,14 @@ th{background:#132f25}tr:hover td{background:#1d4434}
     this.bindLiveControls();
     if(focusOtherSources)this.shadowRoot.getElementById("sources-other-toggle")?.focus({preventScroll:true});
     if(focusedSourceGroup)this.shadowRoot.getElementById("source-choice-"+focusedSourceGroup)?.focus({preventScroll:true});
+    for(const value of ["technical","royal"]){
+      this.shadowRoot.getElementById("color-scheme-"+value)?.addEventListener("change",()=>{this.colorSchemeDraft=value;});
+    }
+    this.shadowRoot.getElementById("color-scheme-save")?.addEventListener("click",async()=>{
+      const value=this.colorSchemeDraft??this.colorScheme();
+      if(!["technical","royal"].includes(value)||value===this.colorScheme()){this.colorSchemeDraft=null;return;}
+      if(await this.command({command:"color_scheme",value},null,"Nie udało się zapisać kolorystyki EMS.")){this.colorSchemeDraft=null;this.render();}
+    });
     this.bindUpdates();
     this.bindTelemetryDiagnostics();
     // Bubble through both shadow roots to Home Assistant's native entity dialog.

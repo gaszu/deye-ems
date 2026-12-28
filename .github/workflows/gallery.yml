@@ -28,6 +28,7 @@ jobs:
           python -m playwright install --with-deps chromium
           python tools/capture_gallery.py --verify-only
           python tools/verify_royal_ui.py
+          python tools/verify_color_schemes.py
           python tools/capture_gallery.py
           python -m unittest discover -s tests -p test_readme_gallery.py
       - name: Commit only validated current gallery to candidate branch

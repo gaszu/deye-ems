@@ -11,6 +11,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry
 from .const import DOMAIN, DEFAULT_OPTIONS, DEFAULT_SOURCES, VERSION
 from .updates import DATA_UPDATES
+from .appearance import DATA_APPEARANCE
 from .tariff_calendar import calendar_operators, calendar_profiles
 from .tariff_settings import selectable_tariffs
 from .tariff_costs import compare_import, periods
@@ -49,6 +50,8 @@ def _payload(coordinator, updates=None):
 
 def _panel_payload(hass, coordinator):
     result = _payload(coordinator, hass.data.get(DATA_UPDATES))
+    manager = hass.data.get(DATA_APPEARANCE)
+    result["appearance"] = {"color_scheme": getattr(manager, "color_scheme", "royal")}
     registry = entity_registry.async_get(hass)
     prefix = f"{coordinator.entry.entry_id}_"
     # The registry returns actual entity IDs, including names changed by the user.
@@ -127,7 +130,7 @@ async def tariff_costs(hass, connection, msg):
 
 
 @websocket_api.websocket_command({vol.Required("type"): "deye_ems/command",
-    vol.Required("command"): vol.In(("recalculate", "mode", "option", "load_save", "load_delete", "load_toggle", "season_dates", "season_retention", "check_updates", "top_balance", "top_balance_module", "dismiss_hardware_notice", "edit_begin", "edit_end", "edit_validate")),
+    vol.Required("command"): vol.In(("recalculate", "mode", "option", "load_save", "load_delete", "load_toggle", "season_dates", "season_retention", "check_updates", "top_balance", "top_balance_module", "dismiss_hardware_notice", "edit_begin", "edit_end", "edit_validate", "color_scheme")),
     vol.Optional("edit_id"): str,
     vol.Optional("notice_id"): str,
     vol.Optional("season_dates"): dict,
@@ -166,6 +169,11 @@ async def command(hass, connection, msg):
                 manager.finish_edit(coordinator, edit_id)
             elif not manager.allows_edit(coordinator, edit_id):
                 raise ValueError("Sesja edycji wygasła lub została przerwana.")
+        elif msg["command"] == "color_scheme":
+            manager = hass.data.get(DATA_APPEARANCE)
+            if manager is None:
+                raise ValueError("Ustawienia kolorystyki są niedostępne.")
+            await manager.async_set_color_scheme(msg.get("value"))
         elif msg["command"] == "check_updates":
             updates = hass.data.get(DATA_UPDATES)
             if updates is None:

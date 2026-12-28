@@ -1,6 +1,6 @@
 # Deye EMS — development guidance
 
-Current Deye EMS release: **5.0.2**.
+Current Deye EMS release: **5.0.3**.
 
 - Maintain an independently installable Home Assistant custom integration with a local engine. Runtime must not depend on EMHASS, auxiliary helpers or user automations.
 - Preserve the engine contract documented in SPECIFICATION.md. Treat source mappings, safety settings, capacity and power ratings as private configuration. Do not change live settings as part of interface work.
@@ -11,7 +11,7 @@ Current Deye EMS release: **5.0.2**.
 - Keep slow forecast and history requests outside the immediate control path. Preserve durable request accounting across restarts and configuration changes.
 - Keep credentials in Home Assistant configuration. Never expose stored keys through status, diagnostics, plans, cache, logs or public files. A newly entered wizard key may exist only in transient form memory; clear it on completion, cancellation or disconnect.
 - Use the native Home Assistant options flow for Solcast configuration. Opening or cancelling a wizard must not change the forecast source. Saving and disabling require explicit actions; do not prefetch a step that performs a write.
-- Use the approved GASZU Royal interface in all eight EMS views. Keep the standalone panel near-black and its own palette scoped to the component; do not restyle the HA application or other dashboards. Embedded cards keep the surrounding dashboard background visible.
+- Use the same interface in all eight EMS views with selectable Technical and Royal color schemes. Royal remains the default near-black palette; Technical restores pre-Royal HA background and blue console cards. Keep each palette scoped to the component; do not restyle the HA application or other dashboards. Embedded cards keep the surrounding dashboard background visible.
 - Public documentation describes product behavior and synthetic validation. Keep deployment records, personal configuration, household telemetry and private audits outside the repository.
 - Run meaningful checks for changed behavior. Build the standalone ZIP with build_release.py and verify published sources against the tested files. Describe publication and live deployment separately.
 - Document non-obvious behavior as part of each code change. Explain why an invariant, safety check, ordering rule, or fallback exists where it is implemented. Keep affected comments and public documentation in sync with behavior, and avoid restating obvious code.
@@ -45,7 +45,7 @@ For every change to behavior, compare the affected installation and troubleshoot
 
 Keep the GitHub repository homepage current after every public change. Verify the rendered README in both languages and the visible release label. Keep the homepage focused on product behavior, installation and user-facing links. Keep release workflow details out of the project overview.
 
-When a public release changes visible EMS behavior or layout, update both languages of the GitHub README and replace the affected screenshots with captures of the released panel. Use the offline preview with synthetic data, the GASZU Royal Technical panel style (`styl=techniczny`) with the dark Home Assistant preview for every screenshot on the GitHub homepage. Use the same setup for updated EMS documentation images elsewhere on GitHub. Verify the rendered images, their captions and the release label on GitHub.
+When a public release changes visible EMS behavior or layout, update both languages of the GitHub README and replace the affected screenshots with captures of the released panel. Use the offline preview with synthetic data and dark Home Assistant preview. The main gallery shows the default Royal palette and explicit Technical palette samples, with the same layout and mark (`styl=techniczny`). Use the same setup for updated EMS documentation images elsewhere on GitHub. Verify the rendered images, their captions and the release label on GitHub.
 
 At each release, verify the explicit version on all four public repository-layout rows: custom_components/deye_ems, preview, release-notes, and tests. Verify the directory rows and current file descriptions on the GitHub homepage together.
 
@@ -92,5 +92,5 @@ When the standalone sidebar panel opens, keep the configured Home Assistant dash
 
 - Forecast coverage at the normal end of the rolling horizon is diagnostic metadata, not an operational alert. Display a concise missing-forecast warning in the main view only when the nearest real upcoming SoC target (within 24 hours) cannot be calculated.
 
-- Visual data palette across every EMS tab: measured/valid values light green; settings, targets, assigned entity identifiers pale cream gold; action buttons charcoal with cream-gold text and one shared layout. Confirmed completion green, ongoing information yellow, warnings amber, errors red. Preserve neutral labels, contrast, readable mobile widths and semantic text; never rely on color alone. Verify computed styles in the real browser gallery.
+- Visual data palette across every EMS tab: measured/valid values light green; settings, targets, assigned entity identifiers pale cream gold in Royal and the previous yellow gold in Technical; action buttons charcoal with palette-matched gold text and one shared layout. Confirmed completion green, ongoing information yellow, warnings amber, errors red. Preserve neutral labels, contrast, readable mobile widths and semantic text; never rely on color alone. Verify computed styles in the real browser gallery.
 - Regression checks must reject bare placeholders for missing PV/grid demand: display a named cause in the same card and retain genuine 0 kW. Chart legend samples must use the exact corresponding series stroke color and solid/dashed encoding; test actual browser computed styles.
