@@ -111,6 +111,15 @@ class PreviewHandler(SimpleHTTPRequestHandler):
         super().do_GET()
     def log_message(self,*_): pass
 
+def click_panel(page, selector):
+    """Scroll like a user: an on-screen target behind the sticky status bar is not clickable."""
+    target=page.locator(selector)
+    target.wait_for(state="visible")
+    target.evaluate("""el=>{const box=el.getBoundingClientRect(),root=el.getRootNode(),controls=root.querySelector('.ems-controls'),top=controls?.getBoundingClientRect().bottom??56;
+        if(box.top<top+12||box.bottom>innerHeight-12)window.scrollBy(0,box.top-(top+Math.max(14,(innerHeight-top-box.height)/2)));}""")
+    target.click()
+
+
 def click_text(page,text):
     page.get_by_role("button",name=text,exact=True).filter(visible=True).first.click(timeout=5000)
 
@@ -370,18 +379,21 @@ def verify_interactions(browser,port):
             assert graph.evaluate("""el=>el.getBoundingClientRect().right<=innerWidth+1"""),width
             tab(page,"settings")
             for group in ("battery","inverter","power","solar","tou"):
-                page.locator("#source-choice-"+group).click()
+                click_panel(page,"#source-choice-"+group)
                 spacing=page.locator("#source-sheet-"+group).evaluate("""sheet=>{
                   const action=sheet.querySelector('.source-edit-tools'),first=sheet.querySelector('.source-record');
                   return action&&first?first.getBoundingClientRect().top-action.getBoundingClientRect().bottom:null;
                 }""")
                 if spacing is not None: assert spacing>=9,(width,group,spacing)
-            page.locator("#source-choice-battery").click()
+            click_panel(page,"#source-choice-battery")
             for opening,cancel in (("hardware-open","hardware-cancel"),("tariff-open","tariff-cancel"),("solcast-open","solcast-cancel"),("load-add","load-cancel")):
                 page.locator("#"+opening).click();page.locator("#"+cancel).wait_for(timeout=5000)
                 page.mouse.move(1,1);verify_button_style(page);verify_section_headers(page)
                 page.locator("#"+cancel).click();page.locator("#"+opening).wait_for(timeout=5000)
             page.locator("#updates-check").click()
+            # The status below the button may still be outside the viewport;
+            # expose the complete card before asserting its visible response.
+            page.locator("#updates-check").evaluate("""el=>{const h=el.closest('section'),top=el.getRootNode().querySelector('.ems-controls')?.getBoundingClientRect().bottom??56;window.scrollBy(0,h.getBoundingClientRect().top-top-20)}""")
             page.get_by_text("Ostatnie sprawdzenie: brak nowszego wydania.",exact=True).wait_for(timeout=5000)
             page.locator("#topology").select_option("load_with_external_ct")
             page.locator("#topology-save").click()
@@ -451,7 +463,7 @@ def capture(names,verify_only=False):
             else:
                 for name in names:
                     section,query,action,heading,width=SPECS[name]
-                    page=open_page(browser,server.server_port,width,query,1700 if width<=412 else (1400 if name.startswith("planista-") else 1050))
+                    page=open_page(browser,server.server_port,width,query,(2800 if width<=412 else 1400) if name.startswith("g11-harmonogram") else (1700 if width<=412 else (1400 if name.startswith("planista-") else 1050)))
                     try:
                         tab(page,section);perform(page,action);page.wait_for_timeout(150)
                         if action!="lovelace":
