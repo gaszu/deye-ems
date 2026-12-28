@@ -4333,6 +4333,14 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 and grid["ordinary_history_known"] and self._tariff_gc_slot_ready(now, slot))
 
     def _window(self, now):
+        # Configured G11 has no seasonal permission or planner dependency.
+        # The charge slot's own fast/emergency permission is sufficient.
+        if self._custom_g11(now):
+            program = self._tou_program(now)
+            if program.get("valid"):
+                slot = program["active_slot"]
+                return False, program["rows"][slot-1]["grid_charge_allowed"], False, datetime.fromisoformat(program["active_end"]), slot
+            return False, False, False, now+timedelta(hours=1), 1
         # Only the first flag governs seasonal demand. Always derive clock
         # times and tariff eligibility from the original operator rules.
         weight = self._winter_share(now)
@@ -4348,12 +4356,6 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 and 0 <= now.timestamp() - generated <= 300 and plan.get("quality") == "valid"
                 and plan.get("source") == "own_deterministic_planner"):
             winter_policy = previous > 0
-        if self._custom_g11(now):
-            program = self._tou_program(now)
-            if program.get("valid"):
-                slot = program["active_slot"]
-                return winter_policy, program["rows"][slot-1]["grid_charge_allowed"], False, datetime.fromisoformat(program["active_end"]), slot
-            return winter_policy, False, False, now+timedelta(hours=1), 1
         if self._real_tariff():
             context, program = self._tariff_context(now), self._tou_program(now)
             window = context.get("charge_window") or {}

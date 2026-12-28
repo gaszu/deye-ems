@@ -438,6 +438,7 @@ def verify_g11(browser, port):
             tab(page, "g11")
             verify_button_style(page); verify_section_headers(page)
             assert page.locator("[data-g11-row]").count() == 6
+            assert page.locator('[data-message-row="season"]').count()==0
             assert page.locator('[data-g11-current="0"]').inner_text().startswith("Maks. prąd z sieci (A)")
             explanation=page.locator("#ems-g11 p.legend").filter(has_text="Dlaczego prąd może być niższy?")
             assert explanation.is_visible()

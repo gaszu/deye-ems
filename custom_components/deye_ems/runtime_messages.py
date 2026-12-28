@@ -220,13 +220,39 @@ def runtime_activity(mode, control, inputs, *, planning=False):
                   else "Oczekiwanie na potwierdzenie wyłączenia doładowania z sieci.")
         return " ".join(filter(None, (prefix, status, measured)))
     hold = control.get("current_hold_reason")
+    # In configured G11, the active user slot is the only ordinary target.
+    # A cached forecast or a previous hysteresis latch must never present a
+    # currently lower measured SoC as an achieved target.
+    g11_prefix = None
+    if isinstance(slot, dict) and slot.get("grid_charge_allowed") is True:
+        target = slot.get("soc")
+        soc = inputs.get("soc")
+        if (type(target) in (int, float) and isfinite(target) and 0 <= target <= 100
+                and type(soc) in (int, float) and isfinite(soc) and 0 <= soc <= 100
+                and inputs.get("soc_valid") is True):
+            soc_text, target_text = (f"{value:g}".replace(".", ",") for value in (soc, target))
+            g11_prefix = f"G11 · slot {slot['slot']}: SoC {soc_text}%, cel slotu {target_text}%."
+            if hold in ("target_reached", "maximum_soc_reached") or control.get("reason") in ("target_reached", "maximum_soc_reached", "target_hysteresis"):
+                if soc >= target:
+                    read = control.get("read_setting_a", inputs.get("current_a"))
+                    message = ("Doładowanie z sieci wstrzymane (0 A)." if read == 0
+                               else "EMS kończy doładowanie z sieci; czeka na potwierdzenie 0 A.")
+                elif control.get("reason") == "target_hysteresis":
+                    message = "Przerwa w ładowaniu zgodnie z histerezą SoC."
+                else:
+                    message = "EMS sprawdza aktualne warunki doładowania z sieci."
+                return " ".join(filter(None, (g11_prefix, message, measured)))
+        else:
+            g11_prefix = f"G11 · slot {slot['slot']}: brak potwierdzonego odczytu SoC."
+            if hold in ("target_reached", "maximum_soc_reached"):
+                return g11_prefix
     if hold == "waiting_retry":
         retry_at = control.get("next_current_change_at")
         if isinstance(retry_at, str):
             try:
                 local_time = datetime.fromisoformat(retry_at)
                 message = f"Kolejna zmiana prądu możliwa najwcześniej o {local_time:%H:%M:%S}."
-                return " ".join(filter(None, (measured, message)))
+                return " ".join(filter(None, (g11_prefix, measured, message)))
             except ValueError:
                 pass
     activities = {
@@ -249,15 +275,17 @@ def runtime_activity(mode, control, inputs, *, planning=False):
     if message:
         # A pause in changing the current or in grid charging does not prove a
         # physical stop. PV and an earlier accepted setting can still charge.
-        return " ".join(filter(None, (measured, message)))
+        return " ".join(filter(None, (g11_prefix, measured, message)))
     if measured:
-        return measured
+        return " ".join(filter(None, (g11_prefix, measured)))
     if control.get("grid_charge_enabled") is True:
         setting_a = control.get("read_setting_a", inputs.get("current_a"))
         if isinstance(setting_a, (int, float)) and isfinite(setting_a) and setting_a > 0:
             setting = f"{setting_a:.2f}".rstrip("0").rstrip(".").replace(".", ",")
-            return f"Odczyt nastawy ładowania z sieci: {setting} A. Oczekiwanie na pomiar ładowania."
-        return "Grid Charge jest włączone. Oczekiwanie na pomiar ładowania."
+            return " ".join(filter(None, (g11_prefix, f"Odczyt nastawy ładowania z sieci: {setting} A. Oczekiwanie na pomiar ładowania.")))
+        return " ".join(filter(None, (g11_prefix, "Grid Charge jest włączone. Oczekiwanie na pomiar ładowania.")))
+    if g11_prefix:
+        return g11_prefix + " EMS nadzoruje harmonogram G11."
     if planning:
         return "EMS przelicza plan ładowania."
     return "EMS nadzoruje plan i limity instalacji."

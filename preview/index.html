@@ -255,9 +255,13 @@
     const end=rows[active.slot]?.minute??1440,activeEnd=new Date(Date.now()+(end-current)*60000).toISOString();
     const program={valid:true,custom_g11:true,rows,active_slot:active.slot,active_end:activeEnd,clamped:false};
     o.physical_tou=program;o.g11_schedule_status={available:true,configured:true,valid:true,confirmed:example.mode==="active",status:example.mode==="active"?"confirmed":"waiting_for_control",program,readback:rows.map(r=>({slot:r.slot,time:r.time,soc:r.soc,grid_charge:r.grid_charge_allowed?"on":"off"}))};
+    const soc=example.data.inputs.soc,charging=active.grid_charge_allowed&&soc<active.soc,currentA=charging?Math.min(25,active.grid_current_a??25):0;
     Object.assign(example.data.control,{target_soc:active.soc,target_source:"g11_schedule",target_deadline:activeEnd,
-      grid_charge_enabled:active.grid_charge_allowed,requested_a:active.grid_charge_allowed?Math.min(25,active.grid_current_a??25):0,read_setting_a:active.grid_charge_allowed?Math.min(25,active.grid_current_a??25):0,g11_slot:active});
-    if(!active.grid_charge_allowed){example.data.inputs.current_a=0;example.data.runtime_activity="G11 · slot "+active.slot+": zasilanie domu z magazynu do "+active.soc+"%. Grid Charge wyłączone.";}
+      grid_charge_enabled:active.grid_charge_allowed,requested_a:currentA,read_setting_a:currentA,g11_slot:active,current_hold_reason:active.grid_charge_allowed&&soc>=active.soc?"target_reached":null});
+    example.data.inputs.current_a=currentA;
+    example.data.runtime_activity=active.grid_charge_allowed
+      ?"G11 · slot "+active.slot+": SoC "+soc+"%, cel slotu "+active.soc+"%. "+(soc>=active.soc?"Doładowanie z sieci wstrzymane (0 A).":"Odczyt nastawy ładowania z sieci: "+currentA+" A.")
+      :"G11 · slot "+active.slot+": zasilanie domu z magazynu do "+active.soc+"%. Grid Charge wyłączone.";
     example.data.plan={...example.data.plan,source:"g11_schedule_forecast",targets:{},tariff_slot_targets:[]};
   }
   function applyPreviewScenario(kind="g13",quality="forecast",refresh=true){

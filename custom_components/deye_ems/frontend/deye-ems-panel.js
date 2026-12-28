@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "5.1.2";
+const PANEL_VERSION = "5.1.3";
 const PANEL_SECTION_STORAGE = "deye_ems:last-panel-section";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
@@ -994,6 +994,7 @@ class DeyeEMSPanel extends HTMLElement {
     return this.payload?.history_entities?.[key]?this.historyValue(key,"Historia","Historia ustawienia: "+label,"history-value setting-history"):"";
   }
   seasonStatusHtml(){
+    if(this.g11Configured())return ""; // Saved G11 is governed by the user slots, not the seasonal policy.
     const calendar=this.payload?.season_calendar;
     const names=seasonNames;
     if(!Object.hasOwn(names,calendar?.period))return "";
@@ -1347,7 +1348,9 @@ class DeyeEMSPanel extends HTMLElement {
     const error=message=>this.runtimeNoticeHtml("error",message);
     const timestamp=data.updated_at&&Number.isFinite(new Date(data.updated_at).getTime())
       ?new Date(data.updated_at).toLocaleString("pl-PL",{timeZone:"Europe/Warsaw",...(fresh?{}:{day:"2-digit",month:"2-digit"}),hour:"2-digit",minute:"2-digit",second:"2-digit"}):null;
-    const activityTone=fresh&&["target_reached","maximum_soc_reached","top_balance_completed"].includes(reason)?"success":"info";
+    const slot=data.control?.g11_slot,soc=numeric(data.inputs?.soc),goal=numeric(slot?.soc);
+    const confirmedG11Target=!this.g11Configured()||reason==="top_balance_completed"||slot?.grid_charge_allowed===true&&data.inputs?.soc_valid===true&&soc!==null&&goal!==null&&soc>=goal;
+    const activityTone=fresh&&confirmedG11Target&&["target_reached","maximum_soc_reached","top_balance_completed"].includes(reason)?"success":"info";
     const activityHtml=this.runtimeNoticeHtml(activityTone,activity,"activity")+
       (timestamp?'<small class="sub">'+(fresh?'Stan silnika z ':'Ostatni odczyt: ')+esc(timestamp)+'</small>':"");
     const runtime=this.runtimeErrorHtml();

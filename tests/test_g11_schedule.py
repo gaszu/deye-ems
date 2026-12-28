@@ -48,6 +48,32 @@ class G11Schedule(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(grid["policy_deadline"],h.co._tou_program(h.now)["active_end"])
         self.assertFalse(harness(profile="tauron_g13_2026").co._custom_g11(datetime(2026,12,28,12,tzinfo=TZ)))
 
+    async def test_g11_identical_control_year_round_with_yambms(self):
+        rows=deepcopy(SCHEDULE);rows[0]["grid_current_a"]=60
+        traces=[]
+        for month in (1, 4, 7, 10, 12):
+            h=harness(1,month=month,schedule=rows)
+            h.co._options["battery_source_profile"]="yambms"
+            confirm(h);h.active();h.set("soc",40,"%");h.set("grid_current_number",60,"A")
+            # No access to seasonal policy is necessary to resolve the active slot.
+            with patch.object(h.co,"_winter_share",side_effect=AssertionError("season consulted")):
+                self.assertEqual(h.co._window(h.now)[0:3],(False,True,False))
+                self.assertFalse(h.co._summer_policy(h.now))
+                self.assertEqual(h.co._target(h.now),(80,True,"g11_schedule"))
+            h.set("bms_charge_current",25,"A")
+            await h.tick();self.assertEqual(h.current_calls(),[25])
+            h.advance(15);h.set("bms_blocking_charge",1)
+            await h.tick();self.assertEqual(h.current_calls(),[25,0])
+            self.assertEqual(h.co._target(h.now),(80,True,"g11_schedule"))
+            traces.append(h.current_calls())
+            for key, value, unit in (("bms_charge_current","unavailable","A"),("bms_charge_current",0,"A")):
+                blocked=harness(1,month=month,schedule=rows);confirm(blocked);blocked.active()
+                blocked.co._options["battery_source_profile"]="yambms"
+                blocked.set("soc",40,"%");blocked.set("grid_current_number",60,"A")
+                blocked.set(key,value,unit)
+                await blocked.tick();self.assertEqual(blocked.current_calls(),[0])
+        self.assertTrue(all(trace==traces[0] for trace in traces))
+
     def test_optional_grid_current_saved_and_validated(self):
         rows=deepcopy(SCHEDULE);rows[0]["grid_current_a"]=35;rows[3]["grid_current_a"]=0
         self.assertEqual(runtime.validate_schedule(rows),rows)
@@ -151,6 +177,37 @@ class G11Schedule(unittest.IsolatedAsyncioTestCase):
         h=harness(14);confirm(h);h.active();h.set("soc",90,"%");h.set("grid_current_number",108,"A")
         await h.tick();self.assertEqual(h.current_calls(),[0]);self.assertEqual(h.co.data["control"]["target_soc"],90)
         self.assertEqual(h.co._state("tou_gc_4").state,"on")
+
+    async def test_slot_status_explains_actual_87_percent_and_next_midnight_goal(self):
+        rows=deepcopy(SCHEDULE)
+        rows[0].update(soc=90,grid_current_a=100)
+        rows[5].update(soc=60,grid_current_a=60)
+        h=harness(23,schedule=rows);confirm(h);h.active();h.set("soc",87,"%")
+        h.co._memory["target_cache"]={"old":{"soc_percent":86}}
+        await h.tick()
+        self.assertEqual(h.co.data["control"]["target_soc"],60)
+        self.assertEqual(h.co.data["control"]["next_a"],0)
+        self.assertIn("G11 · slot 6: SoC 87%, cel slotu 60%.",h.co.data["runtime_activity"])
+        self.assertIn("0 A",h.co.data["runtime_activity"])
+        h.advance((24*3600)-(h.now.hour*3600+h.now.minute*60+h.now.second)+120)
+        for _ in range(5):
+            await h.tick()
+            if any(v>0 for v in h.current_calls()):break
+            h.advance(120)
+        self.assertEqual(h.co.data["control"]["target_soc"],90)
+        self.assertIn("G11 · slot 1: SoC 87%, cel slotu 90%.",h.co.data["runtime_activity"])
+        self.assertTrue(any(v>0 for v in h.current_calls()),(h.current_calls(),h.co.data["control"]))
+
+    def test_below_slot_target_hysteresis_is_not_achievement(self):
+        slot={"slot":6,"soc":60,"grid_charge_allowed":True}
+        control={"g11_slot":slot,"current_hold_reason":"target_reached","reason":"target_hysteresis"}
+        inputs={"soc":58,"soc_valid":True,"telemetry_valid":True,"current_a":0}
+        message=runtime.runtime_activity("active",control,inputs)
+        self.assertIn("SoC 58%, cel slotu 60%",message)
+        self.assertIn("histerezą",message)
+        self.assertNotIn("osiągnięty",message)
+        inputs["soc_valid"]=False
+        self.assertIn("brak potwierdzonego odczytu SoC",runtime.runtime_activity("active",control,inputs))
 
     async def test_no_positive_current_until_every_slot_matches(self):
         h=harness(14);confirm(h);h.active();h.set("tou_soc_6",99,"%")

@@ -1,5 +1,9 @@
 # Aktualizacja, migracja i powrót do poprzedniej wersji
 
+## Aktualizacja do 5.1.3
+
+Komunikaty G11 podają aktywny slot i jego cel; okres EMS znika przy zapisanym harmonogramie. Sterowanie G11 nie konsultuje sezonu, a limity BMS i falownika pozostają nadrzędne. Bez migracji nastaw i encji.
+
 ## Aktualizacja do 5.1.2
 
 Zmiana wyłącznie opisu i etykiety maksymalnego prądu w harmonogramie G11. Bez migracji ustawień, encji i algorytmu regulatora.
