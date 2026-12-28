@@ -474,7 +474,11 @@ def _simulate(rows, now, soc, cfg, targets=None, quantile="pv_p10_kw"):
             # every imported household watt routed through the inverter.
             conversion_room = (max(cfg["inverter_max_kw"] - grid_load, 0.)
                                if cfg["grid_import_through_inverter"] else cfg["inverter_max_kw"])
-            grid_charge = min(paced, cfg["grid_charge_max_kw"],
+            # A slot sets a grid-only ceiling; PV still uses the total BMS/Deye budget.
+            slot_amps = row.get("g11_grid_current_a") if custom_slot else None
+            slot_kw = (slot_amps * cfg["battery_voltage_v"] / 1000
+                       if slot_amps is not None else cfg["grid_charge_max_kw"])
+            grid_charge = min(paced, cfg["grid_charge_max_kw"], slot_kw,
                               max(cfg["battery_charge_max_kw"] - pv_charge, 0.),
                               max(cfg["grid_import_max_kw"] - grid_load, 0.) * cfg["eta_ac_dc"],
                               conversion_room * cfg["eta_ac_dc"])
@@ -1008,7 +1012,8 @@ def _plan_g11(inputs):
                     raise ValueError("invalid_g11_clock")
                 rows.append({**forecast, "epoch": begin, "end_epoch": boundary,
                     "timestamp": instant.isoformat(), "tariff_protected": not slot["grid_charge_allowed"],
-                    "g11_soc": slot["soc"], "g11_charge": slot["grid_charge_allowed"]})
+                    "g11_soc": slot["soc"], "g11_charge": slot["grid_charge_allowed"],
+                    "g11_grid_current_a": slot.get("grid_current_a")})
                 begin = boundary
         if not rows:
             raise ValueError("incomplete_24h_forecast")

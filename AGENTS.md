@@ -1,6 +1,6 @@
 # Deye EMS — development guidance
 
-Current Deye EMS release: **5.1.0**.
+Current Deye EMS release: **5.1.1**.
 
 - Maintain an independently installable Home Assistant custom integration with a local engine. Runtime must not depend on EMHASS, auxiliary helpers or user automations.
 - Preserve the engine contract documented in SPECIFICATION.md. Treat source mappings, safety settings, capacity and power ratings as private configuration. Do not change live settings as part of interface work.
@@ -33,7 +33,7 @@ Current Deye EMS release: **5.1.0**.
 - Topology LOAD card shows confirmed physical phase powers; CT total-house card explicitly shows total demand per phase, not the physical backup-output split. Match GRID phase mini tiles, omit structural disconnected phases and state missing readings explicitly; never divide a total by phase count.
 - Use the same components in desktop and phone layouts. Verify the actual rendered eight views, both physical topologies, data recovery/direction changes, narrow 320/412 px and desktop 1200 px, keyboard actions, unchanged engine and settings behavior. Logo is shared with the repository branding; the frontend-served copy must remain byte-identical to the canonical SVG.
 
-- For confirmed G11, show a separate Harmonogram G11 tab. Slot 1 is fixed at 00:00; exactly six sorted daily user slots. Save must never activate a previously stopped engine. After active resumption, confirm zero, clock order, every effective SoC and Grid Charge switch before positive current. The planner is display-only in configured G11; TOP BALANCE and real safety limits remain authoritative. Existing G11 without a saved schedule retains the previous behavior.
+- For confirmed G11, show a separate Harmonogram G11 tab. Slot 1 is fixed at 00:00; exactly six sorted daily user slots. Save must never activate a previously stopped engine. After active resumption, confirm zero, clock order, every effective SoC and Grid Charge switch before positive current. Optional per-charge-slot grid-only current caps must apply to the active slot and the final dispatch guard, not PV or TOP BALANCE; missing values retain Auto. The planner is display-only in configured G11; TOP BALANCE and real safety limits remain authoritative. Existing G11 without a saved schedule retains the previous behavior.
 
 ## Whole-repository consistency
 

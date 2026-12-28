@@ -431,13 +431,25 @@ def verify_g11(browser, port):
             page.locator("#g11-edit").click(); page.locator("#g11-save").wait_for()
             assert page.locator('[data-g11-field="time"]').first.is_disabled()
             assert page.evaluate("example.mode") == "shadow"
+            charge_current=page.locator('[data-g11-slot="0"][data-g11-field="grid_current_a"]')
+            discharge_current=page.locator('[data-g11-slot="1"][data-g11-field="grid_current_a"]')
+            discharge_mode=page.locator('[data-g11-slot="1"][data-g11-field="mode"]')
+            assert charge_current.is_visible() and charge_current.input_value()=="40"
+            assert discharge_current.is_hidden() and discharge_current.is_disabled()
+            discharge_mode.select_option("charge")
+            assert page.locator('[data-g11-mode-caption="1"]').inner_text()=="Ładuj i utrzymuj"
+            assert discharge_current.is_visible() and discharge_current.is_enabled()
+            discharge_current.fill("25")
+            discharge_mode.select_option("discharge")
+            assert discharge_current.is_hidden() and discharge_current.is_disabled()
+            charge_current.fill("45")
             page.locator('[data-g11-slot="1"][data-g11-field="time"]').fill("00:00")
             page.evaluate("window.scrollTo(0,0)"); page.locator("#g11-save").click()
             page.get_by_role("alert").filter(has_text="godziny muszą rosnąć").wait_for()
             page.locator('[data-g11-slot="1"][data-g11-field="time"]').fill("06:20")
             page.locator('[data-g11-slot="1"][data-g11-field="soc"]').fill("65")
             page.evaluate("window.scrollTo(0,0)"); page.locator("#g11-save").click()
-            page.wait_for_function("example.options.g11_schedule[1].time==='06:20'&&example.options.g11_schedule[1].soc===65")
+            page.wait_for_function("example.options.g11_schedule[1].time==='06:20'&&example.options.g11_schedule[1].soc===65&&example.options.g11_schedule[0].grid_current_a===45&&!Object.hasOwn(example.options.g11_schedule[1],'grid_current_a')")
             tab(page,"tariff"); assert page.get_by_role("heading",name="G11 · taryfa całodobowa").count()==1
             tab(page,"g11"); page.evaluate("async()=>{example.appearance.color_scheme='royal';await previewPanel.refresh()}")
             verify_button_style(page); verify_section_headers(page)

@@ -15,7 +15,7 @@ def validate_schedule(value, floor=0, ceiling=100):
     result = []
     previous = -1
     for i, row in enumerate(value):
-        if not isinstance(row, dict) or set(row) != {"time", "mode", "soc"}:
+        if not isinstance(row, dict) or not {"time", "mode", "soc"} <= set(row) <= {"time", "mode", "soc", "grid_current_a"}:
             raise ValueError("Nieprawidłowy format slotu G11.")
         clock, mode, soc = row["time"], row["mode"], row["soc"]
         if not isinstance(clock, str) or re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", clock) is None:
@@ -26,7 +26,15 @@ def validate_schedule(value, floor=0, ceiling=100):
             raise ValueError("Slot 1 musi zaczynać się o 00:00, a kolejne godziny muszą rosnąć.")
         if mode not in ("charge", "discharge") or type(soc) is not int or not floor <= soc <= ceiling:
             raise ValueError(f"Slot {i+1}: wybierz tryb i całkowity SoC w zakresie {floor:g}–{ceiling:g}%.")
-        result.append(dict(time=clock, mode=mode, soc=soc))
+        # Missing current means the original automatic grid-current policy.
+        # Discharge slots cannot store an active charging limit.
+        amps = row.get("grid_current_a")
+        if "grid_current_a" in row and (mode != "charge" or type(amps) is not int or not 0 <= amps <= 1000):
+            raise ValueError(f"Slot {i+1}: prąd ładowania z sieci musi być liczbą całkowitą od 0 do 1000 A w trybie ładowania.")
+        saved = dict(time=clock, mode=mode, soc=soc)
+        if amps is not None:
+            saved["grid_current_a"] = amps
+        result.append(saved)
         previous = start
     return result
 
@@ -53,7 +61,8 @@ def compile_schedule(value, now, floor, ceiling):
             effective = min(max(row["soc"], math.ceil(floor)), math.floor(ceiling))
             rows.append(dict(slot=i+1, time=row["time"]+":00", minute=hour*60+minute,
                              zone="flat", tier=0, grid_charge_allowed=row["mode"] == "charge",
-                             soc=effective, requested_soc=row["soc"], mode=row["mode"]))
+                             soc=effective, requested_soc=row["soc"], mode=row["mode"],
+                             grid_current_a=row.get("grid_current_a")))
         now = now.astimezone(now.tzinfo)
         index = _index(rows, now)
         start = now.replace(hour=rows[index]["minute"]//60, minute=rows[index]["minute"]%60, second=0, microsecond=0)

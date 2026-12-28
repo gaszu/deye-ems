@@ -244,19 +244,19 @@
   const previewOperators=[{operator_id:"tauron_dystrybucja",label:"TAURON Dystrybucja"}];
   const previewCatalog={backend_version:PANEL_VERSION,operators:previewOperators,profiles:["g11","g13","g12w","g12"].map(tariff=>({profile_id:"tauron_"+tariff+"_2026",operator_id:"tauron_dystrybucja",label:tariff==="g12w"?"G12w":tariff.toUpperCase(),tariff:tariff==="g12w"?"G12w":tariff.toUpperCase(),supported:true,runtime_allowed:true}))};
   // Explicit synthetic G11 fixture; the demo never connects to a real inverter.
-  const previewG11Rows=[{time:"00:00",mode:"charge",soc:80},{time:"06:00",mode:"discharge",soc:50},{time:"09:00",mode:"discharge",soc:55},{time:"13:00",mode:"charge",soc:90},{time:"16:00",mode:"discharge",soc:60},{time:"21:00",mode:"charge",soc:80}];
+  const previewG11Rows=[{time:"00:00",mode:"charge",soc:80,grid_current_a:40},{time:"06:00",mode:"discharge",soc:50},{time:"09:00",mode:"discharge",soc:55},{time:"13:00",mode:"charge",soc:90,grid_current_a:65},{time:"16:00",mode:"discharge",soc:60},{time:"21:00",mode:"charge",soc:80,grid_current_a:30}];
   function updatePreviewG11(){
     const o=example.options,available=o.tariff_profile==="tauron_g11_2026",saved=o.g11_schedule;
     if(!available){o.g11_schedule_status={available:false};return;}
     if(!Array.isArray(saved)){o.g11_schedule_status={available:true,configured:false,valid:true,status:"unconfigured",program:{}};return;}
     const local=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Warsaw",hourCycle:"h23",hour:"2-digit",minute:"2-digit"}).formatToParts(new Date()).map(x=>[x.type,x.value]));
-    const current=Number(local.hour)*60+Number(local.minute),rows=saved.map((r,i)=>({slot:i+1,time:r.time+":00",minute:Number(r.time.slice(0,2))*60+Number(r.time.slice(3)),mode:r.mode,soc:r.soc,requested_soc:r.soc,zone:"flat",tier:0,grid_charge_allowed:r.mode==="charge"}));
+    const current=Number(local.hour)*60+Number(local.minute),rows=saved.map((r,i)=>({slot:i+1,time:r.time+":00",minute:Number(r.time.slice(0,2))*60+Number(r.time.slice(3)),mode:r.mode,soc:r.soc,requested_soc:r.soc,grid_current_a:r.grid_current_a??null,zone:"flat",tier:0,grid_charge_allowed:r.mode==="charge"}));
     const active=rows.filter(r=>r.minute<=current).at(-1)||rows[0];
     const end=rows[active.slot]?.minute??1440,activeEnd=new Date(Date.now()+(end-current)*60000).toISOString();
     const program={valid:true,custom_g11:true,rows,active_slot:active.slot,active_end:activeEnd,clamped:false};
     o.physical_tou=program;o.g11_schedule_status={available:true,configured:true,valid:true,confirmed:example.mode==="active",status:example.mode==="active"?"confirmed":"waiting_for_control",program,readback:rows.map(r=>({slot:r.slot,time:r.time,soc:r.soc,grid_charge:r.grid_charge_allowed?"on":"off"}))};
     Object.assign(example.data.control,{target_soc:active.soc,target_source:"g11_schedule",target_deadline:activeEnd,
-      grid_charge_enabled:active.grid_charge_allowed,requested_a:active.grid_charge_allowed?25:0,read_setting_a:active.grid_charge_allowed?25:0,g11_slot:active});
+      grid_charge_enabled:active.grid_charge_allowed,requested_a:active.grid_charge_allowed?Math.min(25,active.grid_current_a??25):0,read_setting_a:active.grid_charge_allowed?Math.min(25,active.grid_current_a??25):0,g11_slot:active});
     if(!active.grid_charge_allowed){example.data.inputs.current_a=0;example.data.runtime_activity="G11 · slot "+active.slot+": zasilanie domu z magazynu do "+active.soc+"%. Grid Charge wyłączone.";}
     example.data.plan={...example.data.plan,source:"g11_schedule_forecast",targets:{},tariff_slot_targets:[]};
   }

@@ -4417,6 +4417,14 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         # For G11 the operational stop remains the accepted plan even when
         # the physical TOU threshold is relaxed for ordinary battery use.
         stop_at_plan_target = self._flat_tariff(now)
+        # Deye has a global Max A Grid Charge register, not six current
+        # registers. Apply the saved slot ceiling in every ordinary decision,
+        # including the final dispatch guard. TOP BALANCE owns its own session.
+        slot_current = None
+        if self._custom_g11(now) and not self._memory["top_balance"]:
+            program = self._tou_program(now)
+            if program.get("valid"):
+                slot_current = program["rows"][active_slot-1].get("grid_current_a")
         operational_ceiling = (min(target, self._options["grid_max_soc_percent"])
                                if stop_at_plan_target else self._charge_slot_soc(target, now, emergency))
         return {"now_ts": now.timestamp(), "winter": winter, "cheap_window": night or afternoon,
@@ -4457,6 +4465,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 "bms_cap_a": inputs["bms_cap_a"], "telemetry_valid": inputs["telemetry_valid"],
                 "deye_cap_a": inputs["deye_grid_charge_limit_a"],
                 "actuator_cap_a": inputs["grid_charge_actuator_max_a"],
+                "g11_slot_current_cap_a": slot_current,
                 "load_w": inputs["load_power"], "grid_w": inputs["grid_power"],
                 "external_ct": self._options["topology"] == "load_with_external_ct",
                 "outside_load_w": 0 if self._options["topology"] == "load_with_external_ct" else inputs["outside_load_w"],

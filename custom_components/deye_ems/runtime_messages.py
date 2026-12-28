@@ -103,6 +103,7 @@ CHARGE_STOP_REASONS = {
     "tariff_program_transition": "Przygotowanie zmiany programu TOU",
     "bms_blocked": "Blokada ładowania baterii",
     "bms_cap": "Limit baterii / falownika",
+    "g11_slot_current_cap": "Limit prądu w aktywnym slocie G11",
     "deye_charge_cap": "Limit prądu ustawiony w Deye",
     "actuator_cap": "Zakres nastawy ładowania w Deye",
     "converter_cap": "Limit mocy konwersji falownika",

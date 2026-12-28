@@ -48,6 +48,57 @@ class G11Schedule(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(grid["policy_deadline"],h.co._tou_program(h.now)["active_end"])
         self.assertFalse(harness(profile="tauron_g13_2026").co._custom_g11(datetime(2026,12,28,12,tzinfo=TZ)))
 
+    def test_optional_grid_current_saved_and_validated(self):
+        rows=deepcopy(SCHEDULE);rows[0]["grid_current_a"]=35;rows[3]["grid_current_a"]=0
+        self.assertEqual(runtime.validate_schedule(rows),rows)
+        for value in (True, -1, 1001, 1.5, "35", None):
+            bad=deepcopy(rows);bad[0]["grid_current_a"]=value
+            with self.assertRaises(ValueError):runtime.validate_schedule(bad)
+        bad=deepcopy(rows);bad[1]["grid_current_a"]=20
+        with self.assertRaises(ValueError):runtime.validate_schedule(bad)
+        h=harness(1,schedule=rows)
+        self.assertEqual(h.co._tou_program(h.now)["rows"][0]["grid_current_a"],35)
+        self.assertIsNone(h.co._tou_program(h.now)["rows"][5]["grid_current_a"])
+        self.assertEqual(h.co._grid_input(h.co._read_inputs(h.now),h.now,80,True)["g11_slot_current_cap_a"],35)
+        default=harness(1)
+        self.assertIsNone(default.co._grid_input(default.co._read_inputs(default.now),default.now,80,True)["g11_slot_current_cap_a"])
+        unrelated=harness(1,schedule=rows,profile="tauron_g13_2026")
+        self.assertIsNone(unrelated.co._grid_input(unrelated.co._read_inputs(unrelated.now),unrelated.now,80,True)["g11_slot_current_cap_a"])
+
+    async def test_grid_current_limit_is_applied_and_lower_slot_reduces_immediately(self):
+        rows=deepcopy(SCHEDULE);rows[0]["grid_current_a"]=35
+        rows[1].update(mode="charge",soc=80,grid_current_a=15)
+        h=harness(1,schedule=rows);confirm(h);h.set("soc",40,"%")
+        await h.co.async_set_mode("active")
+        for _ in range(5):
+            await h.tick();h.advance(120)
+            if any(v>0 for v in h.current_calls()):break
+        self.assertTrue(any(v>0 for v in h.current_calls()),(h.current_calls(),h.co.data["control"]))
+        self.assertTrue(all(v<=35 for v in h.current_calls()),h.current_calls())
+        h.advance((6*3600+15*60)-(h.now.hour*3600+h.now.minute*60+h.now.second))
+        await h.tick()
+        self.assertLessEqual(h.current_calls()[-1],15,h.current_calls())
+        self.assertEqual(h.co._state("grid_current_number").state,str(h.current_calls()[-1]))
+        self.assertEqual(h.co._tou_program(h.now)["active_slot"],2)
+
+    async def test_zero_slot_current_and_top_balance_override(self):
+        rows=deepcopy(SCHEDULE);rows[3]["grid_current_a"]=0
+        h=harness(14,schedule=rows);confirm(h);h.active();h.set("soc",40,"%");h.set("grid_current_number",80,"A")
+        await h.tick()
+        self.assertEqual(h.current_calls()[-1],0)
+        self.assertEqual(h.co._grid_input(h.co._read_inputs(h.now),h.now,90,True)["g11_slot_current_cap_a"],0)
+        h.co._memory["top_balance"]={"target":100}
+        self.assertIsNone(h.co._grid_input(h.co._read_inputs(h.now),h.now,100,True)["g11_slot_current_cap_a"])
+
+    def test_planner_respects_grid_only_current_limit(self):
+        rows=deepcopy(SCHEDULE);rows[0]["grid_current_a"]=10;rows[3]["grid_current_a"]=0
+        data=request(now="2026-12-28T01:00:00+01:00",profile="tauron_g11_2026",load=2,pv=0,soc=40)
+        data["config"].update(g11_schedule=rows,minimum_soc_percent=10,minimum_soc_lower_bound=10,grid_max_soc_percent=100)
+        plan=runtime.plan_energy(data);self.assertEqual(plan["quality"],"valid",plan)
+        first=plan["rows"][0];self.assertGreater(first["grid_charge_kw"],0)
+        self.assertLessEqual(first["grid_charge_kw"],10*data["config"]["battery_voltage_v"]/1000+1e-8)
+        self.assertTrue(all(r["grid_charge_kw"]==0 for r in plan["rows"] if 13<=datetime.fromisoformat(r["timestamp"]).hour<16))
+
     async def test_complete_reprogramming_while_active_then_no_model_overwrite(self):
         h=harness();h.active();h.set("grid_current_number",108,"A")
         for i in range(1,7):h.set(f"tou_gc_{i}","on");h.set(f"tou_soc_{i}",95,"%")

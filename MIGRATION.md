@@ -1,5 +1,9 @@
 # Aktualizacja, migracja i powrót do poprzedniej wersji
 
+## Aktualizacja do 5.1.1
+
+Zapisany harmonogram G11 z 5.1.0 zachowuje godziny, tryby i SoC; brak prądu oznacza Auto. Nowe pole prądu ładowania z sieci działa tylko w slocie ładowania i nie zmienia globalnych limitów bezpieczeństwa. Przed powrotem do 5.1.0 wyczyść pola prądu (Auto) w slotach i zapisz harmonogram, ponieważ wcześniejszy schemat nie rozpoznaje nowego klucza.
+
 ## Aktualizacja do 5.1.0
 
 G11 otrzymuje osobną zakładkę Harmonogram G11 / UPS. Istniejące instalacje zachowują poprzedni mechanizm do jawnego zapisu sześciu slotów. Zapis w aktywnym EMS korzysta z kontrolowanej pauzy i wznowienia; ręczny STOP nie jest obchodzony. Po wznowieniu EMS potwierdza zero, bezpiecznie uzgadnia godziny, progi SoC i Grid Charge oraz sprawdza wszystkie odczyty przed dodatnim prądem. Zmiana taryfy nie kasuje zapisanego harmonogramu, ale nie używa go poza G11. Pozostałe limity i encje bez migracji. Powrót do [wydania 5.0.6](https://github.com/gaszu/deye-ems/releases/tag/v5.0.6) przywraca starszą politykę G11; po powrocie sprawdź wpisy TOU przed uruchomieniem.

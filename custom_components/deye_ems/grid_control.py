@@ -114,6 +114,10 @@ def calculate_grid_charge_cap(g: dict) -> dict:
     storage_eta = g.get("charge_storage_efficiency", .95)
     bms = g.get("bms_cap_a", 0)
     deye, actuator = g.get("deye_cap_a"), g.get("actuator_cap_a")
+    slot_current = g.get("g11_slot_current_cap_a")
+    if slot_current is not None and (not _number(slot_current) or not 0 <= slot_current <= 1000):
+        return result
+    slot_cap = math.floor(slot_current) if slot_current is not None else 1000
     outside = g.get("outside_load_w", 0)
     converter_total = g.get("conversion_total_limit_w", 12000)
     converter_phase = g.get("conversion_phase_limit_w", 5000)
@@ -188,7 +192,7 @@ def calculate_grid_charge_cap(g: dict) -> dict:
     converter_cap = math.floor(converter_budget / per_amp)
     deye_cap, actuator_cap, bms_cap = (math.floor(v) for v in (deye, actuator, bms))
     total_battery_cap = min(battery_total, bms)
-    hard_cap = min(deye_cap, actuator_cap, bms_cap, converter_cap,
+    hard_cap = min(deye_cap, actuator_cap, bms_cap, converter_cap, slot_cap,
                    math.floor(total_battery_cap))
     feedback_cap = math.floor(max(current - excess / per_amp, 0)) if excess > 0 else hard_cap
     if other_phase_excess > 0:
@@ -215,12 +219,13 @@ def calculate_grid_charge_cap(g: dict) -> dict:
               "connection_other_phase_headroom" if other_phase_excess > 0 else
               "inverter_grid_headroom" if port_excess > grid_excess else
               "grid_headroom" if grid_excess > 0 else
+              "g11_slot_current_cap" if slot_current is not None and slot_cap <= min(deye_cap, actuator_cap, bms_cap, converter_cap, load_cap, port_cap, total_battery_cap) else
               "deye_charge_cap" if deye_cap <= min(actuator_cap, bms_cap, converter_cap, load_cap, port_cap) else
               "actuator_cap" if actuator_cap <= min(bms_cap, converter_cap, load_cap, port_cap) else
               "converter_cap" if converter_cap < min(bms_cap, load_cap, port_cap) else
               "inverter_grid_load_headroom" if port_cap < min(bms_cap, load_cap) else
               "load_headroom" if load_cap < bms_cap else "bms_cap")
-    return dict(cap_a=cap, planning_cap_a=max(0, min(deye_cap, actuator_cap, load_cap, port_cap)),
+    return dict(cap_a=cap, planning_cap_a=max(0, min(deye_cap, actuator_cap, load_cap, port_cap, slot_cap)),
                 deye_cap_a=deye_cap, actuator_cap_a=actuator_cap,
                 bms_cap_a=bms_cap, feedback_cap_a=feedback_cap,
                 converter_cap_a=max(0, converter_cap),

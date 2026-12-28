@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "5.1.0";
+const PANEL_VERSION = "5.1.1";
 const PANEL_SECTION_STORAGE = "deye_ems:last-panel-section";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
@@ -123,7 +123,7 @@ const reasons = {
   waiting_tou_clock_readback:"Oczekiwanie na odczyt godzin TOU po zmianie",waiting_tou_clock_repair_readback:"Uzgadnianie kolejności godzin TOU — czekam na świeże odczyty",tariff_program_updated:"Przygotowano nowy harmonogram TOU — trwa weryfikacja",invalid_tou_clock_readback:"Doładowanie wstrzymane. Sprawdź dostępność i kolejność sześciu godzin TOU w Home Assistant.",
   bms_blocked:"Blokada ładowania baterii", grid_headroom:"Ograniczenie poborem z sieci",
   connection_other_phase_headroom:"Ograniczenie przyłącza na fazie poza falownikiem — ładowanie wstrzymane",
-  deye_charge_cap:"Limit prądu ustawiony w Deye", actuator_cap:"Zakres nastawy ładowania w Deye",
+  g11_slot_current_cap:"Limit prądu w aktywnym slocie G11",deye_charge_cap:"Limit prądu ustawiony w Deye", actuator_cap:"Zakres nastawy ładowania w Deye",
   inverter_grid_headroom:"Limit mocy pobieranej przez port GRID falownika",
   inverter_grid_load_headroom:"Zapas portu GRID po zasileniu LOAD",
   load_headroom:"Priorytet zasilania domu", bms_cap:"Limit baterii / falownika",converter_cap:"Limit mocy konwersji falownika",
@@ -4258,9 +4258,9 @@ class DeyeEMSPanel extends HTMLElement {
   g11Configured(){return this.g11Available()&&this.payload?.options?.g11_schedule_status?.configured===true;}
   g11DefaultRows(){
     const saved=this.payload?.options?.g11_schedule;
-    if(Array.isArray(saved)&&saved.length===6&&saved.every(r=>r&&typeof r.time==="string"&&typeof r.mode==="string"&&Number.isInteger(r.soc)))return saved.map(r=>({...r,soc:String(r.soc)}));
+    if(Array.isArray(saved)&&saved.length===6&&saved.every(r=>r&&typeof r.time==="string"&&typeof r.mode==="string"&&Number.isInteger(r.soc)))return saved.map(r=>({...r,soc:String(r.soc),grid_current_a:r.grid_current_a==null?"":String(r.grid_current_a)}));
     const defaults=["00:00","04:00","07:00","13:00","16:00","21:00"];
-    return defaults.map((time,i)=>({time:i===0?"00:00":time,mode:"",soc:""}));
+    return defaults.map((time,i)=>({time:i===0?"00:00":time,mode:"",soc:"",grid_current_a:""}));
   }
   g11Validation(rows){
     const o=this.payload?.options||{},floor=numeric(o.effective_min_soc_percent),max=numeric(o.grid_max_soc_percent);
@@ -4271,6 +4271,7 @@ class DeyeEMSPanel extends HTMLElement {
       const r=rows[i],m=/^([01]\d|2[0-3]):([0-5]\d)$/.exec(r.time||""),n=m?Number(m[1])*60+Number(m[2]):-1, v=r.soc===""?null:Number(r.soc);
       if(n<=previous||i===0&&n!==0)return "Slot 1 musi zaczynać się o 00:00, a kolejne godziny muszą rosnąć.";
       if(!["charge","discharge"].includes(r.mode)||!Number.isInteger(v)||v<floor||v>max)return "Slot "+(i+1)+": wybierz tryb i całkowity SoC w zakresie "+num(floor)+"–"+num(max)+"%.";
+      if(r.mode==="charge"&&r.grid_current_a!=null&&r.grid_current_a!==""&&(!Number.isInteger(Number(r.grid_current_a))||Number(r.grid_current_a)<0||Number(r.grid_current_a)>1000))return "Slot "+(i+1)+": wpisz całkowity prąd ładowania z sieci od 0 do 1000 A albo pozostaw Auto.";
       previous=n;
     }
     return "";
@@ -4287,7 +4288,7 @@ class DeyeEMSPanel extends HTMLElement {
     if(!rows||this.busy)return;
     this.g11Error=this.g11Validation(rows);
     if(this.g11Error){this.render();return;}
-    const saved=await this.command({command:"g11_schedule",g11_schedule:rows.map(r=>({time:r.time,mode:r.mode,soc:Number(r.soc)}))},null,"Home Assistant odrzucił harmonogram G11. Sprawdź wartości, taryfę i stan sterowania.");
+    const saved=await this.command({command:"g11_schedule",g11_schedule:rows.map(r=>({time:r.time,mode:r.mode,soc:Number(r.soc),...(r.mode==="charge"&&r.grid_current_a!=null&&r.grid_current_a!==""?{grid_current_a:Number(r.grid_current_a)}:{})}))},null,"Home Assistant odrzucił harmonogram G11. Sprawdź wartości, taryfę i stan sterowania.");
     if(saved){this.g11Draft=null;this.g11Error="";this.render();}
   }
   g11ScheduleHtml(){
@@ -4303,17 +4304,20 @@ class DeyeEMSPanel extends HTMLElement {
     const bar=timelineValid?'<div class="g11-timeline" aria-label="Plan doby">'+rows.map((r,i)=>'<div class="g11-period '+(r.mode==="charge"?"g11-charge":r.mode==="discharge"?"g11-use":"g11-empty")+'" style="flex-grow:'+((i===5?1440:minute(end(i)))-minute(r.time))+'"><small>'+esc(r.time)+'–'+esc(end(i))+'</small><b>'+esc(r.soc!==""?r.soc+"%":"—")+'</b></div>').join("")+'</div>':"";
     const limit=numeric(options.effective_min_soc_percent),max=numeric(options.grid_max_soc_percent);
     const table=rows.map((r,i)=>{const actual=program.rows?.[i],clamped=!editing&&actual&&actual.soc!==Number(r.soc);
-      const select=editing?'<select aria-label="Tryb pracy slotu '+(i+1)+'" data-g11-field="mode" data-g11-slot="'+i+'"'+fixed+'><option value=""'+(!r.mode?' selected':'')+'>Wybierz tryb</option>'+Object.entries(modes).map(([v,label])=>'<option value="'+v+'"'+(r.mode===v?' selected':'')+'>'+label+'</option>').join("")+'</select>':'<div class="g11-value">'+esc(modes[r.mode]||"Nie wybrano")+'</div>';
+      // Keep the native accessible select; a visible caption prevents clipped closed-select text in embedded browsers.
+      const select=editing?'<span class="g11-mode-choice"><select aria-label="Tryb pracy slotu '+(i+1)+'" data-g11-field="mode" data-g11-slot="'+i+'"'+fixed+'><option value=""'+(!r.mode?' selected':'')+'>Wybierz tryb</option>'+Object.entries(modes).map(([v,label])=>'<option value="'+v+'"'+(r.mode===v?' selected':'')+'>'+label+'</option>').join("")+'</select><span aria-hidden="true" data-g11-mode-caption="'+i+'">'+esc(modes[r.mode]||"Wybierz tryb")+'</span></span>':'<div class="g11-value">'+esc(modes[r.mode]||"Nie wybrano")+'</div>';
       const start=editing?'<input aria-label="Początek slotu '+(i+1)+'" data-g11-field="time" data-g11-slot="'+i+'" type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM" value="'+esc(r.time)+'"'+(i===0?' disabled':fixed)+'>':'<div class="g11-value">'+esc(r.time)+'</div>';
       const goal=editing?'<input aria-label="SoC slotu '+(i+1)+'" type="number" min="'+(limit??0)+'" max="'+(max??100)+'" step="1" data-g11-field="soc" data-g11-slot="'+i+'" value="'+esc(r.soc)+'"'+fixed+'>':'<div class="g11-value">'+esc(r.soc!==""?r.soc+"%":"Nie wpisano")+'</div>';
-      return '<div class="g11-row" data-g11-row="'+(i+1)+'"><b class="g11-slot">Slot '+(i+1)+(program.active_slot===i+1?' <small>· aktywny</small>':'')+'</b><label>Od'+start+'</label><div><span class="g11-label">Do · auto</span><b data-g11-end="'+i+'">'+esc(end(i))+'</b></div><label class="g11-mode">Tryb pracy'+select+'</label><label>SoC (%)'+goal+(clamped?'<small>Efektywnie '+num(actual.soc)+'%</small>':'')+'</label><div><span class="g11-label">Grid Charge</span><b data-g11-gc="'+i+'" class="'+(r.mode==="charge"?'g11-on':'g11-off')+'">'+(r.mode==="charge"?"WŁ.":r.mode==="discharge"?"WYŁ.":"—")+'</b></div></div>';
+      const amps=r.grid_current_a??"",charge=r.mode==="charge";
+      const current='<label class="g11-current" data-g11-current="'+i+'"'+(charge?'':' hidden')+'>Prąd z sieci (A)'+(editing?'<input aria-label="Prąd ładowania z sieci slotu '+(i+1)+'" type="number" min="0" max="1000" step="1" placeholder="Auto" data-g11-field="grid_current_a" data-g11-slot="'+i+'" value="'+esc(amps)+'"'+(!charge?' disabled':'')+'>':'<div class="g11-value">'+esc(amps!==""?amps+" A":"Auto")+'</div>')+'</label>';
+      return '<div class="g11-row" data-g11-row="'+(i+1)+'"><b class="g11-slot">Slot '+(i+1)+(program.active_slot===i+1?' <small>· aktywny</small>':'')+'</b><label>Od'+start+'</label><div><span class="g11-label">Do · auto</span><b data-g11-end="'+i+'">'+esc(end(i))+'</b></div><label class="g11-mode">Tryb pracy'+select+'</label><label>SoC (%)'+goal+(clamped?'<small>Efektywnie '+num(actual.soc)+'%</small>':'')+'</label>'+current+'<div class="g11-gc"><span class="g11-label">Grid Charge</span><b data-g11-gc="'+i+'" class="'+(r.mode==="charge"?'g11-on':'g11-off')+'">'+(r.mode==="charge"?"WŁ.":r.mode==="discharge"?"WYŁ.":"—")+'</b></div></div>';
     }).join("");
     return '<section id="ems-g11" tabindex="-1" aria-label="Harmonogram G11 / UPS">'+this.sectionHeaderHtml("Harmonogram G11 / UPS",action)+
       '<p class="notice" data-severity="'+(visualStatus==="confirmed"?"success":visualStatus==="invalid"?"warning":"info")+'" data-g11-status="'+esc(visualStatus||"unknown")+'">'+this.noticeSeverityLabel(visualStatus==="confirmed"?"success":visualStatus==="invalid"?"warning":"info")+esc(text)+'</p>'+
       (this.g11Error?'<p role="alert" class="notice warning" data-severity="warning">'+esc(this.g11Error)+'</p>':"")+
       '<p>Harmonogram powtarza się codziennie. Planista tylko prognozuje, nie nadpisuje celów G11. Slot 1 zawsze zaczyna się o 00:00.</p>'+
       (program.clamped?'<p class="notice warning" data-severity="warning">Zmienione limity EMS ograniczają zapisane wartości; widoczne są efektywne progi.</p>':"")+
-      '<h3>Plan doby</h3><div id="g11-preview-bar">'+bar+'</div><div class="g11-legend"><span>Ładuj i utrzymuj SoC</span><span>Zasilaj dom do progu SoC</span></div><h3>Przedziały Deye TOU</h3><div class="g11-table">'+table+'</div><p class="legend">Kolejny początek wyznacza koniec poprzedniego slotu. Limity BMS, falownika, przyłącza i rezerwa EMS pozostają nadrzędne. TOP BALANCE ma pierwszeństwo.</p><p class="legend">Po zapisie aktywny EMS uzgodni godziny, progi SoC i Grid Charge przy potwierdzonym 0 A i odczycie zwrotnym. W obserwacji zapis czeka na włączenie sterowania.</p></section>';
+      '<h3>Plan doby</h3><div id="g11-preview-bar">'+bar+'</div><div class="g11-legend"><span>Ładuj i utrzymuj SoC</span><span>Zasilaj dom do progu SoC</span></div><h3>Przedziały Deye TOU</h3><div class="g11-table">'+table+'</div><p class="legend">Kolejny początek wyznacza koniec poprzedniego slotu. Prąd z sieci to maksymalna nastawa dla aktywnego slotu ładowania; puste pole (Auto) zachowuje dotychczasową regulację. Limity BMS, falownika, przyłącza i rezerwa EMS pozostają nadrzędne. TOP BALANCE ma pierwszeństwo.</p><p class="legend">Po zapisie aktywny EMS uzgodni godziny, progi SoC i Grid Charge przy potwierdzonym 0 A i odczycie zwrotnym. W obserwacji zapis czeka na włączenie sterowania.</p></section>';
   }
   bindG11(){
     const root=this.shadowRoot;
@@ -4323,10 +4327,10 @@ class DeyeEMSPanel extends HTMLElement {
     root.querySelectorAll("[data-g11-field]").forEach(el=>el.addEventListener("input",()=>{
       if(!this.g11Draft)return;
       const i=Number(el.dataset.g11Slot),k=el.dataset.g11Field;
-      if(!this.g11Draft[i]||!["time","mode","soc"].includes(k)||i===0&&k==="time")return;
+      if(!this.g11Draft[i]||!["time","mode","soc","grid_current_a"].includes(k)||i===0&&k==="time")return;
       this.g11Draft[i][k]=el.value;this.g11Error="";
       if(k==="time"&&i>0){const prev=root.querySelector('[data-g11-end="'+(i-1)+'"]');if(prev)prev.textContent=el.value;}
-      if(k==="mode"){const gc=root.querySelector('[data-g11-gc="'+i+'"]');if(gc){gc.textContent=el.value==="charge"?"WŁ.":el.value==="discharge"?"WYŁ.":"—";gc.className=el.value==="charge"?"g11-on":"g11-off";}}
+      if(k==="mode"){const caption=root.querySelector('[data-g11-mode-caption="'+i+'"]');if(caption)caption.textContent=el.selectedOptions[0]?.textContent||"Wybierz tryb";const current=root.querySelector('[data-g11-current="'+i+'"]');if(current){current.hidden=el.value!=="charge";const input=current.querySelector("input");if(input)input.disabled=current.hidden;}const gc=root.querySelector('[data-g11-gc="'+i+'"]');if(gc){gc.textContent=el.value==="charge"?"WŁ.":el.value==="discharge"?"WYŁ.":"—";gc.className=el.value==="charge"?"g11-on":"g11-off";}}
       // Do not replace a focused input while typing. Update only the timeline.
       const temp=globalThis.document?.createElement?.("div");
       if(temp){temp.innerHTML=this.g11ScheduleHtml();const bar=root.getElementById("g11-preview-bar");if(bar)bar.innerHTML=temp.querySelector("#g11-preview-bar")?.innerHTML||"";}
@@ -4535,7 +4539,7 @@ th{background:#132f25}tr:hover td{background:#1d4434}
 `)+`/* Shared branding and diagram layout, independent of color palette. */
 :host{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 .color-scheme-options{display:flex;flex-wrap:wrap;gap:12px 24px}.color-scheme-options label{display:flex;align-items:center;gap:8px;min-height:36px;color:var(--console-ink);font-size:15px;cursor:pointer}.color-scheme-options input[type=radio]{appearance:auto;width:18px;height:18px;margin:0;padding:0;accent-color:var(--ems-value-setting);flex:none}.color-scheme-options input:focus-visible{outline:2px solid var(--ems-value-setting);outline-offset:3px}
-.g11-table{display:grid;gap:6px;margin-block:12px}.g11-row{display:grid;grid-template-columns: minmax(50px,.7fr) minmax(103px,1fr) minmax(60px,.8fr) minmax(145px,2.4fr) minmax(66px,.85fr) minmax(68px,.85fr);gap:10px;align-items:end;padding:10px;border:1px solid var(--gaszu-edge);border-radius:6px;background:var(--gaszu-panel);min-width:0}.g11-row label,.g11-row>div{min-width:0}.g11-row input,.g11-row select,.g11-row .g11-value{box-sizing:border-box;min-width:0;min-height:36px!important;height:auto!important;margin-top:3px;padding:7px!important;font-size:13px!important;line-height:1.35!important}.g11-row .g11-value{display:flex;align-items:center;color:var(--ems-value-setting);border:1px solid var(--gaszu-edge);border-radius:5px;overflow-wrap:anywhere;background:var(--gaszu-node)}#ems-g11 :is(input,select,button){scroll-margin-block-start:calc(var(--ems-ha-offset,56px) + var(--ems-sticky-height,106px) + 24px)}.g11-row .g11-slot{align-self:center;overflow-wrap:anywhere}.g11-slot small,.g11-label{display:block;color:var(--gaszu-muted);font-size:12px}.g11-row>div{align-self:center}.g11-on{color:var(--ems-value-read)}.g11-off{color:var(--gaszu-muted)}.g11-timeline{display:flex;gap:2px;min-height:50px;border:1px solid var(--gaszu-edge);border-radius:6px;overflow:hidden;background:var(--gaszu-panel)}.g11-period{flex-basis:0;min-width:0;display:flex;flex-direction:column;justify-content:center;text-align:center;overflow:hidden;color:var(--gaszu-ink);padding:4px 0}.g11-period small{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.g11-period b{font-size:14px}.g11-charge{background:#205a40}.g11-use{background:#2b4146}.g11-empty{background:var(--gaszu-node)}.g11-legend{display:flex;gap:10px 24px;flex-wrap:wrap;font-size:12px;margin:6px 0 16px}.g11-legend span:before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:#205a40}.g11-legend span+span:before{background:#2b4146}@media(max-width:850px){.g11-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.g11-slot,.g11-mode{grid-column:1/-1}.g11-period small{display:none}}
+.g11-table{display:grid;gap:6px;margin-block:12px}.g11-row{display:grid;grid-template-columns: minmax(50px,.7fr) minmax(103px,1fr) minmax(60px,.8fr) minmax(145px,2.4fr) minmax(66px,.85fr) minmax(86px,1fr) minmax(68px,.85fr);gap:10px;align-items:end;padding:10px;border:1px solid var(--gaszu-edge);border-radius:6px;background:var(--gaszu-panel);min-width:0}.g11-row label,.g11-row>div{min-width:0}.g11-row .g11-current[hidden]{display:none!important}.g11-row .g11-gc{grid-column:7}.g11-row input,.g11-row select,.g11-row .g11-value{box-sizing:border-box;min-width:0;min-height:40px!important;height:40px!important;margin-top:3px;padding:7px!important;font-size:13px!important;line-height:1.35!important}.g11-mode-choice{display:block;position:relative}.g11-mode-choice>span{position:absolute;inset:3px 28px 0 10px;display:flex;align-items:center;color:var(--ems-value-setting);font-size:13px;pointer-events:none;overflow:hidden}.g11-row select{appearance:none;color:transparent!important;padding:0 28px 0 10px!important;line-height:normal!important;background-image:linear-gradient(45deg,transparent 50%,var(--ems-value-setting) 50%),linear-gradient(135deg,var(--ems-value-setting) 50%,transparent 50%);background-position:calc(100% - 13px) 50%,calc(100% - 8px) 50%;background-size:5px 5px;background-repeat:no-repeat}.g11-row .g11-value{display:flex;align-items:center;color:var(--ems-value-setting);border:1px solid var(--gaszu-edge);border-radius:5px;overflow-wrap:anywhere;background:var(--gaszu-node)}#ems-g11 :is(input,select,button){scroll-margin-block-start:calc(var(--ems-ha-offset,56px) + var(--ems-sticky-height,106px) + 24px)}.g11-row .g11-slot{align-self:center;overflow-wrap:anywhere}.g11-slot small,.g11-label{display:block;color:var(--gaszu-muted);font-size:12px}.g11-row>div{align-self:center}.g11-on{color:var(--ems-value-read)}.g11-off{color:var(--gaszu-muted)}.g11-timeline{display:flex;gap:2px;min-height:50px;border:1px solid var(--gaszu-edge);border-radius:6px;overflow:hidden;background:var(--gaszu-panel)}.g11-period{flex-basis:0;min-width:0;display:flex;flex-direction:column;justify-content:center;text-align:center;overflow:hidden;color:var(--gaszu-ink);padding:4px 0}.g11-period small{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.g11-period b{font-size:14px}.g11-charge{background:#205a40}.g11-use{background:#2b4146}.g11-empty{background:var(--gaszu-node)}.g11-legend{display:flex;gap:10px 24px;flex-wrap:wrap;font-size:12px;margin:6px 0 16px}.g11-legend span:before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:#205a40}.g11-legend span+span:before{background:#2b4146}@media(max-width:850px){.g11-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.g11-slot,.g11-mode{grid-column:1/-1}.g11-row .g11-gc{grid-column:auto}.g11-period small{display:none}}
 .ems-brand{display:flex;align-items:center;gap:8px;min-width:0;font-size:19px;font-weight:720;letter-spacing:-.3px}
 .ems-brand img{display:block;width:38px;height:38px;flex:none}
 .mode-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,40%) minmax(0,1fr);align-items:center;gap:8px}
