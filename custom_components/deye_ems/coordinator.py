@@ -4419,9 +4419,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         stop_at_plan_target = self._flat_tariff(now)
         # Deye has a global Max A Grid Charge register, not six current
         # registers. Apply the saved slot ceiling in every ordinary decision,
-        # including the final dispatch guard. TOP BALANCE owns its own session.
+        # including final dispatch and handover from a stopped TOP BALANCE.
         slot_current = None
-        if self._custom_g11(now) and not self._memory["top_balance"]:
+        if self._custom_g11(now) and self._memory["top_balance"].get("enabled") is not True:
             program = self._tou_program(now)
             if program.get("valid"):
                 slot_current = program["rows"][active_slot-1].get("grid_current_a")

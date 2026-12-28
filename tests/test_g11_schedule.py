@@ -87,8 +87,33 @@ class G11Schedule(unittest.IsolatedAsyncioTestCase):
         await h.tick()
         self.assertEqual(h.current_calls()[-1],0)
         self.assertEqual(h.co._grid_input(h.co._read_inputs(h.now),h.now,90,True)["g11_slot_current_cap_a"],0)
-        h.co._memory["top_balance"]={"target":100}
+        h.co._memory["top_balance"]={"target":100,"enabled":True}
         self.assertIsNone(h.co._grid_input(h.co._read_inputs(h.now),h.now,100,True)["g11_slot_current_cap_a"])
+        h.co._memory["top_balance"]["enabled"]=False
+        self.assertEqual(h.co._grid_input(h.co._read_inputs(h.now),h.now,90,True)["g11_slot_current_cap_a"],0)
+
+    async def test_top_balance_return_reinstates_slot_current_before_handoff(self):
+        rows=deepcopy(SCHEDULE);rows[3]["grid_current_a"]=15
+        h=harness(14,schedule=rows);confirm(h)
+        for row in h.co._tou_program(h.now)["rows"]:
+            h.set(f"tou_soc_{row['slot']}",row["soc"],"%",attributes={"max":100})
+        h.active();h.set("soc",40,"%")
+        await h.co.async_set_top_balance(True,100,56,2)
+        for _ in range(10):
+            h.advance(15);await h.tick()
+            if any(v>15 for v in h.current_calls()):break
+        self.assertTrue(any(v>15 for v in h.current_calls()),h.current_calls())
+        h.set("battery_power",-2500,"W")
+        h.advance(15);await h.tick()
+        before=len(h.current_calls())
+        await h.co.async_set_top_balance(False)
+        for _ in range(12):
+            h.advance(15);await h.tick()
+            if not h.co._memory["top_balance"]:break
+        self.assertEqual(h.co._memory["top_balance"],{})
+        self.assertTrue(h.current_calls()[before:])
+        self.assertTrue(all(v<=15 for v in h.current_calls()[before:]),h.current_calls())
+        self.assertLessEqual(float(h.co._state("grid_current_number").state),15)
 
     def test_planner_respects_grid_only_current_limit(self):
         rows=deepcopy(SCHEDULE);rows[0]["grid_current_a"]=10;rows[3]["grid_current_a"]=0

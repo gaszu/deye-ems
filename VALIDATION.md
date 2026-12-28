@@ -170,7 +170,7 @@ Kalendarz 2027: [testy przełomu lat](tests/test_tariff_rollover.py) obejmują 2
 
 ### Własny harmonogram G11
 
-Testy G11 sprawdzają sześć rosnących godzin, stały początek 00:00, zakres SoC, ładowanie w lecie i zimie, zatrzymanie prądu w slocie rozładowania, brak nadpisania przez planistę, zmianę czasu, nieudany odczyt, potwierdzenie wszystkich rejestrów i przywrócenie po TOP BALANCE. Przeglądarka testuje edycję, anulowanie, walidację, zapis, zmianę taryfy i oba motywy w tym 320 px. Testy limitów prądu sprawdzają Auto, 0 A, niezależne sloty, natychmiastową redukcję przy przejściu do niższego limitu, wyłączony edytor w trybie rozładowania, prognozę i pierwszeństwo TOP BALANCE.
+Testy G11 sprawdzają sześć rosnących godzin, stały początek 00:00, zakres SoC, ładowanie w lecie i zimie, zatrzymanie prądu w slocie rozładowania, brak nadpisania przez planistę, zmianę czasu, nieudany odczyt, potwierdzenie wszystkich rejestrów i przywrócenie po TOP BALANCE. Przeglądarka testuje edycję, anulowanie, walidację, zapis, zmianę taryfy i oba motywy w tym 320 px. Testy limitów prądu sprawdzają Auto, 0 A, niezależne sloty, natychmiastową redukcję przy przejściu do niższego limitu, wyłączony edytor w trybie rozładowania, prognozę, pierwszeństwo TOP BALANCE i przywrócenie limitu slotu jeszcze przed przekazaniem sterowania po TOP BALANCE.
 
 ### Planista 48 h (5.1.1)
 
