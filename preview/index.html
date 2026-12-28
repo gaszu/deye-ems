@@ -540,7 +540,12 @@
   let previewActivationTimer=null, previewEdit=null;
   function previewActivateAfterSave(){
     clearTimeout(previewActivationTimer);example.post_save_activation={status:"waiting",reason:"waiting_for_measurements",issues:[],updated_at:new Date().toISOString()};
-    previewActivationTimer=setTimeout(()=>{example.mode="active";updatePreviewG11();example.post_save_activation={status:"active",reason:"activation_completed",issues:[],updated_at:new Date().toISOString()};previewPanel.refresh();},1500);
+    previewActivationTimer=setTimeout(()=>{
+      example.mode="active";updatePreviewG11();
+      const blocked=example.options.g11_schedule_status?.available===true&&example.options.g11_schedule_status?.configured!==true;
+      example.post_save_activation={status:blocked?"blocked":"active",reason:blocked?"configuration_g11_schedule":"activation_completed",issues:[],updated_at:new Date().toISOString()};
+      previewPanel.refresh();
+    },1500);
   }
   let revision=1;
   const previewFlows=new Map();
@@ -730,7 +735,9 @@
     if(message.command==="color_scheme")example.appearance={color_scheme:message.value};
     if(message.command==="g11_schedule"){
       if(example.mode!=="shadow"||example.options.g11_schedule_status?.available!==true)throw Error("Przejdź do obserwacji G11.");
+      const pending=example.post_save_activation?.reason==="configuration_g11_schedule"&&!previewEdit?.stopped;
       example.options.g11_schedule=structuredClone(message.g11_schedule);updatePreviewG11();
+      if(pending)previewActivateAfterSave();
     }
     if(message.command==="season_dates")example.season_calendar={...example.season_calendar,...calendarFor(message.season_dates)};
     if(message.command==="season_retention"){example.season_calendar.retention={...message.season_retention};example.season_calendar.archive_display=sampleSeasonArchive(message.season_retention);}
@@ -764,8 +771,10 @@
     }
     if(message.command==="mode"){
       if(message.mode==="shadow"&&previewEdit){previewEdit.resume=false;previewEdit.stopped=true;}
+      if(message.mode==="active"&&example.options.g11_schedule_status?.available===true&&example.options.g11_schedule_status?.configured!==true)
+        throw Error("Uzupełnij i zapisz wszystkie sześć slotów w zakładce Harmonogram G11.");
       example.mode=message.mode;updatePreviewG11();
-      if(message.mode==="shadow"&&["waiting","checking"].includes(example.post_save_activation.status)){clearTimeout(previewActivationTimer);example.post_save_activation={status:"cancelled",reason:"activation_cancelled",issues:[],updated_at:new Date().toISOString()};}
+      if(message.mode==="shadow"&&(["waiting","checking"].includes(example.post_save_activation.status)||example.post_save_activation.reason==="configuration_g11_schedule")){clearTimeout(previewActivationTimer);example.post_save_activation={status:"cancelled",reason:"activation_cancelled",issues:[],updated_at:new Date().toISOString()};}
     }
     if(message.command==="option"){
       if(message.key==="topology"){

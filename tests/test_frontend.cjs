@@ -3304,10 +3304,21 @@ test("preview implements the tariff wizard and cancellable automatic start witho
   const document={documentElement:{style:{setProperty(){}}},getElementById(id){if(!nodes.has(id))nodes.set(id,{events:{},addEventListener(name,fn){this.events[name]=fn;},refresh(){return Promise.resolve();}});return nodes.get(id);}};
   const context=vm.createContext({document,Date,structuredClone,console,setTimeout(fn){timers.push({fn,cancelled:false});return timers.length;},clearTimeout(id){if(timers[id-1])timers[id-1].cancelled=true;},fetch(){throw Error("Network forbidden");}});
   runPreviewScript(script,context,{filename:"preview-inline.js"});const hass=vm.runInContext("previewHass",context);
-  const save=async()=>{const first=await hass.callApi("POST","config/config_entries/options/flow",{}),route="config/config_entries/options/flow/"+first.flow_id;let step=await hass.callApi("POST",route,{next_step_id:"tariff"});assert.equal(step.step_id,"tariff_plan");assert.equal(step.data_schema.find(row=>row.name==="profile_id").selector.select.options.length,4);step=await hass.callApi("POST",route,{profile_id:"tauron_g11_2026",clock_basis:"local"});assert.equal(step.step_id,"tariff_confirm");step=await hass.callApi("POST",route,{confirm_tariff:true});assert.equal(step.type,"create_entry");};
+  const save=async(profile_id="tauron_g11_2026")=>{const first=await hass.callApi("POST","config/config_entries/options/flow",{}),route="config/config_entries/options/flow/"+first.flow_id;let step=await hass.callApi("POST",route,{next_step_id:"tariff"});assert.equal(step.step_id,"tariff_plan");assert.equal(step.data_schema.find(row=>row.name==="profile_id").selector.select.options.length,4);step=await hass.callApi("POST",route,{profile_id,clock_basis:"local"});assert.equal(step.step_id,"tariff_confirm");step=await hass.callApi("POST",route,{confirm_tariff:true});assert.equal(step.type,"create_entry");};
   await save();let state=await hass.callWS({type:"deye_ems/status"});assert.equal(state.mode,"shadow");assert.equal(state.post_save_activation.status,"waiting");assert.equal(state.options.tariff_calendar.operator_id,"tauron_dystrybucja");
   await hass.callWS({command:"mode",mode:"shadow"});assert.equal(timers.at(-1).cancelled,true);state=await hass.callWS({type:"deye_ems/status"});assert.equal(state.post_save_activation.status,"cancelled");
-  await save();timers.at(-1).fn();state=await hass.callWS({type:"deye_ems/status"});assert.equal(state.mode,"active");assert.equal(state.post_save_activation.status,"active");assert.ok(state.data.plan.tariff_slot_targets.length>0);
+  await save();timers.at(-1).fn();state=await hass.callWS({type:"deye_ems/status"});
+  assert.equal(state.mode,"shadow");assert.equal(state.post_save_activation.status,"blocked");
+  assert.equal(state.post_save_activation.reason,"configuration_g11_schedule");
+  assert.match(state.data.configuration_blockers.join(" "),/Harmonogram G11/);
+  await assert.rejects(hass.callWS({command:"mode",mode:"active"}),/Harmonogram G11/);
+  await hass.callWS({command:"g11_schedule",g11_schedule:vm.runInContext("previewG11Rows",context)});
+  timers.at(-1).fn();state=await hass.callWS({type:"deye_ems/status"});
+  assert.equal(state.mode,"active");assert.equal(state.post_save_activation.status,"active");
+  assert.equal(state.data.configuration_blockers.length,0);
+  await hass.callWS({command:"edit_begin",edit_id:"switch-tariff"});
+  await save("tauron_g13_2026");await hass.callWS({command:"edit_end",edit_id:"switch-tariff"});timers.at(-1).fn();state=await hass.callWS({type:"deye_ems/status"});
+  assert.equal(state.mode,"active");assert.ok(state.data.plan.tariff_slot_targets.length>0);
 });
 
 test("six physical TOU plan entries stay separate from operator intervals and do not claim device acknowledgment",()=>{
