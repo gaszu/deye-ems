@@ -82,6 +82,26 @@ class PerDeadlineAcceptance(unittest.TestCase):
             self.assertEqual((result["next_a"], result["reason"]), (0, reason))
         self.assertEqual(h.calls, [])
 
+    def test_flat_tariff_uses_plan_stop_without_changing_tou_ceiling(self):
+        h = Harness(when=datetime(2026, 12, 28, 17, 20, tzinfo=TZ),
+                    options={**options("tauron_g11_2026"), "grid_max_soc_percent": 100})
+        g = h.co._grid_input(h.co._read_inputs(h.now), h.now, 86, False)
+        self.assertEqual(h.co._charge_slot_soc(86), 100)
+        self.assertEqual(g["grid_max_soc_percent"], 86)
+        self.assertEqual(g["configured_grid_max_soc_percent"], 100)
+        self.assertTrue(g["stop_at_plan_target"])
+        for soc in (86, 87, 100):
+            out = runtime.calculate_grid_charge({**g, "soc": soc, "current_a": 108,
+                "grid_charge_active": True, "current_policy": {**g["current_policy"], "stopped": True}})
+            self.assertEqual((out["next_a"], out["write"], out["safety"]), (0, True, True))
+            self.assertEqual(out["reason"], "maximum_soc_reached" if soc == 100 else "target_reached")
+
+        # A late lower SoC report must not restart a charge while its zero
+        # command is still settling; the existing 5 p.p. latch remains active.
+        lower = runtime.calculate_grid_charge({**g, "soc": 85, "current_a": 108,
+            "grid_charge_active": True, "current_policy": {**g["current_policy"], "stopped": True}})
+        self.assertEqual((lower["next_a"], lower["write"], lower["reason"]), (0, True, "target_hysteresis"))
+
     def test_unreachable_evening_does_not_block_reachable_morning(self):
         h = Harness(options=options("tauron_g13_2026"))
         now = h.now
@@ -99,6 +119,52 @@ class PerDeadlineAcceptance(unittest.TestCase):
             h.co._accept_targets(plan, now)
         self.assertEqual(h.co._memory["target_cache"]["morning"]["soc_percent"], 51)
         self.assertNotIn("evening", h.co._memory["target_cache"])
+
+
+class FlatTariffRuntime(unittest.IsolatedAsyncioTestCase):
+    async def test_g11_at_86_percent_stops_108_a_without_changing_tou_or_other_tariffs(self):
+        h = Harness(when=datetime(2026, 12, 28, 17, 20, tzinfo=TZ),
+                    options={**options("tauron_g11_2026"), "grid_max_soc_percent": 100,
+                             "min_soc_percent": 10, "capacity_kwh": 52})
+        for row in h.co._tou_program(h.now)["rows"]:
+            h.set(f"tou_time_{row['slot']}", row["time"])
+            h.set(f"tou_gc_{row['slot']}", "on")
+            h.set(f"tou_soc_{row['slot']}", 100, "%")
+        h.set("grid_current_number", 108, "A")
+        h.set("soc", 86, "%")
+        h.set("battery_power", -5500, "W")
+        h.set("grid_power", 6433, "W")
+        h.set("load_power", 520, "W")
+        for i in range(1, 4):
+            h.set(f"grid_l{i}_power", 6433/3, "W")
+            h.set(f"load_l{i}_power", 520/3, "W")
+        h.active()
+        with patch.object(h.co, "_target", return_value=(86, False, "own_plan")):
+            await h.tick()
+            self.assertEqual(h.current_calls(), [0])
+            self.assertEqual(h.co.data["control"]["target_soc"], 86)
+            self.assertEqual(h.co.data["control"]["reason"], "target_reached")
+            self.assertEqual(float(h.co._state("grid_current_number").state), 0)
+            for i in range(1, 7):
+                self.assertEqual(float(h.co._state(f"tou_soc_{i}").state), 100)
+                self.assertEqual(h.co._state(f"tou_gc_{i}").state, "on")
+            h.advance(10)
+            h.set("soc", 85, "%")
+            h.set("battery_power", 0, "W")
+            h.set("grid_power", 520, "W")
+            for i in range(1, 4):
+                h.set(f"grid_l{i}_power", 520/3, "W")
+            await h.tick()
+            self.assertEqual(h.current_calls(), [0])
+
+    def test_flat_policy_not_applied_to_weekend_multizone_or_legacy(self):
+        for profile in ("tauron_g12w_2026", "tauron_g13_2026", "legacy_g13"):
+            with self.subTest(profile=profile):
+                h = Harness(when=datetime(2026, 12, 27, 17, tzinfo=TZ),
+                            options={**options(profile), "grid_max_soc_percent": 100})
+                grid = h.co._grid_input(h.co._read_inputs(h.now), h.now, 86, False)
+                self.assertFalse(grid["stop_at_plan_target"])
+                self.assertEqual(grid["grid_max_soc_percent"], h.co._charge_slot_soc(86))
 
 
 class OperatorPlanner(unittest.TestCase):

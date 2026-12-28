@@ -3697,9 +3697,13 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     return False
                 delta = abs(value - inputs["current_a"]) if inputs["current_a"] is not None else None
                 starting_small = inputs["current_a"] == 0 and value > 0
+                # A non-quantized inverter setting may need a smaller first
+                # downward step to reach the 5 A grid. Only a live target
+                # taper can bypass the ordinary deadband, never an increase.
+                taper_step = taper and not fast and inputs["current_a"] is not None and value < inputs["current_a"]
                 if (not self._ordinary_dispatch_ready(now, own_attempt=context, fast=available_power)
                         or inputs["current_a"] is None
-                        or not (starting_small or ordinary_change_material(
+                        or not (starting_small or taper_step or ordinary_change_material(
                             inputs["current_a"], value, at_available_power=available_power))
                         or delta > MAX_STEP_A and not (available_power and value > inputs["current_a"])
                         or value >= QUANTUM_A and value % QUANTUM_A != 0
@@ -4256,6 +4260,15 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             if items:
                 remaining = min(24, remaining, (items[0]["at"].timestamp()-now.timestamp())/3600)
         fast = self._fast_target_charge(now)
+        context = self._tariff_context(now) if self._real_tariff() else {}
+        # A confirmed flat tariff has no expensive period to prepare for.
+        # Its TOU SoC remains the configured hardware ceiling; the ordinary
+        # grid-current controller must stop at the model's actual checkpoint.
+        stop_at_plan_target = (context.get("valid") is True
+                               and context.get("metadata", {}).get("default_zone") == "flat")
+        operational_ceiling = self._charge_slot_soc(target)
+        if stop_at_plan_target:
+            operational_ceiling = min(target, operational_ceiling)
         return {"now_ts": now.timestamp(), "winter": winter, "cheap_window": night or afternoon,
                 "fast_target_charge": fast,
                 "use_available_power_while_charging": True,
@@ -4283,9 +4296,10 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 "soc_valid": inputs["soc_valid"], "soc": inputs["soc"], "target_soc": target,
                 "remaining_h": remaining,
                 "minimum_soc_percent": self._effective_min_soc(),
-                # Dynamic TOU uses the planned target as an operational stop.
-                # Preserve the configured ceiling separately for diagnostics.
-                "grid_max_soc_percent": self._charge_slot_soc(target),
+                # Dynamic TOU and flat-tariff ordinary regulation stop at
+                # the planned target. Keep the hardware ceiling separate.
+                "grid_max_soc_percent": operational_ceiling,
+                "stop_at_plan_target": stop_at_plan_target,
                 "configured_grid_max_soc_percent": self._options["grid_max_soc_percent"],
                 "dynamic_peak_reserve": self._dynamic_peak_reserve(),
                 "minimum_soc_lower_bound": self._soc_lower_bound(),

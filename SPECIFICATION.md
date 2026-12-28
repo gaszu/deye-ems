@@ -32,7 +32,7 @@ Kafelki w zakładce Układ instalacji pokazują moc i kierunek przepływu portu 
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów.
 
-Specyfikacja wydania [Deye EMS 5.0.4](https://github.com/gaszu/deye-ems/releases/tag/v5.0.4). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
+Specyfikacja wydania [Deye EMS 5.0.5](https://github.com/gaszu/deye-ems/releases/tag/v5.0.5). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
 
 Ręczny zapis trybu w obserwacji używa `select.select_option` na przypisanej encji **System Work Mode**. EMS zapisuje układ po odczycie zgodnego stanu encji. Gdy stan już odpowiada żądanemu trybowi, polecenie jest zbędne. Potwierdzeniem jest stan encji w HA. Fizyczny tryb można dodatkowo sprawdzić w odczycie rejestru falownika.
 
@@ -42,13 +42,13 @@ Zakres pola w panelu, kreatorze i encji liczbowej to 45–100% z krokiem 1 p.p. 
 
 Panel pobiera przypisania używane przez silnik i stany tych encji w HA. Formularz edycji przechowuje propozycje oddzielnie. Informacja o konfiguracji Solcast pochodzi z zapisanych ustawień. Wynik pobierania i czas prognozy pochodzą z danych klienta. Dla kilku instalacji wyświetlany czas odpowiada najstarszemu pobraniu użytemu we wspólnej prognozie. Otwieranie sekcji nie wywołuje zapytania do Solcast.
 
-## Rezerwa i prezentacja planu w 5.0.4
+## Rezerwa i prezentacja planu w 5.0.5
 
 Dla rezerwy 30% silnik żąda Battery Low SOC 30%. Zakres rezerwy EMS to 5–90%, ograniczony dodatkowo przez zakres i krok encji oraz maksymalny cel. Dolna granica 5% jest absolutna. Do odczytu nie dodajemy punktów procentowych. W czasie niepotwierdzonego zapisu zachowujemy wcześniejszą granicę. Nowe cele P10, korekty pogodowe, cele awaryjne i obliczenia energii wystarczającej do odłożenia ładowania pomijają dawny bufor. Przed uruchomieniem koordynatora integracja usuwa stare ustawienie bufora. Platforma liczbowa usuwa własny wpis bufora po sprawdzeniu identyfikatora integracji i właściciela. Po zmianie polityki odrzucamy wcześniejsze cele. Histereza restartu i ograniczenia prądu działają niezależnie.
 
 Wykres przepływów zachowuje dotychczasowe próbki godzinowe z pierwszych 24 godzin planu. Braki przerywają linię. Okres godzin TOU pochodzi z szablonu taryfy. Historia HA przechowuje okres TOU oraz ostatnie udane porównania kosztów miesięcznych i rocznych. Odczyty kosztów są oddzielone od regulatora. Panel pokazuje tylko ostatni poprawny wpis zatrzymania, a encja historii zachowuje kolejne zdarzenia w zakresie retencji Recorder.
 
-## Sterowanie sezonowe w 5.0.4
+## Sterowanie sezonowe w 5.0.5
 
 W zakładce **Sezony** ustaw początek zimy i wiosny. Domyślnie zima trwa od 15 listopada do 14 lutego włącznie. Poza nią EMS zachowuje wcześniejsze sterowanie, które od października do marca również stosuje reguły zimowe. Przy ustawieniach domyślnych bez korekt PV udział tych reguł zmienia się wokół 1 kwietnia i 1 października. Przejście trwa 7 dni przed zmianą i 7 dni po niej. Krótsze okresy mogą skrócić przejście. Wskaźnik udziału reguł zimowych w górnym pasku pokazuje wpływ na planowany zapas energii. Harmonogram taryfy i minimalny SoC pozostają niezależne.
 
@@ -80,7 +80,7 @@ Mediana ilorazów potwierdzonego pomiaru i dodatniej P50 z poprzedniego dnia po 
 
 ### Decyzja o terminie
 
-Poniższe progi są ustawieniami algorytmu 5.0.4, bez kalibracji dla konkretnego domu. L oznacza średnią energię z ostatniego tygodnia podzieloną przez R, a T zmianę tygodniową jako ułamek R. Dodatni wynik oznacza wcześniejszy termin, ujemny późniejszy.
+Poniższe progi są ustawieniami algorytmu 5.0.5, bez kalibracji dla konkretnego domu. L oznacza średnią energię z ostatniego tygodnia podzieloną przez R, a T zmianę tygodniową jako ułamek R. Dodatni wynik oznacza wcześniejszy termin, ujemny późniejszy.
 
 | Początek | Sygnał |
 | --- | --- |
@@ -149,7 +149,7 @@ Tabela nastaw ładowania pokazuje bieżące wartości; szczegółowe odczyty pos
 
 - **Grid Charge.** W wybranej taryfie aktywny EMS przywraca dozwolone stany slotów po wykryciu rozbieżności. Podczas TOP BALANCE sesja zarządza własnym slotem, a pozostałe przełączniki podlegają taryfie. Przed włączeniem nieaktywnego slotu przy dodatniej nastawie EMS potwierdza jego próg SoC, godziny TOU i bezpieczny prąd. Po oddaniu slotu przez sesję obowiązuje wartość z aktualnej taryfy. Bez wybranego profilu regulatory slotów zachowują dotychczasowe reguły.
 - **Szybkie okna ładowania.** W dozwolonym oknie potwierdzonej taryfy od 21:00 do 07:00 oraz zimą w G13 od 13:00 do 16:00 EMS dąży do celu SoC z bieżącą bezpieczną mocą. Między dodatnimi poleceniami zachowuje co najmniej 120 s. Po osiągnięciu celu ustawia 0 A. Zatrzask celu stosuje histerezę 5 p.p. z uwzględnieniem rezerwy.
-- **Zwykły rozruch i trwające ładowanie.** Poza szybkim oknem EMS może odłożyć rozruch zgodnie z celem i prognozą. Do chwili odczytania dodatniej nastawy, włączonego Grid Charge, bieżącego ładowania baterii oraz importu na porcie GRID obowiązują kroki do 10 A i co najmniej 600 s między dodatnimi poleceniami. Poniżej celu, gdy PV nie pokrywa zaplanowanej potrzeby, trwające ładowanie korzysta z dostępnego limitu. Dodatnia korekta zaczyna się od kroku 5 A i wymaga co najmniej 120 s od ostatniego dodatniego polecenia. Przed zapisem regulator sprawdza jeszcze raz odczyty, okno, cel i dostępny zapas. Budżety przyłącza, portu GRID, falownika, baterii i BMS pozostają ograniczeniami. Ocena osiągalności celu wynika z luki energii i pozostałego czasu. Po miękkim celu prąd może być stopniowo wygaszany. Twardy limit SoC może zatrzymać go od razu.
+- **Zwykły rozruch i trwające ładowanie.** Poza szybkim oknem EMS może odłożyć rozruch zgodnie z celem i prognozą. Do chwili odczytania dodatniej nastawy, włączonego Grid Charge, bieżącego ładowania baterii oraz importu na porcie GRID obowiązują kroki do 10 A i co najmniej 600 s między dodatnimi poleceniami. Poniżej celu, gdy PV nie pokrywa zaplanowanej potrzeby, trwające ładowanie korzysta z dostępnego limitu. Dodatnia korekta zaczyna się od kroku 5 A i wymaga co najmniej 120 s od ostatniego dodatniego polecenia. Przed zapisem regulator sprawdza jeszcze raz odczyty, okno, cel i dostępny zapas. Budżety przyłącza, portu GRID, falownika, baterii i BMS pozostają ograniczeniami. Ocena osiągalności celu wynika z luki energii i pozostałego czasu. Po miękkim celu prąd może być stopniowo wygaszany. Końcowa kontrola pozwala podczas potwierdzonego wygaszania na mniejszy krok redukcji wyrównujący zastaną nastawę do siatki 5 A; nie pozwala na zwiększenie ani pominięcie innych zabezpieczeń. Twardy limit SoC zatrzymuje prąd od razu. W potwierdzonej taryfie płaskiej (G11) bieżący cel planisty jest takim progiem dla zwykłego doładowania z sieci, niezależnie od skonfigurowanego maksymalnego SoC zapisanego w TOU. Zatrzask i histereza pozostają aktywne.
 - **Ochrona.** Nagły wzrost obciążenia, ograniczenie BMS albo nieprawidłowe dane mogą spowodować natychmiastową redukcję. Po ustaniu ograniczenia dodatnie korekty podlegają odstępom regulatora. Przed wysłaniem polecenia EMS ponownie sprawdza pomiary, uprawnienie i nastawy.
 - **Diagnostyka.** Silnik rozróżnia wyliczoną nastawę, próbę polecenia, przyjęcie przez usługę, odczyt urządzenia i fizyczną moc baterii. Trwały zapis prób wspiera wznowienie po restarcie i ogranicza powtarzanie poleceń. Tryb obserwacji umożliwia weryfikację planu, a start sterowania wymaga prawidłowych danych i braku wykrytego konfliktu właścicieli. Trwały zapis zamiaru aktywnej pracy odróżnia kontrolowaną przerwę edycji od ręcznego STOP. Wznowienie przerwanej edycji po restarcie podlega zwykłej kontroli uruchomienia, nie uruchamia TOP BALANCE i nie zastępuje walidacji taryfy, przypisań ani odczytów. W diagnostyce zapisujemy bieżący zamiar i ostatnie 30 zdarzeń jego zmiany oraz preflightu z czasem i kodem powodu. Obcy lub wygasły identyfikator sesji edycji nie zmienia trybu i nie przedłuża blokady.
 
@@ -229,7 +229,7 @@ Techniczne encje poszczególnych komórek i punktów wykresów pozostają źród
 
 W **Diagnostyka → Zatrzymania doładowania** wpis „Ostatnie zatrzymanie · historia” jest stale widoczny i opisuje zdarzenie z podanego czasu, a nie aktualny stan silnika. Tabela pomiarów pokazuje wiek i status w chwili zatrzymania. Gdy EMS nie potwierdzi zgodności trybów, zapisuje nazwę ustawienia, encję, odczyt i wymaganą wartość. Sekcja „Tryby falownika teraz” pokazuje osobno aktualny wynik kontroli Time of Use, priorytetu energii i trybu pracy. Brak świeżych danych nie oznacza potwierdzenia zgodności. Starsze wpisy mogą nie zawierać szczegółów.
 
-## Algorytm letni – ustalona zasada 5.0.4
+## Algorytm letni – ustalona zasada 5.0.5
 
 - Celem nadrzędnym jest możliwie mały rzeczywisty pobór z sieci przez całą dobę, nie tylko w drogich godzinach. Dom ma pierwszeństwo, a energia z PV nie jest kupowana z sieci w celu eksportu.
 - Operator ustawia poranny cel SoC, domyślnie 40%, osiągany przed początkiem kolejnej produkcji PV, po pokryciu nocnego zużycia. Rezerwa bezpiecznego SoC użytkownika i niezależne limity sprzętu są nadrzędne; plan nie zaniża rezerwy do celu.

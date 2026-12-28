@@ -106,6 +106,37 @@ class RampRuntime(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(h.states[SOURCES["tou_gc_6"]].state, "on")
                 h.advance(590)
 
+    async def test_off_grid_taper_reduction_is_not_rejected_by_final_deadband(self):
+        for current, expected in ((12, 5), (108, 100)):
+            with self.subTest(current=current):
+                h = Harness(options={"winter_weather_soc_percent": 85, "grid_max_soc_percent": 100})
+                h.set("soc", 86, "%")
+                h.set("grid_current_number", current, "A")
+                h.set("tou_soc_6", 100, "%")
+                h.set("tou_gc_6", "on")
+                # Represent an already-running charge with consistent power balance.
+                power = current * 54
+                h.set("battery_power", -power, "W")
+                h.set("grid_power", power+1800, "W")
+                for i in range(1, 4):
+                    h.set(f"grid_l{i}_power", (power+1800)/3, "W")
+                h.active()
+                await h.tick()
+                self.assertEqual(h.current_calls(), [expected])
+                self.assertEqual(h.co._command_diagnostics["attempts"][-1]["outcome"], "accepted")
+                self.assertEqual(h.co._command_diagnostics["attempts"][-1]["reason"], "target_taper")
+
+    async def test_small_taper_exception_does_not_permit_ordinary_deadband_change(self):
+        h = Harness(options={"winter_weather_soc_percent": 85, "grid_max_soc_percent": 100})
+        h.set("soc", 80, "%")
+        h.set("grid_current_number", 12, "A")
+        h.set("tou_soc_6", 100, "%")
+        h.set("tou_gc_6", "on")
+        h.active()
+        self.assertFalse(await h.co._grid_attempt(5, h.now.timestamp(), reason="scheduled_setpoint"))
+        self.assertEqual(h.current_calls(), [])
+        self.assertEqual(h.co._last_error, "last_moment_dispatch_guard")
+
     async def test_tou_ceiling_does_not_become_tariff_fallback_target(self):
         h = Harness(options={"winter_weather_soc_percent": 75,
             "tariff_profile": "tauron_g13_2026", "tariff_clock_basis": "local",

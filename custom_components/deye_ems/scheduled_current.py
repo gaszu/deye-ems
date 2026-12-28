@@ -37,7 +37,10 @@ def tapering(g):
     """Only continue an already running charge below the hard SoC ceiling."""
     policy = g.get("current_policy", {})
     current, soc, ceiling = g.get("current_a"), g.get("soc"), g.get("grid_max_soc_percent", 95)
-    return (isinstance(policy, dict) and policy.get("stopped") is True
+    # Flat-rate control stops immediately at the model target and also
+    # retains the stopped latch if a following sample falls slightly below it.
+    return (g.get("stop_at_plan_target") is not True
+            and isinstance(policy, dict) and policy.get("stopped") is True
             and g.get("grid_charge_active") is True and _finite(current) and current > 0
             and _finite(soc) and _finite(ceiling) and soc < ceiling)
 
