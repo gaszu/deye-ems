@@ -243,6 +243,21 @@
   }
   const previewOperators=[{operator_id:"tauron_dystrybucja",label:"TAURON Dystrybucja"}];
   const previewCatalog={backend_version:PANEL_VERSION,operators:previewOperators,profiles:["g11","g13","g12w","g12"].map(tariff=>({profile_id:"tauron_"+tariff+"_2026",operator_id:"tauron_dystrybucja",label:tariff==="g12w"?"G12w":tariff.toUpperCase(),tariff:tariff==="g12w"?"G12w":tariff.toUpperCase(),supported:true,runtime_allowed:true}))};
+  // Explicit synthetic G11 fixture; the demo never connects to a real inverter.
+  const previewG11Rows=[{time:"00:00",mode:"charge",soc:80},{time:"06:00",mode:"discharge",soc:50},{time:"09:00",mode:"discharge",soc:55},{time:"13:00",mode:"charge",soc:90},{time:"16:00",mode:"discharge",soc:60},{time:"21:00",mode:"charge",soc:80}];
+  function updatePreviewG11(){
+    const o=example.options,available=o.tariff_profile==="tauron_g11_2026",saved=o.g11_schedule;
+    if(!available){o.g11_schedule_status={available:false};return;}
+    if(!Array.isArray(saved)){o.g11_schedule_status={available:true,configured:false,valid:true,status:"unconfigured",program:{}};return;}
+    const local=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Warsaw",hourCycle:"h23",hour:"2-digit",minute:"2-digit"}).formatToParts(new Date()).map(x=>[x.type,x.value]));
+    const current=Number(local.hour)*60+Number(local.minute),rows=saved.map((r,i)=>({slot:i+1,time:r.time+":00",minute:Number(r.time.slice(0,2))*60+Number(r.time.slice(3)),mode:r.mode,soc:r.soc,requested_soc:r.soc,zone:"flat",tier:0,grid_charge_allowed:r.mode==="charge"}));
+    const active=rows.filter(r=>r.minute<=current).at(-1)||rows[0];
+    const end=rows[active.slot]?.minute??1440,activeEnd=new Date(Date.now()+(end-current)*60000).toISOString();
+    const program={valid:true,custom_g11:true,rows,active_slot:active.slot,active_end:activeEnd,clamped:false};
+    o.physical_tou=program;o.g11_schedule_status={available:true,configured:true,valid:true,confirmed:example.mode==="active",status:example.mode==="active"?"confirmed":"waiting_for_control",program,readback:rows.map(r=>({slot:r.slot,time:r.time,soc:r.soc,grid_charge:r.grid_charge_allowed?"on":"off"}))};
+    Object.assign(example.data.control,{target_soc:active.soc,target_source:"g11_schedule",target_deadline:activeEnd});
+    example.data.plan={...example.data.plan,source:"g11_schedule_forecast",targets:{},tariff_slot_targets:[]};
+  }
   function applyPreviewScenario(kind="g13",quality="forecast",refresh=true){
     const localDate=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Warsaw",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()).split("-").map(Number);
     const summer=localDate[1]>=4&&localDate[1]<=9;
@@ -316,6 +331,7 @@
     example.data.plan.quality=quality==="forecast"?"valid":"invalid";
     example.data.plan.rows=quality==="forecast"?example.data.plan.rows:[];
     example.options.tariff_calendar.yesterday=operatorDay(-1);
+    updatePreviewG11();
     // Standalone fixture only. Piecewise data describes a 02:15 winter
     // example without reading a household, its capacity or any credentials.
     if(globalThis.location?.search?.includes("plan=noc")&&kind==="g13"&&quality==="forecast"){
@@ -491,6 +507,13 @@
   }
   const previewForecastRows=structuredClone(example.data.plan.rows);
   applyPreviewScenario("g13","forecast",false);
+  if(globalThis.location?.search?.includes("g11=harmonogram")){
+    example.options.g11_schedule=structuredClone(previewG11Rows);example.mode="active";
+    document.getElementById("preview-schedule").value="all_day";
+    applyPreviewScenario("all_day","forecast",false);
+    Object.assign(example.options.tariff_calendar,{operator_label:"TAURON Dystrybucja",tariff:"G11"});
+    example.appearance.color_scheme="technical";
+  }
   if(globalThis.location?.search?.includes("tou=rozbieznosc")){
     // Synthetic manual override for the first eligible slot.
     const row=example.options.physical_tou?.rows.find(row=>row.grid_charge_allowed);
@@ -694,6 +717,10 @@
       return {month:summarize(1,240),year:summarize(8,7400)};
     }
     if(message.command==="color_scheme")example.appearance={color_scheme:message.value};
+    if(message.command==="g11_schedule"){
+      if(example.mode!=="shadow"||example.options.g11_schedule_status?.available!==true)throw Error("Przejdź do obserwacji G11.");
+      example.options.g11_schedule=structuredClone(message.g11_schedule);updatePreviewG11();
+    }
     if(message.command==="season_dates")example.season_calendar={...example.season_calendar,...calendarFor(message.season_dates)};
     if(message.command==="season_retention"){example.season_calendar.retention={...message.season_retention};example.season_calendar.archive_display=sampleSeasonArchive(message.season_retention);}
     if(message.command==="dismiss_hardware_notice")example.hardware_notices=example.hardware_notices?.filter(row=>row.id!==message.notice_id);
@@ -726,7 +753,7 @@
     }
     if(message.command==="mode"){
       if(message.mode==="shadow"&&previewEdit){previewEdit.resume=false;previewEdit.stopped=true;}
-      example.mode=message.mode;
+      example.mode=message.mode;updatePreviewG11();
       if(message.mode==="shadow"&&["waiting","checking"].includes(example.post_save_activation.status)){clearTimeout(previewActivationTimer);example.post_save_activation={status:"cancelled",reason:"activation_cancelled",issues:[],updated_at:new Date().toISOString()};}
     }
     if(message.command==="option"){

@@ -44,7 +44,7 @@ def _payload(coordinator, updates=None):
                     **{k: options.get(k) for k in (
                         "min_soc_lower_bound", "min_soc_bound_valid", "effective_min_soc_percent", "min_soc_inverter_threshold",
                         "min_soc_write_min", "min_soc_write_max", "min_soc_write_step",
-                        "hardware_profile", "effective_hardware_limits", "tariff_calendar", "physical_tou", "entity_prefix")}},
+                        "hardware_profile", "effective_hardware_limits", "tariff_calendar", "physical_tou", "g11_schedule_status", "entity_prefix")}},
         "sources": {**DEFAULT_SOURCES, **options.get("sources", {})}}
 
 
@@ -130,9 +130,10 @@ async def tariff_costs(hass, connection, msg):
 
 
 @websocket_api.websocket_command({vol.Required("type"): "deye_ems/command",
-    vol.Required("command"): vol.In(("recalculate", "mode", "option", "load_save", "load_delete", "load_toggle", "season_dates", "season_retention", "check_updates", "top_balance", "top_balance_module", "dismiss_hardware_notice", "edit_begin", "edit_end", "edit_validate", "color_scheme")),
+    vol.Required("command"): vol.In(("recalculate", "mode", "option", "load_save", "load_delete", "load_toggle", "season_dates", "season_retention", "check_updates", "top_balance", "top_balance_module", "dismiss_hardware_notice", "edit_begin", "edit_end", "edit_validate", "color_scheme", "g11_schedule")),
     vol.Optional("edit_id"): str,
     vol.Optional("notice_id"): str,
+    vol.Optional("g11_schedule"): [dict],
     vol.Optional("season_dates"): dict,
     vol.Optional("season_retention"): dict,
     vol.Optional("mode"): vol.In(("shadow", "active")),
@@ -155,7 +156,7 @@ async def command(hass, connection, msg):
         connection.send_error(msg["id"], "not_loaded", "Deye EMS is not loaded")
         return
     try:
-        if msg["command"] in ("option", "load_save", "load_delete", "load_toggle", "season_dates", "season_retention", "top_balance_module"):
+        if msg["command"] in ("option", "load_save", "load_delete", "load_toggle", "season_dates", "season_retention", "top_balance_module", "g11_schedule"):
             if not get_post_save_manager(hass).allows_edit(coordinator, msg.get("edit_id")):
                 raise ValueError("Sesja edycji wygasła lub została przerwana. Otwórz ją ponownie.")
         if msg["command"] in ("edit_begin", "edit_end", "edit_validate"):
@@ -206,6 +207,8 @@ async def command(hass, connection, msg):
         elif msg["command"] == "load_toggle":
             await coordinator.async_toggle_load(msg.get("original_energy_entity", ""), msg.get("enabled"),
                 expected_revision=msg.get("expected_loads_revision"))
+        elif msg["command"] == "g11_schedule":
+            await coordinator.async_save_g11_schedule(msg.get("g11_schedule"))
         elif msg["command"] == "season_dates":
             await coordinator.async_save_season_dates(msg.get("season_dates"))
         elif msg["command"] == "season_retention":

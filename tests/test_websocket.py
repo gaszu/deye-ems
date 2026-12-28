@@ -151,7 +151,7 @@ def coordinator():
                          "period": "winter", "control_enabled": True, "winter_percent": 100.0},
         async_recalculate=AsyncMock(), async_set_mode=AsyncMock(),
         async_set_option=AsyncMock(), async_save_load=AsyncMock(), async_delete_load=AsyncMock(),
-        async_toggle_load=AsyncMock(), async_save_season_dates=AsyncMock(), async_save_season_retention=AsyncMock())
+        async_toggle_load=AsyncMock(), async_save_season_dates=AsyncMock(), async_save_season_retention=AsyncMock(), async_save_g11_schedule=AsyncMock())
 
 
 class WebSocketTests(unittest.IsolatedAsyncioTestCase):
@@ -359,6 +359,8 @@ class WebSocketTests(unittest.IsolatedAsyncioTestCase):
             ("mode", {"mode": "active"}, "async_set_mode", ("active",)),
             ("option", {"key": "min_soc_percent", "value": 55},
              "async_set_option", ("min_soc_percent", 55)),
+            ("g11_schedule", {"g11_schedule": [{"time":"00:00","mode":"charge","soc":80}]},
+             "async_save_g11_schedule", ([{"time":"00:00","mode":"charge","soc":80}],)),
             ("season_dates", {"season_dates": {"autumn": "10-01"}},
              "async_save_season_dates", ({"autumn": "10-01"},)),
             ("season_retention", {"season_retention": {"measurements": 30, "forecasts": 14}},
@@ -372,7 +374,7 @@ class WebSocketTests(unittest.IsolatedAsyncioTestCase):
                     "id": 2, "type": "deye_ems/command", "command": command, **fields})
                 await hass.drain()
                 getattr(co, method).assert_awaited_once_with(*arguments)
-                for other in ("async_recalculate", "async_set_mode", "async_set_option", "async_save_season_dates", "async_save_season_retention"):
+                for other in ("async_recalculate", "async_set_mode", "async_set_option", "async_save_season_dates", "async_save_season_retention", "async_save_g11_schedule"):
                     if other != method:
                         getattr(co, other).assert_not_awaited()
                 self.assertEqual(connection.errors, [])
@@ -396,6 +398,7 @@ class WebSocketTests(unittest.IsolatedAsyncioTestCase):
                 ("command", {"id": 14, "type": "deye_ems/command", "command": "appearance",
                              "theme": "synthetic-night"}),
                 ("command", {"id": 15, "type": "deye_ems/command", "command": "check_updates"}),
+                ("command", {"id": 16, "type": "deye_ems/command", "command": "g11_schedule", "g11_schedule": []}),
             ):
                 with self.subTest(admin=user is not None, handler=handler, message=message["id"]):
                     module, _ = load_module()
@@ -453,7 +456,7 @@ class WebSocketTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(set(payload["options"]), set(CONSTANTS["DEFAULT_OPTIONS"]) | {
             "effective_min_soc_percent", "min_soc_bound_valid", "min_soc_lower_bound",
             "min_soc_inverter_threshold", "min_soc_write_min", "min_soc_write_max", "min_soc_write_step",
-            "hardware_profile", "effective_hardware_limits", "tariff_calendar", "physical_tou", "entity_prefix"})
+            "hardware_profile", "effective_hardware_limits", "tariff_calendar", "physical_tou", "g11_schedule_status", "entity_prefix"})
         self.assertEqual(payload["options"]["min_soc_percent"], 50)
         self.assertEqual(payload["sources"]["soc"], "sensor.test_soc")
         self.assertEqual(payload["options"]["entity_prefix"], "test_")

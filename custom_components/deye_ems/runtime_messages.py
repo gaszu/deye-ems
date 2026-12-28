@@ -200,6 +200,7 @@ def runtime_activity(mode, control, inputs, *, planning=False):
         "waiting_tou_zero_current_readback": "EMS czeka na potwierdzenie 0 A przed synchronizacją TOU.",
         "waiting_tou_clock_readback": "EMS czeka na zgodny odczyt godzin TOU.",
         "waiting_tou_clock_repair_readback": "EMS wstrzymał doładowanie i uzgadnia kolejność godzin TOU. Czeka na świeże odczyty.",
+        "waiting_g11_soc_readback": "EMS czeka na potwierdzenie wszystkich sześciu progów SoC harmonogramu G11.",
         "waiting_tou_charge_defaults": "EMS czeka na potwierdzenie stanów Grid Charge zapisanej taryfy.",
         "tariff_program_updated": "EMS sprawdza aktualny program TOU po zapisie.",
     }
@@ -211,6 +212,12 @@ def runtime_activity(mode, control, inputs, *, planning=False):
         return "EMS wstrzymuje doładowanie do uzgodnienia ustawień falownika."
     if inputs.get("telemetry_valid") is not True:
         return "EMS czeka na świeże pomiary przed następną decyzją o ładowaniu."
+    slot = control.get("g11_slot")
+    if isinstance(slot, dict) and slot.get("grid_charge_allowed") is False:
+        prefix = f"G11 · slot {slot['slot']}: zasilanie domu z magazynu do {slot['soc']:g}%."
+        status = ("Grid Charge wyłączone." if control.get("grid_charge_enabled") is False and inputs.get("current_a") == 0
+                  else "Oczekiwanie na potwierdzenie wyłączenia doładowania z sieci.")
+        return " ".join(filter(None, (prefix, status, measured)))
     hold = control.get("current_hold_reason")
     if hold == "waiting_retry":
         retry_at = control.get("next_current_change_at")

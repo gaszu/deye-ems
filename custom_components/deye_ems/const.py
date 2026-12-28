@@ -1,6 +1,6 @@
 """User-editable defaults for the independent Deye EMS engine."""
 DOMAIN = "deye_ems"
-VERSION = "5.0.6"
+VERSION = "5.1.0"
 CONFIG_ENTRY_MINOR_VERSION = 2
 PANEL_TAG = "deye-ems-panel-standalone"
 PANEL_MODULE_PATH = "/deye_ems_static/deye-ems-panel.js"
@@ -13,6 +13,8 @@ DEFAULT_OPTIONS = {
     "tariff_profile": "legacy_g13",
     "tariff_clock_basis": "local",
     "tariff_contract_confirmed": False,
+    # No automatic migration: the custom G11 schedule takes over only on explicit save.
+    "g11_schedule": None,
     # Existing entries keep their explicitly configured limits and mappings.
     "inverter_model": "custom",
     "inverter_phases": 3,

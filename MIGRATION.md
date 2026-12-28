@@ -1,5 +1,9 @@
 # Aktualizacja, migracja i powrót do poprzedniej wersji
 
+## Aktualizacja do 5.1.0
+
+G11 otrzymuje osobną zakładkę Harmonogram G11 / UPS. Istniejące instalacje zachowują poprzedni mechanizm do jawnego zapisu sześciu slotów. Zapis w aktywnym EMS korzysta z kontrolowanej pauzy i wznowienia; ręczny STOP nie jest obchodzony. Po wznowieniu EMS potwierdza zero, bezpiecznie uzgadnia godziny, progi SoC i Grid Charge oraz sprawdza wszystkie odczyty przed dodatnim prądem. Zmiana taryfy nie kasuje zapisanego harmonogramu, ale nie używa go poza G11. Pozostałe limity i encje bez migracji. Powrót do [wydania 5.0.6](https://github.com/gaszu/deye-ems/releases/tag/v5.0.6) przywraca starszą politykę G11; po powrocie sprawdź wpisy TOU przed uruchomieniem.
+
 ## Aktualizacja do 5.0.6
 
 G11 uzgadnia wszystkie sześć slotów TOU z bieżącym celem lub rezerwą EMS, bez zmiany godzin, taryfy, przypisań i zapisanych limitów. Nowy dodatni prąd wymaga potwierdzenia aktualnej nastawy aktywnego slotu; pozostałe taryfy oraz TOP BALANCE zachowują dotychczasowe reguły. Powrót do [wydania 5.0.5](https://github.com/gaszu/deye-ems/releases/tag/v5.0.5) zachowuje konfigurację.

@@ -44,7 +44,7 @@ _SOURCES = frozenset(("soc", "voltage", "battery_power", "bms_charge_current",
     *(f"{kind}_l{i}_power" for kind in ("grid", "load", "ct_grid") for i in (1, 2, 3))))
 _ISSUE_REASONS = frozenset(("missing", "restored", "invalid", "future", "wrong_unit",
     "alias", "stale", "time_skew", "invalid_or_unsupported", "provider_unavailable"))
-_PLAN_SOURCES = frozenset(("own_deterministic_planner", "own_conservative_fallback"))
+_PLAN_SOURCES = frozenset(("own_deterministic_planner", "own_conservative_fallback", "g11_schedule"))
 _PLAN_REASONS = frozenset(("planned", "unreachable", "forecast_energy_or_power_deficit",
     "incomplete_24h_forecast", "incomplete_48h_forecast", "invalid_forecast_row", "stale_or_discontinuous_forecast_axis",
     "invalid_aware_timestamp", "invalid_pv_p10_kw", "invalid_pv_p50_kw", "invalid_load_kw",

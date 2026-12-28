@@ -44,6 +44,7 @@ _WARSAW = ZoneInfo("Europe/Warsaw")
 _ZONES = {"Europe/Warsaw": _WARSAW, "UTC": timezone.utc}
 
 if __package__:
+    from .g11_schedule import compile_schedule
     from .tariff_calendar import (calendar_context, describe_calendar, intervals_between,
         STABLE_TAURON_PROFILES, stable_tou_template, stable_tou_intervals)
 
@@ -445,6 +446,12 @@ def _simulate(rows, now, soc, cfg, targets=None, quantile="pv_p10_kw"):
                           and forthcoming["grid_charge_allowed"])
         threshold = (forthcoming["soc_percent"] / 100 * cfg["capacity_kwh"]
                      if charge_allowed else floor)
+        custom_slot = "g11_soc" in row
+        if custom_slot:
+            # This is the client's physical TOU threshold, including when
+            # Grid Charge is OFF. It is not a forecast-derived reserve.
+            charge_allowed = row["g11_charge"]
+            threshold = row["g11_soc"] / 100 * cfg["capacity_kwh"]
         before = energy
         pv = row[quantile]
         pv_load = min(row["load_kw"], pv * cfg["eta_dc_ac"], cfg["inverter_max_kw"])
@@ -460,7 +467,7 @@ def _simulate(rows, now, soc, cfg, targets=None, quantile="pv_p10_kw"):
         grid_load = max(deficit - discharge * cfg["eta_dc_ac"], 0.)
         grid_charge = 0.
         if charge_allowed:
-            remaining = (forthcoming["at"].timestamp() - ts) / 3600
+            remaining = hours if custom_slot else (forthcoming["at"].timestamp() - ts) / 3600
             paced = max(threshold - energy, 0.) / cfg["eta_charge"] / remaining
             # CT household load may exceed inverter output power: the utility
             # feeds the external branch directly. Only in LOAD-only mode is
@@ -618,6 +625,8 @@ def plan_energy(inputs: dict) -> dict:
     if not isinstance(inputs, dict):
         inputs = {}
     if isinstance(inputs.get("config"), dict) and inputs["config"].get("tariff_profile", "legacy_g13") != "legacy_g13":
+        if inputs["config"].get("g11_schedule") is not None:
+            return _plan_g11(inputs)
         return _plan_tariff(inputs)
     try:
         cfg = _settings(inputs.get("config", {}))
@@ -965,6 +974,58 @@ def remember_tariff_slot_targets(now, options, rows, history):
         result.append(row)
     history["slots"] = {k: v for k, v in stored.items() if k in keep}
     return result
+
+
+def _plan_g11(inputs):
+    """Display-only projection of the saved repeating schedule, P10/P50.
+
+    No optimized target or virtual 07:00 checkpoint is created. Missing
+    forecasts yield no projection and cannot remove the user's schedule.
+    """
+    raw = inputs["config"]
+    now = None
+    try:
+        now = _time(inputs.get("now"), _ZONES[raw.get("timezone", "Europe/Warsaw")])
+        context = tariff_context(now, raw)
+        meta = context.get("metadata", {})
+        if context.get("valid") is not True or meta.get("tariff") != "G11" or meta.get("default_zone") != "flat":
+            raise ValueError("invalid_g11_schedule")
+        cfg = _settings(raw)
+        soc = _value(inputs.get("soc_percent"), "soc_percent", high=100)
+        if inputs.get("soc_valid", True) is not True:
+            raise ValueError("invalid_soc_freshness")
+        rows = []
+        for forecast in _forecast(inputs, now, cfg, extended=True):
+            begin, end = max(forecast["epoch"], now.timestamp()), forecast["epoch"]+1800
+            while begin < end:
+                instant = datetime.fromtimestamp(begin, cfg["zone"])
+                program = compile_schedule(raw["g11_schedule"], instant, cfg["minimum_soc_percent"], cfg["grid_max_soc_percent"])
+                if program.get("valid") is not True:
+                    raise ValueError("invalid_g11_schedule")
+                slot = program["rows"][program["active_slot"]-1]
+                boundary = min(end, datetime.fromisoformat(program["active_end"]).timestamp())
+                if boundary <= begin:
+                    raise ValueError("invalid_g11_clock")
+                rows.append({**forecast, "epoch": begin, "end_epoch": boundary,
+                    "timestamp": instant.isoformat(), "tariff_protected": not slot["grid_charge_allowed"],
+                    "g11_soc": slot["soc"], "g11_charge": slot["grid_charge_allowed"]})
+                begin = boundary
+        if not rows:
+            raise ValueError("incomplete_24h_forecast")
+        p10, conservative, _ = _simulate(rows, now, soc, cfg)
+        p50, projection, _ = _simulate(rows, now, soc, cfg, quantile="pv_p50_kw")
+        for row, low in zip(projection, conservative):
+            row["soc_p10_percent"] = low["soc_percent"]
+            row["soc_p10_start_percent"] = low["soc_start_percent"]
+        return dict(status="ok", quality="valid", source="g11_schedule_forecast", reason="g11_schedule_projection",
+                    generated_at=now.isoformat(), season="winter" if _winter_policy(now, cfg) else "summer",
+                    targets={}, rows=projection, p10=p10, p50=p50, tariff_slot_targets=[], unreachable=False,
+                    maintenance_active=inputs.get("maintenance_active") is True,
+                    assumptions=["User-owned G11 schedule; forecast is not a command", "Live BMS and GRID limits take precedence"])
+    except (ValueError, KeyError, TypeError, OverflowError) as error:
+        return dict(status="unavailable", quality="invalid", source="g11_schedule_forecast", reason=str(error),
+                    generated_at=now.isoformat() if now else None, targets={}, rows=[], p10=None, p50=None,
+                    tariff_slot_targets=[], unreachable=False)
 
 
 def _plan_tariff(inputs):

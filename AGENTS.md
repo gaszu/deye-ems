@@ -1,6 +1,6 @@
 # Deye EMS — development guidance
 
-Current Deye EMS release: **5.0.6**.
+Current Deye EMS release: **5.1.0**.
 
 - Maintain an independently installable Home Assistant custom integration with a local engine. Runtime must not depend on EMHASS, auxiliary helpers or user automations.
 - Preserve the engine contract documented in SPECIFICATION.md. Treat source mappings, safety settings, capacity and power ratings as private configuration. Do not change live settings as part of interface work.
@@ -11,7 +11,7 @@ Current Deye EMS release: **5.0.6**.
 - Keep slow forecast and history requests outside the immediate control path. Preserve durable request accounting across restarts and configuration changes.
 - Keep credentials in Home Assistant configuration. Never expose stored keys through status, diagnostics, plans, cache, logs or public files. A newly entered wizard key may exist only in transient form memory; clear it on completion, cancellation or disconnect.
 - Use the native Home Assistant options flow for Solcast configuration. Opening or cancelling a wizard must not change the forecast source. Saving and disabling require explicit actions; do not prefetch a step that performs a write.
-- Use the same interface in all eight EMS views with selectable Technical and Royal color schemes. Royal remains the default near-black palette; Technical restores pre-Royal HA background and blue console cards. Keep each palette scoped to the component; do not restyle the HA application or other dashboards. Embedded cards keep the surrounding dashboard background visible.
+- Use the same interface in all eight base EMS views plus the G11-only UPS schedule view with selectable Technical and Royal color schemes. Royal remains the default near-black palette; Technical restores pre-Royal HA background and blue console cards. Keep each palette scoped to the component; do not restyle the HA application or other dashboards. Embedded cards keep the surrounding dashboard background visible.
 - Public documentation describes product behavior and synthetic validation. Keep deployment records, personal configuration, household telemetry and private audits outside the repository.
 - Run meaningful checks for changed behavior. Build the standalone ZIP with build_release.py and verify published sources against the tested files. Describe publication and live deployment separately.
 - Document non-obvious behavior as part of each code change. Explain why an invariant, safety check, ordering rule, or fallback exists where it is implemented. Keep affected comments and public documentation in sync with behavior, and avoid restating obvious code.
@@ -32,6 +32,8 @@ Current Deye EMS release: **5.0.6**.
 - Summary is a live topology-aware diagram first: PV, utility/GRID, Deye, LOAD and battery. In Zero Export To CT retain the separate external CT, bidirectional inverter GRID port and measured-balance outside-LOAD branch. Render arrows only from valid fresh signed values; real zero is idle, invalid/stale power has no arrow and an explicit reason. Last PV measurement is timestamped; never substitute forecast, zero or a fictitious energy path. Current, reserve/SoC, tariff/next target, permitted grid charging and forecasts remain visible as typed facts, without duplicate messages. Keep existing controls and all entity history links.
 - Topology LOAD card shows confirmed physical phase powers; CT total-house card explicitly shows total demand per phase, not the physical backup-output split. Match GRID phase mini tiles, omit structural disconnected phases and state missing readings explicitly; never divide a total by phase count.
 - Use the same components in desktop and phone layouts. Verify the actual rendered eight views, both physical topologies, data recovery/direction changes, narrow 320/412 px and desktop 1200 px, keyboard actions, unchanged engine and settings behavior. Logo is shared with the repository branding; the frontend-served copy must remain byte-identical to the canonical SVG.
+
+- For confirmed G11, show a separate Harmonogram G11 tab. Slot 1 is fixed at 00:00; exactly six sorted daily user slots. Save must never activate a previously stopped engine. After active resumption, confirm zero, clock order, every effective SoC and Grid Charge switch before positive current. The planner is display-only in configured G11; TOP BALANCE and real safety limits remain authoritative. Existing G11 without a saved schedule retains the previous behavior.
 
 ## Whole-repository consistency
 
@@ -92,5 +94,5 @@ When the standalone sidebar panel opens, keep the configured Home Assistant dash
 
 - Forecast coverage at the normal end of the rolling horizon is diagnostic metadata, not an operational alert. Display a concise missing-forecast warning in the main view only when the nearest real upcoming SoC target (within 24 hours) cannot be calculated.
 
-- Visual data palette across every EMS tab: measured/valid values light green; settings, targets, assigned entity identifiers pale cream gold in Royal and the previous yellow gold in Technical; action buttons charcoal with palette-matched gold text and one shared layout. Confirmed completion green, ongoing information yellow, warnings amber, errors red. Preserve neutral labels, contrast, readable mobile widths and semantic text; never rely on color alone. Verify computed styles in the real browser gallery.
+- Visual data palette across every EMS tab: measured/valid values light green; settings, targets, assigned entity identifiers pale cream gold in Royal and the previous yellow gold in Technical; action buttons green with a green outline and white text in Technical, charcoal with cream-gold text in Royal, one shared geometry. Confirmed completion green, ongoing information yellow, warnings amber, errors red. Preserve neutral labels, contrast, readable mobile widths and semantic text; never rely on color alone. Verify computed styles in the real browser gallery.
 - Regression checks must reject bare placeholders for missing PV/grid demand: display a named cause in the same card and retain genuine 0 kW. Chart legend samples must use the exact corresponding series stroke color and solid/dashed encoding; test actual browser computed styles.

@@ -98,7 +98,9 @@ planista-telefon|forecast|planista=48h|||412
 planista-waski-telefon|forecast|planista=48h|||320
 kolorystyka-techniczny|overview||technical_overview||1200
 kolorystyka-techniczny-telefon|overview||technical_overview||412
-kolorystyka-ustawienia|settings|||Kolorystyka EMS|1200"""
+kolorystyka-ustawienia|settings|||Kolorystyka EMS|1200
+g11-harmonogram|g11|g11=harmonogram||Harmonogram G11 / UPS|1200
+g11-harmonogram-telefon|g11|g11=harmonogram||Harmonogram G11 / UPS|412"""
 SPECS={name:(tab,query,action,heading,int(width)) for name,tab,query,action,heading,width in (line.split("|") for line in RAW.splitlines())}
 
 class PreviewHandler(SimpleHTTPRequestHandler):
@@ -157,9 +159,13 @@ def verify_button_style(page):
       const properties=['backgroundColor','backgroundImage','color','borderTopWidth','borderTopStyle','borderTopColor','borderRadius','fontSize','fontWeight','paddingTop','paddingRight','paddingBottom','paddingLeft','minHeight','lineHeight','boxShadow'];
       const expected=getComputedStyle(ref);
       const paletteErrors=[];
-      const settingColor=previewPanel.getAttribute('data-ems-color-scheme')==='technical'?'rgb(255, 225, 138)':'rgb(231, 223, 199)';
-      if(expected.backgroundColor!=='rgb(43, 46, 50)'||expected.color!==settingColor)
-        paletteErrors.push({label:'main action palette',actual:[expected.backgroundColor,expected.color]});
+      const technical=previewPanel.getAttribute('data-ems-color-scheme')==='technical';
+      const settingColor=technical?'rgb(255, 225, 138)':'rgb(231, 223, 199)';
+      const actionText=technical?'rgb(255, 255, 255)':settingColor;
+      const actionBackground=technical?'rgb(28, 68, 81)':'rgb(43, 46, 50)';
+      const actionBorder=technical?'rgb(48, 209, 88)':'rgb(107, 109, 112)';
+      if(expected.backgroundColor!==actionBackground||expected.color!==actionText||expected.borderTopColor!==actionBorder)
+        paletteErrors.push({label:'main action palette',actual:[expected.backgroundColor,expected.color,expected.borderTopColor]});
       // Check real rendered values, not just the presence of CSS declarations.
       for(const [query,color] of [['.meter-good strong','rgb(181, 237, 156)'],
         ['.meter-target strong',settingColor],['.source-record code',settingColor],
@@ -400,6 +406,37 @@ def verify_interactions(browser,port):
             print(f"8 tabs, header interactions and source clearance verified at {width}px",flush=True)
         finally: page.close()
 
+def verify_g11(browser, port):
+    """Edit and save the synthetic G11 schedule on desktop and a narrow phone."""
+    for width in (1200, 412, 320):
+        page = open_page(browser, port, width, "g11=harmonogram", 1050)
+        try:
+            page.evaluate('document.querySelector(".demo").style.display="none"')
+            tab(page, "g11")
+            verify_button_style(page); verify_section_headers(page)
+            assert page.locator("[data-g11-row]").count() == 6
+            assert page.locator("#ems-g11").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+            page.locator("#g11-edit").click(); page.locator("#g11-save").wait_for()
+            assert page.locator('[data-g11-field="time"]').first.is_disabled()
+            assert page.evaluate("example.mode") == "shadow"
+            page.locator('[data-g11-slot="1"][data-g11-field="time"]').fill("00:00")
+            page.evaluate("window.scrollTo(0,0)"); page.locator("#g11-save").click()
+            page.get_by_role("alert").filter(has_text="godziny muszą rosnąć").wait_for()
+            page.locator('[data-g11-slot="1"][data-g11-field="time"]').fill("06:20")
+            page.locator('[data-g11-slot="1"][data-g11-field="soc"]').fill("65")
+            page.evaluate("window.scrollTo(0,0)"); page.locator("#g11-save").click()
+            page.wait_for_function("example.options.g11_schedule[1].time==='06:20'&&example.options.g11_schedule[1].soc===65")
+            tab(page,"tariff"); assert page.get_by_role("heading",name="G11 · taryfa całodobowa").count()==1
+            tab(page,"g11"); page.evaluate("async()=>{example.appearance.color_scheme='royal';await previewPanel.refresh()}")
+            verify_button_style(page); verify_section_headers(page)
+            page.evaluate("applyPreviewScenario('g13')")
+            page.wait_for_function("!previewPanel.shadowRoot.querySelector('[data-panel-section=ems-g11]')")
+            assert page.locator("#ems-g11").count()==0
+            print(f"G11 six-slot editor validated at {width}px",flush=True)
+        finally:
+            page.close()
+
+
 def capture(names,verify_only=False):
     server=ThreadingHTTPServer(("127.0.0.1",0),partial(PreviewHandler,directory=ROOT))
     Thread(target=server.serve_forever,daemon=True).start()
@@ -410,6 +447,7 @@ def capture(names,verify_only=False):
             if verify_only:
                 verify_tariff_periods(browser,server.server_port)
                 verify_interactions(browser,server.server_port)
+                verify_g11(browser,server.server_port)
             else:
                 for name in names:
                     section,query,action,heading,width=SPECS[name]

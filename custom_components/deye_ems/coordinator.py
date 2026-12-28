@@ -41,6 +41,7 @@ from .soc_policy import reserve_lower_bound, writable_reserves
 from .inverter_models import hardware_profile, applied_limits
 from .tariff_calendar import describe_calendar, annual_validity_revision
 from .tariff_settings import DYNAMIC_RESERVE_PROFILES
+from .g11_schedule import G11_PROFILE, validate_schedule, compile_schedule
 from .telemetry_diagnostics import describe_telemetry, activation_diagnostics, POWER_TIME_SKEW_SECONDS
 from .runtime_messages import (
     ConfigurationIssue, SOLAR_SELL_OFF_MESSAGE, charge_stop_reason, runtime_activity, runtime_message, runtime_notice,
@@ -282,6 +283,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             public["tariff_calendar"].update(valid=self._tariff_context(self._now()).get("valid") is True,
                 issue=self._tariff_context(self._now()).get("issue"))
             public["physical_tou"] = self._tou_program(self._now())
+        public["g11_schedule_status"] = self._g11_schedule_status(self._now())
         return self._redact(public)
 
     def _inverter_soc_threshold(self):
@@ -559,7 +561,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         return view
 
     def _summer_policy(self, now):
-        return (self._winter_share(now) == 0 and
+        return (not self._custom_g11(now) and self._winter_share(now) == 0 and
                 season_calendar(self._season_dates, now, self._adaptive_shifts)["period"] == "summer")
 
     def _winter_share(self, now):
@@ -783,6 +785,43 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             self._season_retry = 0
             self._plan_due = 0
 
+    async def async_save_g11_schedule(self, value):
+        """Commit the user's six slots; the guarded active driver owns all hardware writes."""
+        async with self._lock:
+            now = self._now()
+            if (self.mode != "shadow" or self._memory["top_balance"] or self._stopped
+                    or configuration_requires_reload(self.hass, self.entry.entry_id, self)):
+                raise ValueError("Zakończ TOP BALANCE i przejdź do obserwacji przed zapisem G11.")
+            if not self._g11_selected(now) or not self._flat_tariff(now):
+                raise ValueError("Harmonogram jest dostępny wyłącznie dla potwierdzonej taryfy G11.")
+            if self._soc_lower_bound() is None:
+                raise ValueError("Brak potwierdzonego dolnego progu baterii.")
+            schedule = validate_schedule(value, self._effective_min_soc(), self._options["grid_max_soc_percent"])
+            if schedule == self._options.get("g11_schedule"):
+                return
+            # Do not let a stale plan/slot latch authorize charging after a
+            # schedule edit. Preserve the independent current command journal.
+            await self._cancel_planning()
+            previous = {key: deepcopy(self._memory[key]) for key in (
+                "plan", "target_cache", "safety_raise", "current_policy", "initial_charge_window", "applied_tou_defaults")}
+            for key in previous:
+                self._memory[key] = {}
+            self._memory["applied_tou_defaults"] = {"signature": "pending"}
+            try:
+                await self._save()
+            except BaseException:
+                self._memory.update(previous)
+                raise
+            self._planning_revision += 1
+            self._plan_due = 0
+            candidate = {**self._options, "g11_schedule": schedule}
+            # Native options listener fences/reloads this coordinator and
+            # resumes only the existing operator intent, never a manual STOP.
+            self.hass.config_entries.async_update_entry(self.entry, options=deepcopy(candidate))
+            self._options["g11_schedule"] = schedule
+            self._tariff_runtime_cache = {}
+        await self.async_request_refresh()
+
     async def async_set_option(self, key, value, *, from_number_entity=False):
         if from_number_entity and key not in OPTION_RANGES:
             raise ValueError("Expected a numeric EMS setting")
@@ -790,7 +829,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             raise ValueError("Unknown EMS setting")
         if key in ("inverter_model", "inverter_phases", "connection_phases", "inverter_phase"):
             raise ValueError("Model i fazy zmień przez kreator falownika w trybie obserwacji.")
-        if key in ("tariff_profile", "tariff_clock_basis", "tariff_contract_confirmed"):
+        if key in ("tariff_profile", "tariff_clock_basis", "tariff_contract_confirmed", "g11_schedule"):
             raise ValueError("Operatora, taryfę i zegar zmień przez kreator taryfy w trybie obserwacji.")
         if key == "extra_loads":
             async with self._lock:
@@ -1236,6 +1275,12 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             return verdict("activation_conditions_failed", inputs)
         if self._stopped:
             return verdict("activation_conditions_failed")
+        if self._custom_g11(now):
+            # G11's valid saved schedule is an operator decision, not a PV
+            # forecast. Forecast IO cannot delay a safe UPS activation.
+            self._plan_due = 0
+            return dict(ready=True, reason=None, issues=[], recalculated=False,
+                        plan_source="g11_schedule", plan_reason=None)
         if recalculate:
             # A scheduled background plan might still hold an older snapshot.
             # Join/cancel it before the one deliberate post-save recalculation.
@@ -2848,9 +2893,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             raise ConfigurationIssue("owner", "Existing previous controllers must be OFF and observed controllers available")
         now = self._now()
         installed = _number(self._options.get("pv_peak_kwp"))
-        if installed is None or not .1 <= installed <= 1000:
+        if not self._custom_g11(now) and (installed is None or not .1 <= installed <= 1000):
             raise ConfigurationIssue("pv_capacity", "Enter the installed PV capacity before activating control")
-        if self._options.get("pv_forecast_mode", "whole_system") == "specific_profile":
+        if not self._custom_g11(now) and self._options.get("pv_forecast_mode", "whole_system") == "specific_profile":
             reference = _number(self._pv_reference_capacity())
             if reference is None or not .1 <= reference <= 1000:
                 raise ConfigurationIssue("pv_reference", "A specific PV profile requires its reference capacity")
@@ -3174,6 +3219,12 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         try:
             at = datetime.fromtimestamp(record["at"], _TZ)
             _, night, afternoon, deadline, _ = self._window(at)
+            if self._custom_g11(now):
+                # A previous schedule can have another deadline. Its journal
+                # remains evidence; _new_initial_window_proven still enforces
+                # the last possible dispatch relative to the live slot start.
+                old_deadline = _stamp(record["deadline"])
+                return old_deadline is not None and 0 < old_deadline-record["at"] <= 25*3600
             return (night or afternoon) and record["deadline"] == deadline.isoformat()
         except (ValueError, OverflowError, OSError):
             return False
@@ -3182,7 +3233,10 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         _, night, afternoon, _, _ = self._window(now)
         if not (night or afternoon):
             return False
-        if self._real_tariff():
+        if self._custom_g11(now):
+            begin_stamp = _stamp(self._tou_program(now).get("active_start"))
+            begin = datetime.fromtimestamp(begin_stamp, _TZ) if begin_stamp is not None else None
+        elif self._real_tariff():
             window = self._tariff_context(now).get("charge_window") or {}
             begin_stamp = _stamp(window.get("start"))
             begin = datetime.fromtimestamp(begin_stamp, _TZ) if begin_stamp is not None else None
@@ -3663,7 +3717,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             if self._real_tariff():
                 slot_switch = self._state(f"tou_gc_{active_slot}")
                 if (slot_switch is None or slot_switch.state != "on" or slot_switch.attributes.get("restored", False)
-                        or self._tou_defaults_pending(self._tou_program(now), now)):
+                        or self._tou_defaults_pending(self._tou_program(now), now)
+                        or self._custom_g11(now) and not self._g11_rows_match(self._tou_program(now), now)):
                     return False
             context = self._current_grid_attempt
             available_power = (context is not None and context.get("available_power_at_proposal") is True
@@ -3731,7 +3786,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 if (self._tou_defaults_pending(program, now) and any(
                         row["slot"] == slot and row["grid_charge_allowed"] is True for row in program["rows"])
                         and self._hardware_modes_ok() and self._clocks_ok(now)
-                        and self._tou_zero_readback(inputs, now)):
+                        and self._tou_zero_readback(inputs, now)
+                        and (not self._custom_g11(now) or self._g11_rows_match(program, now, switches=False))):
                     return await self._send_service(entity_id, action, value)
                 if not self._tariff_gc_slot_ready(now, slot):
                     return False
@@ -3768,6 +3824,12 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         if entity_id in [self._sources[f"tou_soc_{slot}"] for slot in range(1, 7)]:
             if value < floor or value > self._options["grid_max_soc_percent"] or not self._hardware_modes_ok():
                 return False
+            if self._custom_g11(now):
+                program = self._tou_program(now)
+                row = next((r for r in program.get("rows", []) if self._sources[f"tou_soc_{r['slot']}"] == entity_id), None)
+                if (row is None or row["soc"] != value or not self._clocks_ok(now)
+                        or not self._reconciliation_ready(now)):
+                    return False
         if entity_id in [self._sources[f"tou_time_{slot}"] for slot in range(1, 7)]:
             if not self._tou_clock_write_allowed(inputs, now, entity_id, value):
                 self._last_error = "last_moment_tariff_program_guard"
@@ -4019,6 +4081,10 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             await self._gc(slot, False, reason=reason)
 
     async def _repair_floor(self, now):
+        if self._custom_g11(now):
+            # The custom transition verifies each slot's own effective floor;
+            # a discharge slot is not the common tariff reserve.
+            return
         floor = self._effective_min_soc()
         for slot in range(1, 7):
             key = f"tou_soc_{slot}"
@@ -4053,7 +4119,55 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             return {k: v for k, v in self._options.items() if k != "tariff_clock_basis"}
         return self._options
 
+    def _g11_selected(self, now):
+        profile = self._options.get("tariff_profile")
+        if profile == G11_PROFILE:
+            return True
+        meta = self._tariff_context(now).get("metadata", {}) if self._real_tariff() else {}
+        return meta.get("tariff") == "G11" and meta.get("default_zone") == "flat"
+
+    def _custom_g11(self, now):
+        return self._options.get("g11_schedule") is not None and self._g11_selected(now)
+
+    def _g11_rows_match(self, program, now, *, switches=True):
+        if program.get("valid") is not True or len(program.get("rows", [])) != 6 or not self._clocks_ok(now):
+            return False
+        for row in program["rows"]:
+            slot = row["slot"]
+            value = self._measurement(f"tou_soc_{slot}", now, unit="%", low=0, high=100)
+            if not self._tou_soc_matches(value, row["soc"]):
+                return False
+            if switches and self._setting_observation(f"tou_gc_{slot}", now)[0] != ("on" if row["grid_charge_allowed"] else "off"):
+                return False
+        return True
+
+    def _g11_schedule_status(self, now):
+        if not self._g11_selected(now):
+            return {"available": False}
+        enabled = self._custom_g11(now)
+        program = self._tou_program(now) if enabled else {}
+        matching = enabled and self._g11_rows_match(program, now)
+        pending = enabled and (not matching or self._tou_defaults_pending(program, now))
+        readback = [{"slot": i, "time": self._setting_observation(f"tou_time_{i}", now)[0],
+                     "soc": self._measurement(f"tou_soc_{i}", now, unit="%", low=0, high=100),
+                     "grid_charge": self._setting_observation(f"tou_gc_{i}", now)[0]} for i in range(1, 7)] if enabled else []
+        return {"available": True, "configured": enabled, "valid": self._flat_tariff(now),
+                "confirmed": bool(matching and not pending), "readback_matching": bool(matching), "readback": readback,
+                "status": ("unconfigured" if not enabled else "invalid" if not program.get("valid") else
+                           "top_balance" if self._memory["top_balance"] else "confirmed" if not pending else
+                           "waiting_for_control" if self.mode != "active" else "pending"),
+                "program": deepcopy(program)}
+
     def _tou_program(self, now):
+        if self._custom_g11(now):
+            if not self._flat_tariff(now):
+                return {"valid": False, "issue": "invalid_tariff_configuration", "rows": [], "custom_g11": True}
+            floor, ceiling = self._effective_min_soc(), self._options["grid_max_soc_percent"]
+            key = (int(now.timestamp())//60, floor, ceiling, json.dumps(self._options["g11_schedule"], sort_keys=True))
+            if self._tariff_runtime_cache.get("g11_key") != key:
+                self._tariff_runtime_cache.update(g11_key=key, g11_program=compile_schedule(
+                    self._options["g11_schedule"], now.astimezone(_TZ), floor, ceiling))
+            return self._tariff_runtime_cache["g11_program"]
         if self._real_tariff():
             self._tariff_context(now)
             if "program" not in self._tariff_runtime_cache:
@@ -4066,7 +4180,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                                          for i, clock in enumerate(clocks, 1)]}
 
     def _tou_defaults_signature(self, program):
-        rows = [(row["time"], row["grid_charge_allowed"]) for row in program["rows"]]
+        rows = [(row["time"], row["grid_charge_allowed"], row.get("soc")) if program.get("custom_g11")
+                else (row["time"], row["grid_charge_allowed"]) for row in program["rows"]]
         return json.dumps([self._options.get("_tariff_save_id"), self._options.get("tariff_profile"),
                            program.get("template_season"), rows])
 
@@ -4141,6 +4256,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         if not self._real_tariff():
             return False
         _, cheap, _, _, _ = self._window(now)
+        if self._custom_g11(now):
+            return cheap
         # Confirmed tariff permission comes first. The extra delivery window is
         # specific to the winter G13 preparation for the 16:00 peak.
         # The reserve ramp does not extend the operator's fast-charge window.
@@ -4160,6 +4277,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         if self._dynamic_peak_reserve():
             return target
         now = now or self._now()
+        if self._custom_g11(now):
+            program = self._tou_program(now)
+            return program["rows"][program["active_slot"]-1]["soc"] if program.get("valid") else self._effective_min_soc()
         if self._flat_tariff(now):
             # All six padded G11 slots form one continuous tariff window.
             # Hold the selected plan reserve while ordinary charging is
@@ -4193,7 +4313,12 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             return False
         setting = self._measurement(f"tou_soc_{slot}", now, unit="%", low=0, high=100)
         expected = self._options["grid_max_soc_percent"]
-        if self._dynamic_peak_reserve():
+        if self._custom_g11(now):
+            program = self._tou_program(now)
+            if not self._g11_rows_match(program, now, switches=False):
+                return False
+            expected = program["rows"][slot-1]["soc"]
+        elif self._dynamic_peak_reserve():
             program = self._tou_program(now)
             expected = self._dynamic_slot_reserve(now, program["rows"][slot - 1],
                                                   program["active_slot"], self._target(now)[0], self._deadlines(now))
@@ -4223,6 +4348,12 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 and 0 <= now.timestamp() - generated <= 300 and plan.get("quality") == "valid"
                 and plan.get("source") == "own_deterministic_planner"):
             winter_policy = previous > 0
+        if self._custom_g11(now):
+            program = self._tou_program(now)
+            if program.get("valid"):
+                slot = program["active_slot"]
+                return winter_policy, program["rows"][slot-1]["grid_charge_allowed"], False, datetime.fromisoformat(program["active_end"]), slot
+            return winter_policy, False, False, now+timedelta(hours=1), 1
         if self._real_tariff():
             context, program = self._tariff_context(now), self._tou_program(now)
             window = context.get("charge_window") or {}
@@ -4276,7 +4407,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         marker_valid = marker == {} or self._initial_record_valid(marker, now)
         policy = {**self._memory["current_policy"], "initial_started": initial_started}
         remaining = (deadline.timestamp() - now.timestamp()) / 3600
-        if self._real_tariff():
+        if self._custom_g11(now):
+            remaining = min(24, remaining)
+        elif self._real_tariff():
             items = tariff_target_items(now, self._calendar_options())
             if items:
                 remaining = min(24, remaining, (items[0]["at"].timestamp()-now.timestamp())/3600)
@@ -4506,17 +4639,78 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         control["runtime_reason"] = ("tariff_program_updated" if self._clocks_ok(self._now())
                                      else "waiting_tou_clock_readback")
 
+    async def _sync_g11_program(self, program, now, control):
+        """Zero -> all GC off -> ordered clocks -> six SoC readbacks -> GC.
+
+        Switch writes cannot arm a slot until all its new settings are observed.
+        An incomplete transaction stays pending across restart/telemetry loss.
+        """
+        if self._memory["applied_tou_defaults"].get("signature") != "pending":
+            self._memory["applied_tou_defaults"] = {"signature": "pending"}
+            await self._save()
+        await self._grid_attempt(0, now.timestamp(), force=True, reason="tariff_program_transition")
+        now = self._now()
+        if not self._g11_rows_match(program, now, switches=False):
+            await self._disable_gc(reason="tariff_program_transition", confirmed_only=True)
+            if not self._reconciliation_ready(self._now()):
+                control["runtime_reason"] = "waiting_tou_zero_current_readback"
+                return
+            if not self._clocks_ok(self._now()):
+                await self._sync_tou_clock_settings(program, self._now(), control)
+                return
+            for row in program["rows"]:
+                slot = row["slot"]
+                current = self._measurement(f"tou_soc_{slot}", self._now(), unit="%", low=0, high=100)
+                if current is None:
+                    continue
+                if not self._tou_soc_matches(current, row["soc"]):
+                    await self._attempt(self._sources[f"tou_soc_{slot}"], "set_value", row["soc"], self._now().timestamp(), cooldown=60, force=current < self._effective_min_soc())
+            control["runtime_reason"] = "waiting_g11_soc_readback"
+            return
+        # Disallowed slots must turn OFF even when the zero acknowledgement is
+        # delayed. Never arm a charging slot until the complete safe readback.
+        for row in program["rows"]:
+            if not row["grid_charge_allowed"]:
+                await self._gc(row["slot"], False, reason="tariff_program_transition")
+        now = self._now()
+        if not self._tou_zero_readback(self._read_inputs(now), now):
+            control["runtime_reason"] = "waiting_tou_zero_current_readback"
+            return
+        if any(self._setting_observation(f"tou_gc_{row['slot']}", now)[0] != "off"
+               for row in program["rows"] if not row["grid_charge_allowed"]):
+            control["runtime_reason"] = "waiting_tou_charge_off_readback"
+            return
+        for row in program["rows"]:
+            if row["grid_charge_allowed"]:
+                await self._gc(row["slot"], True, reason="tariff_program_transition")
+        now = self._now()
+        live = self._tou_program(now)
+        if self._tou_defaults_signature(live) != self._tou_defaults_signature(program) or not self._g11_rows_match(live, now):
+            control["runtime_reason"] = "waiting_tou_charge_defaults"
+            return
+        self._memory["applied_tou_defaults"] = {"signature": self._tou_defaults_signature(live)}
+        try:
+            await self._save()
+        except BaseException:
+            self._memory["applied_tou_defaults"] = {"signature": "pending"}
+            raise
+        control["runtime_reason"] = "tariff_program_updated"
+
     async def _run_driver(self, inputs, control, target, emergency, now):
         winter, night, afternoon, _, active_slot = self._window(now)
         hardware_target = self._charge_slot_soc(target, now, emergency)
         program = self._tou_program(now)
         if program.get("valid") is not True:
-            if not self._real_tariff():
+            if not self._real_tariff() or self._custom_g11(now):
                 await self._disable_gc(reason="invalid_tariff_configuration")
             await self._grid_attempt(0, now.timestamp(), force=True, reason="invalid_tariff_configuration")
             control["runtime_reason"] = program.get("issue") or "invalid_tariff_configuration"
             return
         sync_needed = self._real_tariff() and self._tou_defaults_pending(program, now)
+        if self._custom_g11(now) and (sync_needed or not self._g11_rows_match(program, now)):
+            await self._sync_g11_program(program, now, control)
+            control["next_a"] = 0
+            return
         if (self._real_tariff() and not sync_needed and self._tou_switch_mismatches(program, include_unknown=False)):
             self._memory["applied_tou_defaults"] = {"signature": "pending"}
             await self._save()
@@ -4565,7 +4759,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                                      reason=control.get("reason"))
         times = [row["time"] for row in program["rows"]]
         for slot in range(1, 7):
-            if dynamic_reserve:
+            if self._custom_g11(now):
+                value = program["rows"][slot-1]["soc"]
+            elif dynamic_reserve:
                 row = program["rows"][slot - 1]
                 value = (self._dynamic_slot_reserve(now, row, active_slot, target, deadlines)
                          if row["grid_charge_allowed"] else floor)
@@ -5132,6 +5328,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                                            and all(value is not None for value in total_caps) else None)
         config["grid_current_max_a"] = (min(grid_caps) if valid
                                         and all(value is not None for value in grid_caps) else None)
+        if self._custom_g11(now):
+            config["g11_schedule"] = deepcopy(self._options["g11_schedule"])
         config["winter_share"] = share
         config["summer_period"] = self._summer_policy(now)
         config["battery_voltage_v"] = charging_inputs["voltage"]
@@ -5207,6 +5405,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 for at in [now.replace(hour=hour, minute=0, second=0, microsecond=0)]}
 
     def _accept_targets(self, plan, now):
+        if self._custom_g11(now):
+            return  # Forecasts never enter the G11 actuator target cache.
         statuses = ("ok", "unreachable") if self._real_tariff() else ("ok",)
         if (plan.get("status") not in statuses or plan.get("quality") != "valid" or
                 plan.get("source") != "own_deterministic_planner"):
@@ -5231,6 +5431,12 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     "source": "own_deterministic_planner", "generated_at": plan["generated_at"]}
 
     def _target(self, now):
+        if self._custom_g11(now):
+            program = self._tou_program(now)
+            if program.get("valid"):
+                row = program["rows"][program["active_slot"]-1]
+                return row["soc"], row["grid_charge_allowed"], "g11_schedule"
+            return self._effective_min_soc(), False, "invalid_tariff_configuration"
         if self._real_tariff():
             return self._tariff_target(now)
         winter, night, _, _, _ = self._window(now)
@@ -5540,12 +5746,16 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             target_key = self._target_key(now)
             target_deadline = (datetime.fromtimestamp(self._deadlines(now)[target_key], _TZ).isoformat()
                                if target_key is not None else None)
+            if self._custom_g11(now):
+                program = self._tou_program(now)
+                target_deadline = program.get("active_end")
+                target_key = f"g11_slot_{program['active_slot']}" if program.get("valid") else None
             public_plan = deepcopy(plan)
-            public_plan["tariff_slot_targets"] = remember_tariff_slot_targets(now,
+            public_plan["tariff_slot_targets"] = ([] if self._custom_g11(now) else remember_tariff_slot_targets(now,
                 {**self._options, "_soc_source": self._sources.get("soc")},
                 tariff_slot_targets(now, self._options, public_plan,
                     inputs["soc"] if inputs["soc_valid"] else None, floor),
-                self._memory["tariff_slot_history"])
+                self._memory["tariff_slot_history"]))
             history = self._soc_history if self._soc_history.get("source") == self._sources.get("soc") else {}
             # The trace is display-only, never a fallback for live telemetry.
             public_plan["soc_trace"] = history.get("trace", [])
@@ -5581,6 +5791,10 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 ongoing or sequence != getattr(self, "_published_error_sequence", 0)) else None
             self._published_error_sequence = sequence
             control["summer_control"] = deepcopy(self._summer_status)
+            if self._custom_g11(now) and top_control is None:
+                live_program = self._tou_program(now)
+                if live_program.get("valid"):
+                    control["g11_slot"] = deepcopy(live_program["rows"][live_program["active_slot"]-1])
             return {"mode": self.mode, "owner": {"active": active, "conflicts": self._owner_conflicts()},
                     "status": control.get("runtime_reason", "active" if active else "shadow"),
                     "error": self._last_error, "conflicts": conflicts,

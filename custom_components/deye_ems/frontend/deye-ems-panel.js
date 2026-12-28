@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "5.0.6";
+const PANEL_VERSION = "5.1.0";
 const PANEL_SECTION_STORAGE = "deye_ems:last-panel-section";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
@@ -119,7 +119,7 @@ const reasons = {
   planned:"Plan gotowy", initializing:"Uruchamianie", shadow:"Obserwacja",
   telemetry_invalid:"Brak poprawnych, świeżych pomiarów",
   waiting_tou_zero_current_readback:"Oczekiwanie na odczyt nastawy prądu z sieci równy 0 A przed zmianą godzin TOU",
-  waiting_tou_charge_off_readback:"Oczekiwanie na potwierdzenie wyłączenia ładowania przed zmianą TOU",waiting_tou_charge_defaults:"Oczekiwanie na potwierdzenie stanów Grid Charge zapisanej taryfy",
+  waiting_tou_charge_off_readback:"Oczekiwanie na potwierdzenie wyłączenia ładowania przed zmianą TOU",waiting_tou_charge_defaults:"Oczekiwanie na potwierdzenie stanów Grid Charge zapisanej taryfy",waiting_g11_soc_readback:"Oczekiwanie na odczyt sześciu progów SoC G11",
   waiting_tou_clock_readback:"Oczekiwanie na odczyt godzin TOU po zmianie",waiting_tou_clock_repair_readback:"Uzgadnianie kolejności godzin TOU — czekam na świeże odczyty",tariff_program_updated:"Przygotowano nowy harmonogram TOU — trwa weryfikacja",invalid_tou_clock_readback:"Doładowanie wstrzymane. Sprawdź dostępność i kolejność sześciu godzin TOU w Home Assistant.",
   bms_blocked:"Blokada ładowania baterii", grid_headroom:"Ograniczenie poborem z sieci",
   connection_other_phase_headroom:"Ograniczenie przyłącza na fazie poza falownikiem — ładowanie wstrzymane",
@@ -394,11 +394,11 @@ button,.button-link{border-radius:5px!important}
 }
 :is(button,.button-link):not([data-history-entity],.flow-hour,.ems-scroll-views,#ems-ha-menu,.ems-menu-toggle,.source-groups button,[data-dismiss-hardware-notice]):not(:disabled):not([aria-disabled=true]){
  background:var(--ems-action-bg)!important;
- color:var(--ems-value-setting)!important;
- border-color:#6b6d70!important;box-shadow:var(--ha-button-box-shadow,none)!important
+ color:var(--ems-action-color)!important;
+ border-color:var(--ems-action-border)!important;box-shadow:var(--ha-button-box-shadow,none)!important
 }
 :is(button,.button-link):not([data-history-entity],.flow-hour,.ems-scroll-views,#ems-ha-menu,.ems-menu-toggle,.source-groups button,[data-dismiss-hardware-notice]):hover:not(:disabled):not([aria-disabled=true]){
- background:var(--ems-button-hover,var(--ha-color-fill-primary-normal-hover,var(--secondary-background-color)))!important
+ background:var(--ems-action-hover)!important
 }
 `;
 
@@ -561,15 +561,23 @@ class DeyeEMSPanel extends HTMLElement {
     const owners=d.owner?.conflicts||d.owner?.blocking||d.conflicts||[];
     const reason=d.control?.runtime_reason||d.status;
     const waiting=active&&(Boolean(d.startup_control_issue)||reason==="waiting_for_startup_control");
-    const reconciling=active&&["hardware_mode_mismatch","correcting_inverter_settings","waiting_tou_charge_off_readback","waiting_tou_zero_current_readback","waiting_tou_clock_readback","waiting_tou_clock_repair_readback","waiting_tou_charge_defaults","invalid_tou_clock_readback","tariff_program_updated"].includes(reason);
+    const reconciling=active&&["hardware_mode_mismatch","correcting_inverter_settings","waiting_tou_charge_off_readback","waiting_tou_zero_current_readback","waiting_tou_clock_readback","waiting_tou_clock_repair_readback","waiting_tou_charge_defaults","waiting_g11_soc_readback","invalid_tou_clock_readback","tariff_program_updated"].includes(reason);
     // Clicking Start establishes intent. Pending measurements/settings are not active regulation.
     const style=active&&!waiting&&!reconciling&&this.snapshotFresh()&&d.inputs?.telemetry_valid===true&&!owners.length?"status-good":"status-info";
     const mode=waiting?"Oczekiwanie na pomiary":reconciling?"Uzgadnianie nastaw":active?"Sterowanie aktywne":this.configurationEditId?"Edycja ustawień":"Obserwacja";
     return {active,pending,style,mode};
   }
+  savedTariffName(){
+    const calendar=this.payload?.options?.tariff_calendar;
+    const saved=calendar?.profile_id==="legacy_g13"?calendar.label:calendar?.tariff||calendar?.label;
+    return saved?(calendar.profile_id==="legacy_g13"?saved:[calendar.operator_label,saved].filter(Boolean).join(" · ")):"Taryfa niepotwierdzona";
+  }
   modeControlsHtml(){
     const {active,pending,style,mode}=this.modePresentation();
-    return '<div class="ems-brand"><img src="/deye_ems_static/gaszu-mark.svg" width="38" height="38" alt="GASZU"><span>Deye EMS</span></div><div class="pill '+style+(active?'':' shadow')+'">'+this.historyValue('engine_mode',mode,'Tryb pracy EMS')+'</div><button id="mode" '+(this.busy?'disabled':'')+'>'+(active||pending||this.configurationEditId?'Zatrzymaj i obserwuj':'Włącz sterowanie')+'</button>';
+    const tariff=this.savedTariffName()+(this.g11Configured()?" · UPS":"");
+    // Use the committed tariff, never a draft selection. The header shares the
+    // existing engine-mode action and is refreshed even while a form has focus.
+    return '<div class="ems-brand"><img src="/deye_ems_static/gaszu-mark.svg" width="38" height="38" alt="GASZU"><span>Deye EMS</span></div><div class="pill ems-tariff-mode '+style+(active?'':' shadow')+'"><span class="ems-header-tariff">'+esc(tariff)+'</span><span class="ems-header-mode">'+this.historyValue('engine_mode',mode,'Tryb pracy EMS')+'</span></div><button id="mode" '+(this.busy?'disabled':'')+'>'+(active||pending||this.configurationEditId?'Zatrzymaj i obserwuj':'Włącz sterowanie')+'</button>';
   }
   bindLiveControls(root=this.shadowRoot,modeRoot=root){
     root.querySelectorAll("[data-dismiss-hardware-notice]").forEach(button=>button.addEventListener("click",()=>
@@ -584,7 +592,7 @@ class DeyeEMSPanel extends HTMLElement {
   }
   configurationEditorOpen(){
     const open=Boolean(this.solcastOpen||this.tariffOpen||this.hardwareOpen||this.sourceOpen||
-      this.seasonEditing||this.loadDraft||this.loadDelete);
+      this.seasonEditing||this.loadDraft||this.loadDelete||this.g11Draft);
     return open&&(this.dashboardEmbedded||this.configurationEditSection===this.activePanelSection);
   }
   async closeConfigurationEditors(){
@@ -592,7 +600,7 @@ class DeyeEMSPanel extends HTMLElement {
     // drafts and the precise server lease; never send an independent Start.
     const cleanup=[this.cancelSolcast(false),this.cancelTariff(false),this.cancelHardware(false),this.cancelSources(false)];
     this.seasonEditing=false;delete this.drafts.seasonDates;
-    this.loadDraft=null;this.loadDelete=null;this.loadError="";
+    this.loadDraft=null;this.loadDelete=null;this.loadError="";this.g11Draft=null;this.g11Error="";
     await Promise.all([...cleanup,this.finishConfigurationEdit()]);
   }
   async beginConfigurationEdit(){
@@ -624,7 +632,7 @@ class DeyeEMSPanel extends HTMLElement {
   }
   async command(args,draftKey=null,errorMessage=null){
     if(this.busy)return false;
-    const editing=["option","load_save","load_delete","load_toggle","season_dates","season_retention","top_balance_module"].includes(args.command);
+    const editing=["option","load_save","load_delete","load_toggle","season_dates","season_retention","top_balance_module","g11_schedule"].includes(args.command);
     const alreadyEditing=Boolean(this.configurationEditId);
     if(editing&&(this.solcastOpen||this.tariffOpen||this.hardwareOpen||this.sourceOpen)){this.error="Zakończ otwarty kreator przed zmianą innych ustawień.";this.render();return false;}
     if(editing&&(this.payload?.mode==="active"||this.postSavePending()||alreadyEditing)&&!await this.beginConfigurationEdit())return false;
@@ -904,7 +912,7 @@ class DeyeEMSPanel extends HTMLElement {
     if(compact)return [message,...issues.map(issue=>names[issue.source]+": "+issueNames[issue.reason]+".")]
       .map((line,index)=>this.runtimeNoticeHtml(index===0?"error":"warning",line)).join("");
     const level=state.status==="blocked"?"blocking":"info";
-    return '<div role="'+(state.status==="blocked"?'alert':'status')+'" class="notice '+(state.status==="blocked"?'ems-message':state.status==="active"&&this.payload?.mode==="active"&&this.snapshotFresh()?'success':'')+'" data-severity="'+level+'" data-post-save="'+esc(state.status)+'">'+this.noticeSeverityLabel(level)+'<p>'+(!this.snapshotFresh()?'Ostatni odczyt sprawdzania; oczekiwanie na aktualizację. ':'')+esc(message)+'</p>'+issues.map(issue=>'<p>'+esc(names[issue.source])+': '+esc(issueNames[issue.reason])+'.</p>').join("")+(state.plan_source==="own_conservative_fallback"?'<p>'+esc(this.fallbackPlanText(state.plan_reason))+'</p>':state.plan_source==="own_deterministic_planner"?'<p>Silnik używa bieżącego planu opartego na prognozie.</p>':'')+(this.postSavePending()?'<p>Sprawdzanie prowadzi silnik także po zamknięciu panelu. Przycisk „Zatrzymaj i obserwuj” anuluje automatyczne włączenie.</p>':'')+'</div>';
+    return '<div role="'+(state.status==="blocked"?'alert':'status')+'" class="notice '+(state.status==="blocked"?'ems-message':state.status==="active"&&this.payload?.mode==="active"&&this.snapshotFresh()?'success':'')+'" data-severity="'+level+'" data-post-save="'+esc(state.status)+'">'+this.noticeSeverityLabel(level)+'<p>'+(!this.snapshotFresh()?'Ostatni odczyt sprawdzania; oczekiwanie na aktualizację. ':'')+esc(message)+'</p>'+issues.map(issue=>'<p>'+esc(names[issue.source])+': '+esc(issueNames[issue.reason])+'.</p>').join("")+(state.plan_source==="own_conservative_fallback"?'<p>'+esc(this.fallbackPlanText(state.plan_reason))+'</p>':state.plan_source==="own_deterministic_planner"?'<p>Silnik używa bieżącego planu opartego na prognozie.</p>':state.plan_source==="g11_schedule"?'<p>Silnik używa zapisanego harmonogramu G11; prognoza nie zmienia TOU.</p>':'')+(this.postSavePending()?'<p>Sprawdzanie prowadzi silnik także po zamknięciu panelu. Przycisk „Zatrzymaj i obserwuj” anuluje automatyczne włączenie.</p>':'')+'</div>';
   }
   dismissActionError(){const message=this.actionError?.message;this.actionError=null;if(this.error===message)this.error="";this.render();}
   noticeSeverityLabel(level){
@@ -1302,6 +1310,7 @@ class DeyeEMSPanel extends HTMLElement {
   }
   planNoticeHtml(){
     const data=this.payload?.data||{},plan=data.plan||{};
+    if(this.g11Configured())return ""; // Forecast gaps cannot invalidate a saved UPS schedule.
     // Do not mistake a normal recalculation for a failure, or show an old
     // plan problem as current when the engine snapshot itself is stale.
     if(!this.snapshotFresh())return "";
@@ -1742,21 +1751,21 @@ class DeyeEMSPanel extends HTMLElement {
   }
   engineOverviewHtml({request,batteryChargeAmps,chargeCurrentHtml,floor,chargePaused}){
     const d=this.payload?.data??{},control=d.control??{},fresh=this.snapshotFresh(),calendar=this.payload?.options?.tariff_calendar;
-    const savedTariff=calendar?.profile_id==="legacy_g13"?calendar.label:calendar?.tariff||calendar?.label;
-    const tariffName=savedTariff?(calendar.profile_id==="legacy_g13"?savedTariff:[calendar.operator_label,savedTariff].filter(Boolean).join(" · ")):"Taryfa niepotwierdzona";
+    const tariffName=this.savedTariffName();
     const amps=value=>numeric(value)===null?"Brak odczytu":num(value,2)+" A";
     const timestamp=value=>updateTimestamp(value)===null?"Brak terminu":time(value);
     const percent=value=>numeric(value)===null?"Brak odczytu":num(value,1)+"%";
     const row=(tone,label,value,key)=>[tone,label,this.historyValue(key,esc(value),label)];
     const charge=chargePaused?"Wstrzymane":fresh&&typeof control.grid_charge_enabled==="boolean"?(control.grid_charge_enabled?"Włączone":"Wyłączone"):"Brak potwierdzenia";
     const current=this.flowBatteryCurrent();
+    const custom=this.g11Configured(),g11Row=this.payload?.options?.g11_schedule_status?.program?.rows?.find(r=>r.slot===this.payload?.options?.g11_schedule_status?.program?.active_slot);
     const groups=[
       ["Plan i taryfa",[
         row("forecast","Taryfa",fresh?tariffName:"Brak bieżącego odczytu taryfy","saved_tariff"),
         row("source","Aktualna strefa",fresh&&calendar?this.tariffImportZone(calendar,Date.now()):"Strefa niepotwierdzona","engine_tariff_zone"),
-        row("read","Następna zmiana strefy",fresh?timestamp(calendar?.next_change):"Brak terminu","engine_tariff_next_change"),
-        row("forecast","Następny cel baterii",percent(fresh?control.target_soc:null),"selected_soc"),
-        row("forecast","Termin celu",fresh?timestamp(control.target_deadline):"Brak terminu","selected_soc_deadline"),
+        row("read",custom?"Następna zmiana slotu":"Następna zmiana strefy",fresh?custom?timestamp(control.target_deadline):timestamp(calendar?.next_change):"Brak terminu","engine_tariff_next_change"),
+        row("forecast",custom?(g11Row?.grid_charge_allowed?"Cel ładowania slotu":"Dolny próg slotu"):"Następny cel baterii",percent(fresh?control.target_soc:null),"selected_soc"),
+        ...(custom?[]:[row("forecast","Termin celu",fresh?timestamp(control.target_deadline):"Brak terminu","selected_soc_deadline")]),
         row("source","Rezerwa EMS",percent(floor),"min_soc_percent"),
         row("read","Doładowanie z sieci",charge,"grid_charge_enabled")
       ]],
@@ -2271,6 +2280,7 @@ class DeyeEMSPanel extends HTMLElement {
       ["ems-overview","Podsumowanie"],["ems-meters","Układ instalacji"],
       ["ems-balance","TOP BALANCE"],["ems-forecast","Prognoza modelu"],
       ["ems-tariff","Taryfa"],
+      ...(this.g11Available()?[["ems-g11","Harmonogram G11"]]:[]),
       ...(this.dashboardEmbedded?[]:[["ems-seasons","Sezony"]]),["ems-settings","Konfiguracja"],
       ["ems-diagnostics","Diagnostyka"],
     ];
@@ -3091,6 +3101,11 @@ class DeyeEMSPanel extends HTMLElement {
     const rows=(Array.isArray(program.rows)?program.rows:[]).slice(0,7);
     const valid=program.valid===true&&rows.length===6&&rows.every(row=>row&&Number.isInteger(row.slot)&&row.slot>=1&&row.slot<=6&&typeof row.time==="string"&&/^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(row.time)&&typeof row.grid_charge_allowed==="boolean")&&new Set(rows.map(row=>row.slot)).size===6&&new Set(rows.map(row=>row.time)).size===6;
     if(!valid)return title+'<p class="notice warning" data-severity="warning">'+this.noticeSeverityLabel("warning")+'Brak kompletnego, poprawnego planu sześciu wpisów TOU. Sprawdź kalendarz i diagnostykę przed sterowaniem.</p></section>';
+    if(program.custom_g11===true){
+      const readback=this.snapshotFresh()?this.payload?.options?.g11_schedule_status?.readback||[]:[];
+      const display=(v,suffix="")=>v===null||v===undefined?"Brak odczytu":esc(String(v)+suffix);
+      return title+'<p>Harmonogram G11 · zapisane skuteczne cele i odczyty HA.</p><div class="table"><table><thead><tr><th>Slot</th><th>Godzina<br>cel / odczyt</th><th>SoC<br>cel / odczyt</th><th>Grid Charge<br>cel / odczyt</th></tr></thead><tbody>'+rows.map(r=>{const actual=readback.find(a=>a.slot===r.slot),flag=v=>v==="on"?"WŁ.":v==="off"?"WYŁ.":"Brak odczytu";return '<tr><td>'+r.slot+'</td><td>'+esc(r.time.slice(0,5))+' / '+display(actual?.time?.slice(0,5))+'</td><td>'+num(r.soc)+'% / '+display(actual?.soc,"%")+'</td><td>'+flag(r.grid_charge_allowed?"on":"off")+' / '+flag(actual?.grid_charge)+'</td></tr>';}).join("")+'</tbody></table></div></section>';
+    }
     // The operator calendar supplies the actual TOU template. Neither
     // today's weather nor the browser month is a tariff clock.
     const period=program.template_season==="winter"?"Godziny zimowe":program.template_season==="summer"?"Godziny letnie":"";
@@ -3200,6 +3215,12 @@ class DeyeEMSPanel extends HTMLElement {
   }
   tariffCalendarHtml(){
     const calendar=this.payload?.options?.tariff_calendar;
+    if(this.g11Configured()){
+      const status=this.payload?.options?.g11_schedule_status||{},program=status.program||{},row=program.rows?.find(item=>item.slot===program.active_slot);
+      return '<section aria-label="Taryfa G11"><h2 id="ems-tariff" tabindex="-1">G11 · taryfa całodobowa</h2><p>'+esc(this.savedTariffName())+' · jedna stawka przez całą dobę. Sterowanie zgodnie z własnym harmonogramem UPS.</p>'+
+        this.infoListHtml("Bieżący harmonogram",[["source","Aktywny slot",row?String(row.slot):"Brak odczytu"],["forecast",row?.grid_charge_allowed?"Cel ładowania":"Dolny próg",soc(row?.soc)!==null?num(row.soc)+"%":"Brak odczytu"],["read","Następna zmiana slotu",program.active_end?esc(time(program.active_end)):"Brak terminu"]])+
+        '<p class="legend">Godziny i progi zmienisz w zakładce Harmonogram G11. Prognoza modelu pokazuje przewidywany przebieg SoC, nie zmienia ustawień.</p></section>'+this.tariffCostsHtml();
+    }
     const heading='<section aria-label="Harmonogram taryfy"><h2 id="ems-tariff" tabindex="-1">Plan do 07:00</h2>';
     if(!calendar||typeof calendar!=="object"||Array.isArray(calendar))return heading+'<p>Oczekiwanie na zapisany kalendarz silnika.</p></section>'+this.tariffCostsHtml();
     const operator=calendar.operator_label||this.tariffCatalog?.operators?.find(row=>row.operator_id===(calendar.operator_id||calendar.operator))?.label||calendar.operator||"Dotychczasowy profil własny";
@@ -4233,6 +4254,84 @@ class DeyeEMSPanel extends HTMLElement {
     root.querySelectorAll("[data-load-field]").forEach(input=>input.addEventListener("input",()=>{if(this.loadDraft)this.loadDraft[input.dataset.loadField]=input.value;}));
     root.getElementById("load-form")?.addEventListener("submit",event=>{event.preventDefault();this.saveLoad();});
   }
+  g11Available(){return this.payload?.options?.g11_schedule_status?.available===true;}
+  g11Configured(){return this.g11Available()&&this.payload?.options?.g11_schedule_status?.configured===true;}
+  g11DefaultRows(){
+    const saved=this.payload?.options?.g11_schedule;
+    if(Array.isArray(saved)&&saved.length===6&&saved.every(r=>r&&typeof r.time==="string"&&typeof r.mode==="string"&&Number.isInteger(r.soc)))return saved.map(r=>({...r,soc:String(r.soc)}));
+    const defaults=["00:00","04:00","07:00","13:00","16:00","21:00"];
+    return defaults.map((time,i)=>({time:i===0?"00:00":time,mode:"",soc:""}));
+  }
+  g11Validation(rows){
+    const o=this.payload?.options||{},floor=numeric(o.effective_min_soc_percent),max=numeric(o.grid_max_soc_percent);
+    if(floor===null||max===null||floor>max||o.min_soc_bound_valid!==true)return "Brak potwierdzonego zakresu rezerwy i maksymalnego celu EMS.";
+    if(!Array.isArray(rows)||rows.length!==6)return "Wypełnij sześć slotów.";
+    let previous=-1;
+    for(let i=0;i<6;i++){
+      const r=rows[i],m=/^([01]\d|2[0-3]):([0-5]\d)$/.exec(r.time||""),n=m?Number(m[1])*60+Number(m[2]):-1, v=r.soc===""?null:Number(r.soc);
+      if(n<=previous||i===0&&n!==0)return "Slot 1 musi zaczynać się o 00:00, a kolejne godziny muszą rosnąć.";
+      if(!["charge","discharge"].includes(r.mode)||!Number.isInteger(v)||v<floor||v>max)return "Slot "+(i+1)+": wybierz tryb i całkowity SoC w zakresie "+num(floor)+"–"+num(max)+"%.";
+      previous=n;
+    }
+    return "";
+  }
+  async editG11(){
+    if(this.busy||!this.g11Available()||this.g11Draft)return;
+    this.g11Draft=this.g11DefaultRows();this.g11Error="";
+    if(!await this.beginConfigurationEdit()){this.g11Draft=null;this.g11Error="Nie udało się rozpocząć bezpiecznej edycji.";}
+    this.render();
+  }
+  async cancelG11(){this.g11Draft=null;this.g11Error="";await this.finishConfigurationEdit();this.render();}
+  async saveG11(){
+    const rows=this.g11Draft;
+    if(!rows||this.busy)return;
+    this.g11Error=this.g11Validation(rows);
+    if(this.g11Error){this.render();return;}
+    const saved=await this.command({command:"g11_schedule",g11_schedule:rows.map(r=>({time:r.time,mode:r.mode,soc:Number(r.soc)}))},null,"Home Assistant odrzucił harmonogram G11. Sprawdź wartości, taryfę i stan sterowania.");
+    if(saved){this.g11Draft=null;this.g11Error="";this.render();}
+  }
+  g11ScheduleHtml(){
+    const options=this.payload?.options||{},status=options.g11_schedule_status||{},program=status.program||{},editing=Boolean(this.g11Draft),rows=this.g11Draft||this.g11DefaultRows();
+    const statusLabels={unconfigured:"Nie zapisano własnego harmonogramu. Dotychczasowy mechanizm G11 działa do zapisu.",confirmed:"Potwierdzony odczyt wszystkich sześciu slotów Deye.",pending:"Zapisano harmonogram. EMS uzgadnia godziny, SoC i Grid Charge; oczekuje na odczyt zwrotny.",waiting_for_control:"Zapisano harmonogram. Włącz sterowanie EMS, aby zaprogramować Deye.",invalid:"Nieprawidłowy harmonogram lub brak potwierdzenia taryfy/limitów.",top_balance:"TOP BALANCE ma pierwszeństwo. Harmonogram wróci po zakończeniu."};
+    const visualStatus=this.snapshotFresh()?status.status:"unknown";
+    const text=visualStatus==="unknown"?"Oczekiwanie na aktualny odczyt stanu harmonogramu.":statusLabels[visualStatus]||"Oczekiwanie na aktualny stan harmonogramu.";
+    const action=editing?'<button id="g11-cancel"'+(this.busy?' disabled':'')+'>Anuluj</button><button id="g11-save"'+(this.busy?' disabled':'')+'>Sprawdź i zapisz</button>':'<button id="g11-edit"'+(this.busy||status.valid!==true||Boolean(this.payload?.data?.top_balance?.enabled)?' disabled':'')+'>Edytuj harmonogram</button>';
+    const fixed=editing?"":" disabled",modes={charge:"Ładuj i utrzymuj",discharge:"Zasilaj dom z magazynu"};
+    const minute=t=>/^\d{2}:\d{2}$/.test(t||"")?Number(t.slice(0,2))*60+Number(t.slice(3)):null;
+    const end=i=>i===5?"24:00":rows[i+1]?.time||"—";
+    const timelineValid=rows.every((r,i)=>minute(r.time)!==null&&(i===0?minute(r.time)===0:minute(r.time)>minute(rows[i-1].time)));
+    const bar=timelineValid?'<div class="g11-timeline" aria-label="Plan doby">'+rows.map((r,i)=>'<div class="g11-period '+(r.mode==="charge"?"g11-charge":r.mode==="discharge"?"g11-use":"g11-empty")+'" style="flex-grow:'+((i===5?1440:minute(end(i)))-minute(r.time))+'"><small>'+esc(r.time)+'–'+esc(end(i))+'</small><b>'+esc(r.soc!==""?r.soc+"%":"—")+'</b></div>').join("")+'</div>':"";
+    const limit=numeric(options.effective_min_soc_percent),max=numeric(options.grid_max_soc_percent);
+    const table=rows.map((r,i)=>{const actual=program.rows?.[i],clamped=!editing&&actual&&actual.soc!==Number(r.soc);
+      const select=editing?'<select aria-label="Tryb pracy slotu '+(i+1)+'" data-g11-field="mode" data-g11-slot="'+i+'"'+fixed+'><option value=""'+(!r.mode?' selected':'')+'>Wybierz tryb</option>'+Object.entries(modes).map(([v,label])=>'<option value="'+v+'"'+(r.mode===v?' selected':'')+'>'+label+'</option>').join("")+'</select>':'<div class="g11-value">'+esc(modes[r.mode]||"Nie wybrano")+'</div>';
+      const start=editing?'<input aria-label="Początek slotu '+(i+1)+'" data-g11-field="time" data-g11-slot="'+i+'" type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM" value="'+esc(r.time)+'"'+(i===0?' disabled':fixed)+'>':'<div class="g11-value">'+esc(r.time)+'</div>';
+      const goal=editing?'<input aria-label="SoC slotu '+(i+1)+'" type="number" min="'+(limit??0)+'" max="'+(max??100)+'" step="1" data-g11-field="soc" data-g11-slot="'+i+'" value="'+esc(r.soc)+'"'+fixed+'>':'<div class="g11-value">'+esc(r.soc!==""?r.soc+"%":"Nie wpisano")+'</div>';
+      return '<div class="g11-row" data-g11-row="'+(i+1)+'"><b class="g11-slot">Slot '+(i+1)+(program.active_slot===i+1?' <small>· aktywny</small>':'')+'</b><label>Od'+start+'</label><div><span class="g11-label">Do · auto</span><b data-g11-end="'+i+'">'+esc(end(i))+'</b></div><label class="g11-mode">Tryb pracy'+select+'</label><label>SoC (%)'+goal+(clamped?'<small>Efektywnie '+num(actual.soc)+'%</small>':'')+'</label><div><span class="g11-label">Grid Charge</span><b data-g11-gc="'+i+'" class="'+(r.mode==="charge"?'g11-on':'g11-off')+'">'+(r.mode==="charge"?"WŁ.":r.mode==="discharge"?"WYŁ.":"—")+'</b></div></div>';
+    }).join("");
+    return '<section id="ems-g11" tabindex="-1" aria-label="Harmonogram G11 / UPS">'+this.sectionHeaderHtml("Harmonogram G11 / UPS",action)+
+      '<p class="notice" data-severity="'+(visualStatus==="confirmed"?"success":visualStatus==="invalid"?"warning":"info")+'" data-g11-status="'+esc(visualStatus||"unknown")+'">'+this.noticeSeverityLabel(visualStatus==="confirmed"?"success":visualStatus==="invalid"?"warning":"info")+esc(text)+'</p>'+
+      (this.g11Error?'<p role="alert" class="notice warning" data-severity="warning">'+esc(this.g11Error)+'</p>':"")+
+      '<p>Harmonogram powtarza się codziennie. Planista tylko prognozuje, nie nadpisuje celów G11. Slot 1 zawsze zaczyna się o 00:00.</p>'+
+      (program.clamped?'<p class="notice warning" data-severity="warning">Zmienione limity EMS ograniczają zapisane wartości; widoczne są efektywne progi.</p>':"")+
+      '<h3>Plan doby</h3><div id="g11-preview-bar">'+bar+'</div><div class="g11-legend"><span>Ładuj i utrzymuj SoC</span><span>Zasilaj dom do progu SoC</span></div><h3>Przedziały Deye TOU</h3><div class="g11-table">'+table+'</div><p class="legend">Kolejny początek wyznacza koniec poprzedniego slotu. Limity BMS, falownika, przyłącza i rezerwa EMS pozostają nadrzędne. TOP BALANCE ma pierwszeństwo.</p><p class="legend">Po zapisie aktywny EMS uzgodni godziny, progi SoC i Grid Charge przy potwierdzonym 0 A i odczycie zwrotnym. W obserwacji zapis czeka na włączenie sterowania.</p></section>';
+  }
+  bindG11(){
+    const root=this.shadowRoot;
+    root.getElementById("g11-edit")?.addEventListener("click",()=>this.editG11());
+    root.getElementById("g11-cancel")?.addEventListener("click",()=>this.cancelG11());
+    root.getElementById("g11-save")?.addEventListener("click",()=>this.saveG11());
+    root.querySelectorAll("[data-g11-field]").forEach(el=>el.addEventListener("input",()=>{
+      if(!this.g11Draft)return;
+      const i=Number(el.dataset.g11Slot),k=el.dataset.g11Field;
+      if(!this.g11Draft[i]||!["time","mode","soc"].includes(k)||i===0&&k==="time")return;
+      this.g11Draft[i][k]=el.value;this.g11Error="";
+      if(k==="time"&&i>0){const prev=root.querySelector('[data-g11-end="'+(i-1)+'"]');if(prev)prev.textContent=el.value;}
+      if(k==="mode"){const gc=root.querySelector('[data-g11-gc="'+i+'"]');if(gc){gc.textContent=el.value==="charge"?"WŁ.":el.value==="discharge"?"WYŁ.":"—";gc.className=el.value==="charge"?"g11-on":"g11-off";}}
+      // Do not replace a focused input while typing. Update only the timeline.
+      const temp=globalThis.document?.createElement?.("div");
+      if(temp){temp.innerHTML=this.g11ScheduleHtml();const bar=root.getElementById("g11-preview-bar");if(bar)bar.innerHTML=temp.querySelector("#g11-preview-bar")?.innerHTML||"";}
+    }));
+  }
   colorScheme(){return this.payload?.appearance?.color_scheme==="technical"?"technical":"royal";}
   colorSchemeHtml(){
     const scheme=this.colorSchemeDraft??this.colorScheme();
@@ -4242,6 +4341,8 @@ class DeyeEMSPanel extends HTMLElement {
   }
   render(){
     this.restorePanelSection();
+    // The G11-only tab must disappear when a different tariff is saved.
+    if(this.activePanelSection==="ems-g11"&&!this.g11Available())this.activePanelSection="ems-tariff";
     const technical=this.colorScheme()==="technical";
     this.setAttribute?.("data-ems-color-scheme",this.colorScheme());
     // A polling response must not replace a focused input or its caret. Drafts
@@ -4256,7 +4357,7 @@ class DeyeEMSPanel extends HTMLElement {
     const hardwareNoticesChanged=hardwareNotices!==this.renderedHardwareNotices;
     const noticeStage=JSON.stringify([this.postSaveHtml(true),this.postSaveHtml(),this.actionErrorVisible(),this.savedNoticeVisible()]);
     const urgent=this.renderedNoticeStage!==noticeStage||this.renderedPostSave!==JSON.stringify(this.payload?.post_save_activation)||this.renderedSavedNotice!==this.savedWizardNotice||this.renderedTariffStage!==tariffStage||this.renderedActionError!==this.actionError?.message||this.renderedRuntimeError!==this.payload?.data?.error||this.renderedCurrentError!==this.payload?.data?.current_error||this.renderedRuntimeActivity!==this.payload?.data?.runtime_activity||this.renderedRuntimeNotice!==this.payload?.data?.runtime_notice||this.renderedTouSwitchNotice!==this.payload?.data?.tou_switch_notice||this.renderedConfigurationNotice!==this.payload?.data?.configuration_notice||this.renderedMode!==this.payload?.mode||this.renderedError!==this.error||this.renderedLoadsReady!==Array.isArray(this.payload?.effective_loads)||this.renderedSolcastStage!==solcastStage||sourceStageChanged||this.renderedSolcastError!==this.solcastError||this.renderedSolcastNotice!==this.solcastNotice||this.renderedHardwareStage!==hardwareStage||this.renderedTelemetryStage!==telemetryStage;
-    if(!urgent&&!hardwareNoticesChanged&&!this.busy&&this.shadowRoot.activeElement?.matches?.("input[data-key],input[data-season-retention],input[data-top-balance-field],input[data-load-field],input[data-source-field],select[data-source-field],input[data-hardware-field],select[data-hardware-field],input[data-tariff-field],select[data-tariff-field],input[data-solcast-field],select[data-solcast-field],select[data-topology],select[data-season-day],select[data-season-month]")){this.refreshLiveHeader();return;}
+    if(!urgent&&!hardwareNoticesChanged&&!this.busy&&this.shadowRoot.activeElement?.matches?.("input[data-g11-field],select[data-g11-field],input[data-key],input[data-season-retention],input[data-top-balance-field],input[data-load-field],input[data-source-field],select[data-source-field],input[data-hardware-field],select[data-hardware-field],input[data-tariff-field],select[data-tariff-field],input[data-solcast-field],select[data-solcast-field],select[data-topology],select[data-season-day],select[data-season-month]")){this.refreshLiveHeader();return;}
     this.renderedHardwareNotices=hardwareNotices;
     this.renderedMode=this.payload?.mode;this.renderedError=this.error;this.renderedLoadsReady=Array.isArray(this.payload?.effective_loads);
     this.renderedSolcastStage=solcastStage;this.renderedSolcastError=this.solcastError;this.renderedSolcastNotice=this.solcastNotice;
@@ -4296,7 +4397,7 @@ class DeyeEMSPanel extends HTMLElement {
       :card("Maksymalny prąd ustawiony w Deye",num(observedDeyeSetting,2),"A","Odczyt nastawy falownika. Automatyczny limit czeka na komplet pomiarów.","load","diagnostic_max_charge_current_number_value");
     // Use the same confirmed pause condition for the label and its warning tile.
     const chargePaused=fresh&&active&&d.inputs?.telemetry_valid===true&&Object.hasOwn(chargePauseMessages,c.current_hold_reason);
-    const sourceNames={own_plan:"bieżący plan",dated_cache:"ostatni poprawny plan",dated_cache_with_retained_raise:"plan z dodatkowym zapasem",unreachable_plan_raise:"podwyższony zapas",winter_fallback:"zapas na zimę",summer_emergency_fallback:"awaryjne doładowanie",own_deterministic_planner:"bieżący plan"};
+    const sourceNames={g11_schedule:"własny harmonogram G11",own_plan:"bieżący plan",dated_cache:"ostatni poprawny plan",dated_cache_with_retained_raise:"plan z dodatkowym zapasem",unreachable_plan_raise:"podwyższony zapas",winter_fallback:"zapas na zimę",summer_emergency_fallback:"awaryjne doładowanie",own_deterministic_planner:"bieżący plan"};
     const selectedSource=Object.hasOwn(sourceNames,c.target_source)?sourceNames[c.target_source]:"oczekiwanie na plan";
     // Green requires fresh validated measurements and an active regulator; a mode flag alone is insufficient.
     const phaseModel=c.phase_model==="aggregate_ct"?"Budżet sumaryczny w trybie Zero Export To CT":c.phase_model==="aggregate_load"?"Budżet sumaryczny w trybie Zero Export To Load":o.hardware_profile?.phases===1?"Falownik jednofazowy — faza "+(o.hardware_profile.inverter_phase||"niepotwierdzona"):fresh&&d.inputs?.grid_charge_balanced===true?"Bilansowanie poboru GRID potwierdzone":"Wariant zachowawczy — bilansowanie GRID niepotwierdzone";
@@ -4357,7 +4458,7 @@ class DeyeEMSPanel extends HTMLElement {
       '.hardware-notices{display:grid;gap:6px;margin-block:6px}.ems-current-message .hardware-notice{display:flex;align-items:center;justify-content:space-between;gap:8px}.hardware-notice>span{min-width:0;flex:1}.hardware-notice [data-dismiss-hardware-notice]{min-width:32px;min-height:32px;padding:0;flex:none;font-size:20px;line-height:1}'+
       /* A restrained data palette. Labels remain neutral; reading, setting,
          and fault colors are independent of navigation and card backgrounds. */
-      `:host{--ems-value-read:#b5ed9c;--ems-value-setting:${technical?"#ffe18a":"var(--gaszu-gold)"};--ems-value-fault:#ffb1b1;--ems-value-muted:#c0ccdf;--ems-action-bg:#2b2e32;--ems-action-hover:#3c4147}
+      `:host{--ems-value-read:#b5ed9c;--ems-value-setting:${technical?"#ffe18a":"var(--gaszu-gold)"};--ems-value-fault:#ffb1b1;--ems-value-muted:#c0ccdf;--ems-action-color:${technical?"#ffffff":"var(--ems-value-setting)"};--ems-action-bg:${technical?"#1c4451":"#2b2e32"};--ems-action-hover:${technical?"#245b55":"#3c4147"};--ems-action-border:${technical?"#30d158":"#6b6d70"};--ems-action-disabled-bg:${technical?"#263b3c":"#25282c"};--ems-action-disabled-color:${technical?"#a8bcb3":"#a8aeb5"};--ems-action-disabled-border:${technical?"#506b62":"#575b61"}}
       main :is(.meter-tile strong,.grid.stats strong,.flow-values strong,.model-power strong,.meter-phases dd,.load-reading b,.season-summary strong,.season-base strong,.season-complete-tile strong,.panel-info-list b,.source-record strong,.command-attempt-setting strong,.pv-metrics dd,.tn-row strong){color:var(--ems-value-read)}
       main :is(.meter-target strong,.model-target-grid strong,.panel-info-list .info-forecast b,.panel-info-list .info-source b,.source-record code,.source-meta b,.source-id,.balance-module-name,.load-reading small,.slot-card .slot-col strong,.tn-kpi.target b){color:var(--ems-value-setting)}
       main :is(input:not([type=checkbox],[type=radio],[type=range],[type=hidden],[type=button],[type=submit]),select):not(:disabled){color:var(--ems-value-setting);caret-color:var(--ems-value-setting)}
@@ -4375,7 +4476,7 @@ class DeyeEMSPanel extends HTMLElement {
       main .top-balance .panel-info-list .info-warning b{color:#ffca91}
       main :is(.history-value,.history-value:hover:not(:disabled)){color:inherit}
       main :is(button,.button-link):not([data-history-entity],.flow-hour,.ems-scroll-views,#ems-ha-menu,.ems-menu-toggle,.source-groups button,[data-dismiss-hardware-notice]):focus-visible{outline:2px solid var(--ems-value-setting);outline-offset:3px}
-      main :is(button,.button-link):not([data-history-entity],.flow-hour,.ems-scroll-views,#ems-ha-menu,.ems-menu-toggle,.source-groups button,[data-dismiss-hardware-notice]):is(:disabled,[aria-disabled=true]){background:#25282c!important;color:#a8aeb5!important;border-color:#575b61!important}
+      main :is(button,.button-link):not([data-history-entity],.flow-hour,.ems-scroll-views,#ems-ha-menu,.ems-menu-toggle,.source-groups button,[data-dismiss-hardware-notice]):is(:disabled,[aria-disabled=true]){background:var(--ems-action-disabled-bg)!important;color:var(--ems-action-disabled-color)!important;border-color:var(--ems-action-disabled-border)!important}
       main .model-power strong.model-power-unavailable{font-size:clamp(16px,2.1vw,21px)!important;letter-spacing:0;color:var(--ems-value-setting)}
       .tn-wrap{--tn-good:var(--ems-value-read);--tn-proj:var(--ems-value-setting)}
       .tn-key .measured-key{color:var(--tn-good)}.tn-key .measured-key::before{border-top:3px solid var(--tn-good)}
@@ -4385,6 +4486,11 @@ class DeyeEMSPanel extends HTMLElement {
       .flow-plot>svg>line{stroke:currentColor}`+
       (technical?`/* Technical palette: retain the pre-Royal HA background and blue console cards. */
 :host{--gaszu-panel:#192d50;--gaszu-node:#284e98;--gaszu-edge:#617fbc;--gaszu-ink:#f4f8ff;--gaszu-muted:#d1dff6;--gaszu-live:#b5ed9c;--gaszu-gold:#ffe18a;--gaszu-inverter:#165b50;--gaszu-inverter-border:#54ae99;--gaszu-wire:#63dfc7;--gaszu-idle-wire:#8194b2;--ems-section-text:#e0fff3;--ems-section-border:#69bda6;--ems-section-active-border:#a5ffe0;--ems-section-radius:6px;--ems-section-fill:linear-gradient(180deg,#206a5a,#12453e);--ems-section-active-fill:linear-gradient(180deg,#288672,#155f52)}
+/* Technical-only auxiliary button chrome. History values and chart hit areas remain readings, not action buttons. */
+.source-groups button,.ems-menu-toggle,[data-dismiss-hardware-notice]{background:var(--ems-action-bg);border-color:var(--ems-action-border);color:var(--ems-action-color)}
+.source-groups button:hover:not(:disabled),.ems-menu-toggle:hover:not(:disabled),[data-dismiss-hardware-notice]:hover:not(:disabled){background:var(--ems-action-hover);border-color:var(--ems-action-border)}
+.source-groups button[aria-pressed=true],.source-groups button[aria-pressed=true]:hover{background:linear-gradient(112deg,#116858,#13505b);border-color:#56c9b5;color:#fff}
+.source-groups button:disabled,.ems-menu-toggle:disabled,[data-dismiss-hardware-notice]:disabled{background:var(--ems-action-disabled-bg);color:var(--ems-action-disabled-color);border-color:var(--ems-action-disabled-border)}
 `:`/* GASZU shared emerald surface. Preserve semantic series colors and all
    existing controls. The HA host is not restyled; embedded cards stay transparent. */
 :host{
@@ -4429,10 +4535,15 @@ th{background:#132f25}tr:hover td{background:#1d4434}
 `)+`/* Shared branding and diagram layout, independent of color palette. */
 :host{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 .color-scheme-options{display:flex;flex-wrap:wrap;gap:12px 24px}.color-scheme-options label{display:flex;align-items:center;gap:8px;min-height:36px;color:var(--console-ink);font-size:15px;cursor:pointer}.color-scheme-options input[type=radio]{appearance:auto;width:18px;height:18px;margin:0;padding:0;accent-color:var(--ems-value-setting);flex:none}.color-scheme-options input:focus-visible{outline:2px solid var(--ems-value-setting);outline-offset:3px}
+.g11-table{display:grid;gap:6px;margin-block:12px}.g11-row{display:grid;grid-template-columns: minmax(50px,.7fr) minmax(103px,1fr) minmax(60px,.8fr) minmax(145px,2.4fr) minmax(66px,.85fr) minmax(68px,.85fr);gap:10px;align-items:end;padding:10px;border:1px solid var(--gaszu-edge);border-radius:6px;background:var(--gaszu-panel);min-width:0}.g11-row label,.g11-row>div{min-width:0}.g11-row input,.g11-row select,.g11-row .g11-value{box-sizing:border-box;min-width:0;min-height:36px!important;height:auto!important;margin-top:3px;padding:7px!important;font-size:13px!important;line-height:1.35!important}.g11-row .g11-value{display:flex;align-items:center;color:var(--ems-value-setting);border:1px solid var(--gaszu-edge);border-radius:5px;overflow-wrap:anywhere;background:var(--gaszu-node)}#ems-g11 :is(input,select,button){scroll-margin-block-start:calc(var(--ems-ha-offset,56px) + var(--ems-sticky-height,106px) + 24px)}.g11-row .g11-slot{align-self:center;overflow-wrap:anywhere}.g11-slot small,.g11-label{display:block;color:var(--gaszu-muted);font-size:12px}.g11-row>div{align-self:center}.g11-on{color:var(--ems-value-read)}.g11-off{color:var(--gaszu-muted)}.g11-timeline{display:flex;gap:2px;min-height:50px;border:1px solid var(--gaszu-edge);border-radius:6px;overflow:hidden;background:var(--gaszu-panel)}.g11-period{flex-basis:0;min-width:0;display:flex;flex-direction:column;justify-content:center;text-align:center;overflow:hidden;color:var(--gaszu-ink);padding:4px 0}.g11-period small{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.g11-period b{font-size:14px}.g11-charge{background:#205a40}.g11-use{background:#2b4146}.g11-empty{background:var(--gaszu-node)}.g11-legend{display:flex;gap:10px 24px;flex-wrap:wrap;font-size:12px;margin:6px 0 16px}.g11-legend span:before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:#205a40}.g11-legend span+span:before{background:#2b4146}@media(max-width:850px){.g11-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.g11-slot,.g11-mode{grid-column:1/-1}.g11-period small{display:none}}
 .ems-brand{display:flex;align-items:center;gap:8px;min-width:0;font-size:19px;font-weight:720;letter-spacing:-.3px}
 .ems-brand img{display:block;width:38px;height:38px;flex:none}
-.mode-controls{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px}
+.mode-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,40%) minmax(0,1fr);align-items:center;gap:8px}
 .mode-controls #mode{justify-self:end}
+.ems-controls .ems-tariff-mode{justify-self:center;min-width:0;white-space:normal;padding:7px 12px;border-radius:6px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;line-height:1.3;overflow-wrap:anywhere;max-width:100%}
+.ems-header-tariff{font-size:13px;font-weight:720;color:var(--ems-value-setting)}
+.ems-header-mode{font-size:13px;font-weight:650;color:var(--gaszu-ink)}
+.ems-header-mode .history-value{white-space:normal;color:inherit;text-align:center}
 .gaszu-topology{font-size:13px;color:var(--gaszu-muted);text-align:end;max-width:48%}
 .gaszu-flow-grid{position:relative;display:grid;grid-template-columns:26% 10% 28% 10% 26%;grid-template-rows:repeat(2,minmax(150px,1fr));min-width:0;isolation:isolate}
 .gaszu-flow-grid[data-gaszu-topology=ct]{grid-template-rows:repeat(3,minmax(126px,1fr))}
@@ -4493,9 +4604,10 @@ th{background:#132f25}tr:hover td{background:#1d4434}
   .gaszu-node[data-flow-tone=missing] .gaszu-value{font-size:15px}
   .gaszu-node small,.gaszu-node-detail{font-size:11px}
   .mode-controls{grid-template-columns:minmax(0,1fr) auto}
-  .ems-brand{font-size:16px}.ems-brand img{width:32px;height:32px}
-  .mode-controls .pill{grid-column:1/2;grid-row:2;justify-self:start}
-  .mode-controls #mode{grid-column:2;grid-row:1/3}
+  .ems-brand{font-size:16px;grid-column:1/-1}.ems-brand img{width:32px;height:32px}
+  .mode-controls .ems-tariff-mode{grid-column:1;grid-row:2;justify-self:stretch;padding:6px 8px}
+  .mode-controls #mode{grid-column:2;grid-row:2}
+  .ems-header-tariff,.ems-header-mode{font-size:12px}
 }
 `+
       '</style>'+this.homeAssistantBarHtml()+'<main'+(this.dashboardEmbedded?'':' data-ems-section="'+this.activePanelSection+'"')+'><div class="ems-controls"><header class="ems-header" aria-label="Sterowanie EMS"><div class="mode-controls">'+this.modeControlsHtml()+'</div>' +(this.dashboardEmbedded?'<button class="secondary ems-menu-toggle" id="ems-menu-toggle" aria-controls="ems-section-menu" aria-expanded="'+Boolean(this.sectionMenuOpen)+'">Sekcje</button>':'')+'</header><div class="ems-current-message">'+this.hardwareNoticesHtml()+this.runtimeMessagesHtml()+this.seasonStatusHtml()+'</div></div>'+
@@ -4507,11 +4619,11 @@ th{background:#132f25}tr:hover td{background:#1d4434}
       '<section><h2>Ładowanie akumulatora z sieci</h2>'+(!deyeLimitValid?'<p class="notice warning" data-severity="warning">'+this.noticeSeverityLabel("warning")+'EMS czeka na komplet pomiarów, żeby wyznaczyć automatyczny limit i dostępny prąd.</p>':'')+'<div class="grid stats">'+deyeLimitCard+card(batteryLimit.label,num(fresh&&d.inputs?.bms_valid===true?d.inputs.bms_cap_a:null,2),"A",batteryLimit.note,"info","battery_bms_cap")+card("Bieżący dostępny prąd",num(deyeLimitValid&&d.inputs?.telemetry_valid===true?c.cap_a:null,2),"A","Po uwzględnieniu ograniczeń baterii, falownika i przyłącza.",deyeLimitValid&&d.inputs?.telemetry_valid===true&&c.cap_a>0?"good":"info","charge_cap")+card("Aktualny prąd ładowania baterii",num(batteryChargeAmps,2),"A","Dane pobrane z falownika Deye.",batteryChargeAmps>0?"good":"info",null,chargeCurrentHtml)+'</div><p class="legend">Ładowanie z PV i z sieci korzysta ze wspólnego limitu baterii.</p>'+this.observationChargeReadingsHtml()+'</section>')+
       view('ems-balance',this.topBalanceHtml({balancing,restoring,balanceTarget,balanceVoltage,balanceEndCurrent,balanceModules,completed:d.top_balance_completed===true,endedAt:d.top_balance_ended_at,active,fresh,inputs:d.inputs,control:c,voltageHtml,chargeCurrentHtml}))+
       view('ems-forecast','<section><h2 id="ems-forecast" tabindex="-1">Prognoza modelu</h2>'+
-        this.pvObservationHtml()+this.modelTargetNoticesHtml()+this.pvMetricsHtml()+this.modelTargetsHtml(false)+
+        this.pvObservationHtml()+(this.g11Configured()?'<p class="notice" data-severity="info">Prognoza według harmonogramu G11. Nie zmienia godzin ani progów użytkownika.</p>':this.modelTargetNoticesHtml())+this.pvMetricsHtml()+this.modelTargetsHtml(false)+
       this.modelChartHtml(chart.points,floor,chart.limited)+this.pvPriorityHtml()+
       '</section>'+
       '<section class="solcast-panel" aria-label="Solcast"><h2>Solcast</h2>'+this.solcastForecastHtml()+this.solcastUsageHtml()+'</section>')+
-      view('ems-tariff',this.tariffCalendarHtml())+
+      view('ems-tariff',this.tariffCalendarHtml())+(this.g11Available()?view('ems-g11',this.g11ScheduleHtml()):"")+
       // Only the embedded card uses a shared disclosure. Standalone tabs own their content.
       (this.dashboardEmbedded?settingsDisclosure:'<div class="ems-section-content">')+
       // Standalone tabs isolate the calendar; the embedded card keeps it with settings.
@@ -4553,7 +4665,7 @@ th{background:#132f25}tr:hover td{background:#1d4434}
         ["forecast","Moc baterii",this.historyValue("measurement_battery_power",num(this.kw("battery_power"))+" kW","Moc baterii")],
         ["read","Tryb bilansowania",esc(phaseModel)]
       ])+'</section>')+
-      view('ems-forecast',this.summerStrategyHtml()+this.flowChartHtml(rows))+(this.dashboardEmbedded?'</details>':'</div>')+'<footer>Własny silnik Deye EMS · Wersja '+PANEL_VERSION+'.</footer></div></div></main>';
+      view('ems-forecast',(this.g11Configured()?"":this.summerStrategyHtml())+this.flowChartHtml(rows))+(this.dashboardEmbedded?'</details>':'</div>')+'<footer>Własny silnik Deye EMS · Wersja '+PANEL_VERSION+'.</footer></div></div></main>';
     const details=this.dashboardEmbedded
       ? this.shadowRoot.getElementById("settings-toggle")?.parentElement??this.shadowRoot.querySelector("details")
       : null;
@@ -4583,6 +4695,7 @@ th{background:#132f25}tr:hover td{background:#1d4434}
     this.bindTariff();
     this.shadowRoot.getElementById("action-error-dismiss")?.addEventListener("click",()=>this.dismissActionError());
     this.bindLiveControls();
+    this.bindG11();
     if(focusOtherSources)this.shadowRoot.getElementById("sources-other-toggle")?.focus({preventScroll:true});
     if(focusedSourceGroup)this.shadowRoot.getElementById("source-choice-"+focusedSourceGroup)?.focus({preventScroll:true});
     for(const value of ["technical","royal"]){
