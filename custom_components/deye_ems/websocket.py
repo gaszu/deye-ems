@@ -68,9 +68,12 @@ async def status(hass, connection, msg):
     if coordinator is None:
         connection.send_error(msg["id"], "not_loaded", "Deye EMS is not loaded")
         return
+    payload = _panel_payload(hass, coordinator)
     if msg.get("edit_id"):
-        get_post_save_manager(hass).touch_edit(coordinator, msg["edit_id"])
-    connection.send_result(msg["id"], _panel_payload(hass, coordinator))
+        # A browser can reconnect with an ID from a retired coordinator.
+        # Report validity without creating any edit or changing control mode.
+        payload["configuration_edit_valid"] = get_post_save_manager(hass).touch_edit(coordinator, msg["edit_id"])
+    connection.send_result(msg["id"], payload)
 
 
 @websocket_api.websocket_command({vol.Required("type"): "deye_ems/tariff_catalog"})

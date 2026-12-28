@@ -109,7 +109,10 @@ class PostSaveActivationManager:
         self.cancel(entry.entry_id, "configuration_changed")
         previous = getattr(entry, "runtime_data", None) if previous_runtime is _UNSET else previous_runtime
         ticket = _Ticket(entry, previous)
-        ticket.resume = not (edit and edit["stopped"])
+        # A settings reload may continue a running operator intent, never
+        # silently override an explicit STOP on the previous coordinator.
+        ticket.resume = (not (edit and edit["stopped"])
+                         and getattr(previous, "auto_resume_requested", True))
         self._tickets[entry.entry_id] = ticket
         if self._closed:
             ticket.cancelled = True
@@ -201,11 +204,13 @@ class PostSaveActivationManager:
         # browser cannot indefinitely suspend the EMS; expiry still checks the
         # same runtime/configuration and passes normal activation preflight.
         edit = self._edits.get(coordinator.entry.entry_id)
-        if not edit or edit["id"] != edit_id or edit["coordinator"] is not coordinator:
-            return
+        if (not edit or edit["id"] != edit_id or edit["coordinator"] is not coordinator
+                or edit["stopped"] or coordinator.mode != "shadow"):
+            return False
         if edit.get("timer"):
             edit["timer"].cancel()
         edit["timer"] = asyncio.get_running_loop().call_later(300, self.finish_edit, coordinator, edit_id)
+        return True
 
     def finish_edit(self, coordinator, edit_id, *, allow_resume=True):
         """Resume only the unchanged runtime owned by this exact edit session.
@@ -304,6 +309,14 @@ class PostSaveActivationManager:
                 and getattr(entry, "runtime_data", None) is coordinator
                 and coordinator is not ticket.previous_runtime)
 
+    async def _record_hard_block(self, ticket, coordinator, reason):
+        # Record terminal conditions on the exact current runtime. Otherwise a
+        # crash would resurrect an older paused editor's active intent.
+        record = getattr(coordinator, "async_record_activation_block", None)
+        if callable(record) and self._guard(ticket, coordinator):
+            await record(reason, activation_guard=lambda: self._guard(ticket, coordinator))
+        return self._guard(ticket, coordinator)
+
     async def _run(self, ticket):
         deadline, recalculated = self._monotonic() + self._timeout, False
         last_reason, last_issues = "waiting_for_reload", []
@@ -327,7 +340,8 @@ class PostSaveActivationManager:
                     raise
                 except Exception:
                     if self._current(ticket):
-                        self._status(ticket, "blocked", "activation_conditions_failed")
+                        if await self._record_hard_block(ticket, coordinator, "activation_conditions_failed"):
+                            self._status(ticket, "blocked", "activation_conditions_failed")
                     return
                 if not self._guard(ticket, coordinator):
                     if self._current(ticket):
@@ -336,7 +350,8 @@ class PostSaveActivationManager:
                 if self._monotonic() >= deadline:
                     break
                 if not isinstance(verdict, dict):
-                    self._status(ticket, "blocked", "activation_conditions_failed")
+                    if await self._record_hard_block(ticket, coordinator, "activation_conditions_failed"):
+                        self._status(ticket, "blocked", "activation_conditions_failed")
                     return
                 recalculated = recalculated or verdict.get("recalculated") is True
                 last_issues = _issues(verdict.get("issues"))
@@ -348,8 +363,9 @@ class PostSaveActivationManager:
                     except Exception as error:
                         if self._current(ticket):
                             reason = getattr(error, "code", None)
-                            self._status(ticket, "blocked", reason if reason in _CONFIGURATION_REASONS
-                                         else "activation_failed", last_issues)
+                            if await self._record_hard_block(ticket, coordinator, reason):
+                                self._status(ticket, "blocked", reason if reason in _CONFIGURATION_REASONS
+                                             else "activation_failed", last_issues)
                         return
                     if self._guard(ticket, coordinator):
                         if getattr(coordinator, "mode", None) == "active":
@@ -362,6 +378,9 @@ class PostSaveActivationManager:
                     return
                 last_reason = verdict.get("reason")
                 if last_reason not in ("waiting_for_measurements", "waiting_for_plan"):
+                    await self._record_hard_block(ticket, coordinator, last_reason)
+                    if not self._guard(ticket, coordinator):
+                        return
                     self._status(ticket, "blocked", last_reason if last_reason in _CONFIGURATION_REASONS
                                  else "activation_conditions_failed", last_issues)
                     return

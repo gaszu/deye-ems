@@ -148,12 +148,12 @@ def verify_button_style(page):
       const properties=['backgroundColor','backgroundImage','color','borderTopWidth','borderTopStyle','borderTopColor','borderRadius','fontSize','fontWeight','paddingTop','paddingRight','paddingBottom','paddingLeft','minHeight','lineHeight','boxShadow'];
       const expected=getComputedStyle(ref);
       const paletteErrors=[];
-      if(expected.backgroundColor!=='rgb(43, 46, 50)'||expected.color!=='rgb(255, 225, 138)')
+      if(expected.backgroundColor!=='rgb(43, 46, 50)'||expected.color!=='rgb(231, 223, 199)')
         paletteErrors.push({label:'main action palette',actual:[expected.backgroundColor,expected.color]});
       // Check real rendered values, not just the presence of CSS declarations.
       for(const [query,color] of [['.meter-good strong','rgb(181, 237, 156)'],
-        ['.meter-target strong','rgb(255, 225, 138)'],['.source-record code','rgb(255, 225, 138)'],
-        ['.balance-module-name','rgb(255, 225, 138)'],['.panel-info-list .info-success b','rgb(181, 237, 156)']]){
+        ['.meter-target strong','rgb(231, 223, 199)'],['.source-record code','rgb(231, 223, 199)'],
+        ['.balance-module-name','rgb(231, 223, 199)'],['.panel-info-list .info-success b','rgb(181, 237, 156)']]){
         for(const element of root.querySelectorAll(query)){
           if(element.getClientRects().length&&getComputedStyle(element).visibility!=='hidden'&&getComputedStyle(element).color!==color)
             paletteErrors.push({label:query,actual:getComputedStyle(element).color,expected:color});

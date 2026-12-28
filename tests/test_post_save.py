@@ -72,6 +72,22 @@ class Harness:
 
 
 class PostSaveTests(unittest.IsolatedAsyncioTestCase):
+    async def test_stopped_edit_id_never_renews_and_config_reload_keeps_stop(self):
+        h = Harness(); co = h.old; co.entry = h.entry; co.mode = "active"
+        await h.manager.begin_edit(co, "active-editor")
+        self.assertTrue(h.manager.touch_edit(co, "active-editor"))
+        h.manager.cancel(h.entry.entry_id, "manual_stop")
+        self.assertFalse(h.manager.touch_edit(co, "active-editor"))
+        h.manager.finish_edit(co, "active-editor")
+        self.assertFalse(h.manager.is_editing(h.entry.entry_id))
+        self.assertEqual(co.mode, "shadow")
+        co.auto_resume_requested = False
+        ticket = h.manager.begin(h.entry)
+        h.entry.runtime_data = Authority()
+        h.manager.after_reload(ticket, True)
+        self.assertEqual((await h.finish(ticket))["status"], "cancelled")
+        self.assertEqual(h.entry.runtime_data.mode, "shadow")
+
     async def test_cancelled_active_edit_runs_guarded_resume_on_same_runtime(self):
         h = Harness(); co = h.old; co.entry = h.entry; co.mode = "active"
         await h.manager.begin_edit(co, "active-edit")

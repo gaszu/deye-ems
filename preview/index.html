@@ -724,7 +724,7 @@
       if(resume&&example.post_save_activation.status!=="waiting")previewActivateAfterSave();
     }
     if(message.command==="mode"){
-      if(message.mode==="shadow"&&previewEdit)previewEdit.resume=false;
+      if(message.mode==="shadow"&&previewEdit){previewEdit.resume=false;previewEdit.stopped=true;}
       example.mode=message.mode;
       if(message.mode==="shadow"&&["waiting","checking"].includes(example.post_save_activation.status)){clearTimeout(previewActivationTimer);example.post_save_activation={status:"cancelled",reason:"activation_cancelled",issues:[],updated_at:new Date().toISOString()};}
     }
@@ -745,7 +745,10 @@
     // scenario. A changed reserve only raises the current example target.
     if(message.command==="option"&&message.key==="min_soc_percent")
       example.data.control.target_soc=Math.max(example.data.control.target_soc??75,example.options.min_soc_percent);
-    return structuredClone(example);
+    const status=structuredClone(example);
+    if(message.type==="deye_ems/status"&&message.edit_id)
+      status.configuration_edit_valid=Boolean(previewEdit?.id===message.edit_id&&!previewEdit.stopped&&example.mode==="shadow");
+    return status;
   }};
   // Use the loaded panel’s registration so the demo follows future version bumps.
   // These synthetic values are local to the offline preview only.

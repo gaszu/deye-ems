@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "5.0.1";
+const PANEL_VERSION = "5.0.2";
 const PANEL_SECTION_STORAGE = "deye_ems:last-panel-section";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
@@ -493,6 +493,12 @@ class DeyeEMSPanel extends HTMLElement {
   }
   async refresh(){
     if(!this._hass||this.busy||this.statusFlight)return;
+    // Do not renew a lease merely because a stale browser remembers its ID.
+    // The configuration section must actually own an open editor.
+    if(this.configurationEditId&&!this.configurationEditorOpen()){
+      await this.closeConfigurationEditors();
+      return;
+    }
     const request=++this.requestSequence;
     const flight={};this.statusFlight=flight;
     let timeout;
@@ -500,11 +506,22 @@ class DeyeEMSPanel extends HTMLElement {
       // Do not start overlapping polls or let a slow response invalidate every
       // earlier response. A lost WebSocket response must not freeze the panel.
       const payload=await Promise.race([
-        this._hass.callWS({type:"deye_ems/status",...(this.configurationEditId?{edit_id:this.configurationEditId}:{})}),
+        this._hass.callWS({type:"deye_ems/status",...(this.configurationEditId&&
+          globalThis.document?.visibilityState!=="hidden"?{edit_id:this.configurationEditId}:{})}),
         new Promise((_,reject)=>{timeout=setTimeout(()=>reject(new Error("status_timeout")),8000);})
       ]);
       if(request!==this.requestSequence||this.busy)return;
       this.payload=this.mergeUpdateStatus(payload);this.error="";this.statusReadFailed=false;
+      if(this.configurationEditId&&payload?.configuration_edit_valid===false){
+        // Core restart or an expired lease must not show a fictitious active
+        // edit or replay a draft against a replacement controller.
+        this.configurationEditId=null;
+        this.configurationEditSection=null;
+        // Preserve non-secret unsaved values until the operator explicitly
+        // closes or reopens the editor; do not renew or replay the old lease.
+        this.clearSolcastSecret();
+        this.error="Sesja edycji wygasła. Zakończ edycję i otwórz ustawienia ponownie.";
+      }
     }catch{
       if(request!==this.requestSequence||this.busy)return;
       this.statusReadFailed=true;this.error="Brak połączenia ze stanem EMS. Ponawiam odczyt automatycznie.";
@@ -567,13 +584,29 @@ class DeyeEMSPanel extends HTMLElement {
     (modeRoot.getElementById?.("mode")??modeRoot.querySelector?.("#mode"))?.addEventListener("click",()=>
       this.command({command:"mode",mode:this.payload?.mode==="active"||this.postSavePending()||this.configurationEditId?"shadow":"active"}));
   }
+  configurationEditorOpen(){
+    const open=Boolean(this.solcastOpen||this.tariffOpen||this.hardwareOpen||this.sourceOpen||
+      this.seasonEditing||this.loadDraft||this.loadDelete);
+    return open&&(this.dashboardEmbedded||this.configurationEditSection===this.activePanelSection);
+  }
+  async closeConfigurationEditors(){
+    // A hidden editor should not keep the live engine paused. Close local
+    // drafts and the precise server lease; never send an independent Start.
+    const cleanup=[this.cancelSolcast(false),this.cancelTariff(false),this.cancelHardware(false),this.cancelSources(false)];
+    this.seasonEditing=false;delete this.drafts.seasonDates;
+    this.loadDraft=null;this.loadDelete=null;this.loadError="";
+    await Promise.all([...cleanup,this.finishConfigurationEdit()]);
+  }
   async beginConfigurationEdit(){
     if(this.configurationEditId)return this.payload?.mode==="shadow";
     if(this.payload?.mode!=="active"&&!this.postSavePending())return this.payload?.mode==="shadow";
     const id=globalThis.crypto?.randomUUID?.()||"edit_"+Date.now()+"_"+Math.random().toString(36).slice(2);
     this.configurationEditId=id;
+    this.configurationEditSection=this.activePanelSection;
     if(!await this.command({command:"edit_begin",edit_id:id},null,"Nie udało się bezpiecznie przygotować edycji. Sprawdź stan EMS.")){
-      this.configurationEditId=null;return false;
+      // A lost response can conceal an accepted edit_begin. Release the
+      // exact ID best-effort; expiry is the fallback if Core is unreachable.
+      await this.finishConfigurationEdit();return false;
     }
     if(this.payload?.mode!=="shadow"){await this.finishConfigurationEdit();return false;}
     return true;
@@ -582,6 +615,7 @@ class DeyeEMSPanel extends HTMLElement {
     const id=this.configurationEditId;
     if(!id)return;
     this.configurationEditId=null;
+    this.configurationEditSection=null;
     try{
       // The server honors this exact lease only. A committed options reload
       // or explicit STOP supersedes the old editor; late cancel cannot start it.
@@ -2393,11 +2427,19 @@ class DeyeEMSPanel extends HTMLElement {
       toggle?.setAttribute("aria-expanded",String(open));
     };
     toggle?.addEventListener("click",()=>setMenu(!this.sectionMenuOpen));
-    this.shadowRoot.querySelectorAll("[data-panel-section]").forEach(link=>link.addEventListener("click",event=>{
+    this.shadowRoot.querySelectorAll("[data-panel-section]").forEach(link=>link.addEventListener("click",async event=>{
       if(event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
-      const target=this.shadowRoot.getElementById(link.dataset.panelSection);
+      let target=this.shadowRoot.getElementById(link.dataset.panelSection);
       if(!target)return;
       event.preventDefault();
+      if(!this.dashboardEmbedded&&this.configurationEditId&&link.dataset.panelSection!==this.activePanelSection){
+        if(this.busy)return; // A save already in flight must settle first.
+        if(this.configurationEditorOpen()&&typeof globalThis.confirm==="function"&&
+          !globalThis.confirm("Zakończyć edycję i odrzucić niezapisane zmiany?"))return;
+        await this.closeConfigurationEditors();
+        target=this.shadowRoot.getElementById(link.dataset.panelSection);
+        if(!target)return;
+      }
       // Keep selection across telemetry refreshes and F5 on this browser tab.
       // The HA route and sidebar selection remain unchanged.
       if(!this.selectPanelSection(link.dataset.panelSection))return;
@@ -2409,7 +2451,7 @@ class DeyeEMSPanel extends HTMLElement {
         if(chart&&!this.seasonChartVisited){chart.scrollLeft=chart.scrollWidth;this.seasonChartVisited=true;}
       }
       this.shadowRoot.querySelectorAll("[data-panel-section]").forEach(item=>{
-        if(item===link)item.setAttribute?.("aria-current","location");
+        if(item.dataset.panelSection===link.dataset.panelSection)item.setAttribute?.("aria-current","location");
         else item.removeAttribute?.("aria-current");
       });
       this.revealSection(target,details);
@@ -4310,7 +4352,7 @@ class DeyeEMSPanel extends HTMLElement {
       '.hardware-notices{display:grid;gap:6px;margin-block:6px}.ems-current-message .hardware-notice{display:flex;align-items:center;justify-content:space-between;gap:8px}.hardware-notice>span{min-width:0;flex:1}.hardware-notice [data-dismiss-hardware-notice]{min-width:32px;min-height:32px;padding:0;flex:none;font-size:20px;line-height:1}'+
       /* A restrained data palette. Labels remain neutral; reading, setting,
          and fault colors are independent of navigation and card backgrounds. */
-      `:host{--ems-value-read:#b5ed9c;--ems-value-setting:#ffe18a;--ems-value-fault:#ffb1b1;--ems-value-muted:#c0ccdf;--ems-action-bg:#2b2e32;--ems-action-hover:#3c4147}
+      `:host{--ems-value-read:#b5ed9c;--ems-value-setting:var(--gaszu-gold);--ems-value-fault:#ffb1b1;--ems-value-muted:#c0ccdf;--ems-action-bg:#2b2e32;--ems-action-hover:#3c4147}
       main :is(.meter-tile strong,.grid.stats strong,.flow-values strong,.model-power strong,.meter-phases dd,.load-reading b,.season-summary strong,.season-base strong,.season-complete-tile strong,.panel-info-list b,.source-record strong,.command-attempt-setting strong,.pv-metrics dd,.tn-row strong){color:var(--ems-value-read)}
       main :is(.meter-target strong,.model-target-grid strong,.panel-info-list .info-forecast b,.panel-info-list .info-source b,.source-record code,.source-meta b,.source-id,.balance-module-name,.load-reading small,.slot-card .slot-col strong,.tn-kpi.target b){color:var(--ems-value-setting)}
       main :is(input:not([type=checkbox],[type=radio],[type=range],[type=hidden],[type=button],[type=submit]),select):not(:disabled){color:var(--ems-value-setting);caret-color:var(--ems-value-setting)}
@@ -4319,7 +4361,7 @@ class DeyeEMSPanel extends HTMLElement {
       main :is(.source-missing,.panel-info-list .info-warning b,.panel-info-list .is-missing b,.meter-info strong){color:var(--ems-value-setting)}
       main :is(.meter-alert strong,.source-record .source-alarm,.tn-kpi.high b,.tn-head.out .tn-nums>span:first-child strong){color:var(--ems-value-fault)}
       main :is(.notice,.ems-message,[role=alert]) :is(b,strong){color:inherit}
-      main :is(.notice,.ems-message)[data-severity=info]{--ems-tone:#e5c76a;--ems-tint:#e5c76a1a;color:var(--ems-value-setting)}
+      main :is(.notice,.ems-message)[data-severity=info]{--ems-tone:#c8c0a8;--ems-tint:#c8c0a81a;color:var(--ems-value-setting)}
       main :is(.notice,.ems-message)[data-severity=success]{--ems-tone:#80d982;--ems-tint:#80d98226;color:var(--ems-value-read)}
       main :is(.notice,.ems-message)[data-severity=warning]{--ems-tone:#f5ae5d;--ems-tint:#f5ae5d24;color:#ffca91}
       main :is(.notice,.ems-message):is([data-severity=error],[data-severity=blocking]){--ems-tone:#f37c7c;--ems-tint:#f37c7c26;color:var(--ems-value-fault)}
@@ -4340,9 +4382,9 @@ class DeyeEMSPanel extends HTMLElement {
    existing controls. The HA host is not restyled; embedded cards stay transparent. */
 :host{
   --gaszu-bg:#091210;--gaszu-panel:#0e241c;--gaszu-node:#194b38;--gaszu-edge:#337b5e;
-  --gaszu-ink:#e0fff3;--gaszu-muted:#a6c4be;--gaszu-live:#b5ed9c;--gaszu-gold:#ffe18a;
+  --gaszu-ink:#e0fff3;--gaszu-muted:#a6c4be;--gaszu-live:#b5ed9c;--gaszu-gold:#e7dfc7;
   --console-line:var(--gaszu-edge);--console-panel:var(--gaszu-panel);--console-ink:var(--gaszu-ink);
-  --console-muted:var(--gaszu-muted);--console-cyan:#69d5a5;--ems-surface:var(--gaszu-panel);
+  --console-muted:var(--gaszu-muted);--console-cyan:#69d5a5;--ems-surface:var(--gaszu-panel);--ems-info:var(--gaszu-gold);
   --primary-text-color:var(--gaszu-ink);--secondary-text-color:var(--gaszu-muted);
   --primary-color:#69d5a5;--primary-background-color:var(--gaszu-bg);--secondary-background-color:#132f25;
   --card-background-color:var(--gaszu-panel);--ha-card-background:var(--gaszu-panel);--divider-color:#356954;

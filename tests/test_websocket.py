@@ -203,6 +203,20 @@ class WebSocketTests(unittest.IsolatedAsyncioTestCase):
                        "async_save_load", "async_delete_load", "async_toggle_load"):
             getattr(co, method).assert_not_awaited()
 
+    async def test_unknown_edit_id_cannot_start_or_pause_after_reconnect(self):
+        module, _ = load_module()
+        for mode in ("active", "shadow"):
+            co = coordinator()
+            co.mode = mode
+            hass, connection = Hass(co), Connection(SimpleNamespace(is_admin=True))
+            module["status"](hass, connection, {"id": 41, "type": "deye_ems/status",
+                                              "edit_id": "expired-browser-lease"})
+            await hass.drain()
+            payload = connection.results[-1][1]
+            self.assertFalse(payload["configuration_edit_valid"])
+            self.assertEqual(payload["mode"], mode)
+            co.async_set_mode.assert_not_awaited()
+
     async def test_explicit_update_check_in_active_mode_does_not_touch_energy_engine(self):
         module, _ = load_module()
         co = coordinator()

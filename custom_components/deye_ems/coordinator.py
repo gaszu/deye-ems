@@ -155,7 +155,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         self._pv_evidence = None
         self._stopped = False
         self._plan_due = 0.0
-        self._memory = {"mode": "shadow", "target_cache": {}, "forecast_cache": {},
+        self._memory = {"mode": "shadow", "mode_intent": {}, "mode_history": {"events": []},
+                        "target_cache": {}, "forecast_cache": {},
                         "load_profiles": {}, "ledger": {}, "plan": {}, "observed_owners": {},
                         "slot_measurements": {}, "safety_raise": {},
                         "solcast_cache": {}, "solcast_context": {}, "solcast_seed": {}, "pv_shortfall": {},
@@ -367,6 +368,28 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         del events[:-50]
         self._runtime_history_dirty = True
 
+    @property
+    def auto_resume_requested(self):
+        # Older stores cannot distinguish a pause from STOP. Preserve legacy
+        # shadow rather than assuming permission to write after an upgrade.
+        intent = self._memory.get("mode_intent", {})
+        return intent.get("requested") == "active" if intent else self.mode == "active"
+
+    def _record_mode_event(self, requested, reason):
+        event = {"requested": requested, "reason": reason, "at": self._now().isoformat()}
+        history = self._memory["mode_history"]
+        events = history.get("events")
+        if not isinstance(events, list):
+            events = history["events"] = []
+        events.append(event)
+        del events[:-30]
+        self._runtime_history_dirty = True
+        _LOGGER.info("EMS mode intent: %s (%s).", requested, reason)
+        return event.copy()
+
+    def _record_mode_intent(self, requested, reason):
+        self._memory["mode_intent"] = self._record_mode_event(requested, reason)
+
     async def async_initialize(self):
         """Load state only. The caller performs the first coordinator refresh."""
         self._startup_plan_deadline = asyncio.get_running_loop().time() + 60
@@ -406,6 +429,12 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             if isinstance(existing_modules, list):
                 self._memory["top_balance_modules"]["entities"] = existing_modules.copy()
         self._memory = self._redact(self._memory)
+        # Accept only the bounded public audit records produced by this engine.
+        mode_events = self._memory["mode_history"].get("events")
+        self._memory["mode_history"]["events"] = [row for row in
+            (mode_events[-30:] if isinstance(mode_events, list) else ())
+            if isinstance(row, dict) and row.get("requested") in ("active", "shadow")
+            and isinstance(row.get("reason"), str) and _stamp(row.get("at")) is not None]
         events = self._memory["runtime_error_history"].get("events")
         restored = []
         for event in events[-50:] if isinstance(events, list) else ():
@@ -458,19 +487,48 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 previous=recovery.get("ordinary_positive_at"))
         # A restart does not grant authority over another controller, nor does
         # a restored active mode allow writes with unavailable telemetry.
-        if self.mode == "active" and self._post_save_status().get("status") in ("waiting", "checking"):
+        if (self.mode == "active" and self._memory["mode_intent"].get("requested") == "shadow"
+                and not self._memory["top_balance"]):
             self._memory["mode"] = "shadow"
             await self._save()
+        completion = self._post_save_status()
+        pending_reload = completion.get("status") in ("waiting", "checking")
+        if (completion.get("status") == "cancelled" and completion.get("reason") == "activation_cancelled"
+                and self.mode == "shadow" and self.auto_resume_requested):
+            # STOP can also arrive while the old coordinator is unloaded.
+            # Do not let the replacement's persisted edit intent supersede it.
+            self._record_mode_intent("shadow", "manual_stop")
+            await self._save()
+        if self.mode == "active" and pending_reload:
+            self._record_mode_intent("active", "configuration_pause")
+            self._memory["mode"] = "shadow"
+            await self._save()
+        elif (self.mode == "shadow" and not pending_reload and self.auto_resume_requested
+                and self._memory["mode_intent"].get("reason") == "configuration_pause"
+                and not self._memory["top_balance"]):
+            # The editor lease existed only in RAM. Its durable intent permits
+            # ordinary startup preflight, not a bypass of safety or ownership.
+            if self._owner_conflicts():
+                self._record_mode_intent("shadow", "ownership_conflict")
+            else:
+                self._memory["mode"] = "active"
+                self._record_mode_intent("active", "restored_configuration_pause")
+            await self._save()
         if self.mode == "active":
-            self._check_startup_control()
+            self._check_startup_control(initial=True)
 
-    def _check_startup_control(self):
+    def _check_startup_control(self, *, initial=False):
+        previous = self._startup_control_issue
         try:
             self._preflight(reconcile=True)
         except ValueError as error:
             self._startup_control_issue = str(error)
+            if initial or previous != self._startup_control_issue:
+                self._record_mode_event("active", "startup_preflight_blocked")
         else:
             self._startup_control_issue = None
+            if initial or previous is not None:
+                self._record_mode_event("active", "startup_preflight_ready")
 
     async def async_shutdown(self):
         """Cancel future work, without emitting hardware commands on unload."""
@@ -1052,6 +1110,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         async with self._lock:
             startup_issue = None
             previous_mode = self.mode
+            previous_intent = deepcopy(self._memory["mode_intent"])
             if mode == "shadow" and self._memory["top_balance"]:
                 # Stopping the entire EMS is not a return to its charging plan.
                 # Preserve this distinction across a multi-tick restoration.
@@ -1103,15 +1162,25 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     self._last_error = "observation_grid_limit_unavailable"
                 else:
                     await self._grid_attempt(limit, now.timestamp(), reason="mode_stop", handoff=True)
+            if mode == "active":
+                self._record_mode_intent("active", "manual_start" if activation_guard is None else "guarded_resume")
+            elif activation_guard is None:
+                # Commit STOP with the effective shadow state. Existing
+                # maintenance restoration must settle before that transition.
+                self._record_mode_intent("shadow", "manual_stop")
+            elif self.auto_resume_requested:
+                self._record_mode_intent("active", "configuration_pause")
             self._memory["mode"] = mode
             try:
                 await self._save()
             except BaseException:
                 if mode == "active":
                     self._memory["mode"] = "shadow" if activation_guard is not None else previous_mode
+                    self._memory["mode_intent"] = previous_intent
                 raise
             if activation_guard is not None and not permitted():
                 self._memory["mode"] = "shadow"
+                self._record_mode_intent("shadow", "activation_cancelled")
                 await self._save()
                 raise ValueError("activation_cancelled")
             if mode == "active" and self._last_error == "restored_active_preflight_failed":
@@ -1122,6 +1191,21 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             self._manual_start_waiting = startup_issue is not None
             self._clock_repair_candidate = None
         await self.async_request_refresh()
+
+    async def async_record_activation_block(self, reason, *, activation_guard):
+        """Persist a hard refusal, not a transient startup wait or manual STOP."""
+        async with self._lock:
+            if (self._stopped or self.mode != "shadow" or not self.auto_resume_requested
+                    or not activation_guard()):
+                return
+            # A previous owner must explicitly be released before another
+            # automatic attempt. Other hard configuration refusals may be
+            # retried by a subsequent intentional configuration save.
+            if reason == "configuration_owner":
+                self._record_mode_intent("shadow", "ownership_conflict")
+            else:
+                self._record_mode_intent("active", "activation_blocked")
+            await self._save()
 
     async def async_prepare_activation(self, *, recalculate=True):
         """Prepare a saved intent using ordinary guards and a dated own plan.
@@ -1878,6 +1962,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             # must include every newer quota reservation and hardware ledger.
             events = self._memory["runtime_error_history"]["events"]
             last_event = events[-1] if events else None
+            mode_events = self._memory["mode_history"]["events"]
+            last_mode_event = mode_events[-1] if mode_events else None
             last_stop = self._latest_charge_stop()
             writing = asyncio.create_task(self._store.async_save(self._redact(self._memory)))
             try:
@@ -1888,7 +1974,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 await writing
                 raise
             # Zdarzenie dopisane podczas zapisu musi trafić do kolejnego zapisu Store.
-            if (events[-1] if events else None) is last_event:
+            if ((events[-1] if events else None) is last_event
+                    and (mode_events[-1] if mode_events else None) is last_mode_event):
                 self._runtime_history_dirty = False
             if self._latest_charge_stop() is last_stop:
                 self._charge_stop_dirty = False
@@ -3526,6 +3613,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         conflicts = self._owner_conflicts()
         if conflicts and self.mode == "active":
             self._memory["mode"] = "shadow"
+            self._record_mode_intent("shadow", "ownership_conflict")
             self._last_error = "ownership_conflict"
             try:
                 await self._save()
@@ -5280,7 +5368,18 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     previous_context = context
             if context != previous_context:
                 if previous_context or self._options["topology"] == "load_with_external_ct":
-                    self._memory["mode"] = "shadow"
+                    # A compatible metadata revision invalidates the plan,
+                    # not the operator's authority. A real tariff, mapping or
+                    # hardware change must pass the approved settings flow.
+                    compatible = bool(previous_context) and all(
+                        context.get(k) == previous_context.get(k)
+                        for k in ("topology", "sources", "hardware", "combined_output_limit_kw", "tariff"))
+                    if self.mode == "active" and compatible and not self._owner_conflicts():
+                        self._record_mode_intent("active", "metering_context_recheck")
+                        self._check_startup_control(initial=True)
+                    elif self.mode == "active":
+                        self._memory["mode"] = "shadow"
+                        self._record_mode_intent("shadow", "metering_context_changed")
                     self._memory["plan"] = {}
                     self._memory["target_cache"] = {}
                     self._memory["safety_raise"] = {}
@@ -5302,6 +5401,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 # A new owner invalidates the operator's queued Start. Do not
                 # wait for the other controller to disappear and then take over.
                 self._memory["mode"] = "shadow"
+                self._record_mode_intent("shadow", "ownership_conflict")
                 self._manual_start_waiting = False
                 self._startup_control_issue = None
                 self._last_error = "ownership_conflict"
@@ -5459,6 +5559,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     "runtime_notice": runtime_notice(self.mode, control, inputs),
                     "runtime_error_history": deepcopy(self._memory["runtime_error_history"]["events"]),
                     "startup_control_issue": self._startup_control_issue if self.mode == "active" else None,
+                    "mode_intent": deepcopy(self._memory["mode_intent"]),
+                    "mode_history": deepcopy(self._memory["mode_history"].get("events", [])),
                     "top_balance": {key: self._memory["top_balance"].get(key) for key in ("enabled", "target", "max_voltage_v", "end_current_a", "module_current_entities")},
                     "top_balance_completed": self._memory["top_balance_result"].get("completed") is True,
                     "top_balance_ended_at": self._memory["top_balance_result"].get("ended_at"),
