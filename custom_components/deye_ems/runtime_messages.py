@@ -10,6 +10,8 @@ SOLAR_SELL_OFF_MESSAGE = "Solar Sell jest wyłączone w falowniku. Włącz je w 
 # entity states stay in diagnostics.
 CONFIGURATION_MESSAGES = {
     "configuration_reload": "Zapisana konfiguracja EMS czeka na przeładowanie. Ponów zapis lub przeładuj integrację przed włączeniem sterowania.",
+    "configuration_parameters": "Uzupełnij wymagane parametry EMS przed uruchomieniem sterowania.",
+    "configuration_g11_schedule": "W zakładce Harmonogram G11 zapisz wszystkie sześć slotów TOU.",
     "configuration_tariff": "Sprawdź profil taryfy, potwierdzenie umowy i zegar licznika.",
     "configuration_hardware": "Sprawdź model falownika, liczbę faz i limity sprzętu.",
     "configuration_reserve_source": "Brak prawidłowego odczytu Battery Low SOC. Sprawdź przypisaną encję i jednostkę procentową.",

@@ -122,10 +122,15 @@ class PerDeadlineAcceptance(unittest.TestCase):
 
 
 class FlatTariffRuntime(unittest.IsolatedAsyncioTestCase):
+    @staticmethod
+    def slots(soc, mode="charge"):
+        return [dict(time=time, mode=mode, soc=soc)
+                for time in ("00:00","04:00","07:00","13:00","16:00","21:00")]
+
     async def test_g11_at_86_percent_stops_108_a_and_corrects_all_tou_slots(self):
         h = Harness(when=datetime(2026, 12, 28, 17, 20, tzinfo=TZ),
                     options={**options("tauron_g11_2026"), "grid_max_soc_percent": 100,
-                             "min_soc_percent": 10, "capacity_kwh": 52})
+                             "min_soc_percent": 10, "capacity_kwh": 52, "g11_schedule": self.slots(86)})
         for row in h.co._tou_program(h.now)["rows"]:
             h.set(f"tou_time_{row['slot']}", row["time"])
             h.set(f"tou_gc_{row['slot']}", "on")
@@ -139,76 +144,66 @@ class FlatTariffRuntime(unittest.IsolatedAsyncioTestCase):
             h.set(f"grid_l{i}_power", 6433/3, "W")
             h.set(f"load_l{i}_power", 520/3, "W")
         h.active()
-        with patch.object(h.co, "_target", return_value=(86, False, "own_plan")):
-            await h.tick()
-            self.assertEqual(h.current_calls(), [0])
-            self.assertEqual(h.co.data["control"]["target_soc"], 86)
-            self.assertEqual(h.co.data["control"]["reason"], "target_reached")
-            self.assertEqual(float(h.co._state("grid_current_number").state), 0)
-            for i in range(1, 7):
-                self.assertEqual(float(h.co._state(f"tou_soc_{i}").state), 86)
-                self.assertEqual(h.co._state(f"tou_gc_{i}").state, "on")
-            h.advance(10)
-            h.set("soc", 85, "%")
-            h.set("battery_power", 0, "W")
-            h.set("grid_power", 520, "W")
-            for i in range(1, 4):
-                h.set(f"grid_l{i}_power", 520/3, "W")
-            await h.tick()
-            self.assertEqual(h.current_calls(), [0])
-        h.advance(60)
-        with patch.object(h.co, "_target", return_value=(80, False, "own_plan")):
-            await h.tick()
-        self.assertEqual([float(h.co._state(f"tou_soc_{i}").state) for i in range(1,7)],[80]*6)
-        self.assertEqual(h.current_calls(), [0])
+        for _ in range(8):
+            await h.tick();h.advance(65)
+            if h.co._g11_schedule_status(h.now)["confirmed"]:break
+        self.assertTrue(h.co._g11_schedule_status(h.now)["confirmed"])
+        self.assertTrue(h.current_calls() and all(v==0 for v in h.current_calls()))
+        self.assertEqual(h.co.data["control"]["target_soc"],86)
+        self.assertEqual([float(h.co._state(f"tou_soc_{i}").state) for i in range(1,7)],[86]*6)
+        self.assertTrue(all(h.co._state(f"tou_gc_{i}").state=="on" for i in range(1,7)))
+        h.set("soc",85,"%");h.set("battery_power",0,"W");h.set("grid_power",520,"W")
+        for i in range(1,4): h.set(f"grid_l{i}_power",520/3,"W")
+        await h.tick()
+        self.assertTrue(all(v==0 for v in h.current_calls()))
+        # A stale planner value is never authority for changing the saved slots.
+        h.co._memory["target_cache"]={"fake":{"soc_percent":80}}
+        h.advance(60);await h.tick()
+        self.assertEqual([float(h.co._state(f"tou_soc_{i}").state) for i in range(1,7)],[86]*6)
 
     async def test_g11_target_readback_precedes_any_positive_increase(self):
-        for confirmed in (True, False):
+        for confirmed in (True,False):
             with self.subTest(confirmed=confirmed):
-                h = Harness(when=datetime(2026, 12, 28, 17, 20, tzinfo=TZ),
-                            options={**options("tauron_g11_2026"), "grid_max_soc_percent": 100,
-                                     "min_soc_percent": 10, "capacity_kwh": 52})
+                h = Harness(when=datetime(2026,12,28,17,20,tzinfo=TZ),
+                            options={**options("tauron_g11_2026"),"grid_max_soc_percent":100,
+                                     "min_soc_percent":10,"capacity_kwh":52,"g11_schedule":self.slots(86)})
                 for row in h.co._tou_program(h.now)["rows"]:
-                    h.set(f"tou_time_{row['slot']}", row["time"])
-                    h.set(f"tou_gc_{row['slot']}", "on")
-                    h.set(f"tou_soc_{row['slot']}", 100, "%")
-                h.set("soc", 50, "%")
-                h.set("grid_current_number", 0, "A")
-                slot = h.co._tou_program(h.now)["active_slot"]
+                    h.set(f"tou_time_{row['slot']}",row["time"])
+                    h.set(f"tou_gc_{row['slot']}","on");h.set(f"tou_soc_{row['slot']}",100,"%")
+                h.set("soc",50,"%");h.set("grid_current_number",0,"A")
+                slot=h.co._tou_program(h.now)["active_slot"]
                 active_entity=h.co._sources[f"tou_soc_{slot}"]
                 current_entity=h.co._sources["grid_current_number"]
                 if not confirmed:
-                    async def delayed(domain, action, data, **kw):
-                        if data["entity_id"] == active_entity:
-                            h.calls.append((domain, action, deepcopy(data)))
-                            return
-                        await h.call(domain, action, data, **kw)
+                    async def delayed(domain,action,data,**kw):
+                        if data["entity_id"]==active_entity:
+                            h.calls.append((domain,action,deepcopy(data)));return
+                        await h.call(domain,action,data,**kw)
                     h.hass.services.async_call=delayed
-                h.active()
-                with patch.object(h.co, "_target", return_value=(86, False, "own_plan")):
-                    await h.tick()
-                writes=[(data["entity_id"],data.get("value")) for _,_,data in h.calls]
+                await h.co.async_set_mode("active")
+                for _ in range(8):
+                    h.advance(120);await h.tick()
+                    if any(v>0 for v in h.current_calls()):break
+                writes=[(d["entity_id"],d.get("value")) for _,_,d in h.calls]
                 self.assertIn((active_entity,86),writes)
                 if confirmed:
-                    self.assertTrue(h.current_calls(),writes)
-                    self.assertLess(writes.index((active_entity,86)), next(i for i,row in enumerate(writes) if row[0]==current_entity))
-                else:
-                    self.assertFalse(any(value>0 for value in h.current_calls()),writes)
+                    self.assertTrue(any(v>0 for v in h.current_calls()),writes)
+                    self.assertLess(writes.index((active_entity,86)),next(i for i,row in enumerate(writes) if row[0]==current_entity and row[1]>0))
+                else:self.assertFalse(any(v>0 for v in h.current_calls()),writes)
 
     async def test_g11_normal_summer_discharge_uses_reserve_not_maximum(self):
-        h = Harness(when=datetime(2026, 7, 10, 12, tzinfo=TZ),
-                    options={**options("tauron_g11_2026"), "grid_max_soc_percent":100,
-                             "min_soc_percent":10})
+        h=Harness(when=datetime(2026,7,10,12,tzinfo=TZ),
+                  options={**options("tauron_g11_2026"),"grid_max_soc_percent":100,"min_soc_percent":10,
+                           "g11_schedule":self.slots(10,"discharge")})
         for row in h.co._tou_program(h.now)["rows"]:
             h.set(f"tou_time_{row['slot']}",row["time"])
-            h.set(f"tou_gc_{row['slot']}","on")
-            h.set(f"tou_soc_{row['slot']}",100,"%")
-        h.set("soc",60,"%")
-        h.active()
-        with patch.object(h.co,"_target",return_value=(10,False,"own_plan")):
-            await h.tick()
+            h.set(f"tou_gc_{row['slot']}","on");h.set(f"tou_soc_{row['slot']}",100,"%")
+        h.set("soc",60,"%");h.active()
+        for _ in range(8):
+            await h.tick();h.advance(65)
+            if h.co._g11_schedule_status(h.now)["confirmed"]:break
         self.assertEqual([float(h.co._state(f"tou_soc_{i}").state) for i in range(1,7)],[10]*6)
-        self.assertFalse(any(value>0 for value in h.current_calls()))
+        self.assertFalse(any(v>0 for v in h.current_calls()))
 
     def test_g11_requires_exact_active_slot_target(self):
         h = Harness(when=datetime(2026, 12, 28, 17, 20, tzinfo=TZ),

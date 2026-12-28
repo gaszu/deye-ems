@@ -2,7 +2,7 @@
 
 ## Aktualizacja do 5.1.4
 
-Marketplace pobiera tylko pełną integrację z dedykowanej paczki deye-ems.zip, bez galerii. Instalacja ręczna z dotychczasowej wersjonowanej paczki nie zmienia się. Bez migracji encji, ustawień i algorytmu; restart Core nadal wymagany po aktualizacji.
+Marketplace pobiera tylko pełną integrację z dedykowanej paczki deye-ems.zip, bez galerii. Instalacja ręczna z dotychczasowej wersjonowanej paczki nie zmienia się. Bez migracji encji i ustawień; restart Core nadal wymagany po aktualizacji. G11 bez zapisanego harmonogramu pozostaje w obserwacji aż do jego uzupełnienia. Wszystkie taryfy blokują start przy brakujących kluczowych parametrach.
 
 ## Aktualizacja do 5.1.3
 

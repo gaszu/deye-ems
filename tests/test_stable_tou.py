@@ -358,7 +358,11 @@ class StableClockRuntime(unittest.IsolatedAsyncioTestCase):
 
     async def test_old_weekend_program_converts_in_active_only_after_zero_and_gc_off(self):
         for profile in ("tauron_g11_2026", "tauron_g13_2026"):
-            h = Harness(when=datetime(2026, 11, 15, 5, tzinfo=CAL.WARSAW), options=options(profile))
+            selected=options(profile)
+            if profile=="tauron_g11_2026":
+                selected["g11_schedule"]=[dict(time=time,mode="charge",soc=75)
+                    for time in ("00:00","04:00","07:00","13:00","16:00","21:00")]
+            h = Harness(when=datetime(2026, 11, 15, 5, tzinfo=CAL.WARSAW), options=selected)
             for slot, hour in enumerate((0, 3, 6, 9, 12, 18), 1):
                 h.set(f"tou_time_{slot}", f"{hour:02}:00:00")
             original, seen = h.call, []
@@ -376,7 +380,8 @@ class StableClockRuntime(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(seen)
             self.assertEqual(h.co.mode, "active")
             self.assertTrue(h.co._clocks_ok(h.now))
-            self.assertFalse(any(action == "turn_on" for _, action, _ in h.calls))
+            if profile!="tauron_g11_2026":
+                self.assertFalse(any(action == "turn_on" for _, action, _ in h.calls))
             self.assertFalse(any(value > 0 for value in h.current_calls()))
 
     async def test_already_stable_weekend_program_never_rewrites_clock_registers(self):

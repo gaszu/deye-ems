@@ -24,7 +24,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .const import (DEFAULT_OPTIONS, DEFAULT_SOURCES, DOMAIN,
-                    OPTION_RANGES, battery_source_profile, wizard_sources)
+                    OPTION_RANGES, OPTION_LABELS, battery_source_profile, wizard_sources)
 from .grid_control import (calculate_grid_charge_cap, calculate_grid_charge_increase_cap,
                            calculate_grid_charge as calculate_grid_charge_demand, charge_at_available_power)
 from .scheduled_current import (calculate_grid_charge, update_policy, dispatch_ready, initial_dispatch_ready,
@@ -879,7 +879,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             if floor > candidate["grid_max_soc_percent"]:
                 raise ConfigurationIssue("reserve_limit", "Rezerwa SoC przekracza maksymalny cel ładowania z sieci.")
             if key == "min_soc_percent":
-                await self._sync_reserve_locked(value)
+                if self._setup_defer_configuration_write():
+                    if value not in self.reserve_write_choices():
+                        raise ConfigurationIssue("reserve_option")
+                else:
+                    await self._sync_reserve_locked(value)
             if from_number_entity:
                 if candidate[key] != saved.get(key, self._options[key]):
                     # The options listener owns the guarded pause and readback,
@@ -887,9 +891,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     # pending number while the old coordinator owns control.
                     self.hass.config_entries.async_update_entry(self.entry, options={**saved, key: value})
                 return
-            if key == "topology":
-                # Keep the saved metering layout until the inverter reports
-                # the requested mode. Observation stays in force on any error.
+            if key == "topology" and not self._setup_defer_configuration_write() and not self._initial_setup_pending():
+                # With a complete setup confirm explicit topology changes.
+                # In incomplete setup the saved layout waits for activation.
                 await self._set_topology_work_mode(value)
             await self._cancel_planning()
             self._planning_revision += 1
@@ -921,7 +925,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             target = options["min_soc_percent"]
             if target > options["grid_max_soc_percent"]:
                 raise ConfigurationIssue("reserve_limit")
-            await self._sync_reserve_locked(target)
+            if self._setup_defer_configuration_write():
+                if target not in self.reserve_write_choices():
+                    raise ConfigurationIssue("reserve_option")
+            else:
+                await self._sync_reserve_locked(target)
 
     async def _sync_reserve_locked(self, reserve):
         """Journal an explicit write and retain the previous floor until HA confirms both settings."""
@@ -1231,10 +1239,20 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             self._clock_repair_candidate = None
         await self.async_request_refresh()
 
-    async def async_record_activation_block(self, reason, *, activation_guard):
+    async def async_record_initial_activation_pending(self, *, activation_guard):
+        """Keep first-install intent across an incomplete configuration save."""
+        async with self._lock:
+            if (self._stopped or self.mode != "shadow" or self.auto_resume_requested
+                    or self._memory.get("mode_intent", {}).get("reason") == "manual_stop"
+                    or not activation_guard()):
+                return
+            self._record_mode_intent("active", "initial_configuration")
+            await self._save()
+
+    async def async_record_activation_block(self, reason, *, activation_guard, initial_authorized=False):
         """Persist a hard refusal, not a transient startup wait or manual STOP."""
         async with self._lock:
-            if (self._stopped or self.mode != "shadow" or not self.auto_resume_requested
+            if (self._stopped or self.mode != "shadow" or not (self.auto_resume_requested or initial_authorized)
                     or not activation_guard()):
                 return
             # A previous owner must explicitly be released before another
@@ -1262,6 +1280,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                       if row.get("valid") is False and row.get("reason")]
             return dict(ready=False, reason=reason, issues=issues, recalculated=recalculated)
         now = self._now()
+        setup = self._setup_parameter_issues(now)
+        if setup:
+            return verdict("configuration_" + setup[0][0])
         inputs = self._read_inputs(now)
         if snapshot != self._options or source_snapshot != self._sources:
             return verdict("activation_conditions_failed")
@@ -2866,9 +2887,128 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             return self._options.get("pv_peak_kwp")
         return reference
 
+    def _setup_parameter_issues(self, now):
+        """Missing or invalid operator parameters never authorize inverter writes.
+
+        Availability of a previously configured sensor is a separate live
+        safety check; transient measurement gaps must not remove the ability
+        of a previously active regulator to issue a protective reduction.
+        """
+        issues = []
+        def add(kind, message):
+            issues.append((kind, message))
+        opts = self._options
+        g11 = self._g11_selected(now)
+        keys = ["capacity_kwh", "min_soc_percent", "grid_max_soc_percent",
+                "grid_import_limit_kw", "grid_phase_limit_kw", "inverter_max_power_kw",
+                "inverter_phase_max_power_kw", "discharge_max_kw"]
+        if opts.get("topology") == "load_with_external_ct":
+            keys.append("combined_output_limit_kw")
+        if not g11:
+            keys += ["pv_peak_kwp", "winter_weather_soc_percent", "summer_morning_soc_percent",
+                     "summer_export_limit_kw"]
+        for key in keys:
+            value = _number(opts.get(key))
+            low, high = OPTION_RANGES[key][:2]
+            if value is None or not low <= value <= high:
+                add("pv_capacity" if key == "pv_peak_kwp" else "parameters",
+                    "Uzupełnij lub popraw: " + OPTION_LABELS[key] + ".")
+        if not g11 and opts.get("pv_forecast_mode") == "specific_profile":
+            reference = _number(self._pv_reference_capacity())
+            if reference is None or not .1 <= reference <= 1000:
+                add("pv_reference", "Uzupełnij moc instalacji referencyjnej prognozy PV.")
+        # A calendar can expire while an active controller still needs to
+        # issue a protective zero. Calendar validity remains the existing
+        # preflight/runtime guard rather than a missing configured value.
+        if self._real_tariff() and (opts.get("tariff_contract_confirmed") is not True or not self._tariff_clock_explicit
+                or opts.get("tariff_clock_basis") not in ("local", "fixed_cet")):
+            issue = self._tariff_context(now).get("issue")
+            add("tariff", "Wybierz i potwierdź operatora, taryfę oraz zegar licznika."
+                + (" " + issue if issue else ""))
+        if g11:
+            if not self._custom_g11(now):
+                add("g11_schedule", "W zakładce Harmonogram G11 uzupełnij i zapisz wszystkie sześć slotów TOU.")
+            else:
+                try:
+                    validate_schedule(opts["g11_schedule"])
+                except ValueError:
+                    add("g11_schedule", "Popraw i zapisz wszystkie sześć slotów w Harmonogramie G11.")
+        minimum, maximum = _number(opts.get("min_soc_percent")), _number(opts.get("grid_max_soc_percent"))
+        if minimum is not None and maximum is not None and minimum > maximum:
+            add("reserve_limit", "Minimalny bezpieczny SoC nie może przekraczać maksymalnego celu ładowania.")
+        return issues
+
+    def _initial_setup_pending(self):
+        return (self.mode == "shadow" and bool(self._options.get("_tariff_save_id"))
+            and not any(event.get("reason") in ("manual_start", "guarded_resume") and event.get("requested") == "active"
+                for event in self._memory.get("mode_history", {}).get("events", [])))
+
+    def _setup_defer_configuration_write(self):
+        # A Save may complete the local configuration without programming the
+        # inverter. Once complete, the normal guarded reconciliation applies
+        # the saved reserve and topology; no speculative writes while waiting.
+        if self._setup_parameter_issues(self._now()):
+            return True
+        if not self._initial_setup_pending():
+            return False
+        try:
+            self._preflight(retake=True, reconcile=True)
+        except ValueError:
+            return True
+        return False
+
+    def _setup_source_blockers(self):
+        # List absent sources explicitly rather than offering a generic
+        # configuration error. Native Deye without a CCL sensor still uses
+        # the independently read maximum setting; optional PV is not a guard.
+        labels = {"soc": "SoC magazynu", "voltage": "napięcie magazynu",
+            "battery_power": "moc magazynu", "grid_current_number": "Max A Grid Charge",
+            "max_charge_current_number": "Max A Charge", "battery_low_soc": "Battery Low SOC",
+            "work_mode": "System Work Mode", "energy_priority": "Energy Management Priority",
+            "tou_enabled": "Time of Use", "bms_charge_current": "maksymalny prąd BMS",
+            "bms_blocking_charge": "blokada ładowania BMS", "battery_alarm": "alarm baterii",
+            "battery_fault": "błąd baterii", "grid_power": "moc portu GRID", "load_power": "moc LOAD",
+            "ct_grid_power": "moc przyłącza CT"}
+        required = ["soc", "voltage", "battery_power", "grid_current_number",
+                    "max_charge_current_number", "battery_low_soc", "work_mode",
+                    "energy_priority", "tou_enabled", *self._native_power_keys()]
+        native = self._options["battery_source_profile"] == "deye" and not self._sources.get("bms_blocking_charge")
+        required.extend(("battery_alarm","battery_fault") if native else ("bms_charge_current","bms_blocking_charge"))
+        if self._options.get("topology") == "load_with_external_ct":
+            required.append("ct_grid_power")
+            if self._options.get("connection_phases",3) != 1:
+                required.extend(f"ct_grid_l{i}_power" for i in range(1,4))
+        for i in range(1,4):
+            for source, label in (("grid","GRID"),("load","LOAD"),("ct_grid","CT")):
+                labels[f"{source}_l{i}_power"] = f"moc {label} L{i}"
+        for i in range(1,7):
+            for key, label in (("time","godzina początku"),("soc","próg SoC"),("gc","Grid Charge")):
+                name=f"tou_{key}_{i}"
+                required.append(name)
+                labels[name]=f"slot {i}: {label}"
+        missing = [labels[key] for key in required if self._state(key) is None or self._state(key).state in _BAD]
+        return ["W Źródłach danych przypisz lub sprawdź odczyt: " + ", ".join(missing) + "."] if missing else []
+
+    def _configuration_blockers(self, now):
+        issues = self._setup_parameter_issues(now)
+        messages = [message for _, message in issues]
+        if self.mode == "shadow" or self._startup_control_issue is not None:
+            messages.extend(self._setup_source_blockers())
+            try:
+                self._preflight(retake=True, reconcile=True)
+            except ConfigurationIssue as error:
+                if error.code not in {"configuration_"+kind for kind, _ in issues}:
+                    messages.append(str(error))
+            except ValueError:
+                messages.append("Sprawdź wymagane ustawienia i źródła danych EMS.")
+        return messages
+
     def _preflight(self, *, retake=False, reconcile=False, wait_for_fresh=False):
         if configuration_requires_reload(self.hass, self.entry.entry_id, self):
             raise ConfigurationIssue("reload", "Zapisano nową konfigurację, ale nie została jeszcze załadowana. Ponów zapis lub przeładuj integrację przed włączeniem sterowania.")
+        setup = self._setup_parameter_issues(self._now())
+        if setup:
+            raise ConfigurationIssue(setup[0][0], " ".join(message for _, message in setup))
         if self._real_tariff():
             context, program = self._tariff_context(self._now()), self._tou_program(self._now())
             if context.get("valid") is not True or program.get("valid") is not True:
@@ -2911,7 +3051,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         if len(set(writable)) != len(writable) or any(
                 not entity_id or (state := self.hass.states.get(entity_id)) is None or
                 state.state in _BAD for entity_id in writable):
-            raise ConfigurationIssue("writable_sources", "Every writable source must exist and have a unique mapping")
+            labels = ["Maksymalny prąd z sieci"] + [f"Slot {slot}: {field}" for slot in range(1, 7)
+                for field in ("SoC", "Grid Charge", "godzina początku")]
+            missing = [label for label, entity in zip(labels, writable) if not entity or writable.count(entity) != 1
+                or (state := self.hass.states.get(entity)) is None or state.state in _BAD]
+            raise ConfigurationIssue("writable_sources", "W Źródłach danych sprawdź: " + ", ".join(missing) + ".")
         inputs = self._read_inputs(now)
         details = activation_diagnostics(inputs.get("telemetry_details", []))
         issues = inputs.get("telemetry_issues", [])
@@ -3837,6 +3981,10 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         return await self._send_service(entity_id, action, value)
 
     async def _send_service(self, entity_id, action, value):
+        # The final common actuator boundary also protects explicit settings
+        # and a stale active intent. Config completeness is not a forecast.
+        if self._setup_parameter_issues(self._now()) or (self.mode == "shadow" and self._setup_defer_configuration_write()):
+            return False
         domain = entity_id.split(".", 1)[0]
         data = {"entity_id": entity_id}
         if value is not None:
@@ -5571,6 +5719,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             if self._stopped:
                 return self.data
             now = self._now()
+            if self.mode == "active" and self._setup_parameter_issues(now) and not self._memory["top_balance"]:
+                self._memory["mode"] = "shadow"
+                self._record_mode_intent("active", "activation_blocked")
+                self._startup_control_issue = None
+                await self._save()
             initial_record_changed = self._prepare_initial_window(now)
             bound = self._soc_lower_bound()
             guard = self._memory["soc_floor_guard"]
@@ -5807,6 +5960,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 if live_program.get("valid"):
                     control["g11_slot"] = deepcopy(live_program["rows"][live_program["active_slot"]-1])
             return {"mode": self.mode, "owner": {"active": active, "conflicts": self._owner_conflicts()},
+                    "configuration_blockers": self._configuration_blockers(now),
                     "status": control.get("runtime_reason", "active" if active else "shadow"),
                     "error": self._last_error, "conflicts": conflicts,
                     "current_error": current_error,

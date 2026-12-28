@@ -469,6 +469,14 @@ def verify_g11(browser, port):
             tab(page,"tariff"); assert page.get_by_role("heading",name="G11 · taryfa całodobowa").count()==1
             tab(page,"g11"); page.evaluate("async()=>{example.appearance.color_scheme='royal';await previewPanel.refresh()}")
             verify_button_style(page); verify_section_headers(page)
+            # Missing G11 table is explicitly read-only, with persistent
+            # actionable message above the editor at every viewport.
+            page.evaluate("async()=>{example.options.g11_schedule=null;updatePreviewG11();await previewPanel.refresh()}")
+            page.get_by_text("Sterowanie zablokowane do uzupełnienia konfiguracji.",exact=False).wait_for()
+            assert page.locator('[data-message-row="season"]').count()==0
+            assert page.get_by_text("Nie zapisano własnego harmonogramu.",exact=False).is_visible()
+            assert page.evaluate("example.mode")=="shadow"
+            assert page.locator("#ems-g11").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
             page.evaluate("applyPreviewScenario('g13')")
             page.wait_for_function("!previewPanel.shadowRoot.querySelector('[data-panel-section=ems-g11]')")
             assert page.locator("#ems-g11").count()==0

@@ -168,6 +168,10 @@ Letnia strategia 5.1.4: testy modelu pokrywają słoneczny dzień z obcięciem, 
 
 Kalendarz 2027: [testy przełomu lat](tests/test_tariff_rollover.py) obejmują 24-godzinną prognozę przed i po wejściu jej horyzontu w 2027 r., bieżący kalendarz przed i po północy, oba zegary, sześć slotów TOU, święta G12w i codzienną politykę G13. Nieweryfikowane profile nadal wygasają. Testy [rocznego odnowienia](tests/test_tariff_annual_calendar.py) oraz [weryfikatora](tests/test_tariff_annual_verifier.py) obejmują syntetyczne przejście do 2028 r., aktualizację kontekstu w tej samej minucie, ciągłość planu, brak zmiany reguł/ID i nastaw, cache przed wdrożeniem, awarie sieci i dysku, brak cofnięcia oraz odmowę niejednoznacznych dokumentów, zmienionych godzin i kolejności stref. Próby przyszłych dokumentów są syntetyczne; tylko wyciąg 2027 został pobrany i sprawdzony z rzeczywistego oficjalnego źródła.
 
+### Gotowość przed sterowaniem
+
+Testy wszystkich czterech taryf TAURON sprawdzają brak niezbędnego parametru lub źródła: start automatyczny i ręczny są blokowane, a komunikat identyfikuje brak. Test czystego G11 zachowuje wszystkie istniejące godziny, SoC, Grid Charge i prąd Deye, również przez zapis lokalnych parametrów, aż do jawnego zapisu sześciu slotów. Sprawdza wznowienie po uzupełnieniu i nadrzędność ręcznego STOP.
+
 ### Paczka Marketplace
 
 Test instalacyjny uruchamia generator, porównuje zawartość obu ZIP-ów do plików integracji i wypakowuje automatyczną paczkę bezpośrednio do katalogu custom_components/deye_ems, zgodnie z mechanizmem HA. Sprawdza manifest, pliki panelu, tłumaczenia, brak dodatkowych katalogów i stałą nazwę assetu w poleceniu publikacji.

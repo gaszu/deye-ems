@@ -13,7 +13,7 @@ DEFAULT_OPTIONS = {
     "tariff_profile": "legacy_g13",
     "tariff_clock_basis": "local",
     "tariff_contract_confirmed": False,
-    # No automatic migration: the custom G11 schedule takes over only on explicit save.
+    # No automatic migration: G11 cannot control until the user saves six slots.
     "g11_schedule": None,
     # Existing entries keep their explicitly configured limits and mappings.
     "inverter_model": "custom",

@@ -72,6 +72,8 @@ const chargePauseMessages = {
 };
 const configurationMessages={
   "configuration_reload": "Zapisana konfiguracja EMS czeka na przeładowanie. Ponów zapis lub przeładuj integrację przed włączeniem sterowania.",
+  "configuration_parameters": "Uzupełnij wymagane parametry EMS przed uruchomieniem sterowania.",
+  "configuration_g11_schedule": "Uzupełnij i zapisz wszystkie sześć slotów w zakładce Harmonogram G11.",
   "configuration_tariff": "Sprawdź profil taryfy, potwierdzenie umowy i zegar licznika.",
   "configuration_hardware": "Sprawdź model falownika, liczbę faz i limity sprzętu.",
   "configuration_reserve_source": "Brak prawidłowego odczytu Battery Low SOC. Sprawdź przypisaną encję i jednostkę procentową.",
@@ -994,7 +996,7 @@ class DeyeEMSPanel extends HTMLElement {
     return this.payload?.history_entities?.[key]?this.historyValue(key,"Historia","Historia ustawienia: "+label,"history-value setting-history"):"";
   }
   seasonStatusHtml(){
-    if(this.g11Configured())return ""; // Saved G11 is governed by the user slots, not the seasonal policy.
+    if(this.g11Available())return ""; // G11 has no seasonal control policy.
     const calendar=this.payload?.season_calendar;
     const names=seasonNames;
     if(!Object.hasOwn(names,calendar?.period))return "";
@@ -1366,7 +1368,9 @@ class DeyeEMSPanel extends HTMLElement {
     // in the shared header, not repeated in each view or shown for agreement.
     const topologyNotice=mismatch?this.runtimeNoticeHtml("error",
       "Niezgodność trybu falownika. Tryb pracy falownika to "+actualMode+", a EMS ustawiono na "+savedMode+". Sprawdź konfigurację przed uruchomieniem sterowania.","topology-mode"):"";
-    const important=ownerNotice+stale+runtimeAlert+capNotice+topologyNotice+this.planNoticeHtml();
+    const blockers=fresh&&Array.isArray(data.configuration_blockers)?data.configuration_blockers.filter(x=>typeof x==="string"&&x.trim()):[];
+    const setupNotice=blockers.length?this.runtimeNoticeHtml("blocking","Sterowanie zablokowane do uzupełnienia konfiguracji. "+blockers.join(" "),"configuration-blocked"):"";
+    const important=setupNotice+ownerNotice+stale+runtimeAlert+capNotice+topologyNotice+this.planNoticeHtml();
     const rejected=this.actionErrorVisible()?error(this.actionError.message):this.error&&this.error!==this.actionError?.message?error(this.error):"";
     const code=Object.hasOwn(data,"current_error")?data.current_error:data.error;
     const actions={
@@ -4296,7 +4300,7 @@ class DeyeEMSPanel extends HTMLElement {
   }
   g11ScheduleHtml(){
     const options=this.payload?.options||{},status=options.g11_schedule_status||{},program=status.program||{},editing=Boolean(this.g11Draft),rows=this.g11Draft||this.g11DefaultRows();
-    const statusLabels={unconfigured:"Nie zapisano własnego harmonogramu. Dotychczasowy mechanizm G11 działa do zapisu.",confirmed:"Potwierdzony odczyt wszystkich sześciu slotów Deye.",pending:"Zapisano harmonogram. EMS uzgadnia godziny, SoC i Grid Charge; oczekuje na odczyt zwrotny.",waiting_for_control:"Zapisano harmonogram. Włącz sterowanie EMS, aby zaprogramować Deye.",invalid:"Nieprawidłowy harmonogram lub brak potwierdzenia taryfy/limitów.",top_balance:"TOP BALANCE ma pierwszeństwo. Harmonogram wróci po zakończeniu."};
+    const statusLabels={unconfigured:"Nie zapisano własnego harmonogramu. EMS pozostaje w obserwacji i nie zmienia TOU w Deye do zapisu.",confirmed:"Potwierdzony odczyt wszystkich sześciu slotów Deye.",pending:"Zapisano harmonogram. EMS uzgadnia godziny, SoC i Grid Charge; oczekuje na odczyt zwrotny.",waiting_for_control:"Zapisano harmonogram. Włącz sterowanie EMS, aby zaprogramować Deye.",invalid:"Nieprawidłowy harmonogram lub brak potwierdzenia taryfy/limitów.",top_balance:"TOP BALANCE ma pierwszeństwo. Harmonogram wróci po zakończeniu."};
     const visualStatus=this.snapshotFresh()?status.status:"unknown";
     const text=visualStatus==="unknown"?"Oczekiwanie na aktualny odczyt stanu harmonogramu.":statusLabels[visualStatus]||"Oczekiwanie na aktualny stan harmonogramu.";
     const action=editing?'<button id="g11-cancel"'+(this.busy?' disabled':'')+'>Anuluj</button><button id="g11-save"'+(this.busy?' disabled':'')+'>Sprawdź i zapisz</button>':'<button id="g11-edit"'+(this.busy||status.valid!==true||Boolean(this.payload?.data?.top_balance?.enabled)?' disabled':'')+'>Edytuj harmonogram</button>';

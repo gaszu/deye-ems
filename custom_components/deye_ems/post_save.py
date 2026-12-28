@@ -21,6 +21,8 @@ _CONFIGURATION_REASONS = frozenset((
     "configuration_reload",
     "configuration_tariff",
     "configuration_hardware",
+    "configuration_parameters",
+    "configuration_g11_schedule",
     "configuration_reserve_source",
     "configuration_reserve_limit",
     "configuration_topology",
@@ -314,7 +316,8 @@ class PostSaveActivationManager:
         # crash would resurrect an older paused editor's active intent.
         record = getattr(coordinator, "async_record_activation_block", None)
         if callable(record) and self._guard(ticket, coordinator):
-            await record(reason, activation_guard=lambda: self._guard(ticket, coordinator))
+            await record(reason, activation_guard=lambda: self._guard(ticket, coordinator),
+                         initial_authorized=ticket.previous_runtime is None)
         return self._guard(ticket, coordinator)
 
     async def _run(self, ticket):
@@ -335,6 +338,12 @@ class PostSaveActivationManager:
                     continue
                 self._status(ticket, "checking", last_reason, last_issues)
                 try:
+                    if ticket.previous_runtime is None:
+                        pending = getattr(coordinator, "async_record_initial_activation_pending", None)
+                        if callable(pending):
+                            await pending(activation_guard=lambda: self._guard(ticket, coordinator))
+                    if not self._guard(ticket, coordinator):
+                        return
                     verdict = await coordinator.async_prepare_activation(recalculate=not recalculated)
                 except asyncio.CancelledError:
                     raise

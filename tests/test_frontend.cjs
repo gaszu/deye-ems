@@ -4879,3 +4879,14 @@ test("G11 tab is conditional, user schedule is explicit and validation is strict
   await panel.saveG11();const command=calls.find(m=>m.command==="g11_schedule");assert.equal(command.g11_schedule.length,6);assert.equal(command.g11_schedule[0].time,"00:00");assert.equal(command.g11_schedule[0].soc,60);assert.equal(command.g11_schedule[0].grid_current_a,35);assert.ok(!("grid_current_a" in command.g11_schedule[1]));assert.ok(!("grid_current_a" in command.g11_schedule[2]));assert.equal(panel.g11Draft,null);assert.match(panel.g11ScheduleHtml(),/Włącz sterowanie EMS/);
   panel.payload.options.g11_schedule_status={available:false};panel.render();assert.equal(panel.activePanelSection,"ems-tariff");assert.ok(!panel.panelSections().some(([id])=>id==="ems-g11"));
 });
+
+test("configuration blockers remain visible independently of historical activation status and tariff",async()=>{
+  const {panel}=fixture();
+  panel.payload.data.configuration_blockers=["Uzupełnij Pojemność magazynu.","Uzupełnij harmonogram G11."];
+  for(const tariff of ["tauron_g11_2026","tauron_g13_2026","tauron_g12w_2026"]){
+    panel.payload.options.tariff_profile=tariff;
+    assert.match(panel.runtimeMessagesHtml(),/Sterowanie zablokowane do uzupełnienia konfiguracji.*Pojemność magazynu.*harmonogram G11/);
+  }
+  panel.payload.data.configuration_blockers=[];
+  assert.doesNotMatch(panel.runtimeMessagesHtml(),/Sterowanie zablokowane do uzupełnienia konfiguracji/);
+});

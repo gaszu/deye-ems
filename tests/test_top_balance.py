@@ -63,8 +63,11 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
 
     async def running_tariff_charge(self, topology="load_only", profile="tauron_g13_2026"):
         from test_tariff_runtime import options
-        h = Harness(options={**options(profile), "topology": topology,
-                             "winter_weather_soc_percent": 75})
+        selected = {**options(profile), "topology": topology, "winter_weather_soc_percent": 75}
+        if profile == "tauron_g11_2026":
+            selected["g11_schedule"] = [dict(time=time,mode="charge",soc=75)
+                for time in ("00:00","04:00","07:00","13:00","16:00","21:00")]
+        h = Harness(options=selected)
         if topology == "load_with_external_ct":
             h.set("work_mode", "Zero Export To CT")
             h.set("ct_grid_power", 1800, "W")
@@ -73,7 +76,9 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
         for row in h.co._tou_program(h.now)["rows"]:
             h.set(f"tou_time_{row['slot']}", row["time"])
             h.set(f"tou_gc_{row['slot']}", "on" if row["grid_charge_allowed"] else "off")
-            h.set(f"tou_soc_{row['slot']}", 95, "%", attributes={"max": 100})
+            h.set(f"tou_soc_{row['slot']}", row.get("soc",95), "%", attributes={"max": 100})
+        if profile=="tauron_g11_2026":
+            h.co._memory["applied_tou_defaults"]={"signature":h.co._tou_defaults_signature(h.co._tou_program(h.now))}
         h.set("soc", 40, "%")
         await h.tick()
         h.active()
@@ -425,7 +430,7 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(all(value > 0 for value in h.current_calls()))
                 self.assertFalse(any(action == "turn_off" for _, action, _ in h.calls[first:]))
 
-    async def test_g11_top_balance_uses_its_own_goal_then_returns_to_live_plan(self):
+    async def test_g11_top_balance_uses_its_own_goal_then_returns_to_saved_slot(self):
         h = await self.running_tariff_charge(profile="tauron_g11_2026")
         slot=h.co._tou_program(h.now)["active_slot"]
         self.assertEqual(float(h.co._state(f"tou_soc_{slot}").state),75)
@@ -434,13 +439,13 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
         await h.tick()
         self.assertEqual(float(h.co._state(f"tou_soc_{slot}").state),100)
         h.co._options["winter_weather_soc_percent"]=86
-        h.set("soc",80,"%")
+        h.set("soc",70,"%")
         await h.co.async_set_top_balance(False)
         for _ in range(4):
             h.advance(10)
             await h.tick()
         self.assertEqual(h.co._memory["top_balance"],{})
-        self.assertEqual(float(h.co._state(f"tou_soc_{slot}").state),86)
+        self.assertEqual(float(h.co._state(f"tou_soc_{slot}").state),75)
         self.assertTrue(all(value>0 for value in h.current_calls()))
 
     async def test_stop_reduces_current_to_available_bms_limit_without_zero(self):
