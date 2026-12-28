@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "5.0.0";
+const PANEL_VERSION = "5.0.1";
 const PANEL_SECTION_STORAGE = "deye_ems:last-panel-section";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
@@ -1385,7 +1385,7 @@ class DeyeEMSPanel extends HTMLElement {
     // The coordinator validates each physical input before publishing it and
     // sends null for a rejected reading. This fallback is for display only.
     if(/^(?:battery_power|voltage|current_a|grid_port_(?:l[123]_)?power|raw_load_(?:l[123]_)?power)$/.test(key))return numeric(input[key]);
-    if(!/^(?:grid_(?:l[123]_)?power|load_power|outside_load_w)$/.test(key)||input.topology!==this.payload?.options?.topology)return null;
+    if(!/^(?:grid_(?:l[123]_)?power|load_(?:l[123]_)?power|outside_load_w)$/.test(key)||input.topology!==this.payload?.options?.topology)return null;
     if(input.topology==="load_only"&&key!=="outside_load_w")return numeric(input[key]);
     if(input.topology==="load_with_external_ct"&&input.outside_power_valid===true&&!input.topology_error)return numeric(input[key]);
     return null;
@@ -2199,26 +2199,40 @@ class DeyeEMSPanel extends HTMLElement {
     const names=single?["L1","L2","L3"].includes(phase)?[phase]:[]:["L1","L2","L3"];
     return names.map(name=>({name,key:key+name.toLowerCase()+"_power",power:this.topologyKw(key+name.toLowerCase()+"_power")}));
   }
+  meteringLoadPhases(ct){
+    const o=this.payload?.options||{},h=o.hardware_profile||{};
+    const phases=ct?h.connection_phases??o.connection_phases:h.phases??o.inverter_phases;
+    const phase=h.inverter_phase??o.inverter_phase;
+    const names=phases===1?["L1","L2","L3"].includes(phase)?[phase]:[]:["L1","L2","L3"];
+    // LOAD-only means the physical output; CT means the whole house, not
+    // the calculated backup-output branch. Never split the aggregate.
+    const input=this.payload?.data?.inputs;
+    return names.map(name=>{
+      const key=(ct?"load_":"raw_load_")+name.toLowerCase()+"_power";
+      const power=ct&&(input?.outside_power_valid!==true||input?.topology_error)?null:this.topologyKw(key);
+      return {name,key:"load_"+name.toLowerCase()+"_power",power};
+    });
+  }
   meteringPowerHtml(power){
     // Keep small signed flows visible when one decimal place in kW would round them to zero.
     if(power!==null&&power!==0&&Math.abs(power)<0.05)return esc(num(power*1000,1))+' <small>W</small>';
     return esc(num(power))+' <small>kW</small>';
   }
-  meteringTile(label,key,description,phases=null){
+  meteringTile(label,key,description,phases=null,load=false){
     const power=this.topologyKw(key);
     // Keep signed phase readings. The total uses a magnitude and a verbal
     // direction so an inverter export is never described as grid import.
     let direction="";
-    if(phases)direction=power===null?"Brak odczytu":power===0?(key==="grid_power"?"Bilans łączny: 0 W":"Brak przepływu"):
+    if(phases&&!load)direction=power===null?"Brak odczytu":power===0?(key==="grid_power"?"Bilans łączny: 0 W":"Brak przepływu"):
       key==="grid_power"?(power>0?"Pobór z sieci":"Oddawanie do sieci"):
       (power>0?"Pobór przez falownik":"Oddawanie z falownika");
-    const style=phases?" meter-info":" meter-load";
+    const style=phases&&!load?" meter-info":" meter-load";
     const phaseHtml=phases?(phases.length?'<dl class="meter-phases">'+phases.map(({name,power,key:phaseKey})=>
-      '<div><dt>'+esc(name)+'</dt><dd>'+this.historyValue('measurement_'+phaseKey,this.meteringPowerHtml(power),label+' '+name)+'</dd></div>').join("")+'</dl>':
+      '<div><dt>'+esc(name)+'</dt><dd>'+this.historyValue('measurement_'+phaseKey,load&&power===null?"Brak odczytu":this.meteringPowerHtml(power),label+' '+name)+'</dd></div>').join("")+'</dl>':
       '<p class="legend">Faza podłączenia niepotwierdzona.</p>'):"";
     return '<article class="meter-tile'+style+'"><h3>'+esc(label)+'</h3><span class="label">'+esc(description)+'</span>'+
-      '<strong>'+this.historyValue('measurement_'+key,this.meteringPowerHtml(phases&&power!==null?Math.abs(power):power),label)+'</strong>'+
-      (direction?'<span class="meter-direction">'+esc(direction)+'</span>':'')+phaseHtml+'</article>';
+      '<strong>'+this.historyValue('measurement_'+key,this.meteringPowerHtml(phases&&!load&&power!==null?Math.abs(power):power),label)+'</strong>'+
+      (direction?'<span class="meter-direction">'+esc(direction)+'</span>':'')+(load&&key==="load_power"?'<span class="meter-direction">Fazy całego domu (LOAD + odbiory poza LOAD)</span>':"")+phaseHtml+'</article>';
   }
   panelSections(){
     return [
@@ -2432,7 +2446,7 @@ class DeyeEMSPanel extends HTMLElement {
         (ct?this.meteringTile("Przyłącze","grid_power","Zewnętrzny CT",this.meteringPhases()):"")+
         this.meteringTile("Port GRID falownika","grid_port_power",ct?"Wewnętrzny CT · dwukierunkowy przepływ":"Wewnętrzny CT · pobór przez falownik",this.meteringPhases(true))+
         this.meteringTile(ct?"Dom · łącznie":"Dom · LOAD",ct?"load_power":"raw_load_power",
-          ct?"Wyjście LOAD (z bilansu): "+num(this.topologyKw("raw_load_power"))+" kW":"Odbiory za wyjściem LOAD")+
+          ct?"Wyjście LOAD (z bilansu): "+num(this.topologyKw("raw_load_power"))+" kW":"Odbiory za wyjściem LOAD",this.meteringLoadPhases(ct),true)+
         (ct?this.meteringTile("Odbiory między GRID a CT","outside_load_w","Pobór poza falownikiem"):"")+'</div>':"")+
       (known?'<p class="legend">Fazy: + pobór, − oddawanie.</p>':'')+
       '<p class="legend">'+(ct?"Wspólny limit mocy wyjściowej LOAD + GRID → CT: ":"Limit mocy falownika dla LOAD: ")+this.historyValue("inverter_max_power_kw",num(ct&&numeric(o.combined_output_limit_kw)!==null&&numeric(o.inverter_max_power_kw)!==null?Math.min(numeric(o.combined_output_limit_kw),numeric(o.inverter_max_power_kw)):numeric(o.inverter_max_power_kw))+' kW',"Moc falownika")+'.</p>'+

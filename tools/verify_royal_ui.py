@@ -19,6 +19,26 @@ def verify(browser, port, width, output):
             g.verify_button_style(page)
             g.verify_section_headers(page)
             assert page.locator("main").evaluate("el=>el.scrollWidth<=el.clientWidth+1"), (width, name)
+        # Exercise the actual phase tiles in both topologies at each width.
+        g.tab(page, "meters")
+        page.evaluate("""()=>{Object.assign(example.data.inputs,{topology:"load_only",raw_load_power:2800,
+          raw_load_l1_power:1200,raw_load_l2_power:1600,raw_load_l3_power:0,telemetry_valid:true});
+          example.options.topology="load_only";previewPanel.refresh()}""")
+        load=page.locator(".meter-tile").filter(has=page.get_by_role("heading",name="Dom · LOAD",exact=True))
+        assert load.locator(".meter-phases dt").all_text_contents()==["L1","L2","L3"]
+        assert ["1,2","1,6","0"]==[v.split()[0] for v in load.locator(".meter-phases dd").all_text_contents()]
+        assert load.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+        if output:
+            page.evaluate('document.querySelector(".demo").style.display="none"')
+            page.screenshot(path=output/f"meter-load-{width}.png", animations="disabled", full_page=True)
+        page.evaluate("""()=>{example.data.inputs.raw_load_l2_power=null;previewPanel.refresh()}""")
+        assert "Brak odczytu" in load.locator(".meter-phases dd").nth(1).inner_text()
+        page.evaluate("""()=>{Object.assign(example.data.inputs,{topology:"load_with_external_ct",outside_power_valid:true,
+          load_power:4800,load_l1_power:2100,load_l2_power:2200,load_l3_power:500});
+          example.options.topology="load_with_external_ct";previewPanel.refresh()}""")
+        house=page.locator(".meter-tile").filter(has=page.get_by_role("heading",name="Dom · łącznie",exact=True))
+        assert ["2,1","2,2","0,5"]==[v.split()[0] for v in house.locator(".meter-phases dd").all_text_contents()]
+        assert house.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
         g.tab(page, "overview")
 
         def edge(name, direction):

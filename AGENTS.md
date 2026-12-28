@@ -1,6 +1,6 @@
 # Deye EMS — development guidance
 
-Current Deye EMS release: **5.0.0**.
+Current Deye EMS release: **5.0.1**.
 
 - Maintain an independently installable Home Assistant custom integration with a local engine. Runtime must not depend on EMHASS, auxiliary helpers or user automations.
 - Preserve the engine contract documented in SPECIFICATION.md. Treat source mappings, safety settings, capacity and power ratings as private configuration. Do not change live settings as part of interface work.
@@ -30,6 +30,7 @@ Current Deye EMS release: **5.0.0**.
 - The approved dark, emerald and gold visual system is **GASZU Royal**, defined in [the common design guide](docs/GASZU-Royal.md) and [the token CSS](docs/GASZU-Royal.css). Use background `#091210`, surface `#0e241c`, nodes `#194b38`, emphasis `#196347`, border `#337b5e`, text `#e0fff3`, muted text `#a6c4be`, confirmed reading `#b5ed9c`, settings/gold `#ffe18a`, confirmed flow `#93e5ad`, unknown/idle wire `#739d87`. The GODŁO uses the canonical gradient `#206a5a → #12453e` and gold laurel unchanged. Use readable system sans-serif, consistent rounded cards and at least 4.5:1 for normal text; use #e0fff3 on the highlighted #196347 node (not #a6c4be); use visible focus rings and verbal states in addition to color.
 - Keep charcoal operational buttons with warm-yellow text, uniform heading/action alignment, controls and status immediately under the heading, then readings before diagnostics. Informational yellow, confirmed green, warnings amber, blocks/errors red; never replace the semantic labels with just color. Retain the current chart series colors and exact solid/dashed legend correspondence. Do not recolor a single chart legend independently of its series.
 - Summary is a live topology-aware diagram first: PV, utility/GRID, Deye, LOAD and battery. In Zero Export To CT retain the separate external CT, bidirectional inverter GRID port and measured-balance outside-LOAD branch. Render arrows only from valid fresh signed values; real zero is idle, invalid/stale power has no arrow and an explicit reason. Last PV measurement is timestamped; never substitute forecast, zero or a fictitious energy path. Current, reserve/SoC, tariff/next target, permitted grid charging and forecasts remain visible as typed facts, without duplicate messages. Keep existing controls and all entity history links.
+- Topology LOAD card shows confirmed physical phase powers; CT total-house card explicitly shows total demand per phase, not the physical backup-output split. Match GRID phase mini tiles, omit structural disconnected phases and state missing readings explicitly; never divide a total by phase count.
 - Use the same components in desktop and phone layouts. Verify the actual rendered eight views, both physical topologies, data recovery/direction changes, narrow 320/412 px and desktop 1200 px, keyboard actions, unchanged engine and settings behavior. Logo is shared with the repository branding; the frontend-served copy must remain byte-identical to the canonical SVG.
 
 ## Whole-repository consistency
