@@ -2,15 +2,15 @@
 
 ![GASZU](custom_components/deye_ems/brand/icon-128.png)
 
-> Wszystkie zrzuty galerii pochodzą z bieżącego wydania 5.1.2 w kolorystyce Royal oraz Techniczny; dane syntetyczne. / All gallery screenshots come from the current 5.1.2 Royal and Technical palettes with synthetic data.
+> Wszystkie zrzuty galerii pochodzą z bieżącego wydania 5.1.2 wyłącznie w kolorystyce Techniczny; dane syntetyczne. / All gallery screenshots show the current 5.1.2 release in the Technical palette with synthetic data.
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases) · [Licencja / License](#licencja--license)
 
 **Aktualne wydanie / Current release:** [Deye EMS 5.1.2](https://github.com/gaszu/deye-ems/releases/tag/v5.1.2)
 
-**GASZU Royal:** wspólne godło, szmaragdowe karty na niemal czarnym tle i żywy diagram przepływu energii w Podsumowaniu. Diagram rozróżnia fizyczny port GRID od zewnętrznego licznika CT; pokazuje kierunki wyłącznie na podstawie świeżych i zgodnych pomiarów. / Shared gold-laurel mark, emerald cards on near-black and a live energy flow diagram. The physical GRID port and external CT meter remain distinct; arrows reflect only valid measurements. [Standard GASZU Royal / Design guide](docs/GASZU-Royal.md).
+**GASZU EMS:** wspólne godło i żywy diagram przepływu energii w Podsumowaniu. Diagram rozróżnia fizyczny port GRID od zewnętrznego licznika CT; pokazuje kierunki wyłącznie na podstawie świeżych i zgodnych pomiarów. / Shared GASZU mark and live energy flow diagram. The physical GRID port and external CT meter remain distinct; arrows reflect only valid measurements.
 
-![GASZU Royal — przepływ energii / live energy flow (Zero Export To Load)](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/5.1.2/technical/podsumowanie-pv.png)
+![Techniczny — przepływ energii / Technical live energy flow (Zero Export To Load)](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/5.1.2/technical/podsumowanie-pv.png)
 
 [Telefon / Phone](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/5.1.2/technical/podsumowanie-telefon.png) · [Zero Export To CT — komputer / Desktop](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/5.1.2/technical/podsumowanie-ct.png) · [CT — telefon / Phone](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/5.1.2/technical/podsumowanie-ct-telefon.png).
 
@@ -125,7 +125,7 @@ Ustawienie rezerwy 30% w EMS oznacza 30% dla **Battery Low SOC** w Deye. Po aktu
 
 ![Bilans w trybie Zero Export To CT](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/5.1.2/technical/bilans-zero-export-to-ct.png)
 
-*Zrzuty panelu w stylu Technicznym GASZU Royal, z danymi syntetycznymi. Odrębne kolory serii wykresów i odpowiadające im legendy odróżniają pomiar i prognozy.*
+*Zrzuty panelu w stylu Technicznym, z danymi syntetycznymi. Odrębne kolory serii wykresów i odpowiadające im legendy odróżniają pomiar i prognozy.*
 
 Zamiar aktywnego sterowania jest zachowywany po restarcie, również po przerwaniu edycji; wznowienie przechodzi istniejące zabezpieczenia. Ręczny STOP pozostaje nadrzędny, a stara obserwacja bez zapisanego zamiaru wymaga jednorazowego ręcznego włączenia. Przeładowanie konfiguracji zachowuje program TOU i bieżący limit prądu. Po ponownym uruchomieniu EMS wylicza potrzebną nastawę. Przy ręcznej i automatycznej próbie włączenia sterowania górne pole wskazuje niespełniony warunek konfiguracji. Ręczne włączenie może zaakceptować naprawialne rozbieżności rejestrów i oczekiwać na świeże pomiary. Na czas korekty TOU doładowanie z sieci pozostaje zabezpieczone; dodatnia nastawa wymaga zgodnych odczytów i aktualnych zabezpieczeń. Górne pole jest wspólne dla wszystkich sekcji i mieści wszystkie aktywne komunikaty. Kalendarz okresów jest widoczny na górze panelu i edytowalny w zakładce Sezony. Udział reguł zimowych ma własną historię w HA. Pasek najpierw pokazuje blokady i błędy, dalej ustawienia wymagające reakcji, a na końcu bieżącą pracę, w tym etap TOP BALANCE. Komunikaty w każdej sekcji używają tych samych etykiet i kolorów. Jasny kremowo-złoty oznacza informację, pomarańczowy ostrzeżenie, a czerwony błąd lub blokadę. Górne pole komunikatów pokazuje też przyczyny wstrzymanego przeładowania konfiguracji lub automatycznego startu. Dla prognozy całej instalacji wystarczy moc paneli PV. Pole mocy referencyjnej jest dostępne w trybie skalowania profilu i domyślnie przyjmuje moc paneli.
 
@@ -403,7 +403,7 @@ A 30% EMS reserve means 30% **Battery Low SOC** on Deye. After an upgrade, activ
 
 ![Metering in Zero Export To CT](https://raw.githubusercontent.com/gaszu/deye-ems/main/preview/screenshots/5.1.2/technical/bilans-zero-export-to-ct.png)
 
-*Screenshots use synthetic data and the GASZU Royal Technical style. Chart series retain distinct colors and their matching legends.*
+*Screenshots use synthetic data and the Technical palette. Chart series retain distinct colors and their matching legends.*
 
 An active control intent survives restart, including interrupted configuration editing, and resume uses the existing guards. Manual STOP remains authoritative; a legacy observation state without known intent requires one explicit activation. Reloading settings preserves the TOU schedule and current limit. After restart, EMS calculates the required setting. For a manual or automatic start, the top banner names the failed configuration check. A manual start accepts repairable register discrepancies and can wait for fresh measurements. Grid charging remains safely suspended during TOU reconciliation; positive charging requires verified settings and live safety checks. The first line reports the current controller activity, including the TOP BALANCE phase. Subsequent lines show current warnings and errors. The top message area also shows why a configuration reload or automatic start was blocked. Whole-system forecasts only need the installed PV capacity. Profile scaling exposes a reference capacity that defaults to the installed capacity.
 

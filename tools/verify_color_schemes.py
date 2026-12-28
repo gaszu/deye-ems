@@ -9,7 +9,7 @@ import capture_gallery as g
 
 
 def verify(browser, port, width, out):
-    page = g.open_page(browser, port, width, height=1000)
+    page = g.open_page(browser, port, width, height=1000, scheme="royal")
     try:
         page.evaluate('document.querySelector(".demo").style.display="none"')
         def scheme():

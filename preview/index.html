@@ -794,6 +794,11 @@
     [yamDemo.bms_charge_current]:previewHass.states[deyeDemo.bms_charge_current],
     [yamDemo.bms_blocking_charge]:{state:"0",attributes:{}}
   });
+  // Public preview links must resolve to the requested palette. Without a
+  // palette parameter retain the installed panel's default and scenario choices.
+  const previewStyle=/(?:^|[?&])styl=(techniczny|royal)(?:&|$)/.exec(globalThis.location?.search||"")?.[1];
+  if(previewStyle==="techniczny")example.appearance.color_scheme="technical";
+  else if(previewStyle==="royal")example.appearance.color_scheme="royal";
   const previewPanel=document.createElement(PANEL_TAG);
   if(globalThis.location?.search?.includes("koszt=auto")){
     previewPanel.tariffCostEntity="sensor.demo_import";

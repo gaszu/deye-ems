@@ -17,7 +17,7 @@ OUTPUT = ROOT / "dist" / f"ems-screenshots-{VERSION}"
 OUTPUT.mkdir(parents=True, exist_ok=True)
 server = ThreadingHTTPServer(("127.0.0.1", 0), partial(PreviewHandler, directory=ROOT))
 Thread(target=server.serve_forever, daemon=True).start()
-url = f"http://127.0.0.1:{server.server_port}/preview/?styl=techniczny&sezony=zima&diagnostyka=zatrzymanie&planista=48h"
+url = f"http://127.0.0.1:{server.server_port}/preview/?styl=royal&sezony=zima&diagnostyka=zatrzymanie&planista=48h"
 
 try:
     with sync_playwright() as pw:

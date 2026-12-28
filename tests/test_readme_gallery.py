@@ -43,6 +43,7 @@ class GalleryTest(unittest.TestCase):
         gallery = ROOT / "preview" / "screenshots" / version / "technical"
         capture = json.loads((gallery / "gallery.json").read_text(encoding="utf-8"))
         self.assertEqual(capture["version"], version)
+        self.assertEqual(capture["palette"], "technical")
         for relative in (
             "custom_components/deye_ems/frontend/deye-ems-panel.js",
             "custom_components/deye_ems/frontend/appearance.css",

@@ -262,14 +262,25 @@ def verify_section_headers(page):
     }""")
     assert not problems, problems
 
-def open_page(browser,port,width,query="",height=1050):
+def open_page(browser,port,width,query="",height=1050,*,scheme="technical"):
     page=browser.new_page(viewport={"width":width,"height":height},device_scale_factor=1,timezone_id="Europe/Warsaw")
     hour="02:15:00" if "plan=noc" in query else "18:00:00"
     page.clock.install(time=datetime.fromisoformat(f"2026-12-22T{hour}+01:00"))
-    page.goto(f"http://127.0.0.1:{port}/preview/?styl=techniczny&{query}")
+    style="techniczny" if scheme=="technical" else "royal"
+    page.goto(f"http://127.0.0.1:{port}/preview/?styl={style}&{query}")
     page.locator('[data-panel-section="ems-overview"]').first.wait_for(timeout=10000)
     page.locator("#preview-theme-mode").select_option("dark")
+    page.wait_for_function("(expected)=>previewPanel.getAttribute('data-ems-color-scheme')===expected",arg=scheme)
     return page
+
+def verify_technical_capture(page, name):
+    """Check the rendered panel, not the URL or filename, before every capture."""
+    host=page.locator("[data-ems-color-scheme]").filter(visible=True).first
+    host.wait_for(state="visible")
+    assert host.get_attribute("data-ems-color-scheme")=="technical", name
+    palette=host.evaluate("el=>getComputedStyle(el).getPropertyValue('--gaszu-panel').trim()")
+    assert palette=="#192d50", (name,palette)
+
 
 def tab(page,name):
     page.locator(f'.ems-dashboard-links [data-panel-section="ems-{name}"]').click(timeout=5000)
@@ -496,6 +507,7 @@ def capture(names,verify_only=False):
                             if box and controls: assert box['y']>=controls['y']+controls['height']-1,name
                         if name.startswith("planista-"):
                             assert page.locator(".model-p10").is_visible() and page.locator(".model-p50").is_visible()
+                        verify_technical_capture(page,name)
                         page.screenshot(path=TARGET/f"{name}.png",animations="disabled")
                         print("Captured",name,flush=True)
                     finally: page.close()
@@ -509,5 +521,5 @@ if __name__=="__main__":
         if not sys.argv[1:]:
             sources=("custom_components/deye_ems/frontend/deye-ems-panel.js","custom_components/deye_ems/frontend/appearance.css","preview/index.html","tools/capture_gallery.py")
             sha=lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
-            manifest={"version":VERSION,"sources":{name:sha(ROOT/name) for name in sources},"images":{name+".png":sha(TARGET/(name+".png")) for name in SPECS}}
+            manifest={"version":VERSION,"palette":"technical","sources":{name:sha(ROOT/name) for name in sources},"images":{name+".png":sha(TARGET/(name+".png")) for name in SPECS}}
             (TARGET/"gallery.json").write_text(json.dumps(manifest,indent=2,sort_keys=True)+"\n",encoding="utf-8")

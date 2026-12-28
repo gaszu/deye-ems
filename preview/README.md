@@ -2,13 +2,13 @@
 
 [Planista 48 h — syntetyczne okna i projekcje P10/P50](index.html?styl=techniczny&planista=48h#ems-forecast).
 
-> Wszystkie zrzuty galerii pochodzą z bieżącego wydania 5.1.2 w kolorystyce Royal oraz Techniczny; dane syntetyczne. / All gallery screenshots come from the current 5.1.2 Royal and Technical palettes with synthetic data.
+> Wszystkie zrzuty galerii pochodzą z bieżącego wydania 5.1.2 wyłącznie w kolorystyce Techniczny; dane syntetyczne. / All gallery screenshots show the current 5.1.2 release in the Technical palette with synthetic data.
 
 W **Konfiguracja → Źródła danych → Bateria** otwórz [Edytuj encje](screenshots/5.1.2/technical/edycja-encji.png). Zmień napięcie na `sensor.deye_inverter_battery_voltage`, [sprawdź różnice](screenshots/5.1.2/technical/potwierdzenie-encji.png) i wróć do edycji albo potwierdź. Symulacja zmienia tylko dane strony.
 
 W [podglądzie panelu](index.html?styl=techniczny) otwórz **Konfiguracja → Źródła danych → Wybierz profil**. W polu **Źródło danych baterii** wybierz **YamBMS** i kliknij **Pokaż przypisania dla prefiksu**. Porównaj [cztery encje przykładowego magazynu nr 2 w wersji 5.1.2](screenshots/5.1.2/technical/kreator-yambms.png). Rozwiń [Pozostałe źródła](screenshots/5.1.2/technical/kreator-zwiniety.png) i odczekaj co najmniej 10 sekund. Formularz pozostaje rozwinięty. Zapisz, wybierz źródło ręczne i zmień napięcie. Odświeżenie strony przywraca przykład.
 
-[Plan do 07:00](index.html?styl=techniczny&plan=noc#ems-tariff) · [komputer](screenshots/5.1.2/technical/plan.png) · [telefon](screenshots/5.1.2/technical/plan-telefon.png). Wszystkie okresy „Co było” i „Co dalej” pozostają widoczne po odświeżeniu. Przykładowa noc używa zegara przeglądarki przed 07:00 czasu polskiego. Zrzuty przedstawiają godzinę 02:15 w stylu Technicznym GASZU Royal. [Przykładowy wieczór z osiągniętym progiem 30%](index.html?styl=techniczny&plan=prog#ems-tariff) używa zegara przeglądarki w zimowym oknie 16:00–21:00 i syntetycznych pomiarów · [zrzut](screenshots/5.1.2/technical/plan-dolny-prog.png).
+[Plan do 07:00](index.html?styl=techniczny&plan=noc#ems-tariff) · [komputer](screenshots/5.1.2/technical/plan.png) · [telefon](screenshots/5.1.2/technical/plan-telefon.png). Wszystkie okresy „Co było” i „Co dalej” pozostają widoczne po odświeżeniu. Przykładowa noc używa zegara przeglądarki przed 07:00 czasu polskiego. Zrzuty przedstawiają godzinę 02:15 w stylu Technicznym. [Przykładowy wieczór z osiągniętym progiem 30%](index.html?styl=techniczny&plan=prog#ems-tariff) używa zegara przeglądarki w zimowym oknie 16:00–21:00 i syntetycznych pomiarów · [zrzut](screenshots/5.1.2/technical/plan-dolny-prog.png).
 
 W [konfiguracji](index.html?styl=techniczny#ems-settings) sprawdź [zapisany model](screenshots/5.1.2/technical/falownik.png), [przypisania i odczyty](screenshots/5.1.2/technical/zrodla.png), [połączenie Solcast](screenshots/5.1.2/technical/solcast.png) i [oba cele 100%](screenshots/5.1.2/technical/limit-soc.png). Domyślnie zimowy cel wynosi 75%, a maksymalny cel z sieci 95%. Zobacz [komunikaty dla falownika jednofazowego](screenshots/5.1.2/technical/zrodla-komunikaty.png). Porównaj z [widokiem na telefonie](screenshots/5.1.2/technical/zrodla-telefon.png) i [źródłem prognozy PV](screenshots/5.1.2/technical/zrodla-pv.png).
 
@@ -22,13 +22,13 @@ W zakładce Sezony dobowe słupki uzysku i P50 z poprzedniego dnia korzystają z
 
 Kreator taryfy znajduje się w zakładce Konfiguracja; rozdziela bieżący wybór i zapisaną taryfę na danych syntetycznych. [Zrzut sekcji Taryfa energii](screenshots/5.1.2/technical/taryfa.png).
 
-[Podgląd limitów modelu trójfazowego w motywie GASZU Royal](screenshots/5.1.2/technical/falownik.png).
+[Podgląd limitów modelu trójfazowego w motywie Technicznym](screenshots/5.1.2/technical/falownik.png).
 
 Menu boczne EMS zawiera odnośniki do sekcji. Na telefonie jest dostępne pod przyciskiem „Sekcje”.
 
 Kafelki układu pod podsumowaniem pokazują moc i kierunek przepływu portu GRID, a w trybie Zero Export To CT także przyłącza. Odczyty faz są na tych samych kafelkach. Zielony oznacza poprawny stan, czerwony błąd, żółty informację, a niebieski grupuje odczyty odbiorów.
 
-Podgląd dokumentuje wydanie **5.1.2** i ładuje panel z bieżącego drzewa kodu. Wyśrodkowane zakładki mają zielono-turkusowy gradient i jasną ramkę aktywnej sekcji. Samodzielne tło i nagłówek mają spójną paletę GASZU Royal. Na wąskim ekranie strzałki przewijają zakładki w obie strony. Kliknięcie zakładki przełącza zawartość panelu. Wspólny nagłówek pokazuje na środku zapisaną taryfę i stan EMS, przycisk sterowania po prawej. Techniczny używa zielonych przycisków z białymi napisami.
+Podgląd dokumentuje wydanie **5.1.2** i ładuje panel z bieżącego drzewa kodu. Wyśrodkowane zakładki mają zielono-turkusowy gradient i jasną ramkę aktywnej sekcji. Galeria pokazuje niebieskie karty i zielone przyciski motywu Techniczny. Na wąskim ekranie strzałki przewijają zakładki w obie strony. Kliknięcie zakładki przełącza zawartość panelu. Wspólny nagłówek pokazuje na środku zapisaną taryfę i stan EMS, przycisk sterowania po prawej. Techniczny używa zielonych przycisków z białymi napisami.
 
 [Harmonogram G11 / UPS](index.html?styl=techniczny&g11=harmonogram) · [komputer](screenshots/5.1.2/technical/g11-harmonogram.png) · [telefon](screenshots/5.1.2/technical/g11-harmonogram-telefon.png). Podgląd używa danych syntetycznych, bez połączenia z Deye.
 
@@ -83,9 +83,9 @@ Prognozę i licznik zapytań pokazuje wspólna sekcja Solcast. Podsumowanie zawi
 
 Kafelki limitów i bieżącego prądu ładowania są pod pomiarami instalacji. W podsumowaniu i sekcji wyrównywania panel korzysta z przykładowych stanów encji napięcia i prądu Deye.
 
-[Aktualne zrzuty strony głównej](../README.md#panel-w-home-assistant) przedstawiają styl Techniczny GASZU Royal i korzystają z danych syntetycznych. Przy zmianie interfejsu odśwież dotknięte zrzuty i oba opisy w głównym README.
+[Aktualne zrzuty strony głównej](../README.md#panel-w-home-assistant) przedstawiają styl Techniczny i korzystają z danych syntetycznych. Przy zmianie interfejsu odśwież dotknięte zrzuty i oba opisy w głównym README.
 
-Zrzuty planu i ustawień w [motywie iOS](screenshots/5.1.2/technical/plan.png) korzystają z danych syntetycznych.
+Zrzuty planu i ustawień w [motywie Technicznym](screenshots/5.1.2/technical/plan.png) korzystają z danych syntetycznych.
 
 [Techniczny — komputer](screenshots/5.1.2/technical/kolorystyka-techniczny.png) · [telefon](screenshots/5.1.2/technical/kolorystyka-techniczny-telefon.png) · [wybór kolorystyki](screenshots/5.1.2/technical/kolorystyka-ustawienia.png).
 

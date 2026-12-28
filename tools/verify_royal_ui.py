@@ -11,7 +11,7 @@ import capture_gallery as g
 
 
 def verify(browser, port, width, output):
-    page = g.open_page(browser, port, width, "", 1100)
+    page = g.open_page(browser, port, width, "", 1100, scheme="royal")
     try:
         # Keep the existing action/header/chart tests across every view.
         for name in ("overview", "meters", "balance", "forecast", "tariff", "seasons", "settings", "diagnostics"):
