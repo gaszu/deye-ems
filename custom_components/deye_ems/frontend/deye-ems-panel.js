@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "5.0.5";
+const PANEL_VERSION = "5.0.6";
 const PANEL_SECTION_STORAGE = "deye_ems:last-panel-section";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],

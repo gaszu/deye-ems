@@ -1489,7 +1489,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
 
         target, emergency, _ = self._target(now)
         soc = self._measurement("soc", now, unit="%", low=0, high=100, exact=True)
-        setting = self._charge_slot_soc(target)
+        setting = self._charge_slot_soc(target, now, emergency)
         key = f"tou_soc_{session['slot']}"
         actuator = self._state(key)
         maximum = _number(actuator.attributes.get("max")) if actuator is not None else None
@@ -3651,7 +3651,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         live_need = calculate_grid_charge_demand(live_grid)["need_a"]
         rounded_need = math.ceil(live_need / QUANTUM_A) * QUANTUM_A
         taper = tapering(live_grid)
-        hardware_target = self._charge_slot_soc(target)
+        hardware_target = self._charge_slot_soc(target, now, emergency)
         if entity_id == self._sources["grid_current_number"] and value > 0:
             if self._summer_record_active():
                 return False  # Restore and confirm the independent total-current ceiling first.
@@ -3712,7 +3712,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     self._last_error = "last_moment_dispatch_guard"
                     return False
             if inputs["current_a"] is not None and value > inputs["current_a"]:
-                if self._dynamic_peak_reserve() and not self._tariff_gc_slot_ready(now, active_slot):
+                if (self._dynamic_peak_reserve() or self._flat_tariff(now)) and not self._tariff_gc_slot_ready(now, active_slot):
                     return False
                 if value > calculate_grid_charge_increase_cap(live_grid)["increase_cap_a"]:
                     self._last_error = "last_moment_grid_step_guard"
@@ -4151,11 +4151,29 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
     def _dynamic_peak_reserve(self):
         return self._options.get("tariff_profile") in DYNAMIC_RESERVE_PROFILES
 
-    def _charge_slot_soc(self, target):
-        return target if self._dynamic_peak_reserve() else self._options["grid_max_soc_percent"]
+    def _flat_tariff(self, now):
+        context = self._tariff_context(now) if self._real_tariff() else {}
+        return (context.get("valid") is True
+                and context.get("metadata", {}).get("default_zone") == "flat")
+
+    def _charge_slot_soc(self, target, now=None, emergency=False):
+        if self._dynamic_peak_reserve():
+            return target
+        now = now or self._now()
+        if self._flat_tariff(now):
+            # All six padded G11 slots form one continuous tariff window.
+            # Hold the selected plan reserve while ordinary charging is
+            # permitted; when using the battery without a charge requirement,
+            # restore the effective reserve. A maximum is not a discharge floor.
+            winter, cheap, _, _, _ = self._window(now)
+            return (min(target, self._options["grid_max_soc_percent"])
+                    if cheap and (winter or emergency or self._fast_target_charge(now))
+                    else self._effective_min_soc())
+        return self._options["grid_max_soc_percent"]
 
     def _tou_soc_matches(self, observed, expected):
-        return observed is not None and abs(observed - expected) < (0.01 if self._dynamic_peak_reserve() else 2)
+        exact = self._dynamic_peak_reserve() or self._flat_tariff(self._now())
+        return observed is not None and abs(observed - expected) < (0.01 if exact else 2)
 
     def _dynamic_slot_reserve(self, now, row, active_slot, active_target, deadlines):
         if row["slot"] == active_slot:
@@ -4179,6 +4197,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             program = self._tou_program(now)
             expected = self._dynamic_slot_reserve(now, program["rows"][slot - 1],
                                                   program["active_slot"], self._target(now)[0], self._deadlines(now))
+        elif self._flat_tariff(now):
+            target, emergency, _ = self._target(now)
+            expected = self._charge_slot_soc(target, now, emergency)
         return (self._tariff_control_ok(now) and self._hardware_modes_ok() and self._clocks_ok(now)
                 and self._tou_soc_matches(setting, expected))
 
@@ -4260,15 +4281,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             if items:
                 remaining = min(24, remaining, (items[0]["at"].timestamp()-now.timestamp())/3600)
         fast = self._fast_target_charge(now)
-        context = self._tariff_context(now) if self._real_tariff() else {}
-        # A confirmed flat tariff has no expensive period to prepare for.
-        # Its TOU SoC remains the configured hardware ceiling; the ordinary
-        # grid-current controller must stop at the model's actual checkpoint.
-        stop_at_plan_target = (context.get("valid") is True
-                               and context.get("metadata", {}).get("default_zone") == "flat")
-        operational_ceiling = self._charge_slot_soc(target)
-        if stop_at_plan_target:
-            operational_ceiling = min(target, operational_ceiling)
+        # For G11 the operational stop remains the accepted plan even when
+        # the physical TOU threshold is relaxed for ordinary battery use.
+        stop_at_plan_target = self._flat_tariff(now)
+        operational_ceiling = (min(target, self._options["grid_max_soc_percent"])
+                               if stop_at_plan_target else self._charge_slot_soc(target, now, emergency))
         return {"now_ts": now.timestamp(), "winter": winter, "cheap_window": night or afternoon,
                 "fast_target_charge": fast,
                 "use_available_power_while_charging": True,
@@ -4491,7 +4508,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
 
     async def _run_driver(self, inputs, control, target, emergency, now):
         winter, night, afternoon, _, active_slot = self._window(now)
-        hardware_target = self._charge_slot_soc(target)
+        hardware_target = self._charge_slot_soc(target, now, emergency)
         program = self._tou_program(now)
         if program.get("valid") is not True:
             if not self._real_tariff():
@@ -4537,10 +4554,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             return
         floor = self._effective_min_soc()
         dynamic_reserve = self._dynamic_peak_reserve()
+        plan_tou = dynamic_reserve or self._flat_tariff(now)
         deadlines = self._deadlines(now) if dynamic_reserve else {}
         arm_before_start = (self._real_tariff() and control.get("write") and not control.get("safety")
                             and inputs["current_a"] is not None
-                            and (inputs["current_a"] == 0 or dynamic_reserve)
+                            and (inputs["current_a"] == 0 or plan_tou)
                             and control.get("next_a", 0) > inputs["current_a"])
         if control.get("write") and not arm_before_start:
             await self._grid_attempt(control["next_a"], now.timestamp(), force=control.get("safety", False),
@@ -4558,8 +4576,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             old = self._measurement(f"tou_soc_{slot}", now, unit="%", low=0, high=100)
             if old is not None and not self._tou_soc_matches(old, value):
                 await self._attempt(self._sources[f"tou_soc_{slot}"], "set_value", value,
-                                    now.timestamp(), cooldown=60 if dynamic_reserve else 600, force=old < floor)
-        if arm_before_start and (not dynamic_reserve or self._tariff_gc_slot_ready(self._now(), active_slot)):
+                                    now.timestamp(), cooldown=60 if plan_tou else 600, force=old < floor)
+        if arm_before_start and (not plan_tou or self._tariff_gc_slot_ready(self._now(), active_slot)):
             await self._grid_attempt(control["next_a"], now.timestamp(), reason=control.get("reason"))
         # Re-read settings after commands; they remain readbacks of registers,
         # not a claim that the inverter has physically delivered the energy.

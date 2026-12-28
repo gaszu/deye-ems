@@ -82,11 +82,11 @@ class PerDeadlineAcceptance(unittest.TestCase):
             self.assertEqual((result["next_a"], result["reason"]), (0, reason))
         self.assertEqual(h.calls, [])
 
-    def test_flat_tariff_uses_plan_stop_without_changing_tou_ceiling(self):
+    def test_flat_tariff_uses_plan_stop_and_plan_tou_target(self):
         h = Harness(when=datetime(2026, 12, 28, 17, 20, tzinfo=TZ),
                     options={**options("tauron_g11_2026"), "grid_max_soc_percent": 100})
         g = h.co._grid_input(h.co._read_inputs(h.now), h.now, 86, False)
-        self.assertEqual(h.co._charge_slot_soc(86), 100)
+        self.assertEqual(h.co._charge_slot_soc(86), 86)
         self.assertEqual(g["grid_max_soc_percent"], 86)
         self.assertEqual(g["configured_grid_max_soc_percent"], 100)
         self.assertTrue(g["stop_at_plan_target"])
@@ -122,7 +122,7 @@ class PerDeadlineAcceptance(unittest.TestCase):
 
 
 class FlatTariffRuntime(unittest.IsolatedAsyncioTestCase):
-    async def test_g11_at_86_percent_stops_108_a_without_changing_tou_or_other_tariffs(self):
+    async def test_g11_at_86_percent_stops_108_a_and_corrects_all_tou_slots(self):
         h = Harness(when=datetime(2026, 12, 28, 17, 20, tzinfo=TZ),
                     options={**options("tauron_g11_2026"), "grid_max_soc_percent": 100,
                              "min_soc_percent": 10, "capacity_kwh": 52})
@@ -146,7 +146,7 @@ class FlatTariffRuntime(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(h.co.data["control"]["reason"], "target_reached")
             self.assertEqual(float(h.co._state("grid_current_number").state), 0)
             for i in range(1, 7):
-                self.assertEqual(float(h.co._state(f"tou_soc_{i}").state), 100)
+                self.assertEqual(float(h.co._state(f"tou_soc_{i}").state), 86)
                 self.assertEqual(h.co._state(f"tou_gc_{i}").state, "on")
             h.advance(10)
             h.set("soc", 85, "%")
@@ -156,6 +156,72 @@ class FlatTariffRuntime(unittest.IsolatedAsyncioTestCase):
                 h.set(f"grid_l{i}_power", 520/3, "W")
             await h.tick()
             self.assertEqual(h.current_calls(), [0])
+        h.advance(60)
+        with patch.object(h.co, "_target", return_value=(80, False, "own_plan")):
+            await h.tick()
+        self.assertEqual([float(h.co._state(f"tou_soc_{i}").state) for i in range(1,7)],[80]*6)
+        self.assertEqual(h.current_calls(), [0])
+
+    async def test_g11_target_readback_precedes_any_positive_increase(self):
+        for confirmed in (True, False):
+            with self.subTest(confirmed=confirmed):
+                h = Harness(when=datetime(2026, 12, 28, 17, 20, tzinfo=TZ),
+                            options={**options("tauron_g11_2026"), "grid_max_soc_percent": 100,
+                                     "min_soc_percent": 10, "capacity_kwh": 52})
+                for row in h.co._tou_program(h.now)["rows"]:
+                    h.set(f"tou_time_{row['slot']}", row["time"])
+                    h.set(f"tou_gc_{row['slot']}", "on")
+                    h.set(f"tou_soc_{row['slot']}", 100, "%")
+                h.set("soc", 50, "%")
+                h.set("grid_current_number", 0, "A")
+                slot = h.co._tou_program(h.now)["active_slot"]
+                active_entity=h.co._sources[f"tou_soc_{slot}"]
+                current_entity=h.co._sources["grid_current_number"]
+                if not confirmed:
+                    async def delayed(domain, action, data, **kw):
+                        if data["entity_id"] == active_entity:
+                            h.calls.append((domain, action, deepcopy(data)))
+                            return
+                        await h.call(domain, action, data, **kw)
+                    h.hass.services.async_call=delayed
+                h.active()
+                with patch.object(h.co, "_target", return_value=(86, False, "own_plan")):
+                    await h.tick()
+                writes=[(data["entity_id"],data.get("value")) for _,_,data in h.calls]
+                self.assertIn((active_entity,86),writes)
+                if confirmed:
+                    self.assertTrue(h.current_calls(),writes)
+                    self.assertLess(writes.index((active_entity,86)), next(i for i,row in enumerate(writes) if row[0]==current_entity))
+                else:
+                    self.assertFalse(any(value>0 for value in h.current_calls()),writes)
+
+    async def test_g11_normal_summer_discharge_uses_reserve_not_maximum(self):
+        h = Harness(when=datetime(2026, 7, 10, 12, tzinfo=TZ),
+                    options={**options("tauron_g11_2026"), "grid_max_soc_percent":100,
+                             "min_soc_percent":10})
+        for row in h.co._tou_program(h.now)["rows"]:
+            h.set(f"tou_time_{row['slot']}",row["time"])
+            h.set(f"tou_gc_{row['slot']}","on")
+            h.set(f"tou_soc_{row['slot']}",100,"%")
+        h.set("soc",60,"%")
+        h.active()
+        with patch.object(h.co,"_target",return_value=(10,False,"own_plan")):
+            await h.tick()
+        self.assertEqual([float(h.co._state(f"tou_soc_{i}").state) for i in range(1,7)],[10]*6)
+        self.assertFalse(any(value>0 for value in h.current_calls()))
+
+    def test_g11_requires_exact_active_slot_target(self):
+        h = Harness(when=datetime(2026, 12, 28, 17, 20, tzinfo=TZ),
+                    options={**options("tauron_g11_2026"), "grid_max_soc_percent":100})
+        for row in h.co._tou_program(h.now)["rows"]:
+            h.set(f"tou_time_{row['slot']}",row["time"])
+            h.set(f"tou_gc_{row['slot']}","on")
+        slot=h.co._tou_program(h.now)["active_slot"]
+        with patch.object(h.co,"_target",return_value=(86,False,"own_plan")):
+            h.set(f"tou_soc_{slot}",87,"%")
+            self.assertFalse(h.co._tariff_gc_slot_ready(h.now,slot))
+            h.set(f"tou_soc_{slot}",86,"%")
+            self.assertTrue(h.co._tariff_gc_slot_ready(h.now,slot))
 
     def test_flat_policy_not_applied_to_weekend_multizone_or_legacy(self):
         for profile in ("tauron_g12w_2026", "tauron_g13_2026", "legacy_g13"):
@@ -570,8 +636,8 @@ class OperatorRuntime(unittest.IsolatedAsyncioTestCase):
         for profile in ("tauron_g12as_2026", "tauron_g13s_2026", "tauron_g11_2026", "pge_g12_2026"):
             with self.subTest(profile=profile):
                 h = Harness(options=options(profile))
-                multi_zone_tauron = profile in ("tauron_g12as_2026", "tauron_g13s_2026")
-                expected = 65 if multi_zone_tauron else h.co.options["grid_max_soc_percent"]
+                planned_tou = profile in ("tauron_g12as_2026", "tauron_g13s_2026", "tauron_g11_2026")
+                expected = 65 if planned_tou else h.co.options["grid_max_soc_percent"]
                 self.assertEqual(h.co._charge_slot_soc(65), expected)
 
     async def test_winter_and_summer_program_every_grid_charge_flag_during_peak(self):

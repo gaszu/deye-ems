@@ -1,5 +1,9 @@
 # Aktualizacja, migracja i powrót do poprzedniej wersji
 
+## Aktualizacja do 5.0.6
+
+G11 uzgadnia wszystkie sześć slotów TOU z bieżącym celem lub rezerwą EMS, bez zmiany godzin, taryfy, przypisań i zapisanych limitów. Nowy dodatni prąd wymaga potwierdzenia aktualnej nastawy aktywnego slotu; pozostałe taryfy oraz TOP BALANCE zachowują dotychczasowe reguły. Powrót do [wydania 5.0.5](https://github.com/gaszu/deye-ems/releases/tag/v5.0.5) zachowuje konfigurację.
+
 ## Aktualizacja do 5.0.5
 
 Regulator G11 kończy zwykłe doładowanie z sieci przy aktualnym celu SoC planisty, bez oczekiwania na kolejne kroki wygaszania. Wspólny regulator dopuszcza mniejszy krok redukcji podczas prawidłowego wygaszania. Konfiguracja, mapowania, nastawy TOU i pozostałe zasady taryf nie wymagają migracji. Powrót do [wydania 5.0.4](https://github.com/gaszu/deye-ems/releases/tag/v5.0.4) zachowuje konfigurację.
@@ -43,7 +47,7 @@ Przejście z 4.2.14 do 4.3.0 zachowuje tryb, przypisania, cele, rezerwę i taryf
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów. Jeżeli zmieniły się efektywne źródła, EMS przechodzi do obserwacji. Przed ponowną aktywacją sprawdź przypisania i bilans mocy.
 
-Instrukcja dla wydania [Deye EMS 5.0.5](https://github.com/gaszu/deye-ems/releases/tag/v5.0.5). Wybierz niżej procedurę odpowiednią do tego, czy aktualizujesz istniejący Deye EMS, przechodzisz z innego sterownika, czy wracasz do poprzedniej wersji.
+Instrukcja dla wydania [Deye EMS 5.0.6](https://github.com/gaszu/deye-ems/releases/tag/v5.0.6). Wybierz niżej procedurę odpowiednią do tego, czy aktualizujesz istniejący Deye EMS, przechodzisz z innego sterownika, czy wracasz do poprzedniej wersji.
 
 W 4.3.0 pozostają zapisane limity, rezerwa, tryb pracy, ręcznie dodane odbiorniki i ustawienia Solcast. Przed aktualizacją zachowaj kopię ustawień bez danych dostępu. Przy powrocie do 4.2.1 obniż zimowy cel do najwyżej 95%, jeśli wybrano więcej. Przed powrotem do 4.2.0 przywróć poprzedni maksymalny cel ładowania z sieci, jeśli wybrano powyżej 95%. Starsza wersja dopuszcza najwyżej 95%. Sprawdź plan i odczyty po zmianie.
 

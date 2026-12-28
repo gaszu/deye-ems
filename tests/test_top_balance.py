@@ -61,9 +61,9 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
         await h.tick()
         self.assertFalse(h.co._memory["top_balance"].get("enabled", False))
 
-    async def running_tariff_charge(self, topology="load_only"):
+    async def running_tariff_charge(self, topology="load_only", profile="tauron_g13_2026"):
         from test_tariff_runtime import options
-        h = Harness(options={**options("tauron_g13_2026"), "topology": topology,
+        h = Harness(options={**options(profile), "topology": topology,
                              "winter_weather_soc_percent": 75})
         if topology == "load_with_external_ct":
             h.set("work_mode", "Zero Export To CT")
@@ -424,6 +424,24 @@ class TopBalance(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(h.co._state("tou_gc_6").state, "on")
                 self.assertTrue(all(value > 0 for value in h.current_calls()))
                 self.assertFalse(any(action == "turn_off" for _, action, _ in h.calls[first:]))
+
+    async def test_g11_top_balance_uses_its_own_goal_then_returns_to_live_plan(self):
+        h = await self.running_tariff_charge(profile="tauron_g11_2026")
+        slot=h.co._tou_program(h.now)["active_slot"]
+        self.assertEqual(float(h.co._state(f"tou_soc_{slot}").state),75)
+        await h.co.async_set_top_balance(True,100,56,2)
+        h.advance(10)
+        await h.tick()
+        self.assertEqual(float(h.co._state(f"tou_soc_{slot}").state),100)
+        h.co._options["winter_weather_soc_percent"]=86
+        h.set("soc",80,"%")
+        await h.co.async_set_top_balance(False)
+        for _ in range(4):
+            h.advance(10)
+            await h.tick()
+        self.assertEqual(h.co._memory["top_balance"],{})
+        self.assertEqual(float(h.co._state(f"tou_soc_{slot}").state),86)
+        self.assertTrue(all(value>0 for value in h.current_calls()))
 
     async def test_stop_reduces_current_to_available_bms_limit_without_zero(self):
         h = await self.running_tariff_charge()
