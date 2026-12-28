@@ -427,6 +427,10 @@ def verify_g11(browser, port):
             tab(page, "g11")
             verify_button_style(page); verify_section_headers(page)
             assert page.locator("[data-g11-row]").count() == 6
+            assert page.locator('[data-g11-current="0"]').inner_text().startswith("Maks. prąd z sieci (A)")
+            explanation=page.locator("#ems-g11 p.legend").filter(has_text="Dlaczego prąd może być niższy?")
+            assert explanation.is_visible()
+            assert explanation.evaluate("e=>e.getBoundingClientRect().top>e.getRootNode().querySelector('.g11-table').getBoundingClientRect().bottom")
             assert page.locator("#ems-g11").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
             page.locator("#g11-edit").click(); page.locator("#g11-save").wait_for()
             assert page.locator('[data-g11-field="time"]').first.is_disabled()

@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "5.1.1";
+const PANEL_VERSION = "5.1.2";
 const PANEL_SECTION_STORAGE = "deye_ems:last-panel-section";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
@@ -4309,7 +4309,7 @@ class DeyeEMSPanel extends HTMLElement {
       const start=editing?'<input aria-label="Początek slotu '+(i+1)+'" data-g11-field="time" data-g11-slot="'+i+'" type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM" value="'+esc(r.time)+'"'+(i===0?' disabled':fixed)+'>':'<div class="g11-value">'+esc(r.time)+'</div>';
       const goal=editing?'<input aria-label="SoC slotu '+(i+1)+'" type="number" min="'+(limit??0)+'" max="'+(max??100)+'" step="1" data-g11-field="soc" data-g11-slot="'+i+'" value="'+esc(r.soc)+'"'+fixed+'>':'<div class="g11-value">'+esc(r.soc!==""?r.soc+"%":"Nie wpisano")+'</div>';
       const amps=r.grid_current_a??"",charge=r.mode==="charge";
-      const current='<label class="g11-current" data-g11-current="'+i+'"'+(charge?'':' hidden')+'>Prąd z sieci (A)'+(editing?'<input aria-label="Prąd ładowania z sieci slotu '+(i+1)+'" type="number" min="0" max="1000" step="1" placeholder="Auto" data-g11-field="grid_current_a" data-g11-slot="'+i+'" value="'+esc(amps)+'"'+(!charge?' disabled':'')+'>':'<div class="g11-value">'+esc(amps!==""?amps+" A":"Auto")+'</div>')+'</label>';
+      const current='<label class="g11-current" data-g11-current="'+i+'"'+(charge?'':' hidden')+'>Maks. prąd z sieci (A)'+(editing?'<input aria-label="Maksymalny prąd ładowania z sieci slotu '+(i+1)+'" type="number" min="0" max="1000" step="1" placeholder="Auto" data-g11-field="grid_current_a" data-g11-slot="'+i+'" value="'+esc(amps)+'"'+(!charge?' disabled':'')+'>':'<div class="g11-value">'+esc(amps!==""?amps+" A":"Auto")+'</div>')+'</label>';
       return '<div class="g11-row" data-g11-row="'+(i+1)+'"><b class="g11-slot">Slot '+(i+1)+(program.active_slot===i+1?' <small>· aktywny</small>':'')+'</b><label>Od'+start+'</label><div><span class="g11-label">Do · auto</span><b data-g11-end="'+i+'">'+esc(end(i))+'</b></div><label class="g11-mode">Tryb pracy'+select+'</label><label>SoC (%)'+goal+(clamped?'<small>Efektywnie '+num(actual.soc)+'%</small>':'')+'</label>'+current+'<div class="g11-gc"><span class="g11-label">Grid Charge</span><b data-g11-gc="'+i+'" class="'+(r.mode==="charge"?'g11-on':'g11-off')+'">'+(r.mode==="charge"?"WŁ.":r.mode==="discharge"?"WYŁ.":"—")+'</b></div></div>';
     }).join("");
     return '<section id="ems-g11" tabindex="-1" aria-label="Harmonogram G11 / UPS">'+this.sectionHeaderHtml("Harmonogram G11 / UPS",action)+
@@ -4317,7 +4317,7 @@ class DeyeEMSPanel extends HTMLElement {
       (this.g11Error?'<p role="alert" class="notice warning" data-severity="warning">'+esc(this.g11Error)+'</p>':"")+
       '<p>Harmonogram powtarza się codziennie. Planista tylko prognozuje, nie nadpisuje celów G11. Slot 1 zawsze zaczyna się o 00:00.</p>'+
       (program.clamped?'<p class="notice warning" data-severity="warning">Zmienione limity EMS ograniczają zapisane wartości; widoczne są efektywne progi.</p>':"")+
-      '<h3>Plan doby</h3><div id="g11-preview-bar">'+bar+'</div><div class="g11-legend"><span>Ładuj i utrzymuj SoC</span><span>Zasilaj dom do progu SoC</span></div><h3>Przedziały Deye TOU</h3><div class="g11-table">'+table+'</div><p class="legend">Kolejny początek wyznacza koniec poprzedniego slotu. Prąd z sieci to maksymalna nastawa dla aktywnego slotu ładowania; puste pole (Auto) zachowuje dotychczasową regulację. Limity BMS, falownika, przyłącza i rezerwa EMS pozostają nadrzędne. TOP BALANCE ma pierwszeństwo.</p><p class="legend">Po zapisie aktywny EMS uzgodni godziny, progi SoC i Grid Charge przy potwierdzonym 0 A i odczycie zwrotnym. W obserwacji zapis czeka na włączenie sterowania.</p></section>';
+      '<h3>Plan doby</h3><div id="g11-preview-bar">'+bar+'</div><div class="g11-legend"><span>Ładuj i utrzymuj SoC</span><span>Zasilaj dom do progu SoC</span></div><h3>Przedziały Deye TOU</h3><div class="g11-table">'+table+'</div><p class="legend">Kolejny początek wyznacza koniec poprzedniego slotu. Puste pole (Auto) pozostawia prąd do wyliczenia przez EMS.</p><p class="legend"><b>Dlaczego prąd może być niższy?</b> Wpisana wartość jest maksimum dla ładowania magazynów z sieci w tym slocie. EMS ograniczy ją, gdy dom wykorzystuje część dostępnej mocy przyłącza, BMS zgłasza niższy limit lub ogranicza ją falownik. Po osiągnięciu ustalonego SoC albo przy braku bezpiecznych warunków ładowanie z sieci zostanie wstrzymane (0 A). Ładowanie z PV pozostaje niezależne. TOP BALANCE ma pierwszeństwo.</p><p class="legend">Po zapisie aktywny EMS uzgodni godziny, progi SoC i Grid Charge przy potwierdzonym 0 A i odczycie zwrotnym. W obserwacji zapis czeka na włączenie sterowania.</p></section>';
   }
   bindG11(){
     const root=this.shadowRoot;

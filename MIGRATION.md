@@ -1,5 +1,9 @@
 # Aktualizacja, migracja i powrót do poprzedniej wersji
 
+## Aktualizacja do 5.1.2
+
+Zmiana wyłącznie opisu i etykiety maksymalnego prądu w harmonogramie G11. Bez migracji ustawień, encji i algorytmu regulatora.
+
 ## Aktualizacja do 5.1.1
 
 Zapisany harmonogram G11 z 5.1.0 zachowuje godziny, tryby i SoC; brak prądu oznacza Auto. Nowe pole prądu ładowania z sieci działa tylko w slocie ładowania i nie zmienia globalnych limitów bezpieczeństwa. Przed powrotem do 5.1.0 wyczyść pola prądu (Auto) w slotach i zapisz harmonogram, ponieważ wcześniejszy schemat nie rozpoznaje nowego klucza.
