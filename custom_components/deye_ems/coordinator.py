@@ -24,7 +24,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .const import (DEFAULT_OPTIONS, DEFAULT_SOURCES, DOMAIN,
-                    OPTION_RANGES, OPTION_LABELS, battery_source_profile, wizard_sources)
+                    OPTION_RANGES, OPTION_LABELS, battery_source_profile, wizard_sources, active_source)
 from .grid_control import (calculate_grid_charge_cap, calculate_grid_charge_increase_cap,
                            calculate_grid_charge as calculate_grid_charge_demand, charge_at_available_power)
 from .scheduled_current import (calculate_grid_charge, update_policy, dispatch_ready, initial_dispatch_ready,
@@ -868,7 +868,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 # Check inside the lock, so a stale panel cannot bypass the
                 # same read-only assignments enforced by the options wizard.
                 locked = wizard_sources(self.entry.data, self.entry.options, self.hass.states.get)
-                if any(k in locked and v != self._options["sources"][k] for k, v in value.items()):
+                if any((k in locked or not active_source(k, self._options)) and v != self._options["sources"][k] for k, v in value.items()):
                     raise ValueError("To źródło zmienisz w kreatorze.")
                 value = {**self._options["sources"], **value}
             # Merge queued HA saves for related parameters before validating the

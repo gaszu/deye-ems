@@ -580,7 +580,7 @@
     if(flow.step==="sources"&&flow.group){
       // Use the active panel's groups, restricted to this demo's synthetic
       // entities. The draft must not run prefix discovery or replace flags.
-      const keys=sourceGroups.find(row=>row[0]===flow.group)[3].filter(key=>Object.hasOwn(example.sources,key));
+      const keys=sourceGroups.find(row=>row[0]===flow.group)[3].filter(key=>Object.hasOwn(example.sources,key)&&sourceActive(key,example.options));
       return {type:"form",flow_id:flow.id,step_id:"sources",errors,
         data_schema:keys.map(name=>({name,description:{suggested_value:example.sources[name]},
           selector:{entity:{domain:previewSourceDomain(name)}}}))};
@@ -594,6 +594,7 @@
       if(profile!==example.options.battery_source_profile&&profile!=="manual"){
         Object.assign(values,external?yamDemo:deyeDemo);
       }
+      for(const key of Object.keys(values))if(!sourceActive(key,example.options))delete values[key];
       flow.proposal=values;
       const fields=Object.entries(values);
       const found=Object.keys(yamDemo).filter(key=>previewHass.states[values[key]]).length;

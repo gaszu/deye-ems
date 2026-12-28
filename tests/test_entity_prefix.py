@@ -24,6 +24,34 @@ class EntityPrefix(unittest.IsolatedAsyncioTestCase):
             object() if entity == "time.second_time_of_use_1_start" else None))
         return flow, values
 
+    async def test_phase_scope_in_full_and_group_forms(self):
+        for inv, conn, phase in ((1, 1, "L1"), (1, 3, "L1"), (1, 3, "L2"), (1, 3, "L3"), (3, 3, "L1")):
+            for group in (None, "power", "inverter"):
+                flow, _ = self.flow()
+                opts = flow.config_entry.options
+                opts.update(inverter_phases=inv, connection_phases=conn, inverter_phase=phase,
+                            topology="load_with_external_ct")
+                opts["sources"].update(grid_l2_power="sensor.saved", ct_grid_l3_power="sensor.meter")
+                flow.hass.states.get = lambda entity: object()
+                form = (await flow.async_step_source_group({"group": group}) if group
+                        else await flow.async_step_sources())
+                fields = {m.key for m in form["data_schema"]}
+                if group != "inverter":
+                    self.assertTrue({"grid_power", "load_power", "ct_grid_power"} <= fields)
+                    for i in (1, 2, 3):
+                        for port in ("grid", "load", "ct_grid"):
+                            self.assertEqual(f"{port}_l{i}_power" in fields, (conn if port == "ct_grid" else inv) == 3)
+                if group != "power":
+                    self.assertEqual("asymmetric_phase_feeding" in fields, inv == 3)
+                values = source_input(form)
+                if group == "inverter":
+                    values["solar_sell"] = "switch.changed"
+                else:
+                    values["load_power"] = "sensor.changed"
+                out = (await flow.async_step_sources(values))["data"]["sources"]
+                self.assertEqual(out["grid_l2_power"], "sensor.saved")
+                self.assertEqual(out["ct_grid_l3_power"], "sensor.meter")
+
     async def test_group_form_covers_each_source_once_and_keeps_unrelated_options(self):
         seen = set()
         for group, key, new in (("battery", "voltage", "sensor.new_voltage"),

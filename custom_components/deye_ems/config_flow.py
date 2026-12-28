@@ -13,7 +13,7 @@ from homeassistant.helpers import entity_registry as er
 from .const import (BATTERY_SOURCE_KEYS, BATTERY_SOURCE_PROFILES,
                     CONFIG_ENTRY_MINOR_VERSION, DEFAULT_OPTIONS,
                     DEFAULT_SOURCES, DOMAIN, OPTION_RANGES, YAMBMS_SOURCES,
-                    battery_source_profile)
+                    active_source, battery_source_profile)
 from .solcast import validate_config
 from .solcast_import import SOLCAST_IMPORT_OPTIONS, import_existing_options
 from .appearance import DATA_APPEARANCE
@@ -426,11 +426,9 @@ class DeyeEMSConfigFlow(TariffFlowMixin, config_entries.ConfigFlow, domain=DOMAI
                        "battery_source_profile" if str(error) == "invalid_battery_source_profile"
                        else "entity_prefix"] = str(error)
             if not errors:
-                if draft["inverter_phases"] == 1:
-                    for phase in (1, 2, 3):
-                        for kind in ("grid", "load"):
-                            mapping[f"{kind}_l{phase}_power"] = ""
-                    mapping["asymmetric_phase_feeding"] = ""
+                for key in DEFAULT_SOURCES:
+                    if not active_source(key, draft):
+                        mapping[key] = ""
                 self._initial_draft = {**draft, "entity_prefix": prefix,
                     "battery_source_profile": profile,
                     "sources": {**DEFAULT_SOURCES, **mapping}}
@@ -824,10 +822,10 @@ class DeyeEMSOptionsFlow(TariffFlowMixin, config_entries.OptionsFlow):
         profile = self._battery_profile()
         selected = {**DEFAULT_OPTIONS, **self.config_entry.data, **self.config_entry.options}
         phases = selected["inverter_phases"]
-        keys = _SOURCE_GROUPS[group]
+        keys = tuple(k for k in _SOURCE_GROUPS[group] if active_source(k, selected))
         # Recheck the active set and previous IDs on confirmation. Another tab
         # can update options while this flow is open. Do not lose that change.
-        snapshot = (profile, phases, tuple((key, values[key]) for key in keys))
+        snapshot = (profile, phases, selected["connection_phases"], selected.get("inverter_phase"), tuple((key, values[key]) for key in keys))
         errors = {}
         if user_input is None:
             self._source_group_snapshot = snapshot
@@ -868,12 +866,17 @@ class DeyeEMSOptionsFlow(TariffFlowMixin, config_entries.OptionsFlow):
         profile = getattr(self, "_battery_profile_draft", self._battery_profile())
         reviewing = hasattr(self, "_source_prefix_draft")
         selected = {**DEFAULT_OPTIONS, **self.config_entry.data, **self.config_entry.options}
+        # Prefix previews may replace generated defaults. Restore hidden IDs
+        # from storage, never from that draft, when saving the visible fields.
+        saved = {**self.config_entry.data.get("sources", {}), **self.config_entry.options.get("sources", {})}
+        dormant = {k: v for k, v in saved.items() if k in DEFAULT_SOURCES and not active_source(k, selected)}
+        values = {k: v for k, v in values.items() if active_source(k, selected)}
         prefix = getattr(self, "_source_prefix_draft", self._entity_prefix())
         phases = selected["inverter_phases"]
         errors = {}
         # Profile and prefix are suggestions, never permissions to edit fields.
         # Preserve the exact saved snapshot while a form is being edited.
-        snapshot = (self._entity_prefix(), self._battery_profile(), phases,
+        snapshot = (self._entity_prefix(), self._battery_profile(), phases, selected["connection_phases"], selected.get("inverter_phase"),
                     dict(self.config_entry.data.get("sources", {})),
                     dict(self.config_entry.options.get("sources", {})))
         suggestions = {}
@@ -889,7 +892,7 @@ class DeyeEMSOptionsFlow(TariffFlowMixin, config_entries.OptionsFlow):
             values = {key: user_input.get(key, "") for key in values}
             errors = _source_errors(values, phases, profile, self.hass.states.get)
             if not errors:
-                options = {**dict(self.config_entry.options), "sources": values}
+                options = {**dict(self.config_entry.options), "sources": {**dormant, **values}}
                 if reviewing:
                     options["entity_prefix"] = self._source_prefix_draft
                     options["battery_source_profile"] = self._battery_profile_draft

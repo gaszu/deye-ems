@@ -1,6 +1,6 @@
 """User-editable defaults for the independent Deye EMS engine."""
 DOMAIN = "deye_ems"
-VERSION = "5.1.4"
+VERSION = "5.1.5"
 CONFIG_ENTRY_MINOR_VERSION = 2
 PANEL_TAG = "deye-ems-panel-standalone"
 PANEL_MODULE_PATH = "/deye_ems_static/deye-ems-panel.js"
@@ -123,6 +123,15 @@ YAMBMS_SOURCES = {
 }
 
 
+def active_source(key, config):
+    """Single-phase ports use totals even when wired to physical L2 or L3."""
+    if key == "asymmetric_phase_feeding" or key.startswith(("grid_l", "load_l")):
+        return config.get("inverter_phases", 3) not in (1, "1")
+    if key.startswith("ct_grid_l"):
+        return config.get("connection_phases", 3) not in (1, "1")
+    return True
+
+
 def wizard_sources(data, options, get_state=None, *, alternatives=None):
     """Return only saved assignments still linked to an explicit wizard choice."""
     config = {**data, **options}
@@ -145,7 +154,7 @@ def wizard_sources(data, options, get_state=None, *, alternatives=None):
     if config.get("topology") != "load_with_external_ct":
         expected = {k: v for k, v in expected.items() if not k.startswith("ct_grid")}
     # An empty slot, custom ID or mere suggestion is not a confirmed binding.
-    result = {k for k, entity in expected.items() if entity and saved.get(k) == entity}
+    result = {k for k, entity in expected.items() if entity and active_source(k, config) and saved.get(k) == entity}
     if prefix and profile == "deye" and config.get("inverter_phases") == 1:
         aliases = {"soc": f"sensor.{prefix}battery", "battery_alarm": f"sensor.{prefix}device_alarm",
                    "battery_fault": f"sensor.{prefix}device_fault",

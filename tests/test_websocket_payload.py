@@ -43,6 +43,8 @@ class PanelPayload(unittest.TestCase):
         payload = self.payload(h.co)
         for key in ("hardware_profile", "effective_hardware_limits", "tariff_calendar"):
             self.assertEqual(payload["options"][key], expected[key], key)
+        self.assertFalse({"grid_l1_power", "load_l3_power", "ct_grid_l2_power",
+                          "asymmetric_phase_feeding"} & payload["sources"].keys())
         self.assertEqual(payload["options"]["hardware_profile"]["phases"], 1)
         self.assertEqual(payload["options"]["effective_hardware_limits"]["inverter_max_power_kw"], 5)
         self.assertEqual(len(payload["options"]["tariff_calendar"]["today"]), 6)
@@ -101,6 +103,8 @@ class WebsocketStatus(unittest.IsolatedAsyncioTestCase):
         connection.send_error.assert_not_called()
         message_id, payload = connection.send_result.call_args.args
         self.assertEqual(message_id, 7)
+        self.assertFalse({"grid_l1_power", "load_l3_power", "ct_grid_l2_power",
+                          "asymmetric_phase_feeding"} & payload["sources"].keys())
         self.assertEqual(payload["options"]["hardware_profile"]["phases"], 1)
         self.assertEqual(payload["options"]["tariff_calendar"]["profile_id"], "legacy_g13")
         self.assertEqual(payload["data"]["inputs"]["report_stream"], stream)

@@ -9,7 +9,7 @@ from homeassistant.components import websocket_api
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry
-from .const import DOMAIN, DEFAULT_OPTIONS, DEFAULT_SOURCES, VERSION
+from .const import DOMAIN, DEFAULT_OPTIONS, DEFAULT_SOURCES, VERSION, active_source
 from .updates import DATA_UPDATES
 from .appearance import DATA_APPEARANCE
 from .tariff_calendar import calendar_operators, calendar_profiles
@@ -45,7 +45,8 @@ def _payload(coordinator, updates=None):
                         "min_soc_lower_bound", "min_soc_bound_valid", "effective_min_soc_percent", "min_soc_inverter_threshold",
                         "min_soc_write_min", "min_soc_write_max", "min_soc_write_step",
                         "hardware_profile", "effective_hardware_limits", "tariff_calendar", "physical_tou", "g11_schedule_status", "entity_prefix")}},
-        "sources": {**DEFAULT_SOURCES, **options.get("sources", {})}}
+        "sources": {key: value for key, value in {**DEFAULT_SOURCES, **options.get("sources", {})}.items()
+                    if active_source(key, options)}}
 
 
 def _panel_payload(hass, coordinator):

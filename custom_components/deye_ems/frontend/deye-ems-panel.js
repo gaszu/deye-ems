@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "5.1.4";
+const PANEL_VERSION = "5.1.5";
 const PANEL_SECTION_STORAGE = "deye_ems:last-panel-section";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
@@ -185,6 +185,12 @@ const seasonIcons={
 };
 // Group by the part of the installation a person is checking. Explicit keys
 // keep configuration fields and arbitrary payload metadata out of the list.
+function sourceActive(key,o={}){
+  // Older payloads and offline fixtures can still carry dormant mappings.
+  const h=o.hardware_profile||{};
+  if(key==="asymmetric_phase_feeding"||/^(grid|load)_l[123]_power$/.test(key))return Number(h.phases??o.inverter_phases)!==1;
+  return !/^ct_grid_l[123]_power$/.test(key)||Number(h.connection_phases??o.connection_phases)!==1;
+}
 const sourceGroups=[
   ["battery","Bateria","M3 6h16v12H3z M22 10v4 M7 10v4 M11 10v4 M15 10v4",
     ["soc","voltage","battery_power","battery_low_soc","bms_charge_current","bms_blocking_charge","battery_alarm","battery_fault"]],
@@ -4045,7 +4051,7 @@ class DeyeEMSPanel extends HTMLElement {
             '</strong><span role="cell" class="source-id">Bezpośrednio z API</span></div>';
         }
         for(const key of keys){
-          if(!Object.hasOwn(sources,key))continue;
+          if(!Object.hasOwn(sources,key)||!sourceActive(key,this.payload?.options))continue;
           // A saved Deye flag is still useful for diagnostics, even though
           // only the external numeric charge block is used in this profile.
           if(["yambms","manual"].includes(this.payload?.options?.battery_source_profile)&&["battery_alarm","battery_fault"].includes(key)){
