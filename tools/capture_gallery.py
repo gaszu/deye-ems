@@ -261,6 +261,57 @@ def tab(page,name):
     page.locator(f'main[data-ems-section="ems-{name}"]').wait_for()
     page.mouse.move(1,1)
 
+def verify_tariff_periods(browser,port):
+    """Check all rows through the auto-refresh and focused-form refresh paths."""
+    for width in (1200,412,320):
+        page=open_page(browser,port,width,"plan=noc",1200)
+        try:
+            tab(page,"tariff")
+            for scheme in ("technical","royal"):
+                page.evaluate("""async scheme=>{
+                  example.appearance.color_scheme=scheme;
+                  const now=Date.now(),iso=min=>new Date(now+min*60000).toISOString();
+                  example.data.inputs.soc=62;
+                  Object.assign(example.data.plan,{
+                    quality:"valid",generated_at:iso(0),
+                    soc_trace:[{at:iso(-60),soc:60},{at:iso(-45),soc:65},
+                      {at:iso(-30),soc:55},{at:iso(-15),soc:60}],
+                    rows:[
+                      {timestamp:iso(0),end:iso(15),soc_percent:65,grid_charge_kw:1},
+                      {timestamp:iso(15),end:iso(30),soc_percent:60,battery_discharge_kw:1},
+                      {timestamp:iso(30),end:iso(45),soc_percent:64,pv_charge_kw:1},
+                      {timestamp:iso(45),end:iso(60),soc_percent:64,grid_charge_kw:0,pv_charge_kw:0,battery_discharge_kw:0}
+                    ]
+                  });
+                  await previewPanel.refresh();
+                }""",scheme)
+                assert page.evaluate("previewPanel.getAttribute('data-ems-color-scheme')")==scheme
+                story=page.locator(".tn-story")
+                def verify_rows():
+                    assert story.locator("details, summary").count()==0
+                    past=story.locator(":scope > div").nth(0).locator(".tn-row")
+                    future=story.locator(":scope > div").nth(1).locator(".tn-row")
+                    assert past.count()>=3 and future.count()==4,(width,scheme,past.count(),future.count())
+                    for rows in (past,future):
+                        assert rows.evaluate_all("nodes=>nodes.every(row=>row.getClientRects().length>0)")
+                    assert page.locator("main").evaluate("el=>el.scrollWidth<=el.clientWidth+1"),(width,scheme)
+                verify_rows()
+                page.clock.run_for(6500)
+                verify_rows()
+                field=page.locator('#tariff-cost-form input[name="G11:flat"]')
+                if not field.is_visible():
+                    page.locator('[data-edit-tariff-rates]').click()
+                field.focus()
+                field.fill("0.987")
+                page.clock.run_for(6500)
+                verify_rows()
+                assert field.input_value()=="0.987"
+                assert field.evaluate("el=>el.getRootNode().activeElement===el")
+                field.blur()
+                print(f"Always-visible tariff periods: {scheme}, {width}px",flush=True)
+        finally: page.close()
+
+
 def verify_interactions(browser,port):
     for width in (1200,412,320):
         page=open_page(browser,port,width,"planista=48h",1200)
@@ -356,7 +407,9 @@ def capture(names,verify_only=False):
         with sync_playwright() as pw:
             executable=os.environ.get("EMS_CHROMIUM_EXECUTABLE")
             browser=pw.chromium.launch(**({"executable_path":executable,"args":["--no-sandbox","--disable-dev-shm-usage","--no-zygote"]} if executable else {}))
-            if verify_only: verify_interactions(browser,server.server_port)
+            if verify_only:
+                verify_tariff_periods(browser,server.server_port)
+                verify_interactions(browser,server.server_port)
             else:
                 for name in names:
                     section,query,action,heading,width=SPECS[name]
