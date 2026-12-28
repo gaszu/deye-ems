@@ -31,5 +31,7 @@ class ReleaseNotesTest(unittest.TestCase):
         args = json.loads(result.stdout.strip())
         self.assertEqual(args[2], f"v{version}")
         self.assertNotIn("--notes-file", args)
+        self.assertIn("dist/deye-ems.zip", args)
+        self.assertIn(f"dist/deye-ems-{version}.zip", args)
         self.assertEqual(args[args.index("--notes") + 1],
                          f"[Pełny opis zmian / Full changelog](https://github.com/gaszu/deye-ems/blob/v{version}/release-notes/{version}.md)")

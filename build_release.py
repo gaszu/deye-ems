@@ -328,7 +328,9 @@ COMPONENT.joinpath("translations").mkdir(exist_ok=True)
 for path, content in ((COMPONENT/"strings.json", doc_en), (COMPONENT/"translations/en.json", doc_en),
         (COMPONENT/"translations/pl.json", doc)):
     path.write_text(json.dumps(content, ensure_ascii=False, indent=2)+"\n", encoding="utf-8", newline="\n")
-ROOT.joinpath("hacs.json").write_text(json.dumps({"homeassistant":"2026.11.0","name":"Deye EMS","render_readme":True}, indent=2)+"\n",encoding="utf-8")
+marketplace_manifest = {"homeassistant": "2026.11.0", "name": "Deye EMS", "render_readme": True,
+    "zip_release": True, "filename": "deye-ems.zip", "hide_default_branch": True}
+ROOT.joinpath("hacs.json").write_text(json.dumps(marketplace_manifest, indent=2)+"\n", encoding="utf-8")
 
 manifest = json.loads((COMPONENT/"manifest.json").read_text(encoding="utf-8"))
 for path in COMPONENT.rglob("*.py"):
@@ -343,16 +345,30 @@ for platform in const.PLATFORMS:
 dist = ROOT/"dist"
 dist.mkdir(exist_ok=True)
 archive = dist/f"deye-ems-{manifest['version']}.zip"
+component_files = [path for path in sorted(COMPONENT.rglob("*"))
+    if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc"]
 with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
-    for path in sorted(COMPONENT.rglob("*")):
-        if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc":
-            z.write(path, path.relative_to(ROOT).as_posix())
+    for path in component_files:
+        z.write(path, path.relative_to(ROOT).as_posix())
     for name in ("README.md","INSTALL.md","MIGRATION.md","VALIDATION.md","SPECIFICATION.md","TARIFFS.md","LICENSE","docs/GASZU-Royal.md","docs/GASZU-Royal.css"):
         if (ROOT/name).is_file():
             z.write(ROOT/name,name)
 with zipfile.ZipFile(archive) as z:
     assert "custom_components/deye_ems/manifest.json" in z.namelist()
     assert not any("test" in p or "__pycache__" in p for p in z.namelist())
+# Marketplace extracts directly into custom_components/deye_ems. The fixed
+# asset name is resolved independently for every immutable GitHub release.
+# Ship the complete integration at the ZIP root, never the repository gallery.
+marketplace_archive = dist / marketplace_manifest["filename"]
+with zipfile.ZipFile(marketplace_archive, "w", zipfile.ZIP_DEFLATED) as z:
+    for path in component_files:
+        z.write(path, path.relative_to(COMPONENT).as_posix())
+with zipfile.ZipFile(marketplace_archive) as z:
+    expected = {path.relative_to(COMPONENT).as_posix(): path for path in component_files}
+    assert len(z.namelist()) == len(expected) and set(z.namelist()) == set(expected)
+    assert json.loads(z.read("manifest.json")) == manifest
+    assert all(z.read(name) == path.read_bytes() for name, path in expected.items())
+    assert z.testzip() is None
 # The optional appearance package is CSS only. It can be installed without
 # touching the integration, its executable JavaScript, or the HA registry.
 appearance_archive = dist / f"deye-ems-appearance-{manifest['version']}.zip"
@@ -360,4 +376,5 @@ with zipfile.ZipFile(appearance_archive, "w", zipfile.ZIP_DEFLATED) as z:
     z.write(COMPONENT / "frontend" / "appearance.css", "deye-ems/appearance.css")
 print(json.dumps({"archive": str(archive), "bytes": archive.stat().st_size,
     "files": len(zipfile.ZipFile(archive).namelist()), "version": manifest["version"],
-    "appearance_archive": str(appearance_archive), "appearance_bytes": appearance_archive.stat().st_size}))
+    "appearance_archive": str(appearance_archive), "appearance_bytes": appearance_archive.stat().st_size,
+    "marketplace_archive": str(marketplace_archive), "marketplace_bytes": marketplace_archive.stat().st_size}))

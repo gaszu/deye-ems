@@ -1,6 +1,6 @@
 # Deye EMS — development guidance
 
-Current Deye EMS release: **5.1.3**.
+Current Deye EMS release: **5.1.4**.
 
 - Maintain an independently installable Home Assistant custom integration with a local engine. Runtime must not depend on EMHASS, auxiliary helpers or user automations.
 - Preserve the engine contract documented in SPECIFICATION.md. Treat source mappings, safety settings, capacity and power ratings as private configuration. Do not change live settings as part of interface work.
@@ -13,7 +13,7 @@ Current Deye EMS release: **5.1.3**.
 - Use the native Home Assistant options flow for Solcast configuration. Opening or cancelling a wizard must not change the forecast source. Saving and disabling require explicit actions; do not prefetch a step that performs a write.
 - Use the same interface in all eight base EMS views plus the G11-only UPS schedule view with selectable Technical and Royal color schemes. Royal remains the default near-black palette; Technical restores pre-Royal HA background and blue console cards. Keep each palette scoped to the component; do not restyle the HA application or other dashboards. Embedded cards keep the surrounding dashboard background visible.
 - Public documentation describes product behavior and synthetic validation. Keep deployment records, personal configuration, household telemetry and private audits outside the repository.
-- Run meaningful checks for changed behavior. Build the standalone ZIP with build_release.py and verify published sources against the tested files. Describe publication and live deployment separately.
+- Run meaningful checks for changed behavior. Build the standalone ZIP and fixed-name Marketplace ZIP (deye-ems.zip) with build_release.py and verify both against tested files. The Marketplace ZIP contains exactly the complete integration relative to its own root, not docs, screenshots, tests, or the custom_components wrapper; publish it alongside the versioned manual ZIP and preserve previous releases. Describe publication and live deployment separately.
 - Document non-obvious behavior as part of each code change. Explain why an invariant, safety check, ordering rule, or fallback exists where it is implemented. Keep affected comments and public documentation in sync with behavior, and avoid restating obvious code.
 - For each release, keep the version in the README release label and repository layout description aligned with the integration manifest, and include it in the release commit title. Include the relevant version in commit titles that update the public file descriptions.
 - Update the release marker in `.github/workflows/release.yml` with the manifest in every release commit. On GitHub, verify the marker and the release number in the last-change title for `.github/workflows`.

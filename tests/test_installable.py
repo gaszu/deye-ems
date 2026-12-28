@@ -274,6 +274,30 @@ class Installation(unittest.IsolatedAsyncioTestCase):
                     for language in ("en", "pl")}
                 self.assertEqual(translations["en"], json.loads(archive.read(
                     "custom_components/deye_ems/strings.json")))
+                # Marketplace extracts the named release asset directly into
+                # custom_components/deye_ems; no wrapper folder is allowed.
+                marketplace = json.loads((checkout/"hacs.json").read_text())
+                self.assertTrue(marketplace["zip_release"])
+                self.assertTrue(marketplace["hide_default_branch"])
+                self.assertEqual(marketplace["filename"], "deye-ems.zip")
+                self.assertEqual(marketplace, json.loads((ROOT.parents[1]/"hacs.json").read_text()))
+                self.assertEqual(Path(packages["marketplace_archive"]).name, marketplace["filename"])
+                installed = checkout/"installed/custom_components/deye_ems"
+                prefix = "custom_components/deye_ems/"
+                expected = {name.removeprefix(prefix) for name in archive.namelist() if name.startswith(prefix)}
+                with zipfile.ZipFile(packages["marketplace_archive"]) as light:
+                    self.assertEqual(len(light.namelist()), len(expected))
+                    self.assertEqual(set(light.namelist()), expected)
+                    self.assertTrue(all(light.read(name)==archive.read(prefix+name) for name in expected))
+                    self.assertIsNone(light.testzip())
+                    light.extractall(installed)
+                self.assertEqual(json.loads((installed/"manifest.json").read_text())["version"], C["VERSION"])
+                self.assertTrue((installed/"frontend/deye-ems-panel.js").is_file())
+                self.assertTrue((installed/"translations/pl.json").is_file())
+                self.assertFalse((installed/"custom_components").exists())
+                self.assertFalse((installed/"preview").exists())
+                self.assertEqual({p.relative_to(installed).as_posix() for p in installed.rglob("*") if p.is_file()}, expected)
+
 
         def leaves(value, prefix=""):
             return {key: text for name, child in value.items()

@@ -1,5 +1,5 @@
 name: Test and release integration
-# Deye EMS release: 5.1.3
+# Deye EMS release: 5.1.4
 
 on:
   push:
@@ -8,6 +8,7 @@ on:
       - 'custom_components/**'
       - 'tests/**'
       - 'build_release.py'
+      - 'hacs.json'
       - 'preview/appearance.css'
       - 'README.md'
       - 'AGENTS.md'
@@ -118,7 +119,7 @@ jobs:
             exit 1
           fi
           notes="[Pełny opis zmian / Full changelog](https://github.com/$GITHUB_REPOSITORY/blob/$tag/$notes_file)"
-          assets=("dist/deye-ems-$RELEASE_VERSION.zip" "dist/deye-ems-appearance-$RELEASE_VERSION.zip")
+          assets=("dist/deye-ems.zip" "dist/deye-ems-$RELEASE_VERSION.zip" "dist/deye-ems-appearance-$RELEASE_VERSION.zip")
           if [ -f "dist/ems-screenshots-$RELEASE_VERSION.zip" ]; then
             assets+=("dist/ems-screenshots-$RELEASE_VERSION.zip")
           fi
