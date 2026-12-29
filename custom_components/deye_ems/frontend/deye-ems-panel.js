@@ -4484,7 +4484,7 @@ class DeyeEMSPanel extends HTMLElement {
       main :is(.source-empty,.source-record .source-empty){color:var(--ems-value-muted)}
       main :is(.source-missing,.panel-info-list .info-warning b,.panel-info-list .is-missing b,.meter-info strong){color:var(--ems-value-setting)}
       main :is(.meter-alert strong,.source-record .source-alarm,.tn-kpi.high b,.tn-head.out .tn-nums>span:first-child strong){color:var(--ems-value-fault)}
-      main :is(.notice,.ems-message,[role=alert]) :is(b,strong){color:inherit}
+      main :is(.notice,.ems-message,[role=alert]) :is(b,strong),main [data-severity] strong.ems-severity-label{color:inherit}
       /* Info is independent of setting colors. Keep nested history links
          and secondary details in the same tone without recoloring actions. */
       :is(.notice,.ems-message)[data-severity=info],.panel-info-list .info-message{
