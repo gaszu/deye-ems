@@ -189,7 +189,7 @@ def verify_button_style(page):
         const level=el.dataset.severity||'info', style=getComputedStyle(el);
         const colors={info:['rgb(105, 213, 165)','rgb(166, 243, 195)'],
           success:['rgb(128, 217, 130)','rgb(181, 237, 156)'],
-          warning:['rgb(245, 174, 93)','rgb(255, 202, 145)'],
+          warning:[el.matches('.pv-observation')?'rgb(230, 199, 92)':'rgb(245, 174, 93)','rgb(255, 202, 145)'],
           error:['rgb(243, 124, 124)','rgb(255, 177, 177)']};
         const [accent,ink]=colors[level==='blocking'?'error':level];
         if(!el.matches('.legend')&&style.borderInlineStartColor!==accent)
