@@ -184,6 +184,21 @@ def verify_button_style(page):
             paletteErrors.push({label:query,actual:getComputedStyle(element).color,expected:color});
         }
       }
+      // Include wizard notes, engine history and the separate update status.
+      for(const el of root.querySelectorAll('.notice[data-severity],.ems-message[data-severity],.panel-info-list .info-message,.legend[data-store-info]')){
+        const level=el.dataset.severity||'info', style=getComputedStyle(el);
+        const colors={info:['rgb(105, 213, 165)','rgb(166, 243, 195)'],
+          success:['rgb(128, 217, 130)','rgb(181, 237, 156)'],
+          warning:['rgb(245, 174, 93)','rgb(255, 202, 145)'],
+          error:['rgb(243, 124, 124)','rgb(255, 177, 177)']};
+        const [accent,ink]=colors[level==='blocking'?'error':level];
+        if(!el.matches('.legend')&&style.borderInlineStartColor!==accent)
+          paletteErrors.push({label:level+' accent',actual:style.borderInlineStartColor,expected:accent});
+        for(const part of [el,...el.querySelectorAll(level==='info'?'strong,b,span,small,.history-value':'.ems-severity-label')]){
+          if(getComputedStyle(part).color!==ink)
+            paletteErrors.push({label:level+' '+part.className,actual:getComputedStyle(part).color,expected:ink});
+        }
+      }
       const reserve=root.querySelector('#model-chart .model-reserve-line');
       const reserveKey=root.querySelector('.model-key .key-reserve');
       if(reserve&&reserve.getClientRects().length){

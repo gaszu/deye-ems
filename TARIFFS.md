@@ -8,7 +8,7 @@ Sekcja **Taryfa energii** pokazuje ostatnią zapisaną taryfę odczytaną z Home
 
 W **Planie do 07:00** oś czasu kończy się najbliższej 07:00 w Polsce. Od 16:00 do rana pokazuje poprzedzający wieczór. Pomiar jest linią ciągłą, prognoza przerywaną. Wiersze pod osią rozdzielają historię i dalszy plan. Strefa informuje o taryfie. Samo pozwolenie na ładowanie z sieci nie potwierdza przepływu. Panel informuje o osiągnięciu dolnego progu SoC EMS oraz o zmierzonym poborze z sieci z oznaczeniem taniej, drogiej lub całodobowej strefy; uwzględnia kalendarz świąt i zegar licznika. Rozwiń szczegóły, aby sprawdzić reguły i wartości z poszczególnych przedziałów. Godziny sterowania pozostają bez zmian.
 
-Opis dotyczy wydania [Deye EMS 5.1.5](https://github.com/gaszu/deye-ems/releases/tag/v5.1.5). Nową konfigurację można zapisać dla **TAURON Dystrybucja G11, G12, G12w lub G13**. Wybierz profil zgodny z umową i potwierdź zegar licznika. EMS używa profilu do planowania i sterowania ładowaniem. Rozliczenie energii odbywa się zgodnie z umową z dostawcą. [Dostępne profile](custom_components/deye_ems/tariff_settings.py)
+Opis dotyczy wydania [Deye EMS 5.1.6](https://github.com/gaszu/deye-ems/releases/tag/v5.1.6). Nową konfigurację można zapisać dla **TAURON Dystrybucja G11, G12, G12w lub G13**. Wybierz profil zgodny z umową i potwierdź zegar licznika. EMS używa profilu do planowania i sterowania ładowaniem. Rozliczenie energii odbywa się zgodnie z umową z dostawcą. [Dostępne profile](custom_components/deye_ems/tariff_settings.py)
 
 Podczas zmiany programu TOU wszystkie sześć godzin musi tworzyć ściśle rosnący ciąg. EMS nie przyjmuje raportu z przyszłości, nawet gdy podana w nim godzina pasuje do taryfy.
 

@@ -20,7 +20,7 @@ Stosować zatwierdzone godło GASZU ze złotym wieńcem na zielonym gradiencie (
 | Potwierdzony przepływ | #93e5ad |
 | Niepotwierdzony przepływ | #739d87 |
 
-Kremowo-złoty akcent interfejsu stosować oszczędnie: ustawienia, informacje i ważne akcje; oryginalnego złota w godle nie zmieniać. zieleń dla poprawnego działania. Błędy i ostrzeżenia muszą mieć odrębne semantyczne kolory oraz tekst, niezależne od barw marki. Niedostępny pomiar oznaczać przyczyną, nigdy pozorowanym zerem lub samą kreską. Teksty zwykłe muszą zachować kontrast co najmniej 4,5:1; na wyróżnionym węźle #196347 stosować główny tekst #e0fff3 zamiast opisu #a6c4be (kontrast 3,86:1). #739d87 jest wyłącznie kolorem linii/elementów dekoracyjnych przy ciemnej powierzchni; ważną informację zawsze opisać jasnym tekstem.
+Kremowo-złoty akcent interfejsu stosować oszczędnie: ustawienia i ważne akcje; oryginalnego złota w godle nie zmieniać. Zieleń dla komunikatów Info i poprawnego działania. Błędy i ostrzeżenia muszą mieć odrębne semantyczne kolory oraz tekst, niezależne od barw marki. Niedostępny pomiar oznaczać przyczyną, nigdy pozorowanym zerem lub samą kreską. Teksty zwykłe muszą zachować kontrast co najmniej 4,5:1; na wyróżnionym węźle #196347 stosować główny tekst #e0fff3 zamiast opisu #a6c4be (kontrast 3,86:1). #739d87 jest wyłącznie kolorem linii/elementów dekoracyjnych przy ciemnej powierzchni; ważną informację zawsze opisać jasnym tekstem.
 
 ## Układ i zachowanie
 - Wspólny charakter wszystkich projektów, niezależnie od stosu technologicznego. Spójne typografie, odstępy, obramowania i kontrolki; bez wymuszenia zmiany architektury aplikacji.
