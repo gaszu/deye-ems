@@ -4487,8 +4487,9 @@ class DeyeEMSPanel extends HTMLElement {
       main :is(.notice,.ems-message,[role=alert]) :is(b,strong){color:inherit}
       /* Info is independent of setting colors. Keep nested history links
          and secondary details in the same tone without recoloring actions. */
-      :is(.notice,.ems-message)[data-severity=info],.panel-info-list .info-message,.legend[data-store-info]{
+      :is(.notice,.ems-message)[data-severity=info],.panel-info-list .info-message{
         --ems-tone:#69d5a5;--ems-tint:#69d5a51a;--metadata-tone:var(--ems-tone);--metadata-tint:var(--ems-tint);color:#a6f3c3}
+      .legend[data-store-info]{color:#a6f3c3!important}
       main :is(.notice,.ems-message)[data-severity=info] :is(strong,b,span,small,.history-value),
       main .panel-info-list .info-message :is(span,b){color:inherit}
       main :is(.notice,.ems-message)[data-severity=success]{--ems-tone:#80d982;--ems-tint:#80d98226;color:var(--ems-value-read)}

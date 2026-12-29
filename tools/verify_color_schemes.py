@@ -17,6 +17,13 @@ def verify(browser, port, width, out):
         def palette():
             return page.evaluate("""()=>{const r=previewPanel.shadowRoot, h=getComputedStyle(previewPanel), c=getComputedStyle(r.querySelector('.gaszu-node'));
             return [h.backgroundColor,h.backgroundImage,c.backgroundColor,r.querySelector('.ems-brand img').getAttribute('src')]}""")
+        def verify_update_notice():
+            # A generic legend rule used to mask the Marketplace Info color.
+            page.evaluate("()=>{previewPanel.storeSyncStatus='checking';previewPanel.render()}")
+            page.mouse.move(1,1)
+            assert page.locator('[data-store-info]').count()
+            g.verify_button_style(page)
+            page.evaluate("()=>{previewPanel.storeSyncStatus=null;previewPanel.render()}")
         g.tab(page,'overview')
         assert scheme()=='royal'
         royal=palette()
@@ -26,11 +33,13 @@ def verify(browser, port, width, out):
         if width in (1200,412):
             page.screenshot(path=out/f'Royal-{width}.png',animations='disabled')
         g.tab(page,'settings')
+        verify_update_notice()
         mode=page.evaluate('example.mode')
         page.locator('#color-scheme-technical').check()
         page.locator('#color-scheme-save').click()
         page.wait_for_function("previewPanel.getAttribute('data-ems-color-scheme')==='technical'")
         assert page.evaluate('example.mode')==mode
+        verify_update_notice()
         assert page.locator('#color-scheme-technical').is_checked()
         if width==1200:
             page.screenshot(path=out/'Wybor-kolorystyki.png',animations='disabled')
