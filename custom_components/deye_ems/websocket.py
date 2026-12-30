@@ -30,7 +30,15 @@ def _payload(coordinator, updates=None):
     completion = post_save_status(hass, coordinator.entry.entry_id) if hass is not None else {
         "status": "idle", "reason": None, "issues": [], "updated_at": None,
         "plan_source": None, "plan_reason": None}
-    return {"entry_id": coordinator.entry.entry_id, "mode": coordinator.mode, "data": coordinator.data or {},
+    data = coordinator.data or {}
+    # Overlay the live request even when the last completed poll predates Start.
+    request = getattr(coordinator, "top_balance_request", None)
+    status_cvl = getattr(coordinator, "cvl_status", None)
+    if status_cvl:
+        data = {**data, "cvl": status_cvl}
+    if request:
+        data = {**data, "top_balance_request": request}
+    return {"entry_id": coordinator.entry.entry_id, "mode": coordinator.mode, "data": data,
         "backend_version": VERSION,
         "hardware_notices": getattr(coordinator, "hardware_notices", []),
         "season_calendar": getattr(coordinator, "season_calendar", None),
@@ -131,7 +139,7 @@ async def tariff_costs(hass, connection, msg):
 
 
 @websocket_api.websocket_command({vol.Required("type"): "deye_ems/command",
-    vol.Required("command"): vol.In(("recalculate", "mode", "option", "load_save", "load_delete", "load_toggle", "season_dates", "season_retention", "check_updates", "top_balance", "top_balance_module", "dismiss_hardware_notice", "edit_begin", "edit_end", "edit_validate", "color_scheme", "g11_schedule")),
+    vol.Required("command"): vol.In(("recalculate", "mode", "option", "load_save", "load_delete", "load_toggle", "season_dates", "season_retention", "check_updates", "top_balance", "cvl_config", "top_balance_module", "dismiss_hardware_notice", "edit_begin", "edit_end", "edit_validate", "color_scheme", "g11_schedule")),
     vol.Optional("edit_id"): str,
     vol.Optional("notice_id"): str,
     vol.Optional("g11_schedule"): [dict],
@@ -143,6 +151,7 @@ async def tariff_costs(hass, connection, msg):
     vol.Optional("enabled"): bool,
     vol.Optional("max_voltage_v"): vol.Any(float, int),
     vol.Optional("end_current_a"): vol.Any(float, int),
+    vol.Optional("cvl_config"): dict,
     vol.Optional("module_current_entities"): [str],
     vol.Optional("original_module_entity"): str, vol.Optional("module_entity"): str,
     vol.Optional("key"): str, vol.Optional("value"): vol.Any(float, int, str, type(None))})
@@ -192,11 +201,13 @@ async def command(hass, connection, msg):
             if msg["mode"] == "active" and get_post_save_manager(hass).is_editing(coordinator.entry.entry_id):
                 raise ValueError("Najpierw zakończ otwartą edycję ustawień.")
             await coordinator.async_set_mode(msg["mode"])
+        elif msg["command"] == "cvl_config":
+            await coordinator.async_configure_cvl(msg["cvl_config"])
         elif msg["command"] == "top_balance":
             await coordinator.async_set_top_balance(msg.get("enabled"), msg.get("value"),
                                                    msg.get("max_voltage_v"), msg.get("end_current_a"),
                                                    msg.get("module_current_entities"),
-                                                   use_saved_modules="module_current_entities" not in msg)
+                                                   use_saved_modules="module_current_entities" not in msg, defer_start=True)
         elif msg["command"] == "top_balance_module":
             await coordinator.async_edit_top_balance_module(msg.get("original_module_entity"), msg.get("module_entity"))
         elif msg["command"] == "load_save":

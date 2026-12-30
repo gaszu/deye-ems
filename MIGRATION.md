@@ -2,7 +2,7 @@
 
 Dla falownika 1F EMS używa łącznej mocy GRID i LOAD, także przy podłączeniu do L2 lub L3. Bilansowanie faz dotyczy tylko falownika 3F. Osobne pomiary CT L1–L3 dotyczą przyłącza 3F. Panel i kreator pomijają nieużywane pola fazowe i zachowują ich zapisane przypisania.
 
-## Aktualizacja do 5.1.6
+## Aktualizacja do 5.1.7
 
 Marketplace pobiera tylko pełną integrację z dedykowanej paczki deye-ems.zip, bez galerii. Instalacja ręczna z dotychczasowej wersjonowanej paczki nie zmienia się. Bez migracji encji i ustawień; restart Core nadal wymagany po aktualizacji. G11 bez zapisanego harmonogramu pozostaje w obserwacji aż do jego uzupełnienia. Wszystkie taryfy blokują start przy brakujących kluczowych parametrach.
 
@@ -158,3 +158,5 @@ Od 3.2.7 przeglądarka zapamiętuje stawki po pierwszym udanym przeliczeniu na t
 Wpisy sprzed 4.2.8 zachowują przyczynę zatrzymania. EMS nie odtwarza dawnych ustawień z bieżących odczytów.
 
 Po aktualizacji do 4.3.0 letni poranny cel domyślnie wynosi 40%, a modelowy limit eksportu 9 kW (ograniczony mocą falownika). Ustaw je zgodnie z instalacją. W aktywnym EMS pełny letni okres może czasowo zmieniać ogólny limit ładowania przy włączonym Solar Sell. Przed powrotem do starszego wydania przejdź do obserwacji i potwierdź przywrócenie pierwotnego limitu.
+
+TOP BALANCE nie wymaga migracji przypisań. Zapis CVL wymaga osobnej konfiguracji. Po restarcie ponów jedynie polecenie, które wciąż oczekiwało na pomiary. Przy rozpoczętej sesji sprawdź stan odzyskiwania i powrót do pierwotnego CVL.

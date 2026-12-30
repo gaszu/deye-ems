@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "5.1.6";
+const PANEL_VERSION = "5.1.7";
 const PANEL_SECTION_STORAGE = "deye_ems:last-panel-section";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
@@ -656,6 +656,7 @@ class DeyeEMSPanel extends HTMLElement {
       // Only fixed codes map to visible text. Backend exceptions may carry private data.
       const configurationMessage=Object.hasOwn(configurationMessages,error?.code)?configurationMessages[error.code]:null;
       this.error=configurationMessage||errorMessage||(kind==="mode"&&args.mode==="active"?"EMS odmówił włączenia sterowania. Sprawdź komunikaty i diagnostykę."
+      :kind==="top_balance"&&error?.code==="invalid_request"?"Nie przyjęto polecenia TOP BALANCE. Sprawdź stan EMS, cel SoC, limity i encje prądu modułów."
       :kind.startsWith("option:")?"Home Assistant odrzucił zmianę ustawienia. Sprawdź wartość i limity w konfiguracji."
       :"Home Assistant nie potwierdził wykonania polecenia. Sprawdź stan w panelu.");this.actionError={kind,message:this.error,at:Date.now()};return false;}
     finally{this.busy=false;this.render();if(editing&&(succeeded||!alreadyEditing))await this.finishConfigurationEdit();if(this.started&&this.statusRefreshQueued){this.statusRefreshQueued=false;void this.refresh();}}
@@ -1463,7 +1464,71 @@ class DeyeEMSPanel extends HTMLElement {
       default: return "Zero Export To CT — bilans odrzucony. Brak szczegółów tej kontroli";
     }
   }
+  cvlHtml(modules,locked){
+    const live=this.payload?.data?.cvl||{},cfg=this.drafts.cvl||live.config||{};
+    const disabled=locked||this.busy||this.payload?.mode!=="shadow"||live.phase?" disabled":"";
+    const attr=(name,label,value)=>'<label>'+esc(label)+'<input data-top-balance-field data-cvl="'+name+'" type="text" value="'+esc(String(value??""))+'"'+disabled+'></label>';
+    const mode=cfg.mode||(cfg.read?"read":"off");
+    const choices=[["off","Wyłączone"],["read","Tylko odczyt"],["cell","JK – V na ogniwo"],["pack","YamBMS – V pakietu"]];
+    const fields=mode==="off"?"":attr("read","CVL widziane przez falownik (sensor, V)",cfg.read);
+    const write=mode==="cell"||mode==="pack";
+    const guards=modules.map((m,i)=>{
+      const row=cfg.guards?.[i]||{};
+      return '<fieldset><legend>Moduł '+(i+1)+' · '+esc(m)+'</legend>'+
+        [["count","Liczba ogniw (encja)"],["highest","Najwyższe napięcie ogniwa (sensor, V)"],
+         ["ovp","Próg OVP ogniwa (encja, tylko odczyt V)"],["allowed","Zgoda na ładowanie (binary_sensor)"],
+         ["ceiling","Dopuszczalny limit producenta (V/ogniwo)"]].map(([key,label])=>attr(i+"."+key,label,row[key])).join("")+'</fieldset>';
+    }).join("");
+    const head=this.sectionHeaderHtml("Limit napięcia BMS (CVL)",'<button id="toggle-cvl" type="button" aria-expanded="'+Boolean(this.cvlOpen)+'">'+(this.cvlOpen?'Zamknij':'Ustawienia')+'</button>',3);
+    if(!this.cvlOpen)return head;
+    return head+'<div class="balance-cvl">'+
+      '<p class="legend">Ustawienia zmienisz w obserwacji. Zapis jest dobrowolny. EMS użyje napięcia TOP BALANCE tylko po sprawdzeniu wszystkich modułów i przywróci poprzednią nastawę. Nie zmienia OVP.</p>'+
+      '<div class="balance-settings"><label>Obsługa CVL<select data-cvl="mode" data-top-balance-field'+disabled+'>'+
+      choices.map(([key,name])=>'<option value="'+key+'"'+(mode===key?' selected':'')+'>'+name+'</option>').join("")+'</select></label>'+fields+
+      (write?attr("write",mode==="cell"?"JK Cell Request Charge Voltage (number)":"YamBMS Bulk Voltage (number)",cfg.write)+
+        attr("cells","Liczba ogniw w szeregu",cfg.cells)+(mode==="pack"?attr("total","BMS count (sensor)",cfg.total)+
+        attr("combined","BMS combined (sensor)",cfg.combined)+attr("offset","Charger Offset V (number, tylko odczyt)",cfg.offset):"")+
+        (guards||'<p>Najpierw dodaj encje prądu wszystkich modułów.</p>'):"")+
+      '</div><button id="save-cvl" type="button"'+disabled+'>Zapisz ustawienia CVL</button></div>';
+  }
+  cvlNoticeHtml(){
+    const live=this.payload?.data?.cvl;
+    if(!live)return "";
+    const unit=live.config?.mode==="cell"?" V/ogniwo":" V";
+    const text=(numeric(live.voltage)>0?"Limit CVL falownika: "+num(live.voltage,2)+" V. ":"Brak świeżego odczytu CVL falownika. ")+
+      (live.original?"Pierwotna nastawa: "+live.original+unit+". ":"")+(live.message||"");
+    return this.runtimeNoticeHtml(live.phase==="conflict"?"error":live.phase==="restore"||!live.voltage?"warning":"info",text);
+  }
+  bindCvl(){
+    const root=this.shadowRoot;
+    root.getElementById("toggle-cvl")?.addEventListener("click",()=>{
+      this.cvlOpen=!this.cvlOpen;if(!this.cvlOpen)delete this.drafts.cvl;this.render();
+    });
+    const read=()=>{
+      const config={guards:[]};
+      root.querySelectorAll("[data-cvl]").forEach(el=>{
+        const [k,field]=el.dataset.cvl.split("."),value=el.value.trim();
+        if(field)(config.guards[Number(k)]??={})[field]=value;
+        else config[k]=value;
+      });
+      return config;
+    };
+    root.querySelectorAll("[data-cvl]").forEach(el=>el.addEventListener(el.tagName==="SELECT"?"change":"input",()=>{
+      this.drafts.cvl=read();
+      if(el.tagName==="SELECT"){el.blur();this.render();}
+    }));
+    root.getElementById("save-cvl")?.addEventListener("click",()=>{
+      const config=read();
+      void this.command({command:"cvl_config",cvl_config:config.mode==="off"?{}:config},"cvl",
+        "Nie zapisano CVL. Sprawdź tryb obserwacji, encje ESPHome i zabezpieczenia wszystkich modułów.");
+    });
+  }
   topBalanceHtml({balancing,restoring,balanceTarget,balanceVoltage,balanceEndCurrent,balanceModules=[],completed,endedAt,active,fresh,inputs,control,voltageHtml="—",chargeCurrentHtml="—"}){
+    const pending=this.payload?.data?.top_balance_request;
+    const waiting=pending?.waiting_for;
+    const queue=Array.isArray(waiting);
+    const issues=queue?this.telemetryIssueText(pending.issues):"";
+    const waitText=queue&&waiting.length?"EMS czeka na "+waiting.join(", ")+". "+(issues?"Do sprawdzenia — "+issues+". ":"")+"Po potwierdzeniu warunków uruchomi wyrównywanie automatycznie.":"EMS sprawdza warunki startu i nastawy bieżącego slotu.";
     const phase=control?.top_balance_phase;
     const states={
       waiting_for_zero:["warning","Oczekiwanie na 0 A","EMS czeka na odczyt zerowej nastawy prądu przed zmianą ustawień falownika."],
@@ -1485,7 +1550,8 @@ class DeyeEMSPanel extends HTMLElement {
       waiting_for_taper:["forecast","Oczekiwanie na spadek prądu baterii","EMS czeka, aż prąd każdego wybranego modułu spadnie poniżej "+num(balanceEndCurrent,2)+" A."],
       restore_error:["warning","Problem z powrotem do taryfy","EMS nie mógł zweryfikować zapamiętanych nastaw."]
     };
-    const state=!fresh?["warning","Brak aktualnego odczytu","Oczekiwanie na świeże dane z EMS." ]:
+    const state=queue?["message","Oczekiwanie na start",waitText]:
+      !fresh?["warning","Brak aktualnego odczytu","Oczekiwanie na świeże dane z EMS." ]:
       (balancing||restoring)&&phase==="restore_error"?states.restore_error:
       restoring||balancing&&phase==="restoring"?["read","Przywracanie nastaw","EMS przywraca zwykłe ustawienia taryfy."]:
       balancing?(Object.hasOwn(states,phase)?states[phase]:["forecast","Uruchamianie","EMS sprawdza nastawy i warunki ładowania."]):
@@ -1498,7 +1564,7 @@ class DeyeEMSPanel extends HTMLElement {
     const endTime=ended===null?[]:[["read","Koniec ostatniej sesji",
       '<time datetime="'+esc(endedAt)+'">'+esc(new Date(ended).toLocaleString("pl-PL",{timeZone:"Europe/Warsaw",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}))+'</time>']];
     const editor=this.drafts.topBalanceModule??{};
-    const buttonsDisabled=this.busy?' disabled':'';
+    const buttonsDisabled=this.busy||queue?' disabled':'';
     // Current-source rows use the same read tone as the measured battery values above.
     // Keep the action group within its row even when a long entity ID wraps on mobile.
     const moduleRows=balanceModules.map(entity=>'<li class="info-read balance-module-row"><b class="balance-module-name">'+this.entityHistoryValue(entity,esc(entity),entity)+'</b><div class="balance-row-actions">'+
@@ -1511,23 +1577,23 @@ class DeyeEMSPanel extends HTMLElement {
       '<div class="balance-row-actions"><button type="button" id="top-balance-module-save"'+buttonsDisabled+'>'+(editor.original?'Zapisz zmianę':'Dodaj i zapisz')+'</button>'+
       (editor.original?'<button type="button" id="top-balance-module-cancel" class="secondary"'+buttonsDisabled+'>Anuluj</button>':'')+'</div></li></ul>'+
       (balancing||restoring?'<p class="legend">Zmiany listy obowiązują od następnej sesji.</p>':'')+'</div>';
-    const sessionButton='<button id="top-balance" class="'+(balancing?'secondary':'')+'" '+(this.busy||restoring||!balancing&&(!active||!fresh||!balanceModules.length)?'disabled':'')+'>'+(restoring?'Przywracanie nastaw…':balancing?'Zakończ wyrównywanie':'Uruchom wyrównywanie')+'</button>';
+    const sessionButton='<button id="top-balance" class="'+(balancing?'secondary':'')+'" '+(this.busy||restoring||!queue&&!balancing&&(!active||!balanceModules.length)?'disabled':'')+'>'+(queue?'Anuluj oczekiwanie':restoring?'Przywracanie nastaw…':balancing?'Zakończ wyrównywanie':'Uruchom wyrównywanie')+'</button>';
     return '<section class="top-balance" id="ems-balance" tabindex="-1" aria-label="TOP BALANCE">'+this.sectionHeaderHtml("TOP BALANCE - Wyrównywanie ogniw",sessionButton)+
-      this.infoListHtml("Stan wyrównywania ogniw",[
-        [tone,"Stan",esc(status)],[tone==="success"?"success":"forecast","Co robi EMS",esc(detail)],...endTime,
+      (queue?this.runtimeNoticeHtml("info","Przyjęto polecenie TOP BALANCE. "+waitText):"")+
+      this.cvlNoticeHtml()+this.infoListHtml("Stan wyrównywania ogniw",[
+        [tone,"Stan",esc(status)],...(queue?[]:[[tone==="success"?"success":"forecast","Co robi EMS",esc(detail)],...endTime]),
         ["read","Aktualne napięcie baterii",voltageHtml],
         ["read","Aktualny prąd ładowania baterii",chargeCurrentHtml]
-      ])+moduleEditor+
-      '<h3 class="balance-heading">Nastawy wyrównywania</h3><div class="actions balance-settings"><label>Docelowy SoC (%)<input id="top-balance-target" data-top-balance-field type="number" min="1" max="100" step="1" value="'+esc(balanceTarget)+'" '+(balancing||restoring||this.busy?'disabled':'')+'></label>'+
-      '<label>Maksymalne napięcie baterii (V)<input id="top-balance-voltage" data-top-balance-field type="number" min="0.1" step="0.01" value="'+esc(balanceVoltage)+'" '+(balancing||restoring||this.busy?'disabled':'')+'></label>'+
-      '<label>Prąd końcowy na moduł (A)<input id="top-balance-end-current" data-top-balance-field type="number" min="0.1" step="0.01" value="'+esc(balanceEndCurrent)+'" '+(balancing||restoring||this.busy?'disabled':'')+'></label>'+
+      ])+moduleEditor+this.cvlHtml(balanceModules,queue||balancing||restoring)+
+      '<h3 class="balance-heading">Nastawy wyrównywania</h3><div class="actions balance-settings"><label>Docelowy SoC (%)<input id="top-balance-target" data-top-balance-field type="number" min="1" max="100" step="1" value="'+esc(balanceTarget)+'" '+(queue||balancing||restoring||this.busy?'disabled':'')+'></label>'+
+      '<label>Maksymalne napięcie baterii (V)<input id="top-balance-voltage" data-top-balance-field type="number" min="0.1" step="0.01" value="'+esc(balanceVoltage)+'" '+(queue||balancing||restoring||this.busy?'disabled':'')+'></label>'+
+      '<label>Prąd końcowy na moduł (A)<input id="top-balance-end-current" data-top-balance-field type="number" min="0.1" step="0.01" value="'+esc(balanceEndCurrent)+'" '+(queue||balancing||restoring||this.busy?'disabled':'')+'></label>'+
       '</div>'+
       '<p class="legend">EMS sprawdza prąd końcowy po potwierdzeniu pomiarem, że ładowanie trwa w tej sesji. Wyrównywanie kończy się, gdy świeży odczyt każdego modułu spadnie poniżej progu, również przy SoC niższym od celu. Po osiągnięciu limitu napięcia EMS wstrzymuje doładowanie z sieci.</p></section>';
   }
-  telemetryIssueText(){
-    const sourceNames={battery_power:"moc baterii",grid_power:"moc portu GRID",grid_l1_power:"GRID L1",grid_l2_power:"GRID L2",grid_l3_power:"GRID L3",load_power:"moc LOAD",load_l1_power:"LOAD L1",load_l2_power:"LOAD L2",load_l3_power:"LOAD L3",voltage:"napięcie baterii",bms_charge_current:"limit BMS",bms_blocking_charge:"zgoda BMS",max_charge_current_number:"limit Deye",grid_current_number:"nastawa prądu",battery_low_soc:"próg Battery low SOC",soc:"SoC baterii",reserve:"rezerwa SoC",ct_balance:"bilans w trybie Zero Export To CT",charge_power:"zgodność czasowa mocy",ct_grid_power:"moc CT",ct_grid_l1_power:"CT L1",ct_grid_l2_power:"CT L2",ct_grid_l3_power:"CT L3"};
+  telemetryIssueText(issues=this.payload?.data?.inputs?.telemetry_issues){
+    const sourceNames={battery_alarm:"alarm baterii",battery_fault:"błąd baterii",battery_power:"moc baterii",grid_power:"moc portu GRID",grid_l1_power:"GRID L1",grid_l2_power:"GRID L2",grid_l3_power:"GRID L3",load_power:"moc LOAD",load_l1_power:"LOAD L1",load_l2_power:"LOAD L2",load_l3_power:"LOAD L3",voltage:"napięcie baterii",bms_charge_current:"limit BMS",bms_blocking_charge:"zgoda BMS",max_charge_current_number:"limit Deye",grid_current_number:"nastawa prądu",battery_low_soc:"próg Battery low SOC",soc:"SoC baterii",reserve:"rezerwa SoC",ct_balance:"bilans w trybie Zero Export To CT",charge_power:"zgodność czasowa mocy",ct_grid_power:"moc CT",ct_grid_l1_power:"CT L1",ct_grid_l2_power:"CT L2",ct_grid_l3_power:"CT L3"};
     const issueNames={missing:"brak odczytu",restored:"odczyt przywrócony",wrong_unit:"błędna jednostka",invalid:"błędny odczyt",future:"błędny czas odczytu",stale:"oczekiwanie na nowy raport",time_skew:"odczyty z różnych chwil",alias:"powtórzone przypisanie"};
-    const issues=this.payload?.data?.inputs?.telemetry_issues;
     if(!Array.isArray(issues))return "";
     const messages=issues.filter(v=>v&&typeof v==="object"&&Object.hasOwn(sourceNames,v.source)&&Object.hasOwn(issueNames,v.reason)).map(v=>v.source==="ct_balance"?this.ctBalanceIssueText(v):sourceNames[v.source]+": "+issueNames[v.reason]);
     return [...new Set(messages)].slice(0,3).join("; ");
@@ -1823,7 +1889,7 @@ class DeyeEMSPanel extends HTMLElement {
         row("read","Ostatni odczyt silnika",timestamp(data.updated_at),"engine_snapshot_at"),
         row(inputs.telemetry_valid===true?"source":"warning","Kontrola pomiarów",fresh?boolean(inputs.telemetry_valid,"Pomiary poprawne","Wymagają uwagi"):"—","engine_telemetry_valid"),
         row(inputs.bms_valid===true?"source":"warning","Stan BMS",fresh?boolean(inputs.bms_valid,"Odczyt poprawny","Brak poprawnego odczytu"):"—","engine_bms_valid"),
-        row("forecast","TOP BALANCE",fresh?(balancing?"W toku":restoring?"Przywracanie nastaw":"Nieaktywny"):"—","engine_top_balance"),
+        row("forecast","TOP BALANCE",this.payload?.data?.top_balance_request?"Oczekiwanie na start":fresh?(balancing?"W toku":restoring?"Przywracanie nastaw":"Nieaktywny"):"—","engine_top_balance"),
         row("forecast","Zapisany układ EMS",savedMode??"Nieznany","configured_topology"),
         row(mismatch||!actualMode?"warning":"source","Tryb falownika",actualMode??"Brak odczytu","inverter_work_mode")
       ]],
@@ -4386,7 +4452,7 @@ class DeyeEMSPanel extends HTMLElement {
     const p=this.payload||{},d=p.data||{},plan=d.plan||{},c=d.control||{},o=p.options||{},batteryLimit=this.batteryLimitInfo();
     const active=p.mode==="active",pendingStart=this.postSavePending(),rows=plan.rows||[];
     const chart=this.modelChartWindow(plan,rows);
-    const balance=d.top_balance||{},balancing=balance.enabled===true;
+    const balance=d.top_balance_request||d.top_balance||{},balancing=balance.enabled===true;
     const restoring=balance.enabled===false;
     const balanceTarget=balance.target??this.drafts.topBalance??100;
     const balanceVoltage=balance.max_voltage_v??this.drafts.topBalanceVoltage??56;
@@ -4502,6 +4568,10 @@ class DeyeEMSPanel extends HTMLElement {
       main :is(button,.button-link):not([data-history-entity],.flow-hour,.ems-scroll-views,#ems-ha-menu,.ems-menu-toggle,.source-groups button,[data-dismiss-hardware-notice]):focus-visible{outline:2px solid var(--ems-value-setting);outline-offset:3px}
       main :is(button,.button-link):not([data-history-entity],.flow-hour,.ems-scroll-views,#ems-ha-menu,.ems-menu-toggle,.source-groups button,[data-dismiss-hardware-notice]):is(:disabled,[aria-disabled=true]){background:var(--ems-action-disabled-bg)!important;color:var(--ems-action-disabled-color)!important;border-color:var(--ems-action-disabled-border)!important}
       main .model-power strong.model-power-unavailable{font-size:clamp(16px,2.1vw,21px)!important;letter-spacing:0;color:var(--ems-value-setting)}
+      .balance-cvl{margin:12px 0;overflow-wrap:anywhere}
+      .balance-cvl :is(fieldset,label,input,select,legend){box-sizing:border-box;min-width:0;max-width:100%}
+      .balance-cvl .balance-settings,.balance-cvl fieldset,.balance-cvl label{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+      .balance-cvl fieldset{margin:0;border:1px solid var(--gaszu-edge)}.balance-cvl button{margin-top:10px}
       .tn-wrap{--tn-good:var(--ems-value-read);--tn-proj:var(--ems-value-setting)}
       .tn-key .measured-key{color:var(--tn-good)}.tn-key .measured-key::before{border-top:3px solid var(--tn-good)}
       .tn-key .predicted-key{color:var(--tn-proj)}.tn-key .predicted-key::before{border-top:3px dashed var(--tn-proj)}
@@ -4739,6 +4809,7 @@ th{background:#132f25}tr:hover td{background:#1d4434}
     this.bindTariffCosts();
     this.shadowRoot.getElementById("recalculate")?.addEventListener("click",()=>this.command({command:"recalculate"}));
     const balanceInput=this.shadowRoot.getElementById("top-balance-target");
+    this.bindCvl();
     balanceInput?.addEventListener("input",()=>{this.drafts.topBalance=balanceInput.value;});
     const voltageInput=this.shadowRoot.getElementById("top-balance-voltage");
     const moduleInput=this.shadowRoot.getElementById("top-balance-modules");
@@ -4774,7 +4845,7 @@ th{background:#132f25}tr:hover td{background:#1d4434}
     voltageInput?.addEventListener("input",()=>{this.drafts.topBalanceVoltage=voltageInput.value;});
     endCurrentInput?.addEventListener("input",()=>{this.drafts.topBalanceEndCurrent=endCurrentInput.value;});
     this.shadowRoot.getElementById("top-balance")?.addEventListener("click",()=>{
-      if(balancing){void this.command({command:"top_balance",enabled:false});return;}
+      if(balancing||d.top_balance_request){void this.command({command:"top_balance",enabled:false});return;}
       const value=Number(balanceInput?.value);
       if(Number.isInteger(value)&&value>=1&&value<=100){
         const max_voltage_v=Number(voltageInput?.value),end_current_a=Number(endCurrentInput?.value);

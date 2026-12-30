@@ -177,6 +177,8 @@ def runtime_activity(mode, control, inputs, *, planning=False):
             return "Obserwacja · sesja TOP BALANCE czeka na warunki wznowienia."
         return ("Obserwacja · EMS przelicza plan." if planning
                 else "Obserwacja · EMS odczytuje dane instalacji.")
+    if reason == "top_balance_pending":
+        return "TOP BALANCE czeka na spełnienie warunków startu."
     if reason == "waiting_for_startup_control":
         return "EMS sprawdza warunki wznowienia sterowania."
     if reason == "summer_limit_restoring":

@@ -20,6 +20,8 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from homeassistant.exceptions import HomeAssistantError
+
+from . import cvl
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
@@ -142,6 +144,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         self._planner = planner or plan_energy
         self._controller = controller or calculate_grid_charge
         self._statistics_provider = statistics_provider or self._recorder_statistics
+        # A request belongs to this running controller, not the durable journal
+        # of inverter settings that must be restored after a restart.
+        self._cvl_message = ""
+        self._cvl_stop = False
+        self._balance_request = None
         self._lock = asyncio.Lock()
         self._store_lock = asyncio.Lock()
         self._plan_task = None
@@ -164,7 +171,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                         "grid_dispatch": {}, "current_policy": {}, "initial_charge_window": {},
                         "metering_context": {}, "soc_floor_guard": {}, "reserve_write_guard": {},
                         "tariff_slot_history": {}, "season_context": {}, "season_adaptation": {},
-                        "top_balance": {}, "top_balance_result": {}, "top_balance_modules": {}, "applied_tou_defaults": {},
+                        "cvl_config": {}, "cvl_journal": {}, "top_balance": {}, "top_balance_result": {}, "top_balance_modules": {}, "applied_tou_defaults": {},
                         "solar_sell_notice": {}, "hardware_reconciliation": {}, "summer_pv_limit": {},
                         "runtime_error_history": {"events": []}, "charge_stop_history": {"events": []}}
         self._summer_status = {"status": "inactive"}
@@ -463,6 +470,12 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         self._memory["hardware_reconciliation"] = {}
         self._startup_unchecked_settings = {
             *_HARDWARE_SETTINGS, *(f"tou_{field}_{slot}" for field in ("time", "gc") for slot in range(1, 7))}
+        # An active session survives a restart. A voltage increase never
+        # receives new authority from an old session or a prepared call.
+        if self._memory["cvl_journal"]:
+            self._memory["cvl_journal"]["phase"] = ("conflict" if
+                self._memory["cvl_journal"].get("phase") == "conflict" else "restore")
+        self._memory["top_balance"].pop("cvl_start", None)
         # Keep the operator's TOP BALANCE intent across restarts. The saved
         # slot, source identities and startup guards are rechecked before writes.
         # A restart retains the target latch and journal; re-read current inputs.
@@ -534,7 +547,12 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
 
     async def async_shutdown(self):
         """Cancel future work, without emitting hardware commands on unload."""
+        self._balance_request = None
         self._stopped = True
+        self._cvl_stop = True
+        if self._memory["cvl_journal"]:
+            async with self._lock:
+                await cvl.restore(self)
         self._pending_grid_reduction = None
         self._grid_reduction_chain = None
         await self._cancel_planning()
@@ -1143,6 +1161,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
     async def async_set_mode(self, mode, *, activation_guard=None):
         if mode not in ("shadow", "active"):
             raise ValueError("Choose shadow or active")
+        if mode == "shadow":
+            self._cvl_stop = True
+            self._balance_request = None
         # A manual stop invalidates a queued activation before waiting for its
         # lock or storage write. Cancellation never interrupts the Store itself.
         if mode == "shadow" and activation_guard is None and isinstance(getattr(self.hass, "data", None), dict):
@@ -1158,10 +1179,13 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             startup_issue = None
             previous_mode = self.mode
             previous_intent = deepcopy(self._memory["mode_intent"])
+            if mode == "shadow":
+                self._balance_request = None
             if mode == "shadow" and self._memory["top_balance"]:
                 # Stopping the entire EMS is not a return to its charging plan.
                 # Preserve this distinction across a multi-tick restoration.
                 self._memory["top_balance"].update(enabled=False, return_to_ems=False)
+                await cvl.restore(self)
                 await self._save()
                 now = self._now()
                 if await self._top_balance_tick(self._read_inputs(now), now) is not None:
@@ -1388,11 +1412,125 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 self._memory["top_balance_modules"] = previous
                 raise ValueError("Nie udało się zapisać listy encji modułów.") from err
 
-    async def async_set_top_balance(self, enabled, target=None, max_voltage_v=None, end_current_a=None,
-                                    module_current_entities=None, *, use_saved_modules=False):
+    @property
+    def cvl_status(self):
+        return cvl.display(self)
+
+    async def async_configure_cvl(self, raw):
         async with self._lock:
-            session = self._memory["top_balance"]
-            if enabled is False:
+            if (self.mode != "shadow" or self._balance_request or self._memory["top_balance"]
+                    or self._memory["cvl_journal"] or self._stopped):
+                raise ValueError("Zakończ sesję i przywracanie CVL. Ustaw obserwację.")
+            previous = self._memory["cvl_config"]
+            self._memory["cvl_config"] = cvl.configuration(self, raw)
+            try:
+                await self._save()
+            except BaseException:
+                self._memory["cvl_config"] = previous
+                raise
+            self._cvl_message = ""
+
+    @property
+    def top_balance_request(self):
+        request = self._balance_request
+        if not request:
+            return None
+        return {key: request[key] for key in ("target", "max_voltage_v", "end_current_a", "waiting_for", "issues")}
+
+    def _balance_start_checks(self, request, inputs, now):
+        """Validate the target against the current slot on every retry."""
+        target = request["target"]
+        slot = self._window(now)[4]
+        soc_key = f"tou_soc_{slot}"
+        actuator, gc = self._state(soc_key), self._state(f"tou_gc_{slot}")
+        maximum = _number(actuator.attributes.get("max")) if actuator is not None else None
+        if (target < self._effective_min_soc() or maximum is not None and target > maximum
+                or inputs["soc_valid"] and inputs["soc"] >= target):
+            raise ValueError("Cel SoC musi przekraczać aktualny SoC i mieścić się w zakresie falownika.")
+        waiting = []
+        if self._startup_control_issue:
+            waiting.append("zakończenie kontroli startowej EMS")
+        if not inputs["soc_valid"]:
+            waiting.append("aktualny SoC baterii")
+        if not inputs["telemetry_valid"]:
+            waiting.append("poprawne pomiary")
+        # An actual BMS veto or voltage ceiling requires the existing
+        # protective handover (including an immediate stop of ongoing charge).
+        if not inputs["bms_valid"]:
+            waiting.append("potwierdzenie pomiarów BMS")
+        if not self._clocks_ok(now):
+            waiting.append("potwierdzenie godzin TOU")
+        if not self._hardware_modes_ok():
+            waiting.append("potwierdzenie trybu pracy falownika")
+        if not self._tariff_control_ok(now):
+            waiting.append("potwierdzenie ustawień taryfy")
+        if maximum is None or self._measurement(soc_key, now, unit="%", low=0, high=100) is None:
+            waiting.append(f"odczyt nastawy SoC w slocie {slot}")
+        if gc is None or gc.state not in ("on", "off") or gc.attributes.get("restored", False):
+            waiting.append(f"odczyt Grid Charge w slocie {slot}")
+        for i, entity in enumerate(request.get("module_current_entities", ()), 1):
+            if self._top_balance_module_currents([entity], now, starting=True) is None:
+                waiting.append(f"odczyt prądu modułu {i} w A")
+        request["issues"] = inputs["telemetry_issues"] if not inputs["telemetry_valid"] or not inputs["soc_valid"] else []
+        request["waiting_for"] = waiting
+        return slot
+
+    async def _try_balance_start(self):
+        """Run under the coordinator lock. A cancelled request cannot be replayed."""
+        request = self._balance_request
+        if not request:
+            return
+        if self._stopped or self.mode != "active" or self._owner_conflicts() or self._memory["top_balance"]:
+            self._balance_request = None
+            return
+        now = self._now()
+        inputs = self._read_inputs(now)
+        try:
+            slot = self._balance_start_checks(request, inputs, now)
+        except ValueError:
+            # A later reading or slot change may make a previously valid goal
+            # impossible. Never wait for the battery to discharge and restart.
+            self._balance_request = None
+            return
+        # Restore the independently owned summer limit before taking a TOU
+        # slot, even if that slot still needs confirmation. Never restore
+        # from an incomplete measurement snapshot or start in the same tick.
+        if (self._summer_record_active() and inputs["telemetry_valid"] and inputs["soc_valid"]
+                and not self._startup_control_issue):
+            request["waiting_for"].append("potwierdzenie przywrócenia limitu ładowania Deye")
+            await self._summer_tick(now, inputs, restore=True)
+            return
+        if request["waiting_for"]:
+            return
+        limits = {k: v for k, v in request.items() if k not in ("target", "waiting_for", "issues")}
+        previous_result = self._memory["top_balance_result"]
+        if not await self._top_balance_capture(slot, request["target"], limits,
+                                              continue_charge=self._top_balance_tariff_charge(inputs, now)):
+            request["waiting_for"] = [f"potwierdzenie nastaw slotu {slot}"]
+            return
+        if self._balance_request is not request:
+            # STOP or cancellation arrived during Store I/O. No register was
+            # touched, so discard the snapshot without a restoration command.
+            self._memory["top_balance"] = {}
+            self._memory["top_balance_result"] = previous_result
+            await self._save()
+            return
+        self._balance_request = None
+
+    async def async_set_top_balance(self, enabled, target=None, max_voltage_v=None, end_current_a=None,
+                                    module_current_entities=None, *, use_saved_modules=False, defer_start=False):
+        if enabled is False:
+            self._cvl_stop = True
+            if self._balance_request:
+                self._balance_request = None
+                if self._memory["top_balance"]:
+                    # The snapshot is already being persisted. Acknowledge
+                    # cancellation only after its rollback has finished.
+                    async with self._lock:
+                        pass
+                return
+            async with self._lock:
+                session = self._memory["top_balance"]
                 if session.get("enabled") is True:
                     session.update(enabled=False, return_to_ems=True,
                                    ended_at=self._now().isoformat(timespec="seconds"))
@@ -1403,43 +1541,52 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                         session.pop("return_to_ems", None)
                         session.pop("ended_at", None)
                         raise
-            elif enabled is True:
-                now = self._now()
-                target = _number(target)
-                if session or self.mode != "active" or self._startup_control_issue or self._owner_conflicts():
-                    raise ValueError("TOP BALANCE wymaga aktywnego EMS bez konfliktów.")
-                if target is None or not 1 <= target <= 100 or target != int(target):
-                    raise ValueError("Wpisz całkowity docelowy SoC od 1 do 100%.")
-                if self._summer_record_active() and await self._summer_tick(now, self._read_inputs(now), restore=True):
-                    raise ValueError("EMS przywraca ogólny limit ładowania. Spróbuj TOP BALANCE po potwierdzeniu nastawy.")
-                limits = self._top_balance_limits(max_voltage_v, end_current_a)
-                if limits is None:
-                    raise ValueError("Wpisz maksymalne napięcie w zakresie modelu baterii i dodatni prąd końcowy.")
-                if use_saved_modules:
-                    module_current_entities = self.top_balance_modules
-                if module_current_entities is not None:
-                    if (not 1 <= len(module_current_entities) <= 32
-                            or len(set(module_current_entities)) != len(module_current_entities)
-                            or any(not re.fullmatch(r"sensor\.[a-z0-9_]+", entity)
-                                   for entity in module_current_entities)):
-                        raise ValueError("Podaj po jednej unikalnej encji prądu dla każdego modułu baterii.")
-                    if self._top_balance_module_currents(module_current_entities, now, starting=True) is None:
-                        raise ValueError("Brak prawidłowego odczytu prądu w amperach dla co najmniej jednego modułu baterii.")
-                    limits["module_current_entities"] = list(module_current_entities)
-                inputs = self._read_inputs(now)
-                slot = self._window(now)[4]
-                if not (inputs["soc_valid"] and inputs["telemetry_valid"] and inputs["soc"] < target
-                        and self._clocks_ok(now) and self._hardware_modes_ok() and self._tariff_control_ok(now)):
-                    raise ValueError("Sprawdź cel SoC, aktualne pomiary i zegar falownika.")
-                if not await self._top_balance_capture(slot, int(target), limits,
-                                                       continue_charge=self._top_balance_tariff_charge(inputs, now)):
-                    raise ValueError("Brak prawidłowego odczytu nastaw lub falownik nie przyjmuje zadanego SoC.")
-                # Begin the handshake on the manual command instead of waiting
-                # for the next periodic or debounced coordinator refresh.
-                now = self._now()
-                await self._top_balance_tick(self._read_inputs(now), now)
-            else:
-                raise ValueError("Brak polecenia TOP BALANCE.")
+                    await cvl.restore(self)
+        elif enabled is True:
+            if (self._stopped or self.mode != "active" or self._owner_conflicts()
+                    or self._memory["top_balance"] or self._balance_request or self._memory["cvl_journal"]):
+                raise ValueError("TOP BALANCE wymaga aktywnego EMS bez konfliktów.")
+            target = _number(target)
+            if target is None or not 1 <= target <= 100 or target != int(target):
+                raise ValueError("Wpisz całkowity docelowy SoC od 1 do 100%.")
+            limits = self._top_balance_limits(max_voltage_v, end_current_a)
+            if limits is None:
+                raise ValueError("Wpisz maksymalne napięcie w zakresie modelu baterii i dodatni prąd końcowy.")
+            if use_saved_modules:
+                module_current_entities = self.top_balance_modules
+            if module_current_entities is not None:
+                if (not 1 <= len(module_current_entities) <= 32
+                        or len(set(module_current_entities)) != len(module_current_entities)
+                        or any(not re.fullmatch(r"sensor\.[a-z0-9_]+", e) for e in module_current_entities)):
+                    raise ValueError("Podaj po jednej unikalnej encji prądu dla każdego modułu baterii.")
+                for entity in module_current_entities:
+                    state = self.hass.states.get(entity)
+                    if state is not None and (state.attributes.get("unit_of_measurement") not in (None, "A")
+                            or state.attributes.get("restored", False) and state.state not in _BAD):
+                        raise ValueError("Brak prawidłowego odczytu prądu w amperach dla modułu baterii.")
+                limits["module_current_entities"] = list(module_current_entities)
+            now = self._now()
+            request = dict(target=int(target), **limits)
+            self._balance_start_checks(request, self._read_inputs(now), now)
+            self._cvl_stop = False
+            self._cvl_message = ""
+            self._balance_request = request
+            # A panel acknowledgement must not await storage, a debounced
+            # refresh, the coordinator lock or a service call to the inverter.
+            if defer_start:
+                if not request["waiting_for"]:
+                    self.hass.async_create_task(self.async_request_refresh())
+                return
+            if request["waiting_for"] and not self._summer_record_active():
+                return
+            async with self._lock:
+                if self._balance_request is request:
+                    await self._try_balance_start()
+                    if self._memory["top_balance"]:
+                        now = self._now()
+                        await self._top_balance_tick(self._read_inputs(now), now)
+        else:
+            raise ValueError("Brak polecenia TOP BALANCE.")
         await self.async_request_refresh()
 
     def _top_balance_limits(self, max_voltage_v, end_current_a):
@@ -1506,6 +1653,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         self._memory["top_balance"] = dict(enabled=True, target=target, slot=slot, soc=setting, gc=gc.state,
             current_entity=self._sources["grid_current_number"], soc_entity=self._sources[soc_key],
             gc_entity=self._sources[gc_key], **limits)
+        if not old and self._memory["cvl_config"].get("write"):
+            self._memory["top_balance"]["cvl_start"] = True
         if continue_charge:
             self._memory["top_balance"]["continue_charge"] = True
         previous_result = self._memory["top_balance_result"]
@@ -1607,6 +1756,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             return True
         if not self._top_balance_record_valid(session):
             return False
+        if (session.get("enabled") and self._memory["cvl_journal"] and not cvl.ready(self)
+                and (action == "turn_on" or entity == current_entity and value > 0)):
+            return False
         if session.get("settings_hold") is True:
             # Maintenance owns zero and the six charging switches. It must not
             # recreate a positive TOP BALANCE command while settings settle.
@@ -1704,6 +1856,10 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
 
     async def _top_balance_tick(self, inputs, now):
         session = self._memory["top_balance"]
+        if session.get("cvl_start") or self._memory["cvl_journal"]:
+            await cvl.manage(self)
+            now = self._now()
+            inputs = self._read_inputs(now)
         if not self._top_balance_record_valid(session):
             self._last_error = "top_balance_restore_invalid"
             return {"runtime_reason": "top_balance_restoring", "top_balance_phase": "restore_error"}
@@ -1750,7 +1906,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                            and module_currents is not None and max(module_currents) < limits["end_current_a"])
         safe_target_readback = (self._measurement(f"tou_soc_{slot}", now, unit="%", low=0, high=100) == goal
                                 and grid["grid_charge_active"])
-        safe = (inputs["soc_valid"] and cap["telemetry_ok"]
+        safe = (cvl.ready(self) and inputs["soc_valid"] and cap["telemetry_ok"]
                 and cap["grid_within_limits"] and self._hardware_modes_ok() and self._clocks_ok(now))
         positive = (current is not None and current > 0 and safe_target_readback
                     and grid["current_intent_known"] and grid["pending_current_a"] in (None, 0)
@@ -1818,6 +1974,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 session.pop("return_to_ems", None)
                 session.pop("ended_at", None)
                 raise
+            await cvl.restore(self)
+            safe = safe and not self._memory["cvl_journal"]
         restoring = session.get("enabled") is not True or slot != active_slot
         zero = self._top_balance_zero(inputs, grid)
         control = {**cap, "next_a": 0, "runtime_reason": "top_balance_restoring" if restoring else "top_balance_active"}
@@ -3772,6 +3930,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         return limit if 0 < limit <= maximum and limit >= minimum else None
 
     async def _service(self, entity_id, action, value=None, *, reconciliation_key=None):
+        if (self._memory["cvl_journal"] and not cvl.ready(self)
+                and ((action == "turn_on" and entity_id in {self._sources.get(f"tou_gc_{i}") for i in range(1, 7)})
+                     or (action == "set_value" and entity_id == self._sources.get("grid_current_number")
+                         and value is not None and value > 0))):
+            return False
         if reconciliation_key is not None:
             now = self._now()
             wanted = self._expected_hardware_settings().get(reconciliation_key)
@@ -4005,6 +4168,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             return True
         except Exception as error:  # The persisted attempt survives transport failure.
             self._last_error = f"command_failed:{type(error).__name__}"
+            if self._memory["cvl_journal"]:
+                await cvl.restore(self)
             return False
 
     async def _attempt(self, entity_id, action, value, now_ts, *, cooldown, force=False, current_attempt=None,
@@ -5715,6 +5880,15 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         return _number(reference) is not None and _number(reference) == _number(record.get("pv_forecast_reference_kwp"))
 
     async def _async_update_data(self):
+        try:
+            return await self._update_with_cvl()
+        except BaseException:
+            if self._memory["cvl_journal"]:
+                async with self._lock:
+                    await cvl.restore(self)
+            raise
+
+    async def _update_with_cvl(self):
         async with self._lock:
             if self._stopped:
                 return self.data
@@ -5820,6 +5994,13 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                                     for key, wanted in self._expected_hardware_settings().items()]
                 if any(hardware_changes):
                     await self._save()
+            if self._memory["cvl_journal"] and (not active or not self._memory["top_balance"].get("enabled")
+                    or not self._hardware_modes_ok() or not self._clocks_ok(now)
+                    or not self._top_balance_record_valid(self._memory["top_balance"])
+                    or self._summer_record_active()):
+                await cvl.restore(self)
+            if self._balance_request:
+                await self._try_balance_start()
             if self._memory["top_balance"] and active and self._summer_record_active():
                 await self._summer_tick(now, inputs, restore=True)
             if self._memory["top_balance"] and self._summer_record_active():
@@ -5828,7 +6009,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 top_control = (await self._top_balance_with_reconciliation(inputs, now) if active
                                else {"runtime_reason": "top_balance_restoring", "next_a": 0,
                                      "top_balance_phase": "waiting_for_safety"})
-            elif active:
+            elif active and not self._balance_request:
                 # Sample the original slot settings before a maintenance pause
                 # can turn them off. Readbacks close the same notices below.
                 modes_match = self._hardware_modes_ok()
@@ -5840,6 +6021,10 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             safety = self._controller(safety_grid)
             modes_ok = self._hardware_modes_ok()
             if top_control is not None or reconciling:
+                pass
+            elif active and self._balance_request and inputs["current_a"] == 0:
+                # A pending start at confirmed zero must not prepare slots or
+                # open charging. Keep all live protective reductions below.
                 pass
             elif active and not modes_ok:
                 if not self._real_tariff():
@@ -5888,6 +6073,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 control = {**top_control, "grid_charge_enabled": request_grid["grid_charge_enabled"]}
             elif self.mode == "active" and self._startup_control_issue is not None:
                 control["runtime_reason"] = "waiting_for_startup_control"
+            elif self._balance_request and inputs["current_a"] == 0:
+                control.update(runtime_reason="top_balance_pending", next_a=0, write=False)
             elif reconciling:
                 control.update(runtime_reason="correcting_inverter_settings", next_a=0)
             elif active and not modes_ok:
