@@ -168,7 +168,7 @@ TOP_BALANCE_ACTIVITY = {
 }
 
 
-def runtime_activity(mode, control, inputs, *, planning=False):
+def runtime_activity(mode, control, inputs, *, planning=False, next_charge=None):
     """Distinguish a measured battery response from a current setting."""
     reason = control.get("runtime_reason")
     phase = control.get("top_balance_phase")
@@ -275,6 +275,24 @@ def runtime_activity(mode, control, inputs, *, planning=False):
         "inverter_grid_headroom_blocked": "EMS czeka na wolną moc na porcie GRID falownika.",
         "scheduled_regular": "EMS utrzymuje nastawę do kolejnej dozwolonej korekty.",
     }
+    if hold == "tariff_window_closed" and not slot:
+        # Positive battery power is discharge. Ignore idle noise, export and
+        # loads covered by utility imports before attributing power to the home.
+        load, grid = inputs.get("load_power"), inputs.get("grid_power")
+        battery = inputs.get("battery_power")
+        if (all(type(v) in (int, float) and isfinite(v) for v in (battery_w, battery, load, grid))
+                and min(battery, battery_w) >= 100 and grid >= 0 and load - grid >= 100):
+            if grid > 50:
+                message = "Magazyn wspomaga zasilanie domu."
+            else:
+                message = "Dom zasilany z magazynu."
+        else:
+            message = measured or activities[hold]
+        if next_charge:
+            start, target = next_charge
+            level = f"{target:g}".replace(".", ",")
+            message += f" Planowane ładowanie z sieci od {start}, do {level}% SoC."
+        return message
     message = activities.get(hold)
     if message:
         # A pause in changing the current or in grid charging does not prove a

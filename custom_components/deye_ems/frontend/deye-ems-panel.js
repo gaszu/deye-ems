@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "5.1.7";
+const PANEL_VERSION = "5.1.8";
 const PANEL_SECTION_STORAGE = "deye_ems:last-panel-section";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
@@ -1337,11 +1337,15 @@ class DeyeEMSPanel extends HTMLElement {
       const required=goals.find(t=>Number.isFinite(t.required_soc_percent)&&Number.isFinite(t.soc_percent)&&t.required_soc_percent>t.soc_percent+.01);
       const protectedImport=numeric(plan.forecast_coverage?.p10_protected_import_kwh??plan.p10?.protected_import_kwh),gridExcess=numeric(plan.forecast_coverage?.p10_grid_limit_excess_kwh??plan.p10?.grid_limit_excess_kwh);
       const risks=[];
-      if(shortfall)risks.push("Cel "+num(shortfall.soc_percent,1)+"% na "+time(shortfall.deadline)+" może nie zostać osiągnięty (P10: "+num(shortfall.projected_p10_deadline_soc_percent,1)+"%)");
+      if(shortfall){
+        const deadline=time(shortfall.deadline);
+        const when=deadline==="—"?"":" na "+deadline.replace(/,?\s+(?=\d{2}:\d{2}$)/,", godz. ");
+        risks.push("Ostrożna prognoza (P10)"+when+": "+num(shortfall.projected_p10_deadline_soc_percent,1)+"% SoC przy celu "+num(shortfall.soc_percent,1)+"%");
+      }
       if(required&&!shortfall)risks.push("Wyliczona rezerwa "+num(required.required_soc_percent,1)+"% przekracza dostępny cel "+num(required.soc_percent,1)+"%");
       if(protectedImport!==null&&protectedImport>.005)risks.push("możliwy pobór z sieci w chronionej strefie: "+num(protectedImport,2)+" kWh");
       if(gridExcess!==null&&gridExcess>.005)risks.push("ryzyko przekroczenia limitu przyłącza: "+num(gridExcess,2)+" kWh");
-      message=risks.length?"Prognoza P10: "+risks.join("; ")+".":"Prognoza wskazuje ryzyko niedoboru energii lub mocy. Sprawdź Prognozę modelu.";
+      message=risks.length?(shortfall?"":"Prognoza P10: ")+risks.join("; ")+".":"Prognoza wskazuje ryzyko niedoboru energii lub mocy. Sprawdź Prognozę modelu.";
     }
     else if(plan.quality==="invalid"||(!data.planning&&this.payload?.mode==="active"&&plan.quality!=="valid"))
       message=this.planReasonText(plan.reason);

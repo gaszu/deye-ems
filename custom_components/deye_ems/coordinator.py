@@ -5804,6 +5804,26 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 return raised_value, not winter, "unreachable_plan_raise"
         return selected, emergency, source
 
+    def _activity_charge(self, plan, now):
+        """Display only. An eligible window alone does not imply a grid charge."""
+        rows = plan.get("rows")
+        if not isinstance(rows, list) or self._custom_g11(now) or plan.get("status") not in ("ok", "unreachable"):
+            return None
+        starts = [at for row in rows if isinstance(row, dict) and row.get("protected") is False
+                  and (_number(row.get("grid_charge_kw")) or 0) > 0
+                  and (at := _stamp(row.get("timestamp"))) is not None and at > now.timestamp()]
+        if not starts:
+            return None
+        start = min(starts)
+        # Match the simulation's first deadline strictly after this interval.
+        deadlines = self._deadlines(now)
+        key = min((k for k, end in deadlines.items() if end > start), key=deadlines.get, default=None)
+        record = self._live_record(plan, key, now) if key is not None else None
+        if not record or record.get("grid_charge_allowed") is not True:
+            return None
+        at = datetime.fromtimestamp(start, _TZ)
+        return at.strftime("%H:%M" if at.date() == now.date() else "%d.%m, godz. %H:%M"), _number(record["soc_percent"])
+
     def _live_record(self, plan, key, now):
         if not isinstance(plan, dict) or plan.get("source") != "own_deterministic_planner" or plan.get("quality") != "valid":
             return None
@@ -6151,7 +6171,10 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                     "status": control.get("runtime_reason", "active" if active else "shadow"),
                     "error": self._last_error, "conflicts": conflicts,
                     "current_error": current_error,
-                    "runtime_activity": runtime_activity(self.mode, control, inputs, planning=planning),
+                    "runtime_activity": runtime_activity(self.mode, control, inputs, planning=planning,
+                        next_charge=self._activity_charge(plan, now) if active and not top_control
+                        and control.get("current_hold_reason") == "tariff_window_closed"
+                        and inputs["soc_valid"] and inputs["telemetry_valid"] else None),
                     "hardware_notices": self.hardware_notices,
                     "configuration_notice": configuration_notice,
                     "runtime_notice": runtime_notice(self.mode, control, inputs),
