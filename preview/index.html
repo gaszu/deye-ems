@@ -731,7 +731,7 @@
         return {hours,expected_hours:hours,kwh:200*scale,costs,
           savings:Object.fromEntries(["G11","G12","G12w"].map(t=>[t,costs[t]-costs.G13]))};
       };
-      return {month:summarize(1,240),year:summarize(8,7400)};
+      return {month:summarize(1,240),year:summarize(8,7400),import_source:message.entity||example.sources?.grid_power,import_boundary:example.options.topology==="load_with_external_ct"?"CT":"GRID",import_estimated:!message.entity};
     }
     if(message.command==="color_scheme")example.appearance={color_scheme:message.value};
     if(message.command==="g11_schedule"){

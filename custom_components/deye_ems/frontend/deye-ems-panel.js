@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "5.2.1";
+const PANEL_VERSION = "5.2.2";
 const PANEL_SECTION_STORAGE = "deye_ems:last-panel-section";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
@@ -2997,7 +2997,7 @@ class DeyeEMSPanel extends HTMLElement {
   }
   savingsHtml(){
     const key=this.payload?.entry_id?"deye-ems:simulation:"+this.payload.entry_id:"";
-    const scope=JSON.stringify([key,this.costInputs,this.payload?.options?.tariff_profile,Math.floor(Date.now()/3600000)]);
+    const scope=JSON.stringify([key,this.costInputs,this.payload?.options?.tariff_profile,this.payload?.options?.topology,this.payload?.data?.inputs?.inverter_work_mode,this.payload?.sources?.grid_power,this.payload?.sources?.ct_grid_power,Math.floor(Date.now()/3600000)]);
     if(this.simScope!==scope){
       this.simDrafts??=new Map();
       if(this.simKey!==key){
@@ -3086,7 +3086,7 @@ class DeyeEMSPanel extends HTMLElement {
         const n=v=>Number.isFinite(v)?v.toLocaleString("pl-PL",{minimumFractionDigits:2,maximumFractionDigits:2}):"brak danych";
         const date=t=>new Date(t*1000).toLocaleString("pl-PL",{timeZone:this._hass?.config?.time_zone||"Europe/Warsaw",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});
         text=date(r.start)+" – "+date(r.end)+" · "+r.tariff+". "+
-          "Rzeczywisty koszt: "+n(r.actual)+" zł ("+n(r.measured)+" kWh). Stały harmonogram: "+n(r.model)+" zł ("+n(r.estimated)+" kWh). "+
+          (r.import_estimated?"Szacowany koszt z pomiaru "+r.import_boundary+": ":"Rzeczywisty koszt: ")+n(r.actual)+" zł ("+n(r.measured)+" kWh). Stały harmonogram: "+n(r.model)+" zł ("+n(r.estimated)+" kWh). "+
           (!Number.isFinite(r.savings)||r.ems_active_verified!==true?"Różnica kosztów (harmonogram minus pomiar) "+n(r.difference)+" zł. "+
           (Math.abs(r.gap)>1e-6?"Na koniec w baterii została inna ilość energii. ":""):"Szacowana oszczędność "+n(r.savings)+" zł. ")+
           "Stan magazynu na koniec: "+n(r.final)+"% w rzeczywistości, "+n(r.simulated)+"% w symulacji. "+
@@ -3105,7 +3105,7 @@ class DeyeEMSPanel extends HTMLElement {
   }
   tariffCostsHtml(){
     const year=tariffCostYear(), tariff=this.payload?.price_catalog?.[year]??TAURON_PRICES[year];
-    const scope=JSON.stringify([this.payload?.entry_id,year,tariff?.rates]);
+    const scope=JSON.stringify([this.payload?.entry_id,year,tariff?.rates,this.payload?.options?.topology,this.payload?.data?.inputs?.inverter_work_mode,this.payload?.sources?.grid_power,this.payload?.sources?.ct_grid_power]);
     if(this.payload?.entry_id&&this.costScope&&scope!==this.costScope){
       this.costSeq=(this.costSeq??0)+1;this.costSignature=null;this.tariffCostBusy=false;
       this.tariffCostDraft=this.tariffCostResult=this.tariffCostEntity=this.tariffCostRatesCollapsed=undefined;
@@ -3125,9 +3125,13 @@ class DeyeEMSPanel extends HTMLElement {
         this.runtimeNoticeHtml("warning","Brak zweryfikowanego cennika na "+year+" r. Bez kompletu własnych stawek koszt nie zostanie obliczony."));
     const entityLocked=Boolean(savedEntity)&&savedEntity===draft.entity&&!this.tariffCostEditing;
     const entityValue=esc(draft.entity??"");
+    const boundary=this.payload?.options?.topology==="load_with_external_ct"?"CT":"GRID";
+    const sourceInfo=result?.import_source
+      ? '<p class="legend">'+(result.import_estimated?'Szacunek z pomiaru mocy ':'Licznik importu · ')+esc(result.import_boundary??boundary)+': '+this.entityHistoryValue(result.import_source,esc(result.import_source),"Historia źródła importu")+'</p>'
+      : '<p class="legend">Pobór z sieci: '+boundary+' · '+(this.payload?.sources?.[boundary==="CT"?"ct_grid_power":"grid_power"]?"automatyczny dobór licznika.":"brak przypisanego pomiaru.")+'</p>';
     const entityField=entityLocked
-      ? '<p class="legend">Licznik importu: '+this.entityHistoryValue(draft.entity,entityValue,"Historia licznika importu")+'</p><input type="hidden" name="entity" value="'+entityValue+'"><button type="button" data-edit-tariff-entity '+(this.tariffCostBusy?'disabled':'')+'>Zmień encję</button>'
-      : '<label>Encja licznika energii pobranej z sieci<input name="entity" required value="'+entityValue+'" placeholder="sensor.…"></label>';
+      ? '<p class="legend">Własny licznik: '+this.entityHistoryValue(draft.entity,entityValue,"Historia licznika importu")+'</p><input type="hidden" name="entity" value="'+entityValue+'"><button type="button" data-edit-tariff-entity '+(this.tariffCostBusy?'disabled':'')+'>Zmień encję</button>'
+      : '<label>Licznik energii na przyłączu (opcjonalnie)<input name="entity" value="'+entityValue+'" placeholder="sensor.…"></label>';
     const money=new Intl.NumberFormat("pl-PL",{style:"currency",currency:"PLN"});
     const percent=new Intl.NumberFormat("pl-PL",{style:"percent",maximumFractionDigits:1});
     const report=(title,row,period)=>{
@@ -3151,7 +3155,7 @@ class DeyeEMSPanel extends HTMLElement {
     return '<section aria-label="Oszczędność na G13">'+this.sectionHeaderHtml("Oszczędność na G13",'<button type="submit" form="tariff-cost-form" '+(this.tariffCostBusy?'disabled':'')+'>'+(this.tariffCostBusy?'Odczytuję historię…':'Odśwież wynik')+'</button>')+
       '<div id="tariff-cost-notice" aria-live="polite">'+(this.tariffCostError?this.runtimeNoticeHtml("warning",this.tariffCostError):'')+'</div>'+
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px;align-items:start">'+
-      '<form id="tariff-cost-form">'+pricing+entityField+
+      '<form id="tariff-cost-form">'+pricing+sourceInfo+entityField+
       (ratesCollapsed
         ? '<button type="button" data-edit-tariff-rates '+(this.tariffCostBusy?'disabled':'')+'>Zmień stawki</button>'+
           TARIFF_RATE_KEYS.map(id=>'<input type="hidden" name="'+id+'" value="'+esc(draft[id]??"")+'">').join('')
@@ -3162,11 +3166,11 @@ class DeyeEMSPanel extends HTMLElement {
               return '<label style="min-width:0">'+label+'<input name="'+id+
                 '" type="number" step="any" min="0" max="100" required value="'+esc(draft[id]??"")+'"></label>';
             }).join('')+'</div></fieldset>').join(''))+
-      '<p class="legend">Po wybraniu licznika i stawek koszt aktualizuje się automatycznie po zmianie danych i po każdej pełnej godzinie w otwartej zakładce.</p></form>'+
+      '<p class="legend">EMS dobiera źródło zgodnie z konfiguracją GRID/CT. Możesz wskazać własny licznik na przyłączu. Bez licznika wynik jest szacunkiem z pomiarów mocy.</p></form>'+
       '<div aria-label="Wyniki porównania"><p class="legend">Porównanie stosuje stawki za energię pobraną po wyczerpaniu wirtualnego magazynu w systemie opustów. Wszystkie taryfy są liczone dla tych samych zakończonych godzin poboru. Kwoty nie obejmują opłat stałych ani rozliczenia energii oddanej do sieci.</p>'+
       '<div id="tariff-cost-result" aria-live="polite">'+
       (result?report("Od początku miesiąca",result.month,"month")+report("Od początku roku",result.year,"year"):
-        (this.tariffCostBusy?'<p>Odczytuję historię…</p>':this.tariffCostError?'':'<p>Wybierz licznik importu i uzupełnij stawki. Koszt przeliczy się automatycznie.</p>'))+'</div></div></div></section>';
+        (this.tariffCostBusy?'<p>Odczytuję historię…</p>':this.tariffCostError?'':'<p>Koszt zostanie obliczony automatycznie dla dostępnych pomiarów.</p>'))+'</div></div></div></section>';
   }
   savedTariffCostEntity(entity){
     const entryId=this.payload?.entry_id;
@@ -3207,12 +3211,14 @@ class DeyeEMSPanel extends HTMLElement {
     }
   }
   async calculateTariffCost(draft,force=false){
-    // A selected import meter and all rates must be present. Never substitute
-    // instantaneous power or an unrelated meter when the assignment is empty.
+    // The backend selects the physical boundary and validates the optional
+    // counter. The browser does not assume the GRID port is the utility meter.
     if(!this._hass||!draft||(!force&&!this.dashboardEmbedded&&this.activePanelSection!=="ems-tariff"))return;
-    const entity=draft.entity?.trim(),rates={},fields={},year=tariffCostYear();
+    const entity=draft.entity?.trim()||"",rates={},fields={},year=tariffCostYear();
     if(this.costScope&&JSON.parse(this.costScope)[1]!==year){this.render();return;}
-    if(!/^sensor\.[a-z0-9_]+$/.test(entity??""))return;
+    if(entity&&!/^sensor\.[a-z0-9_]+$/.test(entity))return;
+    const boundarySource=this.payload?.sources?.[this.payload?.options?.topology==="load_with_external_ct"?"ct_grid_power":"grid_power"];
+    if(!entity&&!boundarySource)return;
     for(const key of TARIFF_RATE_KEYS){
       const v=draft[key];
       if(typeof v!=="string"||!v.trim()||!Number.isFinite(Number(v))||Number(v)<0||Number(v)>100)return;
@@ -3223,7 +3229,7 @@ class DeyeEMSPanel extends HTMLElement {
     const entry=this.payload?.entry_id, basis=this.payload?.options?.tariff_clock_basis;
     // Match the backend's completed hours. The UTC hour number distinguishes
     // the two local 02:00 readings at the autumn clock change.
-    const signature=JSON.stringify([entry,entity,basis,rates,Math.floor(Date.now()/3600000)]);
+    const signature=JSON.stringify([entry,entity,basis,rates,this.payload?.options?.topology,this.payload?.data?.inputs?.inverter_work_mode,this.payload?.sources?.grid_power,this.payload?.sources?.ct_grid_power,Math.floor(Date.now()/3600000)]);
     if(this.tariffCostBusy||(!force&&this.costSignature===signature&&
         (!this.tariffCostError||Date.now()<this.costRetry)))return;
     const seq=this.costSeq=(this.costSeq??0)+1;
@@ -3242,7 +3248,7 @@ class DeyeEMSPanel extends HTMLElement {
     }catch(error){
       if(seq===this.costSeq){
         this.costRetry=Date.now()+300000;
-        this.tariffCostError="Nie udało się przeliczyć kosztów. Sprawdź licznik importu, historię godzinową i stawki.";
+        this.tariffCostError=error?.message||"Nie udało się przeliczyć kosztów. Sprawdź pomiary poboru i stawki.";
       }
     }finally{
       if(seq===this.costSeq){this.tariffCostBusy=false;this.render();}

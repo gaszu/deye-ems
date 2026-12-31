@@ -31,7 +31,7 @@ def periods(now, basis):
     return month, year, end
 
 
-def compare_import(rows, rates, now, basis):
+def compare_import(rows, rates, now, basis, *, import_samples=None):
     if not isinstance(rates, dict) or set(rates) != set(RATES):
         raise ValueError("Uzupełnij stawki brutto dla wszystkich czterech taryf.")
     for tariff, zones in RATES.items():
@@ -58,6 +58,8 @@ def compare_import(rows, rates, now, basis):
     # it instead of assigning the entire amount to the first recorded hour.
     samples = {stamp: value - totals[stamp - 3600] for stamp, value in totals.items()
                if stamp - 3600 in totals and value >= totals[stamp - 3600]}
+    if import_samples is not None:
+        samples = import_samples
     result = {}
     for name, begin in (("month", month), ("year", year)):
         selected = [(stamp, kwh) for stamp, kwh in samples.items() if stamp >= begin.timestamp()]

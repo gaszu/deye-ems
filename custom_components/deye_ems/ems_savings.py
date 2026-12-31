@@ -244,7 +244,7 @@ def _configuration(co):
     return cfg,sources,co._sources.get("soc"),{k:co._sources.get(v) for k,v in (("voltage","voltage"),("bms","bms_charge_current"))}
 
 
-def simulate(rows, totals, end, hours, slots, prices):
+def simulate(rows, totals, end, hours, slots, prices, *, import_samples=None):
     if type(hours) is not int or not 1 <= hours <= 745:
         raise ValueError("Wybierz okres do 31 dni.")
     try:
@@ -272,9 +272,14 @@ def simulate(rows, totals, end, hours, slots, prices):
             price = prices.get(str(local.year),{}).get(tariff+":"+billing_zone(tariff,local))
             if type(price) not in (float,int) or not 0 <= price <= 100:
                 raise ValueError(f"Brak stawki dla {tariff} na {local.year}.")
-            if t not in totals or t-3600 not in totals or totals[t]<totals[t-3600]:
-                raise ValueError("Brak pełnej godzinowej historii licznika importu.")
-            delta = totals[t]-totals[t-3600]
+            if import_samples is not None:
+                if t not in import_samples:
+                    raise ValueError("Brakuje historii poboru z sieci w wybranym okresie.")
+                delta = import_samples[t]
+            else:
+                if t not in totals or t-3600 not in totals or totals[t]<totals[t-3600]:
+                    raise ValueError("Brak pełnej godzinowej historii licznika importu.")
+                delta = totals[t]-totals[t-3600]
             measured += delta
             actual += delta*price
         pv, load, _, volts, cap, grid, head, rated, discharge, floor, connected, _ = row[4:]
@@ -312,26 +317,25 @@ async def compare(co,hass,msg):
     cfg,sources,soc,limit_ids = _configuration(co)
     if not soc:
         raise ValueError("Wybierz źródło poziomu naładowania magazynu.")
-    # Use the actual increasing utility import meter, never signed GRID power.
-    entity = msg["entity"]
+    from .import_history import import_sources, collect_import
+    import_boundary, candidates, label = import_sources(co,hass,msg.get("entity",""))
     try:
         mode,telemetry = _mode_entities(hass,co)
     except (AttributeError,ImportError,RuntimeError):
         mode,telemetry = None,None
     async with co.savings_lock:
-        key = (entity,start,end,tuple(sources.items()),soc,tuple(limit_ids.items()),mode,telemetry)
+        key = (import_boundary,tuple(candidates),label,start,end,tuple(sources.items()),soc,tuple(limit_ids.items()),mode,telemetry)
         cached = getattr(co,"savings_recorder_cache",None)
         if cached and cached[0]==key and now < cached[1]:
-            totals,powers,initial,final,step,limits,active = cached[2]
+            samples,import_info,powers,initial,final,step,limits,active = cached[2]
         else:
             recorder=get_instance(hass)
             def collect():
                 begin=datetime.fromtimestamp(start,timezone.utc)
                 stop=datetime.fromtimestamp(end,timezone.utc)
-                stats = statistics_during_period(hass,begin-timedelta(hours=1),stop,{entity},"hour",{"energy":"kWh"},{"sum"})
-                totals = _index(stats,entity,"sum")
-                if any(t not in totals or t-3600 not in totals or totals[t]<totals[t-3600] for t in range(start,end,3600)):
-                    raise ValueError("Brakuje historii licznika energii pobranej z sieci.")
+                samples,import_info = collect_import(hass,statistics_during_period,start,end,import_boundary,candidates,label)
+                if len(samples) != (end-start)//3600:
+                    raise ValueError(f"Brakuje historii poboru z sieci na {label} w wybranym okresie.")
                 # Query only the mapped PV/load sensors. Prefer the actual short-term
                 # statistics when complete; otherwise use full long-term hours.
                 for period,step in (("5minute",300),("hour",3600)):
@@ -371,12 +375,12 @@ async def compare(co,hass,msg):
                             active=active and _held_state(evidence[telemetry],start,end,"on")
                     except (ValueError,TypeError,KeyError,AttributeError,RuntimeError):
                         active=False
-                return totals,powers,*values,step,limits,active
-            totals,powers,initial,final,step,limits,active = await asyncio.wait_for(recorder.async_add_executor_job(collect),25)
-            co.savings_recorder_cache=(key,now+timedelta(minutes=5),(totals,powers,initial,final,step,limits,active))
+                return samples,import_info,powers,*values,step,limits,active
+            samples,import_info,powers,initial,final,step,limits,active = await asyncio.wait_for(recorder.async_add_executor_job(collect),25)
+            co.savings_recorder_cache=(key,now+timedelta(minutes=5),(samples,import_info,powers,initial,final,step,limits,active))
         def calculate():
             rows=recorder_rows(powers,start,end,step,config=cfg,initial=initial,final=final,limits=limits)
-            result=simulate(rows,totals,end,(end-start)//3600,msg["slots"],msg["prices"])
+            result=simulate(rows,{},end,(end-start)//3600,msg["slots"],msg["prices"],import_samples=samples)
             # The selected active mode is evidence of user intent, not physical
             # execution of commands. Keep equal stored energy as a prerequisite
             # for a comparable cost; current settings are still estimates.
@@ -384,6 +388,6 @@ async def compare(co,hass,msg):
                        if active else "To szacunek. Nie potwierdzono sterowania EMS w całym wybranym okresie.")
             result.update(hours=(end-start)//3600,resolution_minutes=step//60,
                           historical_assumptions=True,ems_active_verified=active,active=active,
-                          savings=result["savings"] if active else None,message=message)
+                          savings=result["savings"] if active and not import_info["import_estimated"] else None,message=message,**import_info)
             return result
         return await hass.async_add_executor_job(calculate)

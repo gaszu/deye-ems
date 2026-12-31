@@ -109,11 +109,6 @@ async def ems_savings(hass, connection, msg):
     co = _coordinator(hass)
     try:
         from .ems_savings import compare
-        entity = msg["entity"]
-        state = hass.states.get(entity) if re.fullmatch(r"sensor\.[a-z0-9_]+", entity) else None
-        if (not state or state.attributes.get("unit_of_measurement") not in ("kWh", "Wh", "MWh")
-                or state.attributes.get("state_class") != "total_increasing"):
-            raise ValueError("Wybierz rosnący licznik importu w porównaniu taryf.")
         result = await compare(co, hass, msg)
     except ValueError as err:
         connection.send_error(msg["id"], "invalid_request", str(err))
@@ -134,11 +129,8 @@ async def tariff_costs(hass, connection, msg):
         connection.send_error(msg["id"], "not_loaded", "Deye EMS nie jest załadowany.")
         return
     try:
-        entity = msg["entity"].strip()
-        state = hass.states.get(entity) if re.fullmatch(r"sensor\.[a-z0-9_]+", entity) else None
-        if (state is None or state.attributes.get("unit_of_measurement") not in ("kWh", "Wh", "MWh")
-                or state.attributes.get("state_class") != "total_increasing"):
-            raise ValueError("Wybierz rosnący licznik energii pobranej z sieci w Wh, kWh lub MWh.")
+        from .import_history import import_sources, collect_import
+        boundary,candidates,label = import_sources(coordinator,hass,msg.get("entity",""))
         basis = coordinator.options.get("tariff_clock_basis", "local")
         now = datetime.now(timezone.utc)
         if msg.get("year") not in (None, str(periods(now, basis)[1].year)):
@@ -151,10 +143,10 @@ async def tariff_costs(hass, connection, msg):
         _, start, end = periods(now, basis)
         from homeassistant.components.recorder import get_instance
         from homeassistant.components.recorder.statistics import statistics_during_period
-        job = partial(statistics_during_period, hass, start.astimezone(timezone.utc) - timedelta(hours=1), end,
-                      {entity}, "hour", {"energy": "kWh"}, {"sum"})
-        stats = await asyncio.wait_for(get_instance(hass).async_add_executor_job(job), 20)
-        result = compare_import(stats.get(entity, []), msg["rates"], now, basis)
+        job = partial(collect_import,hass,statistics_during_period,int(start.timestamp()),int(end.timestamp()),
+                      boundary,candidates,label)
+        samples, info = await asyncio.wait_for(get_instance(hass).async_add_executor_job(job), 25)
+        result = {**compare_import([], msg["rates"], now, basis, import_samples=samples), **info}
         if request == coordinator.tariff_cost_request:
             coordinator.tariff_cost_history = result
     except ValueError as err:
