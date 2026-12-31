@@ -21,6 +21,8 @@ from .post_save import cancel_post_save, get_post_save_manager
 from .updates import UpdateManager, DATA_UPDATES
 from .tariff_renewal import TariffRenewalManager, DATA_TARIFF_RENEWAL
 from .websocket import async_register
+from .tariff_prices import setup_prices
+from .ems_savings import attach_history
 
 PANEL_PATH = "deye-ems"
 _LOGGER = logging.getLogger(__name__)
@@ -108,6 +110,14 @@ async def async_setup_entry(hass, entry):
                 # A dashboard storage failure must not interrupt the loaded engine.
                 _LOGGER.warning("Nie udało się odświeżyć zasobu lub usunąć dawnej automatycznej zakładki Deye EMS.", exc_info=True)
     await _async_enable_update_checks(hass)
+    try:
+        await attach_history(hass, entry, coordinator)
+    except Exception:
+        _LOGGER.warning("Lokalna historia porównania TOU jest niedostępna.")
+    try:
+        await setup_prices(hass)
+    except Exception:
+        _LOGGER.warning("Katalog cen jest niedostępny. Panel zachowa wbudowane stawki.")
     if activate_after_install:
         manager = get_post_save_manager(hass)
         ticket = manager.begin(entry, previous_runtime=None)
@@ -138,6 +148,9 @@ async def _async_enable_update_checks(hass):
 
 
 async def _async_disable_update_checks(hass):
+    prices = hass.data.pop("deye_ems_prices", None)
+    if prices is not None:
+        prices.cancel()
     for suffix in ("_updates_start", "_updates_stop"):
         cancel = hass.data.pop(DOMAIN + suffix, None)
         if cancel is not None:
@@ -242,6 +255,12 @@ async def async_remove_entry(hass, entry):
 async def async_unload_entry(hass, entry):
     await hass.config_entries.async_unload_platforms_or_raise(entry, [Platform(p) for p in PLATFORMS])
     await entry.runtime_data.async_shutdown()
+    store = getattr(entry.runtime_data, "savings_store", None)
+    if store is not None:
+        try:
+            await store.async_save(dict(entry.runtime_data.savings_rows))
+        except Exception:
+            _LOGGER.warning("Nie udało się utrwalić ostatnich minut symulacji TOU.")
     hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
     if not hass.data.get(DOMAIN):
         await _async_disable_update_checks(hass)

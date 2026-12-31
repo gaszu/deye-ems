@@ -34,7 +34,7 @@ Kafelki w zakładce Układ instalacji pokazują moc i kierunek przepływu portu 
 
 EMS używa wewnętrznego CT Deye (suma i wymagane fazy) do pomiaru portu GRID w obu trybach. Zewnętrzne CT jest wymagane tylko w Zero Export To CT, gdzie mierzy przyłącze. Zapisane niestandardowe przypisania pozostają w użyciu. EMS blokuje sterowanie bez wymaganych świeżych pomiarów.
 
-Specyfikacja wydania [Deye EMS 5.1.9](https://github.com/gaszu/deye-ems/releases/tag/v5.1.9). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
+Specyfikacja wydania [Deye EMS 5.2.0](https://github.com/gaszu/deye-ems/releases/tag/v5.2.0). Silnik planowania i regulacji działa lokalnie w Home Assistant. Prognozy, statystyki Recorder i panel korzystają z tego samego modelu instalacji. Komunikat regulatora i jego historia rozróżniają świeży pomiar mocy ładowania baterii, odczyt nastawy i oczekiwanie na ponowienie polecenia. Pomiar mocy baterii nie identyfikuje źródła energii. Odczyt historii i pobieranie Solcast odbywają się w tle, poza ścieżką ochronnej regulacji prądu.
 
 Po uzupełnieniu niezbędnych parametrów ręczny zapis trybu w obserwacji używa `select.select_option` na przypisanej encji **System Work Mode**. EMS zapisuje układ po odczycie zgodnego stanu encji. Gdy stan już odpowiada żądanemu trybowi, polecenie jest zbędne. Potwierdzeniem jest stan encji w HA. Fizyczny tryb można dodatkowo sprawdzić w odczycie rejestru falownika.
 
@@ -44,13 +44,13 @@ Zakres pola w panelu, kreatorze i encji liczbowej to 45–100% z krokiem 1 p.p. 
 
 Panel pobiera przypisania używane przez silnik i stany tych encji w HA. Formularz edycji przechowuje propozycje oddzielnie. Informacja o konfiguracji Solcast pochodzi z zapisanych ustawień. Wynik pobierania i czas prognozy pochodzą z danych klienta. Dla kilku instalacji wyświetlany czas odpowiada najstarszemu pobraniu użytemu we wspólnej prognozie. Otwieranie sekcji nie wywołuje zapytania do Solcast.
 
-## Rezerwa i prezentacja planu w 5.1.9
+## Rezerwa i prezentacja planu w 5.2.0
 
 Dla rezerwy 30% silnik żąda Battery Low SOC 30%. Zakres rezerwy EMS to 5–90%, ograniczony dodatkowo przez zakres i krok encji oraz maksymalny cel. Dolna granica 5% jest absolutna. Do odczytu nie dodajemy punktów procentowych. W czasie niepotwierdzonego zapisu zachowujemy wcześniejszą granicę. Nowe cele P10, korekty pogodowe, cele awaryjne i obliczenia energii wystarczającej do odłożenia ładowania pomijają dawny bufor. Przed uruchomieniem koordynatora integracja usuwa stare ustawienie bufora. Platforma liczbowa usuwa własny wpis bufora po sprawdzeniu identyfikatora integracji i właściciela. Po zmianie polityki odrzucamy wcześniejsze cele. Histereza restartu i ograniczenia prądu działają niezależnie.
 
 Wykres przepływów zachowuje dotychczasowe próbki godzinowe z pierwszych 24 godzin planu. Braki przerywają linię. Okres godzin TOU pochodzi z szablonu taryfy. Historia HA przechowuje okres TOU oraz ostatnie udane porównania kosztów miesięcznych i rocznych. Odczyty kosztów są oddzielone od regulatora. Panel pokazuje tylko ostatni poprawny wpis zatrzymania, a encja historii zachowuje kolejne zdarzenia w zakresie retencji Recorder.
 
-## Sterowanie sezonowe w 5.1.9
+## Sterowanie sezonowe w 5.2.0
 
 W zakładce **Sezony** ustaw początek zimy i wiosny. Domyślnie zima trwa od 15 listopada do 14 lutego włącznie. Poza nią EMS zachowuje wcześniejsze sterowanie, które od października do marca również stosuje reguły zimowe. Przy ustawieniach domyślnych bez korekt PV udział tych reguł zmienia się wokół 1 kwietnia i 1 października. Przejście trwa 7 dni przed zmianą i 7 dni po niej. Krótsze okresy mogą skrócić przejście. Wskaźnik udziału reguł zimowych w górnym pasku pokazuje wpływ na planowany zapas energii. Harmonogram taryfy i minimalny SoC pozostają niezależne.
 
@@ -82,7 +82,7 @@ Mediana ilorazów potwierdzonego pomiaru i dodatniej P50 z poprzedniego dnia po 
 
 ### Decyzja o terminie
 
-Poniższe progi są ustawieniami algorytmu 5.1.9, bez kalibracji dla konkretnego domu. L oznacza średnią energię z ostatniego tygodnia podzieloną przez R, a T zmianę tygodniową jako ułamek R. Dodatni wynik oznacza wcześniejszy termin, ujemny późniejszy.
+Poniższe progi są ustawieniami algorytmu 5.2.0, bez kalibracji dla konkretnego domu. L oznacza średnią energię z ostatniego tygodnia podzieloną przez R, a T zmianę tygodniową jako ułamek R. Dodatni wynik oznacza wcześniejszy termin, ujemny późniejszy.
 
 | Początek | Sygnał |
 | --- | --- |
@@ -141,7 +141,7 @@ Roczne odnowienie TAURON jest niezależnym zadaniem danych, nie poleceniem steru
 
 Panel oznacza rodzaj dnia dla dziś i jutra według czasu lokalnego. Informacja o całodobowej niskiej strefie zależy od rzeczywistego pokrycia doby przedziałami potwierdzonego kalendarza, również przy stałym CET. Taryfa płaska G11 ma jedną strefę. Po jawnym zapisie własnego harmonogramu G11 sześć slotów TOU opisuje decyzje użytkownika: czas lokalny, cel/próg SoC i Grid Charge. Opcjonalny całkowity prąd ładowania z sieci (0–1000 A) dotyczy tylko slotów ładowania. Brak wartości oznacza wcześniejszą politykę Auto; zapisany prąd jest nadrzędnym limitem użytkownika dla zwykłego Max A Grid Charge w bieżącym slocie, sprawdzanym również przed wysłaniem żądania. Rzeczywiste ograniczenia i TOP BALANCE mają pierwszeństwo. Prognoza ogranicza jedynie udział sieci, nie energię PV. Bez zapisanego harmonogramu G11 EMS pozostaje w obserwacji i nie zmienia żadnego rejestru Deye. W każdej taryfie niekompletne parametry blokują start ręczny i automatyczny; panel wyświetla konkretne wymagane pola lub źródła. Nie blokuje to ochronnego obniżenia prądu w już prawidłowo skonfigurowanym EMS przy utracie telemetrii. Polityka UPS nie zależy od sezonu ani dostępności prognozy. W nagłówku zapisanego G11 ukryto okres EMS; komunikat doładowania porównuje zmierzony SoC wyłącznie z celem aktywnego slotu, odróżniając osiągnięcie celu od histerezy. Model P10/P50 symuluje plan użytkownika bez wyznaczania własnych celów; aktywny slot i jego koniec pochodzą z harmonogramu. Przed dodatnią nastawą wymagane są odczyty zgodne z kompletnym programem, własność EMS i istniejące zabezpieczenia. Po ręcznym STOP program zapisany w obserwacji czeka na Start. [Profile, dni wolne i zegar licznika](TARIFFS.md)
 
-Porównanie G13 z G11, G12 i G12w używa kolejnych godzinowych przyrostów licznika importu z Recorder. Obliczenia pomijają przyrosty obejmujące luki. Porównanie stosuje stawki za energię pobraną po wyczerpaniu wirtualnego magazynu w systemie opustów. Obliczenia nie wyznaczają salda wirtualnego magazynu. Po udanym przeliczeniu przeglądarka zapamiętuje stawki dla instancji HA i bieżącego roku. Po odświeżeniu pola pozostają zwinięte, a ponowne przeliczenie używa zapamiętanych stawek. W nowym roku formularz otwiera pola do sprawdzenia. Kalendarz rozliczeniowy G13 stosuje niską strefę w weekendy i święta niezależnie od harmonogramu sterowania falownikiem.
+Porównanie G13 z G11, G12 i G12w używa kolejnych godzinowych przyrostów licznika importu z Recorder. Obliczenia pomijają przyrosty obejmujące luki. Porównanie stosuje stawki za energię pobraną po wyczerpaniu wirtualnego magazynu w systemie opustów. Obliczenia nie wyznaczają salda wirtualnego magazynu. Po udanym przeliczeniu przeglądarka zapamiętuje stawki dla instancji HA i bieżącego roku. Po odświeżeniu pola pozostają zwinięte, a ponowne przeliczenie używa zapamiętanych stawek. W nowym roku panel wybiera zweryfikowane ceny na ten rok. Brak cennika i własnych stawek blokuje wynik. Osobne porównanie ze stałym TOU wykorzystuje historię pomiarów i ograniczeń opisaną w TARIFFS.md. Kalendarz rozliczeniowy G13 stosuje niską strefę w weekendy i święta niezależnie od harmonogramu sterowania falownikiem.
 
 W strefowych profilach TAURON dostępnych do sterowania nastawa SoC taniego slotu TOU wynika z zaakceptowanego celu dla najbliższego następującego szczytu. Nastawa ogranicza rozładowanie przed szczytem i ładowanie z sieci w tym slocie. Chronione sloty używają minimalnej rezerwy EMS. Zwiększenie prądu wymaga zgodnego odczytu nastawy aktywnego slotu. Ponowne wyliczenie wyższego celu może wznowić ładowanie po spełnieniu zwykłych limitów i czasów regulatora.
 
@@ -239,7 +239,7 @@ Techniczne encje poszczególnych komórek i punktów wykresów pozostają źród
 
 W **Diagnostyka → Zatrzymania doładowania** wpis „Ostatnie zatrzymanie · historia” jest stale widoczny i opisuje zdarzenie z podanego czasu, a nie aktualny stan silnika. Tabela pomiarów pokazuje wiek i status w chwili zatrzymania. Gdy EMS nie potwierdzi zgodności trybów, zapisuje nazwę ustawienia, encję, odczyt i wymaganą wartość. Sekcja „Tryby falownika teraz” pokazuje osobno aktualny wynik kontroli Time of Use, priorytetu energii i trybu pracy. Brak świeżych danych nie oznacza potwierdzenia zgodności. Starsze wpisy mogą nie zawierać szczegółów.
 
-## Algorytm letni – ustalona zasada 5.1.9
+## Algorytm letni – ustalona zasada 5.2.0
 
 - Celem nadrzędnym jest możliwie mały rzeczywisty pobór z sieci przez całą dobę, nie tylko w drogich godzinach. Dom ma pierwszeństwo, a energia z PV nie jest kupowana z sieci w celu eksportu.
 - Operator ustawia poranny cel SoC, domyślnie 40%, osiągany przed początkiem kolejnej produkcji PV, po pokryciu nocnego zużycia. Rezerwa bezpiecznego SoC użytkownika i niezależne limity sprzętu są nadrzędne; plan nie zaniża rezerwy do celu.

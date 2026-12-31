@@ -498,7 +498,7 @@ class WebSocketTests(unittest.IsolatedAsyncioTestCase):
     def test_registers_all_guarded_handlers(self):
         module, api = load_module()
         module["async_register"](Hass())
-        self.assertEqual(api.registered, [module["status"], module["command"], module["tariff_catalog"], module["tariff_costs"]])
+        self.assertEqual(api.registered, [module["status"], module["command"], module["tariff_catalog"], module["tariff_costs"], module["ems_savings"]])
 
     async def test_tariff_catalog_admin_reads_only_four_selectable_tauron_rules(self):
         module, _ = load_module()

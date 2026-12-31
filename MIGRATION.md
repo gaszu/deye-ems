@@ -2,7 +2,7 @@
 
 Dla falownika 1F EMS używa łącznej mocy GRID i LOAD, także przy podłączeniu do L2 lub L3. Bilansowanie faz dotyczy tylko falownika 3F. Osobne pomiary CT L1–L3 dotyczą przyłącza 3F. Panel i kreator pomijają nieużywane pola fazowe i zachowują ich zapisane przypisania.
 
-## Aktualizacja do 5.1.9
+## Aktualizacja do 5.2.0
 
 Marketplace pobiera tylko pełną integrację z dedykowanej paczki deye-ems.zip, bez galerii. Instalacja ręczna z dotychczasowej wersjonowanej paczki nie zmienia się. Bez migracji encji i ustawień; restart Core nadal wymagany po aktualizacji. G11 bez zapisanego harmonogramu pozostaje w obserwacji aż do jego uzupełnienia. Wszystkie taryfy blokują start przy brakujących kluczowych parametrach.
 

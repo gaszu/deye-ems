@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "area": "tauron_sprzedaz_except_gliwice",
+  "periods": [
+    {
+      "start": "2026-01-01",
+      "end": "2026-12-31",
+      "sale_net": {
+        "G11:flat": 0.497,
+        "G12:low": 0.413,
+        "G12:high": 0.543,
+        "G12w:low": 0.413,
+        "G12w:high": 0.622,
+        "G13:low": 0.421,
+        "G13:morning": 0.4668,
+        "G13:evening": 0.778
+      },
+      "network_gross": {
+        "G11:flat": 0.3031,
+        "G12:low": 0.0686,
+        "G12:high": 0.3494,
+        "G12w:low": 0.063,
+        "G12w:high": 0.4057,
+        "G13:low": 0.0482,
+        "G13:morning": 0.271,
+        "G13:evening": 0.4795
+      },
+      "quality": 0.0407,
+      "oze": 0.009,
+      "cogen": 0.0037,
+      "excise": 0.005,
+      "vat": 0.23,
+      "sale_source": "https://bip.ure.gov.pl/download/3/20340/TauronSprzedaz.pdf#page=9",
+      "network_source": "https://www.tauron.pl/-/media/offer-documents/produkty/tarcza/2022_02_01_TS-GZE_InfCenyBruttoWycTarTD_G_BAZA.ashx#page=1"
+    },
+    {
+      "start": "2027-01-01",
+      "end": "2027-12-31",
+      "sale_net": {
+        "G11:flat": 0.497,
+        "G12:low": 0.413,
+        "G12:high": 0.543,
+        "G12w:low": 0.413,
+        "G12w:high": 0.622,
+        "G13:low": 0.421,
+        "G13:morning": 0.4668,
+        "G13:evening": 0.778
+      },
+      "network_gross": {
+        "G11:flat": 0.2903,
+        "G12:low": 0.0645,
+        "G12:high": 0.3392,
+        "G12w:low": 0.0604,
+        "G12w:high": 0.3957,
+        "G13:low": 0.0475,
+        "G13:morning": 0.2562,
+        "G13:evening": 0.4593
+      },
+      "quality": 0.044,
+      "oze": 0.0079,
+      "cogen": 0.0042,
+      "excise": 0.005,
+      "vat": 0.23,
+      "sale_source": "https://bip.ure.gov.pl/download/3/21400/TauronSprzedaz.pdf#page=11",
+      "network_source": "https://www.tauron-dystrybucja.pl/-/media/offer-documents/dystrybucja/aktualna-taryfa/stawki-brutto-w-grupach-g-na-rok-2027.ashx"
+    }
+  ]
+}

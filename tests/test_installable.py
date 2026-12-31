@@ -59,6 +59,8 @@ async def complete_initial_tariff(flow, result):
     return result
 
 def load(filename, values):
+    if filename == "__init__.py":
+        values.update(setup_prices=AsyncMock(), attach_history=AsyncMock())
     tree = ast.parse((ROOT/filename).read_text(encoding="utf-8"))
     tree.body = [n for n in tree.body if not isinstance(n, (ast.Import, ast.ImportFrom))]
     exec(compile(tree, filename, "exec"), values)

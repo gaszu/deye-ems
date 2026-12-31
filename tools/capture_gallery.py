@@ -39,9 +39,9 @@ letni-plan|forecast|letni=plan|||1200
 limit-soc|settings||limits|Magazyn energii|1200
 niedobor-pv|forecast||pv-shortfall||1200
 okno-taryfy|overview|komunikaty=otwarte-okno|||1200
-plan-dolny-prog|tariff|plan=prog|||1200
-plan-telefon|tariff|plan=noc|||412
-plan|tariff|plan=noc|||1200
+plan-dolny-prog|forecast|plan=prog||Plan do 07:00|1200
+plan-telefon|forecast|plan=noc||Plan do 07:00|412
+plan|forecast|plan=noc||Plan do 07:00|1200
 po-starcie|diagnostics|diagnostyka=po-starcie|||1200
 podsumowanie-pv|overview||||1200
 podsumowanie-telefon|overview||||412
@@ -55,9 +55,9 @@ prognoza-pv-noca|forecast||pv-shortfall-night||1200
 przeplywy|forecast|planista=48h||Prognozowane przepływy · 24 h|1200
 regulacja-ct|overview||ct|Regulacja prądu|1200
 regulacja-ladowania|overview|||Regulacja prądu|1200
-rezerwa-g12|tariff||g12||1200
-rezerwa-g12w|tariff||g12w||1200
-rezerwa-g13|tariff||g13||1200
+rezerwa-g12|forecast||g12|Dziś|1200
+rezerwa-g12w|forecast||g12w|Dziś|1200
+rezerwa-g13|forecast||g13|Dziś|1200
 sezony-pv|seasons|sezony=adaptacja|||1200
 sezony-telefon|seasons|sezony=zima|||412
 sezony|seasons|sezony=zima|||1200
@@ -307,7 +307,7 @@ def verify_tariff_periods(browser,port):
     for width in (1200,412,320):
         page=open_page(browser,port,width,"plan=noc",1200)
         try:
-            tab(page,"tariff")
+            tab(page,"forecast")
             for scheme in ("technical","royal"):
                 page.evaluate("""async scheme=>{
                   example.appearance.color_scheme=scheme;
@@ -339,16 +339,20 @@ def verify_tariff_periods(browser,port):
                 verify_rows()
                 page.clock.run_for(6500)
                 verify_rows()
+                tab(page,"tariff")
+                assert not story.is_visible()
+                assert page.get_by_role("heading",name="Oszczędności dzięki EMS").is_visible()
                 field=page.locator('#tariff-cost-form input[name="G11:flat"]')
                 if not field.is_visible():
                     page.locator('[data-edit-tariff-rates]').click()
                 field.focus()
                 field.fill("0.987")
                 page.clock.run_for(6500)
-                verify_rows()
                 assert field.input_value()=="0.987"
                 assert field.evaluate("el=>el.getRootNode().activeElement===el")
                 field.blur()
+                tab(page,"forecast")
+                verify_rows()
                 print(f"Always-visible tariff periods: {scheme}, {width}px",flush=True)
         finally: page.close()
 
@@ -426,6 +430,10 @@ def verify_interactions(browser,port):
             page.wait_for_function("example.options.topology === 'load_with_external_ct'")
             page.locator("#recalculate").click();tab(page,"tariff")
             assert page.locator('button[form="tariff-cost-form"]').evaluate("el=>el.form?.id")=="tariff-cost-form"
+            assert not page.locator(".tn-cockpit").is_visible()
+            tab(page,"forecast")
+            assert page.locator("#ems-morning-plan").is_visible()
+            assert not page.locator("#tariff-cost-form").is_visible()
             cockpit=page.locator(".tn-cockpit")
             assert cockpit.locator(".tn-kpi").count()==3
             assert cockpit.get_by_text("Najbliższy cel EMS",exact=True).is_visible()
@@ -434,10 +442,10 @@ def verify_interactions(browser,port):
             # One graph plus the always-open, compact detail rows. The
             # current display and next permitted window must not be hidden.
             assert page.locator(".tn-plot").count()==1
-            assert page.locator(".tn-details").is_visible()
+            assert page.locator(".tn-details[aria-label]").is_visible()
             assert cockpit.evaluate("""el=>el.getBoundingClientRect().right<=innerWidth+1"""),width
             assert page.locator(".tn-plot").evaluate("""el=>el.getBoundingClientRect().right<=innerWidth+1"""),width
-            assert page.locator(".tn-details").evaluate("""el=>el.getBoundingClientRect().right<=innerWidth+1"""),width
+            assert page.locator(".tn-details[aria-label]").evaluate("""el=>el.getBoundingClientRect().right<=innerWidth+1"""),width
             page.evaluate("""() => {example.options.tariff_calendar.runtime_allowed=false;previewPanel.refresh()}""")
             page.get_by_text("Taryfa niepotwierdzona – brak zgody na ładowanie",exact=True).wait_for(timeout=5000)
 

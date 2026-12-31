@@ -59,6 +59,7 @@ def _payload(coordinator, updates=None):
 
 def _panel_payload(hass, coordinator):
     result = _payload(coordinator, hass.data.get(DATA_UPDATES))
+    result["price_catalog"] = getattr(hass.data.get("deye_ems_prices"), "table", {})
     manager = hass.data.get(DATA_APPEARANCE)
     result["appearance"] = {"color_scheme": getattr(manager, "color_scheme", "royal")}
     registry = entity_registry.async_get(hass)
@@ -98,8 +99,32 @@ async def tariff_catalog(hass, connection, msg):
         "profiles": selectable_tariffs(calendar_profiles())})
 
 
+@websocket_api.websocket_command({vol.Required("type"): "deye_ems/ems_savings",
+    vol.Required("entity"): str, vol.Required("slots"): [dict], vol.Required("hours"): int,
+    vol.Required("prices"): dict})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ems_savings(hass, connection, msg):
+    co = _coordinator(hass)
+    try:
+        from .ems_savings import compare
+        entity = msg["entity"]
+        state = hass.states.get(entity) if re.fullmatch(r"sensor\.[a-z0-9_]+", entity) else None
+        if (not state or state.attributes.get("unit_of_measurement") not in ("kWh", "Wh", "MWh")
+                or state.attributes.get("state_class") != "total_increasing"):
+            raise ValueError("Wybierz rosnący licznik importu w porównaniu taryf.")
+        result = await compare(co, hass, msg)
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid_request", str(err))
+        return
+    except Exception:
+        connection.send_error(msg["id"], "history_unavailable", "Historia porównania TOU jest niedostępna.")
+        return
+    connection.send_result(msg["id"], result)
+
+
 @websocket_api.websocket_command({vol.Required("type"): "deye_ems/tariff_costs",
-    vol.Required("entity"): str, vol.Required("rates"): dict})
+    vol.Required("entity"): str, vol.Required("rates"): dict, vol.Optional("year"): str})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def tariff_costs(hass, connection, msg):
@@ -115,6 +140,8 @@ async def tariff_costs(hass, connection, msg):
             raise ValueError("Wybierz rosnący licznik energii pobranej z sieci w Wh, kWh lub MWh.")
         basis = coordinator.options.get("tariff_clock_basis", "local")
         now = datetime.now(timezone.utc)
+        if msg.get("year") not in (None, str(periods(now, basis)[1].year)):
+            raise ValueError("Zmieniono rok rozliczenia. Odśwież stawki.")
         compare_import([], msg["rates"], now, basis)
         # Another tab may submit a different meter or rates while Recorder
         # is busy. Older replies must not replace the latest history series.
@@ -244,4 +271,5 @@ def async_register(hass):
     websocket_api.async_register_command(hass, command)
     websocket_api.async_register_command(hass, tariff_catalog)
     websocket_api.async_register_command(hass, tariff_costs)
+    websocket_api.async_register_command(hass, ems_savings)
 

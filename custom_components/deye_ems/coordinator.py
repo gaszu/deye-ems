@@ -37,7 +37,7 @@ from .planner import (BATTERY_VOLTAGE_MAX_AGE_SECONDS, plan_energy, tariff_conte
                       seasonal_fallback)
 from .solcast import forecast_summary
 from .slot_meter import update_slot_measurements
-from .slot_history import add_actual_soc, timeline_samples, annotate_charging
+from .slot_history import add_actual_soc, timeline_samples, annotate_charging, statistical_origin
 from .topology import CTBalanceError, ct_load_balance
 from .soc_policy import reserve_lower_bound, writable_reserves
 from .inverter_models import hardware_profile, applied_limits
@@ -5202,7 +5202,13 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         # boundary even on a single-phase inverter with a three-phase CT.
         keys = ["battery_power", "grid_power", "load_power", "pv_power"]
         if self._options.get("topology") == "load_with_external_ct":
-            keys.append("ct_grid_power")
+            # LOAD on 1F covers only the inverter phase. A whole-house CT
+            # would attribute consumers on the other two phases to that port.
+            if self._options.get("inverter_phases") == 1 and self._options.get("connection_phases") == 3:
+                phase = self._options.get("inverter_phase", "L1").lower()
+                keys.append(f"ct_grid_{phase}_power")
+            else:
+                keys.append("ct_grid_power")
         entities = [self._sources.get(key) for key in keys]
         if not all(entities) or len(set(entities)) != len(entities):
             return trace
@@ -5214,7 +5220,9 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                      self._options.get("tariff_clock_basis"), str(self._options.get("g11_schedule")))
         saved = getattr(self, "_charge_trace_cache", {})
         cache = saved.get("rows", {}) if signature == saved.get("signature") else {}
-        pending, updated = [], {}
+        # Retry absent evidence when the next Recorder block closes, not on every poll.
+        retry = saved.get("retry", {}) if signature == saved.get("signature") else {}
+        pending, updated, deferred = [], {}, {}
         for before, after in zip(trace, trace[1:]):
             if (after["gap_before"] or before["soc"] is None or after["soc"] is None
                     or after["soc"] <= before["soc"]):
@@ -5222,10 +5230,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
             a, b = _stamp(before["at"]), _stamp(after["at"])
             allowed = next((v for left, right, v in zones if left <= a < b <= right), None)
             key = (a, b, allowed)
-            if key in cache:
+            if key in cache and cache[key]:
                 updated[key] = cache[key]
-                if cache[key]:
-                    after["charge_before"] = cache[key]
+                after["charge_before"] = cache[key]
+            elif now.timestamp() < retry.get(key, 0):
+                deferred[key] = retry[key]
             else:
                 pending.append((key, after))
         if pending:
@@ -5235,7 +5244,24 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 records = read(self.hass, datetime.fromtimestamp(pending[0][0][0], _UTC),
                                datetime.fromtimestamp(pending[-1][0][1], _UTC), entity_ids=entities,
                                include_start_time_state=False, significant_changes_only=False)
-                return annotate_charging(trace, zones, entities, records)
+                rows = annotate_charging(trace, zones, entities, records)
+                missing = {after["at"]: key for key, after in pending if key[1] <= now.timestamp()-300}
+                gaps = [r for r in rows if r["at"] in missing and not r.get("charge_before")]
+                if gaps:
+                    try:
+                        from homeassistant.components.recorder.statistics import statistics_during_period
+                        stats = statistics_during_period(
+                            self.hass, datetime.fromtimestamp(missing[gaps[0]["at"]][0], _UTC),
+                            datetime.fromtimestamp(missing[gaps[-1]["at"]][1], _UTC),
+                            set(entities), "5minute", {"power": "W"}, {"mean", "min", "max"})
+                        stats = stats.get("statistics", stats)
+                        for row in gaps:
+                            code = statistical_origin(stats, entities, *missing[row["at"]])
+                            if code:
+                                row["charge_before"] = code
+                    except (ImportError, ValueError, TypeError, KeyError, RuntimeError):
+                        pass  # Keep confirmed state-history labels on older Recorder versions.
+                return rows
 
             result = await asyncio.wait_for(recorder.async_add_executor_job(collect), 10)
             codes = {row["at"]: row.get("charge_before") for row in result}
@@ -5243,9 +5269,11 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 code = codes.get(after["at"])
                 if code:
                     after["charge_before"] = code
-                if key[1] <= now.timestamp() - 60:
+                if code and key[1] <= now.timestamp() - 60:
                     updated[key] = code
-        self._charge_trace_cache = {"signature": signature, "rows": updated}
+                elif not code and key[1] <= now.timestamp()-60:
+                    deferred[key] = now.timestamp()//300*300+300
+        self._charge_trace_cache = {"signature": signature, "rows": updated, "retry": deferred}
         return trace
 
     async def _refresh_soc_history(self, now):

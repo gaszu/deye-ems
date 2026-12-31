@@ -827,6 +827,17 @@
       "G13:morning":"0.92","G13:evening":"1.29"};
   }
   document.getElementById("preview").append(previewPanel);
+  // Open both old and new public plan links in the forecast tab, once.
+  // Hashless gallery scenarios keep their normal navigation.
+  const previewHash=globalThis.location?.hash;
+  const morningLink=/[?&]plan=(noc|prog)(?:&|$)/.test(globalThis.location?.search||"");
+  if(previewHash==="#ems-forecast"||previewHash==="#ems-tariff"){
+    const section=morningLink?"ems-forecast":previewHash.slice(1);
+    previewPanel.activePanelSection=section;
+    previewPanel.panelSectionRestored=true;
+    previewPanel.pendingRestoredTab=true;
+    previewPanel.pendingDashboardSection=morningLink?"ems-morning-plan":section;
+  }
   if(gridDiagnostics||stopDiagnostics)previewPanel.pendingDashboardSection="ems-diagnostics";
   if(globalThis.location?.search?.includes("top-balance=zakonczony"))previewPanel.pendingDashboardSection="ems-balance";
   if(globalThis.location?.search?.includes("diagnostyka=po-starcie")){
@@ -872,6 +883,16 @@
     previewPanel.pendingDashboardSection="ems-diagnostics";
   }
   previewPanel.hass=previewHass;
+  if(morningLink&&previewPanel.pendingDashboardSection==="ems-morning-plan"){
+    // Regular HA tab clicks always return to the top. Only this preview
+    // deep link should scroll below the existing 48-hour chart.
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      if(previewPanel.activePanelSection!=="ems-forecast")return;
+      const root=previewPanel.shadowRoot, heading=root.getElementById("ems-morning-plan");
+      if(heading)window.scrollBy(0,heading.getBoundingClientRect().top-
+        (root.querySelector(".ems-controls")?.getBoundingClientRect().bottom??56)-24);
+    }));
+  }
   function updatePreviewScenario(){
     const selection=document.getElementById("preview-quality").value;
     const night=selection==="pv-shortfall-night";

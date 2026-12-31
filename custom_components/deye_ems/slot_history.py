@@ -68,6 +68,13 @@ def charge_origin(battery, port, load, pv, utility=None):
         return None
     if battery >= 0:
         return "idle"
+    if utility is not None:
+        # CT mode LOAD includes the passive branch. Subtract it once to
+        # reconcile with the inverter port, just as ct_load_balance does.
+        branch = utility-port
+        if branch < -50 or branch > load+50:
+            return None
+        load = max(0, load-max(0, branch))
     charge = -battery
     # Meter noise and conversion losses must not become a second source.
     # A large residual could be an unmetered generator or a mismatched sensor.
@@ -76,10 +83,9 @@ def charge_origin(battery, port, load, pv, utility=None):
         return None
     if port <= 50 and pv >= charge - margin and pv > 50:
         return "pv"
-    # Internal GRID includes LOAD. External CT includes bypass loads as
-    # well. A larger CT reading must never be credited to the battery.
+    # Only the port surplus after backup demand can charge the battery.
     net = port - load
-    if net <= margin or (utility is not None and utility < port - 50):
+    if net <= margin:
         return None
     if pv == 0 and net >= charge - margin:
         return "grid"
@@ -120,8 +126,11 @@ def _origin_between(series, start, end, allowed):
         return None
     found = set()
     last = start
-    count = 0
-    for stamp in stamps:
+    count = covered = energy = confirmed = 0
+    for stamp, until in zip(stamps, stamps[1:]+[end]):
+        seconds = min(60, until-stamp)
+        watts = max(0, -(series[0][1][stamp] or 0))
+        energy += watts*seconds
         if stamp - last > 60:
             return None
         values = []
@@ -132,16 +141,18 @@ def _origin_between(series, start, end, allowed):
             nearest = min((t for t in times[max(0, i-1):i+1] if start <= t < end),
                           key=lambda t: abs(t-stamp), default=None)
             if nearest is None or abs(nearest-stamp) > 10 or samples[nearest] is None:
-                return None
+                break
             values.append(samples[nearest])
-        origin = charge_origin(*values)
+        origin = charge_origin(*values) if len(values) == len(series) else None
         if origin is None:
-            return None
+            continue
+        covered += seconds
+        confirmed += watts*seconds
         if origin != "idle":
             count += 1
             found.add(origin)
         last = stamp
-    if count < 2:
+    if count < 2 or covered < .75*(end-start) or confirmed < .75*energy or end-last > 60:
         return None
     if found == {"pv"}:
         return "pv"
@@ -166,3 +177,42 @@ def annotate_charging(trace, zones, entities, records):
         if source:
             after["charge_before"] = source
     return result
+
+def statistical_origin(stats, entities, start, end, allowed):
+    """Only whole, aligned 5-minute windows converted to W by Recorder."""
+    from math import isfinite
+    if start % 300 or end % 300 or end <= start:
+        return None
+    channels = []
+    for entity in entities:
+        frames = {}
+        for row in stats.get(entity, ()):
+            a, b = row.get("start"), row.get("end")
+            a, b = (v.timestamp() if isinstance(v, datetime) else v for v in (a, b))
+            if not isinstance(a, (float, int)) or not start <= a < end:
+                continue
+            values = [row.get(k) for k in ("min", "mean", "max")]
+            if (a in frames or b != a+300 or a % 300 or
+                    not all(type(x) in (int, float) and isfinite(x) for x in values)
+                    or not values[0] <= values[1] <= values[2]):
+                return None
+            frames[a] = values
+        channels.append(frames)
+    found = set()
+    for t in range(int(start), int(end), 300):
+        if any(t not in c for c in channels):
+            return None
+        frame = [c[t] for c in channels]
+        # Do not combine separate charging and discharging events into a mix.
+        if frame[0][2] > 100 or frame[2][0] < 0 or frame[3][0] < 0:
+            return None
+        origin = charge_origin(*(v[1] for v in frame))
+        if origin is None:
+            return None
+        if origin != "idle":
+            found.add(origin)
+    if found == {"pv"}:
+        return "pv"
+    if found and type(allowed) is bool:
+        return ("grid" if found == {"grid"} else "mixed") + ("_allowed" if allowed else "_forbidden")
+    return None
