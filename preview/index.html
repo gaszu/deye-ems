@@ -360,7 +360,7 @@
         };
         const cur=minutes(now),charging=cur<665;
         example.data.plan.soc_trace=[];
-        for(let m=0;m<cur;m+=15)example.data.plan.soc_trace.push({at:at(m),soc:level(m)});
+        for(let m=0;m<cur;m+=15)example.data.plan.soc_trace.push({at:at(m),soc:level(m),charge_before:m>300?"grid_allowed":null});
         Object.assign(example.data.inputs,{soc:level(cur),soc_valid:true,telemetry_valid:true,battery_power:charging?-4800:0,
           grid_port_power:charging?6700:1900,grid_power:charging?6700:1900,current_a:charging?95:0});
         Object.assign(example.data.control,{grid_charge_enabled:true,target_soc:85,read_setting_a:charging?95:0});

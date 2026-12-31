@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "5.1.8";
+const PANEL_VERSION = "5.1.9";
 const PANEL_SECTION_STORAGE = "deye_ems:last-panel-section";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
@@ -2783,8 +2783,8 @@ class DeyeEMSPanel extends HTMLElement {
     const level=soc(this.measurement("soc")),power=this.kw("battery_power");
     const live=this.tariffLiveImportHtml(calendar,now,level);
     const visible=t=>Number.isFinite(t)&&t>=start&&t<=end;
-    const history=(Array.isArray(plan.soc_trace)?plan.soc_trace:[]).slice(-130)
-      .map(row=>({at:updateTimestamp(row?.at),v:soc(row?.soc),gap:row?.gap_before===true}))
+    const history=(Array.isArray(plan.soc_trace)?plan.soc_trace:[]).slice(-180)
+      .map(row=>({at:updateTimestamp(row?.at),v:soc(row?.soc),gap:row?.gap_before===true,charge:row?.charge_before}))
       .filter(p=>visible(p.at)&&p.at<now).sort((a,b)=>a.at-b.at);
     const actual=[...history,{at:now,v:level}];
     const byTime=new Map(actual.map(p=>[p.at,p]));
@@ -2850,6 +2850,13 @@ class DeyeEMSPanel extends HTMLElement {
       }
     }
     const events=[];
+    const chargingLabel=code=>({__proto__:null,
+      pv:"Ładowanie z PV",
+      grid_allowed:"Ładowanie z sieci (dozwolona strefa)",
+      grid_forbidden:"Ładowanie z sieci (zabroniona strefa)",
+      mixed_allowed:"Ładowanie z PV + sieć (dozwolona strefa)",
+      mixed_forbidden:"Ładowanie z PV + sieć (zabroniona strefa)"
+    })[code]??"Ładowanie – źródło nieustalone";
     // SoC changes alone do not prove which source supplied the battery.
     // Split at tariff changes, midnight and reversals. Keep holes visible.
     const cuts=new Set(bands.flatMap(b=>[b.a,b.b]));
@@ -2858,13 +2865,16 @@ class DeyeEMSPanel extends HTMLElement {
       const interval=prev?p.at-prev.at:0;
       if(prev&&prev.v!==null&&p.v!==null&&!p.gap&&interval>0&&interval<=1800000){
         const d=Math.sign(p.v-prev.v),last=events.at(-1);
-        if(last&&last.to===prev&&!cuts.has(prev.at)&&fmt(prev.at)!=="00:00"&&(!d||!last.dir||last.dir===d)){
-          last.to=p;last.dir=d||last.dir;
-        }else events.push({a:prev.at,from:prev,to:p,dir:d});
+        // Only the Recorder interval ending at p may supply its origin.
+        // The current Grid Charge setting and forecast never fill past gaps.
+        const action=d>0?chargingLabel(p.charge):undefined;
+        if(last&&last.to===prev&&(!d||!last.dir||last.action===action)&&!cuts.has(prev.at)&&fmt(prev.at)!=="00:00"&&(!d||!last.dir||last.dir===d)){
+          last.to=p;last.dir=d||last.dir;if(d)last.action=action;
+        }else events.push({a:prev.at,from:prev,to:p,dir:d,action});
       }
       prev=p;
     }
-    const readable=e=>e.dir>0?"Ładowanie":e.dir<0?"Rozładowanie":"Poziom bez zmian";
+    const readable=e=>e.dir>0?"Ładowanie – źródło nieustalone":e.dir<0?"Rozładowanie":"Poziom bez zmian";
     const event=e=>{
       const hours=this.tariffSlotHours({start:new Date(e.a).toISOString(),end:new Date(e.to.at).toISOString()}).replace("–24:00","–00:00");
       const label=e.action??readable(e),arrow=e.dir>0?"↑":e.dir<0?"↓":"–";

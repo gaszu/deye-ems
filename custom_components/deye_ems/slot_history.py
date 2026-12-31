@@ -1,5 +1,5 @@
 """Display-only historical SoC, with no interpolation over missing states."""
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from datetime import datetime
 
 
@@ -31,7 +31,7 @@ def add_actual_soc(rows, history):
              "actual_soc_source": "ha_recorder"} for row in rows]
 
 
-def timeline_samples(start, through, samples):
+def timeline_samples(start, through, samples, cuts=()):
     """Bound the public trace independently of Recorder reporting frequency.
 
     Read the state held at quarter hours, not the next sample. Keep explicit
@@ -47,7 +47,7 @@ def timeline_samples(start, through, samples):
     ordered = sorted(states)
     result = []
     pos, held = 0, None
-    for at in [*range(begin, int(stop), 900), stop]:
+    for at in sorted({*range(begin, int(stop), 900), stop, *(t for t in cuts if begin < t < stop)}):
         gap = False
         while pos < len(ordered) and ordered[pos] <= at:
             held = states[ordered[pos]]
@@ -55,4 +55,114 @@ def timeline_samples(start, through, samples):
             pos += 1
         result.append({"at": datetime.fromtimestamp(at, through.tzinfo).isoformat(),
                        "soc": held, "gap_before": gap})
+    return result
+
+
+def charge_origin(battery, port, load, pv, utility=None):
+    """Conservative power balance in W. No switch, setpoint or forecast is evidence."""
+    from math import isfinite
+    if any(type(v) not in (int, float) or not isfinite(v) or abs(v) > 1000000
+           for v in (battery, port, load, pv, utility if utility is not None else port)):
+        return None
+    if pv < 0 or load < 0:
+        return None
+    if battery >= 0:
+        return "idle"
+    charge = -battery
+    # Meter noise and conversion losses must not become a second source.
+    # A large residual could be an unmetered generator or a mismatched sensor.
+    margin = max(100, .03 * charge)
+    if charge < 100 or abs(port + pv - load - charge) > max(150, .12 * (load + charge)):
+        return None
+    if port <= 50 and pv >= charge - margin and pv > 50:
+        return "pv"
+    # Internal GRID includes LOAD. External CT includes bypass loads as
+    # well. A larger CT reading must never be credited to the battery.
+    net = port - load
+    if net <= margin or (utility is not None and utility < port - 50):
+        return None
+    if pv == 0 and net >= charge - margin:
+        return "grid"
+    # Require both an AC surplus and DC charging beyond that surplus.
+    # Import alone while PV can cover charging is inconclusive.
+    if pv > margin and charge > pv + margin and charge > net + 50:
+        return "mixed"
+    return None
+
+
+def _power_series(states):
+    """Retain invalid transitions. Never slide a later report backwards."""
+    from math import isfinite
+    samples = {}
+    for state in states:
+        stamp = state.last_updated
+        if stamp.tzinfo is None:
+            continue
+        value = None
+        scale = {"W": 1, "kW": 1000}.get(state.attributes.get("unit_of_measurement"))
+        if scale and not state.attributes.get("restored"):
+            try:
+                watts = float(state.state) * scale
+                if isfinite(watts):
+                    value = watts
+            except (TypeError, ValueError, OverflowError):
+                pass
+        samples[stamp.timestamp()] = value
+    return sorted(samples), samples
+
+
+def _origin_between(series, start, end, allowed):
+    # Evaluate every recorded battery report. Require coverage at both
+    # edges and reject gaps, stale channels and asynchronous snapshots.
+    times = series[0][0]
+    stamps = times[bisect_left(times, start):bisect_left(times, end)]
+    if len(stamps) < 2 or end - stamps[-1] > 60:
+        return None
+    found = set()
+    last = start
+    count = 0
+    for stamp in stamps:
+        if stamp - last > 60:
+            return None
+        values = []
+        # Device channels arrive in arbitrary order. Match the nearest
+        # report in this same interval, never across a zone boundary.
+        for times, samples in series:
+            i = bisect_left(times, stamp)
+            nearest = min((t for t in times[max(0, i-1):i+1] if start <= t < end),
+                          key=lambda t: abs(t-stamp), default=None)
+            if nearest is None or abs(nearest-stamp) > 10 or samples[nearest] is None:
+                return None
+            values.append(samples[nearest])
+        origin = charge_origin(*values)
+        if origin is None:
+            return None
+        if origin != "idle":
+            count += 1
+            found.add(origin)
+        last = stamp
+    if count < 2:
+        return None
+    if found == {"pv"}:
+        return "pv"
+    if type(allowed) is not bool:
+        return None
+    return ("grid" if found == {"grid"} else "mixed") + ("_allowed" if allowed else "_forbidden")
+
+
+def annotate_charging(trace, zones, entities, records):
+    """Called in the Recorder worker. Only short source codes leave this layer."""
+    if not all(entities) or len(set(entities)) != len(entities):
+        return trace
+    series = [_power_series(records.get(entity, [])) for entity in entities]
+    result = [dict(row) for row in trace]
+    for before, after in zip(result, result[1:]):
+        if (after["gap_before"] or before["soc"] is None or after["soc"] is None
+                or after["soc"] <= before["soc"]):
+            continue
+        start, end = (datetime.fromisoformat(row["at"]).timestamp() for row in (before, after))
+        allowed = next((permission for a, b, permission in zones if a <= start < end <= b), None)
+        source = _origin_between(series, start, end, allowed)
+        if source:
+            after["charge_before"] = source
     return result

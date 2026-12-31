@@ -37,11 +37,11 @@ from .planner import (BATTERY_VOLTAGE_MAX_AGE_SECONDS, plan_energy, tariff_conte
                       seasonal_fallback)
 from .solcast import forecast_summary
 from .slot_meter import update_slot_measurements
-from .slot_history import add_actual_soc, timeline_samples
+from .slot_history import add_actual_soc, timeline_samples, annotate_charging
 from .topology import CTBalanceError, ct_load_balance
 from .soc_policy import reserve_lower_bound, writable_reserves
 from .inverter_models import hardware_profile, applied_limits
-from .tariff_calendar import describe_calendar, annual_validity_revision
+from .tariff_calendar import describe_calendar, annual_validity_revision, intervals_between
 from .tariff_settings import DYNAMIC_RESERVE_PROFILES
 from .g11_schedule import G11_PROFILE, validate_schedule, compile_schedule
 from .telemetry_diagnostics import describe_telemetry, activation_diagnostics, POWER_TIME_SKEW_SECONDS
@@ -5172,6 +5172,82 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         if permitted and control.get("next_a", 0) > 0 and not readback_ready:
             control["runtime_reason"] = "waiting_setting_readback"
 
+    def _history_zones(self, start, now):
+        """Use time-specific EMS permission, independent of today's switch state."""
+        options = self._calendar_options()
+        if self._g11_selected(now):
+            zones = []
+            cursor = start
+            while cursor.timestamp() < now.timestamp():
+                program = compile_schedule(options.get("g11_schedule"), cursor, 0, 100)
+                if not program["valid"] or not tariff_context(cursor, options).get("valid"):
+                    return []
+                end = datetime.fromisoformat(program["active_end"]).astimezone(_TZ)
+                if end.timestamp() <= cursor.timestamp():
+                    return []
+                allowed = program["rows"][program["active_slot"]-1]["grid_charge_allowed"]
+                zones.append((cursor.timestamp(), end.timestamp(), allowed))
+                cursor = end
+            return zones
+        profile = options.get("tariff_profile", "legacy_g13")
+        if self._real_tariff() and (options.get("tariff_contract_confirmed") is not True
+                                   or "tariff_clock_basis" not in options):
+            return []
+        return [(row["start_ts"], row["end_ts"], row["grid_charge_allowed"])
+                for row in intervals_between(start, now, profile, options.get("tariff_clock_basis", "local"))
+                if row["within_validity"]]
+
+    async def _charge_trace(self, recorder, read, start, now, samples, trace):
+        # Never sum phases into totals. The inverter GRID port is the AC
+        # boundary even on a single-phase inverter with a three-phase CT.
+        keys = ["battery_power", "grid_power", "load_power", "pv_power"]
+        if self._options.get("topology") == "load_with_external_ct":
+            keys.append("ct_grid_power")
+        entities = [self._sources.get(key) for key in keys]
+        if not all(entities) or len(set(entities)) != len(entities):
+            return trace
+        zones = self._history_zones(start, now)
+        trace = timeline_samples(start, now, samples, [t for a, b, _ in zones for t in (a, b)])
+        # Reuse closed intervals for this mapping only. Do not publish raw
+        # power history or block the safety loop on Recorder I/O.
+        signature = (tuple(entities), self._sources.get("soc"), self._options.get("tariff_profile"),
+                     self._options.get("tariff_clock_basis"), str(self._options.get("g11_schedule")))
+        saved = getattr(self, "_charge_trace_cache", {})
+        cache = saved.get("rows", {}) if signature == saved.get("signature") else {}
+        pending, updated = [], {}
+        for before, after in zip(trace, trace[1:]):
+            if (after["gap_before"] or before["soc"] is None or after["soc"] is None
+                    or after["soc"] <= before["soc"]):
+                continue
+            a, b = _stamp(before["at"]), _stamp(after["at"])
+            allowed = next((v for left, right, v in zones if left <= a < b <= right), None)
+            key = (a, b, allowed)
+            if key in cache:
+                updated[key] = cache[key]
+                if cache[key]:
+                    after["charge_before"] = cache[key]
+            else:
+                pending.append((key, after))
+        if pending:
+            def collect():
+                # Exclude HA's synthetic initial states. A value held from
+                # before the query does not confirm a fresh synchronized frame.
+                records = read(self.hass, datetime.fromtimestamp(pending[0][0][0], _UTC),
+                               datetime.fromtimestamp(pending[-1][0][1], _UTC), entity_ids=entities,
+                               include_start_time_state=False, significant_changes_only=False)
+                return annotate_charging(trace, zones, entities, records)
+
+            result = await asyncio.wait_for(recorder.async_add_executor_job(collect), 10)
+            codes = {row["at"]: row.get("charge_before") for row in result}
+            for key, after in pending:
+                code = codes.get(after["at"])
+                if code:
+                    after["charge_before"] = code
+                if key[1] <= now.timestamp() - 60:
+                    updated[key] = code
+        self._charge_trace_cache = {"signature": signature, "rows": updated}
+        return trace
+
     async def _refresh_soc_history(self, now):
         """Observation only: Recorder work stays outside the control loop."""
         source = self._sources.get("soc")
@@ -5194,9 +5270,16 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                          state.attributes.get("unit_of_measurement") == "%" and
                          not state.attributes.get("restored"))
                 samples.append((state.last_updated.isoformat(), round(value, 1) if valid else None))
+            trace = timeline_samples(start, now, samples)
+            try:
+                trace = await self._charge_trace(get_instance(self.hass), get_significant_states,
+                                                 start, now, samples, trace)
+            except Exception:
+                # Preserve the SoC graph when optional history is unavailable.
+                _LOGGER.debug("Brak potwierdzenia źródła ładowania w historii.")
             if not self._stopped and source == self._sources.get("soc"):
                 self._soc_history = {"source": source, "through": now.isoformat(), "samples": samples,
-                                     "trace": timeline_samples(start, now, samples)}
+                                     "trace": trace}
         except Exception:
             # Missing/excluded Recorder history must never affect charging.
             pass
