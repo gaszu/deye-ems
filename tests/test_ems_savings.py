@@ -8,7 +8,7 @@ from test_runtime import Harness, TZ, stubs
 from test_tariff_runtime import options
 
 with patch.dict(sys.modules, stubs):
-    from runtime_offline.ems_savings import simulate, observe
+    from runtime_offline.ems_savings import simulate, observe, comparison_period, recorder_rows, _held_state
     from runtime_offline.tariff_prices import bundled, validate
 
 END = int(datetime(2027,1,1,1,tzinfo=TZ).timestamp())
@@ -71,14 +71,18 @@ class Savings(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(h.calls)
 
     async def test_websocket_entry_and_recorder_cache(self):
-        from test_websocket import load_module, Connection, Hass, coordinator
+        from test_websocket import load_module, Connection, Hass
         from types import SimpleNamespace, ModuleType
-        from datetime import timezone
+        from datetime import timezone, timedelta
         import asyncio
         module,_ = load_module()
         module["__package__"]="runtime_offline"
-        co = coordinator()
-        hass = Hass(co)
+        h = Harness(options={**options("tauron_g13_2026"),"connection_phases":1,"inverter_phases":1})
+        h.active()
+        h.set("pv_power",2500,"W")
+        await h.tick()
+        co=h.co
+        hass=Hass(co)
         hass.states = {"sensor.fixture_import": SimpleNamespace(attributes={
             "unit_of_measurement":"kWh","state_class":"total_increasing"})}
         async def execute(job,*args):
@@ -86,61 +90,82 @@ class Savings(unittest.IsolatedAsyncioTestCase):
         hass.async_add_executor_job=execute
         end=int(datetime.now(timezone.utc).timestamp())//3600*3600
         co.savings_lock=asyncio.Lock()
-        co.savings_rows,meter=fixture(end)
         recorder=ModuleType("homeassistant.components.recorder")
         stats=ModuleType("homeassistant.components.recorder.statistics")
+        history=ModuleType("homeassistant.components.recorder.history")
         recorder.get_instance=lambda _:hass
         calls=[]
-        def read(*args):
-            calls.append(args)
-            return {"sensor.fixture_import":[dict(start=t,sum=v) for t,v in meter.items()]}
+        def read(hass,begin,stop,ids,period,units,fields):
+            calls.append(period)
+            if fields=={"sum"}:
+                return {"sensor.fixture_import":[dict(start=end-7200,sum=0),dict(start=end-3600,sum=2)]}
+            if fields=={"min"}:
+                return {}
+            return {entity:[dict(start=t,mean=0 if entity==co._sources["pv_power"] else 2000)
+                      for t in range(int(begin.timestamp()),int(stop.timestamp()),300)] for entity in ids}
+        def states(hass,begin,stop,**kwargs):
+            return {co._sources["soc"]:[SimpleNamespace(state="50",attributes={"unit_of_measurement":"%"},last_updated=stop-timedelta(minutes=1))]}
         stats.statistics_during_period=read
+        history.get_significant_states=states
         msg=dict(id=1,type="deye_ems/ems_savings",entity="sensor.fixture_import",hours=1,
-                 slots=SLOTS,prices={str(y):{"G11:flat":1} for y in range(2020,2100)})
+                 slots=SLOTS,prices={str(y):{f"G13:{k}":1 for k in ("low","morning","evening")} for y in range(2020,2100)})
         conn=Connection(SimpleNamespace(is_admin=True))
-        with patch.dict(sys.modules,{**stubs,recorder.__name__:recorder,stats.__name__:stats}):
+        h.calls.clear()
+        with patch.dict(sys.modules,{**stubs,recorder.__name__:recorder,stats.__name__:stats,history.__name__:history}):
             for _ in range(2):
                 module["ems_savings"](hass,conn,msg)
                 await hass.drain()
         self.assertFalse(conn.errors,conn.errors)
-        self.assertEqual(len(calls),1)
+        self.assertEqual(len(calls),3)
         self.assertEqual(len(conn.results),2)
-        self.assertAlmostEqual(conn.results[0][1]["savings"],0)
-        co.async_set_option.assert_not_awaited()
-        co.async_set_mode.assert_not_awaited()
+        result=conn.results[0][1]
+        self.assertEqual(result["resolution_minutes"],5)
+        self.assertAlmostEqual(result["actual"],2)
+        self.assertIsNone(result["savings"])
+        self.assertFalse(result["ems_active_verified"])
+        self.assertFalse(h.calls)
 
-    async def test_actual_listener_persists_only_complete_minutes(self):
-        from types import SimpleNamespace
-        from unittest.mock import Mock, AsyncMock
-        from datetime import timezone
-        import asyncio
+    async def test_no_new_minute_store_or_listener(self):
+        from unittest.mock import Mock
         with patch.dict(sys.modules,stubs):
             from runtime_offline import ems_savings as savings
-            h = Harness(options=options("tauron_g13_2026"))
-            h.active()
-            h.set("pv_power",2500,"W")
-            await h.tick()
-            co = h.co
-            co.last_update_success=True
-            co.async_add_listener=Mock()
-            store=SimpleNamespace(async_load=AsyncMock(return_value={}),async_delay_save=Mock())
-            with patch.object(stubs["homeassistant.helpers.storage"],"Store",return_value=store), patch.object(savings,"datetime",wraps=datetime) as clock:
-                def at(t):
-                    now=datetime.fromtimestamp(t,timezone.utc)
-                    clock.now.return_value=now
-                    co.data["updated_at"]=now.isoformat()
-                at(END-60)
+            with patch.object(stubs["homeassistant.helpers.storage"],"Store") as store:
+                co=Mock(spec=[])
                 await savings.attach_history(None,Mock(entry_id="fixture"),co)
-                callback=co.async_add_listener.call_args.args[0]
-                for t in range(END-50,END+61,10):
-                    at(t)
-                    co.last_update_success=t!=END+30
-                    callback()
-                saved=store.async_delay_save.call_args.args[0]()
-                self.assertEqual(list(saved),[str(END-60)])
-                store.async_load.return_value=json.loads(json.dumps(saved))
-                await savings.attach_history(None,Mock(entry_id="fixture"),co)
-                self.assertEqual(co.savings_rows,saved)
+                store.assert_not_called()
+                self.assertFalse(hasattr(co,"savings_rows"))
+                self.assertFalse(co.savings_lock.locked())
+
+    def test_mode_history_requires_valid_start_and_all_changes(self):
+        from types import SimpleNamespace
+        from datetime import timezone
+        def state(t,value,restored=False):
+            return SimpleNamespace(last_updated=datetime.fromtimestamp(t,timezone.utc),state=value,attributes={"restored":restored})
+        self.assertTrue(_held_state([state(0,"Sterowanie"),state(75,"Sterowanie")],0,100,"Sterowanie"))
+        self.assertFalse(_held_state([],0,100,"Sterowanie"))
+        self.assertFalse(_held_state([state(1,"Sterowanie")],0,100,"Sterowanie"))
+        self.assertFalse(_held_state([state(0,"Sterowanie"),state(2,"Obserwacja"),state(4,"Sterowanie")],0,100,"Sterowanie"))
+        self.assertFalse(_held_state([state(0,"Sterowanie"),state(2,"unavailable")],0,100,"Sterowanie"))
+        self.assertFalse(_held_state([state(0,"Sterowanie",True)],0,100,"Sterowanie"))
+
+    def test_calendar_days_and_dst(self):
+        now = datetime(2027,11,1,16,30,tzinfo=TZ)
+        for day,hours in (("2027-03-28",23),("2027-10-31",25),("2027-11-01",16)):
+            a,b=comparison_period(dict(start_date=day,end_date=day),now)
+            self.assertEqual(b-a,hours*3600)
+        for a,b in (("2027-01-01","2027-02-01"),("2027-11-01","2027-10-31"),("2027-11-02","2027-11-02"),("20270101","2027-01-01")):
+            with self.assertRaises(ValueError):
+                comparison_period(dict(start_date=a,end_date=b),now)
+
+    def test_recorder_rows_reject_missing_band(self):
+        cfg=dict(tariff="G11",basis="local",n=1,phases=1,phase=1,topology="load_only",capacity=10,
+                 voltage=.05,charge_a=80,grid_charge_a=60,rated=6,discharge=4,floor=20,grid=3,phase_grid=3,phase_rating=6)
+        with self.assertRaises(ValueError):
+            recorder_rows({"pv":{0:0},"load":{}},0,300,300,config=cfg,initial=50,final=50)
+        rows=recorder_rows({"pv":{0:0},"load":{0:2000}},0,300,300,config=cfg,initial=50,final=50,
+                          limits={"bms":{0:20},"voltage":{0:48}})
+        self.assertEqual(len(rows),5)
+        self.assertAlmostEqual(rows["0"][8],.96)
 
     def test_real_zone_boundary_and_repeated_hour(self):
         # Tuesday 12–13 in the morning zone and 13–18 in the summer low zone.

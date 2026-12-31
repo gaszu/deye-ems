@@ -1,4 +1,4 @@
-# Testy Deye EMS 5.2.0
+# Testy Deye EMS 5.2.1
 
 Własny harmonogram G11: [testy walidacji, regulatora i prognozy](test_g11_schedule.py), testy osobnych limitów prądu, Auto i zmiany aktywnego slotu, testy panelu i przeglądarkowy przypadek G11 w `tools/capture_gallery.py`.
 
@@ -14,7 +14,7 @@ Testy wyłączności używają fikcyjnych nazw sterowników i sprawdzają blokad
 
 [Testy planowania](test_tariff_runtime.py) i [regulatora](test_scheduled_current.py) sprawdzają cel 100% i histerezę. [Testy panelu](test_frontend.cjs) sprawdzają odczyty źródeł, Solcast i edycję już zapisanych ustawień. [Historia](test_panel_history.py) rozróżnia zapis ustawień i czas pobrania.
 
-W 5.2.0 [testy rezerwy](test_dynamic_soc.py) sprawdzają przypisanie Battery Low SOC w stosunku 1:1, zachowanie starej rezerwy do czasu potwierdzenia, migrację i granice nastawy. Testy panelu obejmują wykres, koszt G13, sezon TOU i zachowanie historii zatrzymań.
+W 5.2.1 [testy rezerwy](test_dynamic_soc.py) sprawdzają przypisanie Battery Low SOC w stosunku 1:1, zachowanie starej rezerwy do czasu potwierdzenia, migrację i granice nastawy. Testy panelu obejmują wykres, koszt G13, sezon TOU i zachowanie historii zatrzymań.
 
 [Testy adaptacji](test_season_adaptation.py) sprawdzają także rotację dat w archiwum Recorder, symulację 15-dniowego purge i restart, niekompletne doby, zamrożenie prognoz i retencję bez wywołań falownika. Sprawdzają godzinowe pomiary, pełne dni prognozy, zmianę czasu, zgodność kierunku, krótkie zachmurzenie, potwierdzanie i blokadę terminu, restart oraz niezależność od pojemności baterii. [Testy Solcast](test_solcast.py) oddzielają horyzont sezonowy od 72 godzin planisty. [Testy panelu](test_frontend.cjs) sprawdzają encje historii i brakujące wartości.
 
@@ -50,3 +50,5 @@ Letnia prognoza i podział PV: [test_summer_strategy.py](test_summer_strategy.py
 GASZU Royal: `python tools/verify_royal_ui.py` sprawdza realny panel na 1200, 412 i 320 px, wszystkie osiem sekcji, oba układy i zmianę kierunku przepływu. Dane są syntetyczne.
 
 [Oczekiwanie TOP BALANCE](test_top_balance_pending.py) i [opcjonalny CVL](test_top_balance_cvl.py) sprawdzają polecenia panelu na danych syntetycznych. Z katalogu głównego uruchom także `python tools/verify_top_balance_cvl.py` z Playwright i Chromium dla obu motywów.
+
+Testy symulacji TOU sprawdzają zapis parametrów niezależnie od historii, zakres dat, dane Recorder i ostrożne traktowanie niepełnych pomiarów. Testy panelu obejmują historię planu od północy i czytelne daty celów.

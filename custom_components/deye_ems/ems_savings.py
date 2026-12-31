@@ -1,6 +1,6 @@
-"""Read-only static TOU counterfactual. Never reconstruct old limits from current settings."""
+"""Read-only TOU estimate from Home Assistant Recorder; no duplicate recording."""
 import asyncio
-from datetime import datetime, timezone, timedelta
+from datetime import date, datetime, time, timezone, timedelta
 import hashlib
 import json
 from math import isfinite
@@ -53,59 +53,200 @@ def observe(co):
 
 
 async def attach_history(hass, entry, co):
-    from homeassistant.helpers.storage import Store
-    store = Store(hass, 1, "deye_ems.savings."+entry.entry_id)
-    rows = await store.async_load() or {}
-    cutoff = datetime.now(timezone.utc).timestamp()-50*3600
-    co.savings_rows = {t:r for t,r in rows.items() if isinstance(t,str) and t.isdecimal()
-                       and len(t)<=11 and cutoff <= int(t) < cutoff+50*3600
-                       and isinstance(r,list) and len(r)==16 and r[1] in RATES
-                       and all(type(v) in (int,float) and isfinite(v) and v>=0 for v in r[3:])
-                       and r[6]>0 and max(r[3],r[-1])<=100} if isinstance(rows,dict) else {}
+    # Keep the existing storage file untouched for rollback. Recorder is the
+    # sole source of comparison history; never load or append the old minutes.
     co.savings_lock = asyncio.Lock()
-    current = None
 
-    def capture():
-        nonlocal current
+
+def comparison_period(msg, now):
+    """Local calendar dates, elapsed UTC hours (including both DST folds)."""
+    end_now = int(now.timestamp()) // 3600 * 3600
+    if "start_date" not in msg and "end_date" not in msg:
+        hours = msg.get("hours")
+        if type(hours) is not int or hours not in (1, 6, 12, 24, 48):
+            raise ValueError("Wybierz daty od i do.")
+        return end_now-hours*3600, end_now
+    try:
+        start = date.fromisoformat(msg["start_date"])
+        end = date.fromisoformat(msg["end_date"])
+        if start.isoformat() != msg["start_date"] or end.isoformat() != msg["end_date"]:
+            raise ValueError
+    except (ValueError, KeyError, TypeError) as exc:
+        raise ValueError("Wybierz poprawne daty od i do.") from exc
+    today = now.astimezone(WARSAW).date()
+    if start > end or end > today or (end-start).days >= 31:
+        raise ValueError("Wybierz okres do 31 dni, nie później niż dziś.")
+    left = int(datetime.combine(start, time.min, WARSAW).timestamp())
+    right = min(end_now, int(datetime.combine(end+timedelta(days=1), time.min, WARSAW).timestamp()))
+    if left >= right:
+        raise ValueError("W wybranym okresie nie ma jeszcze pełnej godziny.")
+    return left, right
+
+
+def _stamp(value):
+    return value.timestamp() if isinstance(value, datetime) else float(value)
+
+
+def _num(value):
+    try:
+        v = float(value)
+        return v if isfinite(v) else None
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _index(stats, entity, field):
+    result = {}
+    for row in stats.get("statistics", stats).get(entity, []):
         try:
-            now = int(datetime.now(timezone.utc).timestamp())
-            minute = now//60*60
-            # A failed coordinator refresh can notify listeners with the last good payload.
-            stamp = int(datetime.fromisoformat(co.data["updated_at"]).timestamp())
-            fresh = co.last_update_success and 0 <= now-stamp <= 30
-            if current is None or current[0] != minute:
-                if current:
-                    stamp, points = current
-                    # Unfinished minutes never survive as complete evidence after restart.
-                    if points and points[0][0]-stamp <= 25 and stamp+60-points[-1][0] <= 25 and all(
-                            v and v[:3] == points[0][1][:3] and t-points[max(0,k-1)][0] <= 30
-                            for k,(t,v) in enumerate(points)):
-                        samples = [v for _,v in points]
-                        row = samples[0][:]
-                        for k in (4, 5, 14):
-                            row[k] = sum(v[k] for v in samples)/len(samples)
-                        for k in range(7,13):
-                            row[k] = min(v[k] for v in samples)
-                        row[13] = max(v[13] for v in samples)
-                        co.savings_rows[str(stamp)] = row + [samples[-1][3]]
-                        if len(co.savings_rows) > 3060:
-                            co.savings_rows = {k:v for k,v in co.savings_rows.items() if int(k)>=minute-50*3600}
-                        # Batch disk I/O. A crash can leave a gap, never interpolated evidence.
-                        if minute % 900 == 0:
-                            store.async_delay_save(lambda: dict(co.savings_rows), 1)
-                current = (minute, [])
-            if not current[1] or current[1][-1][0] != now:
-                current[1].append((now, observe(co) if fresh else None))
-        except (ValueError, KeyError, TypeError, AttributeError, ArithmeticError):
-            current = (minute, [(now, None)])
-    co.savings_store = store
-    entry.async_on_unload(co.async_add_listener(capture))
-    capture()
+            value = _num(row.get(field))
+            stamp = _stamp(row["start"])
+            if value is not None and isfinite(stamp):
+                result[stamp] = value
+        except (ValueError, KeyError, TypeError, OverflowError):
+            continue
+    return result
+
+
+def _state_at(states, end, unit, low, high, *, max_age=7200):
+    """Use a genuine Recorder observation, not a future or restored value."""
+    before = [(s.last_updated.timestamp(), s) for s in states if s.last_updated.timestamp() <= end]
+    if not before:
+        return None
+    stamp, state = max(before, key=lambda pair: pair[0])
+    value = _num(state.state)
+    if (end-stamp > max_age or state.attributes.get("restored") or
+            state.attributes.get("unit_of_measurement") != unit or value is None or not low <= value <= high):
+        return None
+    return value
+
+
+def _held_state(states, start, end, expected):
+    """Recorder's state at start plus every recorded change in the interval.
+
+    This is evidence of the selected mode, not proof of inverter execution.
+    HA provides the initial held state when include_start_time_state=True.
+    Missing, restored or unavailable states cannot establish this evidence.
+    """
+    relevant = sorted(((r.last_updated.timestamp(),r) for r in states
+                       if r.last_updated.timestamp() < end),key=lambda p:p[0])
+    before = [r for t,r in relevant if t <= start]
+    if not before:
+        return False
+    return all(r.state == expected and not r.attributes.get("restored")
+               for r in [before[-1],*(r for t,r in relevant if t > start)])
+
+
+def _mode_entities(hass, co):
+    from homeassistant.helpers import entity_registry as er
+    from .const import DOMAIN
+    registry = er.async_get(hass)
+    prefix=co.entry.entry_id
+    return (registry.async_get_entity_id("select",DOMAIN,f"{prefix}_mode"),
+            registry.async_get_entity_id("binary_sensor",DOMAIN,f"{prefix}_telemetry"))
+
+
+def recorder_rows(powers, start, end, step, *, config, initial, final, limits=None):
+    """Keep the proven physics model, using historical average power bands.
+
+    Current configuration is a counterfactual assumption, not historical fact.
+    Missing power periods are never silently zero-filled or interpolated.
+    """
+    rows = {}
+    limits = limits or {}
+    for t in range(start, end, step):
+        if any(t not in values for values in powers.values()):
+            raise ValueError("Brakuje pomiarów domu lub PV w wybranym okresie.")
+        m = {key: values[t] / 1000 for key, values in powers.items()}
+        if any(v < 0 for key, v in m.items() if not key.startswith(("grid", "ct"))):
+            raise ValueError("W historii są nieprawidłowe pomiary mocy.")
+        n, phases = config["n"], config["phases"]
+        load, backup = m["load"], m["load"]
+        connected = load
+        phase_load = [m[f"load{i}"] for i in range(1,4)] if n == 3 else [load]
+        if config["topology"] == "load_with_external_ct":
+            if n == 1 and phases == 3:
+                own = config["phase"]
+                outside = sum(max(0,m[f"ct{i}"]) for i in range(1,4) if i != own)
+                if any(m[f"ct{i}"] < -.2 for i in range(1,4) if i != own):
+                    raise ValueError("Historia obciążenia pozostałych faz jest niejednoznaczna.")
+                load += outside
+                backup = max(0,connected-max(0,m[f"ct{own}"]-m["grid"]))
+            else:
+                branch = m["ct"]-m["grid"]
+                if branch < -.3 or branch > load+max(.3,.1*load):
+                    raise ValueError("Historia liczników GRID i CT jest niespójna.")
+                backup = max(0,load-max(0,branch))
+        if n == 3 and abs(sum(phase_load)-connected) > max(.3,.1*connected):
+            raise ValueError("Historia obciążenia faz jest niespójna.")
+        rating = config["rated"]
+        head = max(0,min(config["grid"]-load,
+                         (config["phase_grid"]-max(phase_load))*n,
+                         rating-backup,(config["phase_rating"]-max(phase_load))*n))
+        volts = limits.get("voltage", {}).get(t)
+        voltage = volts/1000 if volts is not None and volts > 0 else config["voltage"]
+        cap = min(config["charge_a"], limits.get("bms", {}).get(t,config["charge_a"]))
+        if cap < 0 or voltage <= 0:
+            raise ValueError("Nieprawidłowy limit magazynu w historii.")
+        charge = cap*voltage
+        grid_charge = config["grid_charge_a"]*voltage
+        # Stamp the measured power band into the established minute model;
+        # this is a simulation average, not minute-resolution measurement.
+        for minute in range(t,min(t+step,end),60):
+            rows[str(minute)] = ["recorder-estimate",config["tariff"],config["basis"],initial,m["pv"],load,
+                config["capacity"],voltage,charge,grid_charge,head,
+                rating,config["discharge"],config["floor"],connected,final]
+    return rows
+
+
+def _configuration(co):
+    d, o = co.data, co._options
+    i, c = d.get("inputs",{}), d.get("tariff_calendar",{})
+    tariff = c.get("tariff")
+    if tariff == "legacy_g13":
+        tariff = "G13"
+    elif c.get("operator") != "tauron_dystrybucja":
+        raise ValueError("Porównanie jest dostępne dla taryf TAURON.")
+    if tariff not in RATES:
+        raise ValueError("Wybierz taryfę do porównania.")
+    n, phases = o["inverter_phases"],o["connection_phases"]
+    topology = o["topology"]
+    if n == 1 and phases == 3 and topology != "load_with_external_ct":
+        raise ValueError("Brakuje pomiaru poboru domu na wszystkich fazach.")
+    h = co._effective_hardware_limits()
+    voltage = (_num(i.get("voltage")) or 0)/1000
+    bms = _num(i.get("bms_cap_a"))
+    max_a = _num(i.get("deye_max_charge_current_a"))
+    grid_a = _num(i.get("grid_charge_actuator_max_a"))
+    if not voltage or any(v is None or v<0 for v in (bms,max_a,grid_a)):
+        raise ValueError("Brakuje danych o aktualnych limitach magazynu.")
+    cap = min(bms,max_a,co._catalog_battery_cap())*voltage
+    rating = min(h["inverter_max_power_kw"],h["combined_output_limit_kw"],h["inverter_phase_max_power_kw"]*n)
+    cfg = dict(tariff=tariff,basis=c.get("clock_basis","local"),n=n,phases=phases,phase=int(o["inverter_phase"][1]),
+        topology=topology,capacity=o["capacity_kwh"],voltage=voltage,charge=cap,grid_charge=grid_a*voltage,
+        charge_a=min(bms,max_a,co._catalog_battery_cap()),grid_charge_a=grid_a,
+        rated=rating,discharge=min(rating,h["discharge_max_kw"]),floor=co._effective_min_soc(),
+        grid=o["grid_import_limit_kw"],phase_grid=o["grid_phase_limit_kw"],phase_rating=h["inverter_phase_max_power_kw"])
+    if not all(isfinite(v) and v>=0 for v in (cfg[k] for k in ("capacity","charge","grid_charge","rated","discharge","floor","grid","phase_grid","phase_rating"))) or cfg["capacity"]<=0 or cfg["rated"]<=0 or cfg["floor"]>100:
+        raise ValueError("Uzupełnij konfigurację magazynu i falownika.")
+    keys = {"pv":"pv_power","load":"load_power"}
+    if n==3:
+        keys.update({f"load{i}":f"load_l{i}_power" for i in range(1,4)})
+    if topology=="load_with_external_ct":
+        keys["grid"]="grid_power"
+        if n==1 and phases==3:
+            keys.update({f"ct{i}":f"ct_grid_l{i}_power" for i in range(1,4)})
+        else:
+            keys["ct"]="ct_grid_power"
+    sources={k:co._sources.get(v) for k,v in keys.items()}
+    if not all(sources.values()) or len(set(sources.values()))!=len(sources):
+        raise ValueError("Uzupełnij źródła pomiarów PV i domu.")
+    return cfg,sources,co._sources.get("soc"),{k:co._sources.get(v) for k,v in (("voltage","voltage"),("bms","bms_charge_current"))}
 
 
 def simulate(rows, totals, end, hours, slots, prices):
-    if type(hours) is not int or hours not in (1, 6, 12, 24, 48):
-        raise ValueError("Wybierz zakres historii.")
+    if type(hours) is not int or not 1 <= hours <= 745:
+        raise ValueError("Wybierz okres do 31 dni.")
     try:
         slots = validate_schedule(slots)
     except ValueError as exc:
@@ -116,7 +257,7 @@ def simulate(rows, totals, end, hours, slots, prices):
     history = [rows.get(str(t)) for t in range(start,end,60)]
     present = sum(bool(r) for r in history)
     if present != len(history):
-        raise ValueError(f"Pokrycie {present}/{len(history)} minut. Potrzebna ciągła historia aktywnego EMS, PV, domu, SoC i limitów.")
+        raise ValueError("Brakuje pomiarów w wybranym okresie.")
     if any(row[:3]!=history[0][:3] for row in history):
         raise ValueError("W tym okresie zmieniono instalację, źródła lub taryfę.")
     _, tariff, basis, soc, _, _, capacity = history[0][:7]
@@ -163,24 +304,86 @@ def simulate(rows, totals, end, hours, slots, prices):
 async def compare(co,hass,msg):
     from homeassistant.components.recorder import get_instance
     from homeassistant.components.recorder.statistics import statistics_during_period
-    end = int(datetime.now(timezone.utc).timestamp())//3600*3600
+    from homeassistant.components.recorder.history import get_significant_states
+    now = datetime.now(timezone.utc)
+    start,end = comparison_period(msg,now)
+    if co is None or not hasattr(co,"savings_lock") or co.savings_lock.locked():
+        raise ValueError("Porównanie jest chwilowo niedostępne. Spróbuj ponownie.")
+    cfg,sources,soc,limit_ids = _configuration(co)
+    if not soc:
+        raise ValueError("Wybierz źródło poziomu naładowania magazynu.")
+    # Use the actual increasing utility import meter, never signed GRID power.
     entity = msg["entity"]
-    if not hasattr(co,"savings_lock") or co.savings_lock.locked():
-        raise ValueError("Historia symulacji nie jest jeszcze dostępna.")
+    try:
+        mode,telemetry = _mode_entities(hass,co)
+    except (AttributeError,ImportError,RuntimeError):
+        mode,telemetry = None,None
     async with co.savings_lock:
-        now = datetime.now(timezone.utc)
-        key, expiry, totals = getattr(co,"savings_meter",(None, now, {}))
-        if key != (entity,end) or now >= expiry:
-            stop = datetime.fromtimestamp(end,timezone.utc)
-            stats = await asyncio.wait_for(get_instance(hass).async_add_executor_job(
-                statistics_during_period,hass,stop-timedelta(hours=49),stop,{entity},"hour",
-                {"energy":"kWh"},{"sum"}),12)
-            totals = {}
-            for r in stats.get("statistics",stats).get(entity,[]):
-                t = r["start"]
-                v = r.get("sum")
-                if type(v) in (int,float) and isfinite(v) and v>=0:
-                    totals[t.timestamp() if isinstance(t,datetime) else t] = v
-            co.savings_meter = ((entity,end),now+timedelta(minutes=5),totals)
-        return await hass.async_add_executor_job(simulate,dict(co.savings_rows),totals,end,
-                                                msg["hours"],msg["slots"],msg["prices"])
+        key = (entity,start,end,tuple(sources.items()),soc,tuple(limit_ids.items()),mode,telemetry)
+        cached = getattr(co,"savings_recorder_cache",None)
+        if cached and cached[0]==key and now < cached[1]:
+            totals,powers,initial,final,step,limits,active = cached[2]
+        else:
+            recorder=get_instance(hass)
+            def collect():
+                begin=datetime.fromtimestamp(start,timezone.utc)
+                stop=datetime.fromtimestamp(end,timezone.utc)
+                stats = statistics_during_period(hass,begin-timedelta(hours=1),stop,{entity},"hour",{"energy":"kWh"},{"sum"})
+                totals = _index(stats,entity,"sum")
+                if any(t not in totals or t-3600 not in totals or totals[t]<totals[t-3600] for t in range(start,end,3600)):
+                    raise ValueError("Brakuje historii licznika energii pobranej z sieci.")
+                # Query only the mapped PV/load sensors. Prefer the actual short-term
+                # statistics when complete; otherwise use full long-term hours.
+                for period,step in (("5minute",300),("hour",3600)):
+                    stats=statistics_during_period(hass,begin,stop,set(sources.values()),period,{"power":"W"},{"mean"})
+                    powers={k:_index(stats,v,"mean") for k,v in sources.items()}
+                    if all(all(t in values for t in range(start,end,step)) for values in powers.values()):
+                        break
+                else:
+                    raise ValueError("Brakuje historii produkcji PV lub zużycia domu.")
+                # Optional historical physical CCL and voltage: use minimum
+                # observations in a band, never infer missing limits as recorded.
+                limits={}
+                ids={v for v in limit_ids.values() if v}
+                if ids:
+                    try:
+                        limits_stats=statistics_during_period(hass,begin,stop,ids,period,{"current":"A","voltage":"V"},{"min"})
+                        limits={k:_index(limits_stats,v,"min") for k,v in limit_ids.items() if v}
+                    except (ValueError,TypeError,KeyError,RuntimeError):
+                        pass
+                values=[]
+                for stamp in (start,end):
+                    boundary=datetime.fromtimestamp(stamp,timezone.utc)
+                    history=get_significant_states(hass,boundary-timedelta(hours=2),boundary+timedelta(seconds=1),
+                            entity_ids=[soc],include_start_time_state=False,significant_changes_only=False)
+                    values.append(_state_at(history.get(soc,[]),stamp,"%",0,100))
+                if any(v is None for v in values):
+                    raise ValueError("Brakuje poziomu naładowania magazynu na początku lub końcu okresu.")
+                active = False
+                if mode:
+                    try:
+                        evidence=get_significant_states(hass,begin,stop,entity_ids=[mode,*([telemetry] if telemetry else [])],
+                                include_start_time_state=True,significant_changes_only=False)
+                        active=_held_state(evidence.get(mode,[]),start,end,"Sterowanie")
+                        # Telemetry is an extra check when recorded. A known invalid
+                        # or unavailable period disqualifies the estimate as savings.
+                        if telemetry and evidence.get(telemetry):
+                            active=active and _held_state(evidence[telemetry],start,end,"on")
+                    except (ValueError,TypeError,KeyError,AttributeError,RuntimeError):
+                        active=False
+                return totals,powers,*values,step,limits,active
+            totals,powers,initial,final,step,limits,active = await asyncio.wait_for(recorder.async_add_executor_job(collect),25)
+            co.savings_recorder_cache=(key,now+timedelta(minutes=5),(totals,powers,initial,final,step,limits,active))
+        def calculate():
+            rows=recorder_rows(powers,start,end,step,config=cfg,initial=initial,final=final,limits=limits)
+            result=simulate(rows,totals,end,(end-start)//3600,msg["slots"],msg["prices"])
+            # The selected active mode is evidence of user intent, not physical
+            # execution of commands. Keep equal stored energy as a prerequisite
+            # for a comparable cost; current settings are still estimates.
+            message = ("Tryb sterowania EMS był włączony. Wynik to szacunek na podstawie pomiarów i obecnych ustawień."
+                       if active else "To szacunek. Nie potwierdzono sterowania EMS w całym wybranym okresie.")
+            result.update(hours=(end-start)//3600,resolution_minutes=step//60,
+                          historical_assumptions=True,ems_active_verified=active,active=active,
+                          savings=result["savings"] if active else None,message=message)
+            return result
+        return await hass.async_add_executor_job(calculate)

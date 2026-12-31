@@ -52,7 +52,7 @@ podsumowanie-ct-waski-telefon|overview||ct||320
 podsumowanie-waski-telefon|overview||||320
 potwierdzenie-encji|settings||review_battery|Źródła danych|1200
 prognoza-pv-noca|forecast||pv-shortfall-night||1200
-przeplywy|forecast|planista=48h||Prognozowane przepływy · 24 h|1200
+przeplywy|forecast|planista=48h||Prognozowane przepływy energii · 24 h|1200
 regulacja-ct|overview||ct|Regulacja prądu|1200
 regulacja-ladowania|overview|||Regulacja prądu|1200
 rezerwa-g12|forecast||g12|Dziś|1200

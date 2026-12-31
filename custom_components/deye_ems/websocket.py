@@ -100,7 +100,8 @@ async def tariff_catalog(hass, connection, msg):
 
 
 @websocket_api.websocket_command({vol.Required("type"): "deye_ems/ems_savings",
-    vol.Required("entity"): str, vol.Required("slots"): [dict], vol.Required("hours"): int,
+    vol.Required("entity"): str, vol.Required("slots"): [dict], vol.Optional("hours"): int,
+    vol.Optional("start_date"): str, vol.Optional("end_date"): str,
     vol.Required("prices"): dict})
 @websocket_api.require_admin
 @websocket_api.async_response
