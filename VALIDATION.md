@@ -41,5 +41,4 @@ Testy automatyczne korzystają z przykładowych danych i symulowanych urządzeń
 - [Zasady działania EMS](SPECIFICATION.md)
 - [Taryfy i porównanie kosztów](TARIFFS.md)
 - [Kod testów](tests)
-- [Szczegółowy opis scenariuszy testowych wydania 5.2.6](https://github.com/gaszu/deye-ems/blob/v5.2.6/VALIDATION.md)
 - [Zgłoś problem](https://github.com/gaszu/deye-ems/issues)
