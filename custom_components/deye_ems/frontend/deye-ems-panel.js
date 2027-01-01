@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "5.2.4";
+const PANEL_VERSION = "5.2.5";
 const PANEL_SECTION_STORAGE = "deye_ems:last-panel-section";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
@@ -3041,18 +3041,35 @@ class DeyeEMSPanel extends HTMLElement {
   simulationResultText(r){
     const n=(v,d=2)=>Number.isFinite(v)?v.toLocaleString("pl-PL",{minimumFractionDigits:d,maximumFractionDigits:d}):"brak danych";
     const date=t=>new Date(t*1000).toLocaleString("pl-PL",{timeZone:this._hass?.config?.time_zone||"Europe/Warsaw",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});
+    const coverage=[];
+    if(Number.isInteger(r.expected_hours)&&Number.isInteger(r.included_hours)){
+      coverage.push("Wybrany okres: "+r.expected_hours+" godz. · Uwzględniono: "+r.included_hours+" godz. · Pominięto: "+r.excluded_hours+" godz.");
+      const reasons=r.excluded_reasons||{};
+      const labels={mode:"sterowanie EMS niepotwierdzone",telemetry:"niepoprawne lub brakujące pomiary EMS",soc:"nieprawidłowy lub brakujący poziom magazynu",measurements:"brak lub niespójność danych o energii"};
+      const omitted=Object.entries(labels).filter(([k])=>reasons[k]>0).map(([k,v])=>v+": "+reasons[k]+" godz.");
+      if(omitted.length)coverage.push("Pominięto: "+omitted.join("; ")+".");
+      if(r.included_hours===0)return [date(r.start)+" – "+date(r.end)+" · "+r.tariff,...coverage,
+        "Nie ma pełnych godzin z poprawnymi danymi i włączonym sterowaniem EMS."].join("\n");
+    }
     if(!Number.isFinite(r.actual_adjusted)||!Number.isFinite(r.model_adjusted))return "Nie można porównać kosztów przy tej samej ilości energii. Odśwież EMS i spróbuj ponownie.";
     const ems=r.ems_active_verified===true?"EMS":"pomiar rzeczywisty";
-    const lines=[date(r.start)+" – "+date(r.end)+" · "+r.tariff,
+    const lines=[date(r.start)+" – "+date(r.end)+" · "+r.tariff,...coverage,
       (r.import_estimated?"Koszt rzeczywisty (szacunek z "+r.import_boundary+")":r.ems_active_verified===true?"Koszt z EMS":"Koszt rzeczywisty")+": "+n(r.actual)+" zł ("+n(r.measured)+" kWh z sieci)",
-      "Koszt ze stałym TOU: "+n(r.model)+" zł ("+n(r.estimated)+" kWh z sieci)",
-      "Magazyn na początku: "+n(r.initial,1)+"% w obu wariantach.",
-      "Magazyn na końcu: EMS "+n(r.final,1)+"% ("+n(r.actual_stored_kwh)+" kWh), stałe TOU "+n(r.simulated,1)+"% ("+n(r.simulated_stored_kwh)+" kWh)."];
-    if(r.replacement_side){
-      const side=r.replacement_side==="tou"?"ze stałym TOU":"rzeczywistym";
-      lines.push("W wariancie "+side+" zostało o "+n(Math.abs(r.gap))+" kWh mniej energii. Żeby porównać oba warianty uczciwie, doliczamy koszt uzupełnienia tej różnicy do wariantu z mniejszym zapasem.",
-        "Uzupełnienie energii: "+n(r.replacement_kwh)+" kWh z sieci (ze stratami ładowania) × "+n(r.replacement_rate,5)+" zł/kWh ("+(r.tariff==="G11"?"stawka całodobowa":"tania strefa")+" · "+r.replacement_year+") = "+n(r.replacement_cost)+" zł.");
-    }else lines.push("Oba warianty zostawiły tyle samo energii. Nie trzeba nic doliczać.");
+      "Koszt ze stałym TOU: "+n(r.model)+" zł ("+n(r.estimated)+" kWh z sieci)"];
+    if(r.segment_count>1){
+      lines.push("Porównano "+r.segment_count+" ciągłych okresów. Każdy zaczyna się od rzeczywistego poziomu magazynu.",
+        "Aby oba warianty kończyły z równym zapasem energii, doliczono łącznie: EMS "+n(r.replacement_ems_cost)+" zł, stałe TOU "+n(r.replacement_tou_cost)+" zł.");
+    }else{
+      if(r.compared_start!==undefined&&(r.compared_start!==r.start||r.compared_end!==r.end))
+        lines.push("Uwzględniony okres: "+date(r.compared_start)+" – "+date(r.compared_end)+".");
+      lines.push("Magazyn na początku: "+n(r.initial,1)+"% w obu wariantach.",
+        "Magazyn na końcu: EMS "+n(r.final,1)+"% ("+n(r.actual_stored_kwh)+" kWh), stałe TOU "+n(r.simulated,1)+"% ("+n(r.simulated_stored_kwh)+" kWh).");
+      if(r.replacement_side){
+        const side=r.replacement_side==="tou"?"ze stałym TOU":"rzeczywistym";
+        lines.push("W wariancie "+side+" zostało o "+n(Math.abs(r.gap))+" kWh mniej energii. Żeby porównać oba warianty uczciwie, doliczamy koszt uzupełnienia tej różnicy do wariantu z mniejszym zapasem.",
+          "Uzupełnienie energii: "+n(r.replacement_kwh)+" kWh z sieci (ze stratami ładowania) × "+n(r.replacement_rate,5)+" zł/kWh ("+(r.tariff==="G11"?"stawka całodobowa":"tania strefa")+" · "+r.replacement_year+") = "+n(r.replacement_cost)+" zł.");
+      }else lines.push("Oba warianty zostawiły tyle samo energii. Nie trzeba nic doliczać.");
+    }
     lines.push("Koszty po wyrównaniu: "+ems+" "+n(r.actual_adjusted)+" zł, stałe TOU "+n(r.model_adjusted)+" zł.");
     const delta=r.difference,valid=Number.isFinite(r.savings)&&r.ems_active_verified===true;
     if(Number.isFinite(delta)){
@@ -3064,7 +3081,7 @@ class DeyeEMSPanel extends HTMLElement {
     if(r.soc_history_source)lines.push(r.soc_history_estimated?"SoC z historii falownika Deye. Brak dokładnego odczytu zastąpiono średnią ze statystyk Recorder.":"SoC początkowy i końcowy z historii falownika Deye.");
     if(r.import_estimated)lines.push("Pobór z sieci jest szacowany na podstawie mocy, nie z licznika energii.");
     if(r.ems_active_verified!==true)lines.push("Nie potwierdzono pracy EMS przez cały okres. To nie jest potwierdzona oszczędność dzięki EMS.");
-    else lines.push("To szacunek na podstawie pomiarów i obecnych ustawień. Wyrównanie nie oznacza rzeczywistego dodatkowego ładowania.");
+    else lines.push("Wynik dotyczy tylko uwzględnionych godzin. Stałe TOU to symulacja według obecnych ustawień.");
     return lines.join("\n");
   }
   bindSavings(){

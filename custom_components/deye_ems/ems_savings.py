@@ -412,6 +412,129 @@ def simulate(rows, totals, end, hours, slots, prices, *, import_samples=None):
                 savings=model_adjusted-actual_adjusted)
 
 
+def measured_soc_hours(states, start, end, config):
+    """Actual Deye states at hourly boundaries; reject implausible changes.
+
+    A retained hourly mean is not a boundary measurement. An impossible
+    jump is not silently interpolated, and a bad reading is not carried
+    forward as the initial SoC of another segment.
+    """
+    readings = []
+    trusted = None
+    # Generous physical bound, including quantization and conversion losses.
+    max_kw = max(config["rated"], config["charge"], config["discharge"]) * 1.5
+    for state in sorted(states, key=lambda r: r.last_updated.timestamp()):
+        stamp = state.last_updated.timestamp()
+        value = _num(state.state)
+        valid = (value is not None and 0 <= value <= 100
+                 and not state.attributes.get("restored")
+                 and state.attributes.get("unit_of_measurement") == "%")
+        if valid and trusted is not None:
+            elapsed = max(0, stamp-trusted[0])
+            possible = 3 + max_kw*elapsed/3600/config["capacity"]*100
+            valid = abs(value-trusted[1]) <= possible
+        if valid:
+            trusted = (stamp, value)
+        readings.append((stamp, value if valid else None))
+    # A bad observation within an hour makes that entire hour ineligible.
+    # An observation exactly at the boundary belongs to both adjacent hours.
+    result = {}
+    index = 0
+    held = None
+    for t in range(start, end, 3600):
+        while index < len(readings) and readings[index][0] <= t:
+            held = readings[index]
+            index += 1
+        initial = held
+        # HA records changed values, not every report. A held valid SoC
+        # can last many hours. The interval separately requires historical
+        # telemetry=on and complete power measurements; age alone would
+        # hide a real failure to charge (e.g. a battery held at 40%).
+        valid = bool(initial and initial[1] is not None)
+        while index < len(readings) and readings[index][0] <= t+3600:
+            held = readings[index]
+            valid = valid and held[1] is not None
+            index += 1
+        if valid and held and held[1] is not None:
+            result[t] = (initial[1], held[1])
+    return result
+
+
+def compare_valid_hours(start, end, cfg, slots, prices, *, samples, import_info,
+                        short, hourly, short_limits, hourly_limits, mode_states,
+                        telemetry_states, soc_hours, soc_source):
+    """Count complete valid hours, then simulate contiguous segments separately."""
+    # Validate user input even when no historical measurement qualifies.
+    slots = validate_schedule(slots)
+    if any(s["mode"] == "charge" and "grid_current_a" not in s for s in slots):
+        raise ValueError("Podaj maksymalny prąd ładowania z sieci.")
+    excluded = dict(mode=0, telemetry=0, soc=0, measurements=0)
+    segments = []
+    current = None
+    for t in range(start,end,3600):
+        if not _held_state(mode_states,t,t+3600,"Sterowanie"):
+            excluded["mode"] += 1
+        elif not _held_state(telemetry_states,t,t+3600,"on"):
+            excluded["telemetry"] += 1
+        elif t not in soc_hours:
+            excluded["soc"] += 1
+        elif t not in samples or not isfinite(samples[t]) or samples[t] < 0:
+            excluded["measurements"] += 1
+        else:
+            rows = None
+            # A partial fine-grained hour is not rescued by an average
+            # that may conceal the gap. Old hourly data is usable when
+            # five-minute statistics for the hour no longer exist.
+            has_short = any(tick in values for values in short.values()
+                            for tick in range(t,t+3600,300))
+            powers,step,limits = ((short,300,short_limits) if has_short
+                                  else (hourly,3600,hourly_limits))
+            if powers:
+                try:
+                    rows = recorder_rows(powers,t,t+3600,step,config=cfg,
+                            initial=soc_hours[t][0],final=soc_hours[t][1],limits=limits)
+                except ValueError:
+                    pass
+            if rows is None:
+                excluded["measurements"] += 1
+            else:
+                if current is None or current["end"] != t:
+                    current = dict(start=t,end=t,rows={},resolution=5)
+                    segments.append(current)
+                current["end"] = t+3600
+                current["rows"].update(rows)
+                current["resolution"] = max(current["resolution"],step//60)
+                continue
+        current = None
+
+    total = (end-start)//3600
+    included = total-sum(excluded.values())
+    result = dict(start=start,end=end,tariff=cfg["tariff"],hours=included,
+                  expected_hours=total,included_hours=included,excluded_hours=total-included,
+                  excluded_reasons=excluded,segment_count=len(segments),minutes=included*60,
+                  historical_assumptions=True,ems_active_verified=bool(included),active=bool(included),
+                  soc_history_source=soc_source,soc_history_estimated=False,**import_info)
+    if not included:
+        return dict(result,actual=None,model=None,actual_adjusted=None,model_adjusted=None,
+                    difference=None,savings=None,message="Brak pełnych godzin z poprawnymi danymi i włączonym sterowaniem EMS.")
+    outcomes = [simulate(seg["rows"],{},seg["end"],(seg["end"]-seg["start"])//3600,
+                         slots,prices,import_samples=samples) for seg in segments]
+    sum_fields = ("actual","model","measured","estimated","actual_adjusted","model_adjusted",
+                  "raw_difference","difference","replacement_kwh","replacement_cost")
+    result.update({k:sum(r[k] for r in outcomes) for k in sum_fields})
+    result.update(resolution_minutes=max(s["resolution"] for s in segments),
+                  replacement_ems_cost=sum(r["replacement_cost"] for r in outcomes if r["replacement_side"]=="ems"),
+                  replacement_tou_cost=sum(r["replacement_cost"] for r in outcomes if r["replacement_side"]=="tou"),
+                  savings=None if import_info["import_estimated"] else result["difference"],
+                  message="Porównano tylko pełne godziny z poprawnymi danymi i włączonym sterowaniem EMS.")
+    if len(outcomes)==1:
+        for k in ("initial","final","simulated","capacity","gap","actual_stored_kwh","simulated_stored_kwh",
+                  "replacement_side","replacement_rate","replacement_year"):
+            result[k]=outcomes[0][k]
+        result.update(compared_start=outcomes[0]["start"],compared_end=outcomes[0]["end"])
+    return result
+
+
 async def compare(co,hass,msg):
     from homeassistant.components.recorder import get_instance
     from homeassistant.components.recorder.statistics import statistics_during_period
@@ -434,63 +557,46 @@ async def compare(co,hass,msg):
         key = (import_boundary,tuple(candidates),label,start,end,tuple(sources.items()),tuple(soc_sources),tuple(limit_ids.items()),mode,telemetry)
         cached = getattr(co,"savings_recorder_cache",None)
         if cached and cached[0]==key and now < cached[1]:
-            samples,import_info,powers,initial,final,step,limits,active,soc_info = cached[2]
+            data = cached[2]
         else:
             recorder=get_instance(hass)
             def collect():
                 begin=datetime.fromtimestamp(start,timezone.utc)
                 stop=datetime.fromtimestamp(end,timezone.utc)
                 samples,import_info = collect_import(hass,statistics_during_period,start,end,import_boundary,candidates,label)
-                if len(samples) != (end-start)//3600:
-                    raise ValueError(f"Brakuje historii poboru z sieci na {label} w wybranym okresie.")
-                # Query only the mapped PV/load sensors. Prefer the actual short-term
-                # statistics when complete; otherwise use full long-term hours.
-                for period,step in (("5minute",300),("hour",3600)):
-                    stats=statistics_during_period(hass,begin,stop,set(sources.values()),period,{"power":"W"},{"mean"})
-                    powers={k:_index(stats,v,"mean") for k,v in sources.items()}
-                    if all(all(t in values for t in range(start,end,step)) for values in powers.values()):
-                        break
-                else:
-                    raise ValueError("Brakuje historii produkcji PV lub zużycia domu.")
-                # Optional historical physical CCL and voltage: use minimum
-                # observations in a band, never infer missing limits as recorded.
-                limits={}
+                powers,limits = {},{}
                 ids={v for v in limit_ids.values() if v}
-                if ids:
-                    try:
-                        limits_stats=statistics_during_period(hass,begin,stop,ids,period,{"current":"A","voltage":"V"},{"min"})
-                        limits={k:_index(limits_stats,v,"min") for k,v in limit_ids.items() if v}
-                    except (ValueError,TypeError,KeyError,RuntimeError):
-                        pass
-                initial,final,soc_info=history_soc_pair(hass,get_significant_states,statistics_during_period,soc_sources,start,end)
-                active = False
-                if mode:
-                    try:
-                        evidence=get_significant_states(hass,begin,stop,entity_ids=[mode,*([telemetry] if telemetry else [])],
-                                include_start_time_state=True,significant_changes_only=False)
-                        active=_held_state(evidence.get(mode,[]),start,end,"Sterowanie")
-                        # Telemetry is an extra check when recorded. A known invalid
-                        # or unavailable period disqualifies the estimate as savings.
-                        if telemetry and evidence.get(telemetry):
-                            active=active and _held_state(evidence[telemetry],start,end,"on")
-                    except (ValueError,TypeError,KeyError,AttributeError,RuntimeError):
-                        active=False
-                return samples,import_info,powers,initial,final,step,limits,active,soc_info
+                for period in ("5minute","hour"):
+                    stats=statistics_during_period(hass,begin,stop,set(sources.values()),period,{"power":"W"},{"mean"})
+                    powers[period]={k:_index(stats,v,"mean") for k,v in sources.items()}
+                    limits[period]={}
+                    if ids:
+                        try:
+                            ls=statistics_during_period(hass,begin,stop,ids,period,{"current":"A","voltage":"V"},{"min"})
+                            limits[period]={k:_index(ls,v,"min") for k,v in limit_ids.items() if v}
+                        except (ValueError,TypeError,KeyError,RuntimeError):
+                            pass
+                # One bulk raw history read, including the observations needed
+                # at the first and last boundaries; no per-hour database query.
+                entities=list(dict.fromkeys([*soc_sources,*[e for e in (mode,telemetry) if e]]))
+                try:
+                    evidence=get_significant_states(hass,begin-timedelta(hours=2),stop+timedelta(seconds=1),
+                                entity_ids=entities,include_start_time_state=True,significant_changes_only=False)
+                except (ValueError,TypeError,KeyError,AttributeError,RuntimeError):
+                    evidence={}
+                return samples,import_info,powers,limits,evidence
             try:
-                samples,import_info,powers,initial,final,step,limits,active,soc_info = await asyncio.wait_for(recorder.async_add_executor_job(collect),25)
+                data = await asyncio.wait_for(recorder.async_add_executor_job(collect),25)
             except TimeoutError as exc:
                 raise ValueError("Pobieranie historii trwało zbyt długo. Spróbuj ponownie lub wybierz krótszy okres.") from exc
-            co.savings_recorder_cache=(key,now+timedelta(minutes=5),(samples,import_info,powers,initial,final,step,limits,active,soc_info))
+            co.savings_recorder_cache=(key,now+timedelta(minutes=5),data)
         def calculate():
-            rows=recorder_rows(powers,start,end,step,config=cfg,initial=initial,final=final,limits=limits)
-            result=simulate(rows,{},end,(end-start)//3600,msg["slots"],msg["prices"],import_samples=samples)
-            # The selected active mode is evidence of user intent, not physical
-            # execution of commands. The replacement-energy adjustment makes
-            # the closing reserves comparable; current settings are estimates.
-            message = ("Tryb sterowania EMS był włączony. Wynik to szacunek na podstawie pomiarów i obecnych ustawień."
-                       if active else "To szacunek. Nie potwierdzono sterowania EMS w całym wybranym okresie.")
-            result.update(hours=(end-start)//3600,resolution_minutes=step//60,
-                          historical_assumptions=True,ems_active_verified=active,active=active,
-                          savings=result["savings"] if active and not import_info["import_estimated"] else None,message=message,**import_info,**soc_info)
-            return result
+            samples,import_info,powers,limits,evidence=data
+            candidates=[(entity,measured_soc_hours(evidence.get(entity,[]),start,end,cfg)) for entity in soc_sources]
+            soc_source,soc_hours=max(candidates,key=lambda pair:len(pair[1]))
+            return compare_valid_hours(start,end,cfg,msg["slots"],msg["prices"],
+                        samples=samples,import_info=import_info,short=powers["5minute"],hourly=powers["hour"],
+                        short_limits=limits["5minute"],hourly_limits=limits["hour"],
+                        mode_states=evidence.get(mode,[]),telemetry_states=evidence.get(telemetry,[]),
+                        soc_hours=soc_hours,soc_source=soc_source)
         return await hass.async_add_executor_job(calculate)

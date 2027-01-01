@@ -9,7 +9,7 @@ from test_tariff_runtime import options
 
 with patch.dict(sys.modules, stubs):
     from runtime_offline.ems_savings import (simulate, observe, comparison_period, recorder_rows, _held_state,
-        history_soc_sources, history_soc_pair)
+        history_soc_sources, history_soc_pair, measured_soc_hours, compare_valid_hours)
     from runtime_offline.tariff_prices import bundled, validate
 
 END = int(datetime(2027,1,1,1,tzinfo=TZ).timestamp())
@@ -152,27 +152,32 @@ class Savings(unittest.IsolatedAsyncioTestCase):
             return {entity:[dict(start=t,mean=0 if entity==co._sources["pv_power"] else 2000)
                       for t in range(int(begin.timestamp()),int(stop.timestamp()),300)] for entity in ids}
         def states(hass,begin,stop,**kwargs):
-            return {"sensor.deye_inverter_battery_bms_soc":[SimpleNamespace(state="50",attributes={"unit_of_measurement":"%"},last_updated=stop-timedelta(minutes=1))]} if "sensor.deye_inverter_battery_bms_soc" in kwargs["entity_ids"] else {}
+            def point(stamp,value,attrs=None):
+                return SimpleNamespace(state=value,attributes=attrs or {},last_updated=datetime.fromtimestamp(stamp,timezone.utc))
+            return {"sensor.deye_inverter_battery_bms_soc":[point(end-3600,"50",{"unit_of_measurement":"%"}),point(end,"50",{"unit_of_measurement":"%"})],
+                    "select.mode":[point(end-7200,"Sterowanie")],
+                    "binary_sensor.telemetry":[point(end-7200,"on")]}
         stats.statistics_during_period=read
         history.get_significant_states=states
         msg=dict(id=1,type="deye_ems/ems_savings",entity="sensor.fixture_import",hours=1,
                  slots=SLOTS,prices={str(y):{f"G13:{k}":1 for k in ("low","morning","evening")} for y in range(2020,2100)})
         conn=Connection(SimpleNamespace(is_admin=True))
         h.calls.clear()
-        with patch.dict(sys.modules,{**stubs,recorder.__name__:recorder,stats.__name__:stats,history.__name__:history}):
+        with patch.dict(sys.modules,{**stubs,recorder.__name__:recorder,stats.__name__:stats,history.__name__:history}), patch("runtime_offline.ems_savings._mode_entities",return_value=("select.mode","binary_sensor.telemetry")):
             for _ in range(2):
                 module["ems_savings"](hass,conn,msg)
                 await hass.drain()
         self.assertFalse(conn.errors,conn.errors)
-        self.assertEqual(len(calls),3)
+        self.assertEqual(len(calls),5)
         self.assertEqual(len(conn.results),2)
         result=conn.results[0][1]
         self.assertEqual(result["resolution_minutes"],5)
         self.assertAlmostEqual(result["actual"],2)
         self.assertEqual(result["soc_history_source"],"sensor.deye_inverter_battery_bms_soc")
         self.assertFalse(result["soc_history_estimated"])
-        self.assertIsNone(result["savings"])
-        self.assertFalse(result["ems_active_verified"])
+        self.assertIsNotNone(result["savings"])
+        self.assertTrue(result["ems_active_verified"])
+        self.assertEqual(result["included_hours"],1)
         self.assertFalse(h.calls)
 
     def test_history_soc_different_live_bms_and_custom_prefix(self):
@@ -230,6 +235,68 @@ class Savings(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(_held_state([state(0,"Sterowanie"),state(2,"Obserwacja"),state(4,"Sterowanie")],0,100,"Sterowanie"))
         self.assertFalse(_held_state([state(0,"Sterowanie"),state(2,"unavailable")],0,100,"Sterowanie"))
         self.assertFalse(_held_state([state(0,"Sterowanie",True)],0,100,"Sterowanie"))
+
+    def test_exclude_hours_and_reset_segments(self):
+        from datetime import timezone
+        from types import SimpleNamespace
+        start=END-6*3600
+        cfg=dict(tariff="G11",basis="local",n=1,phases=1,phase=1,topology="load_only",
+                 capacity=10,voltage=.05,charge=4,charge_a=80,grid_charge_a=60,rated=6,
+                 discharge=4,floor=20,grid=3,phase_grid=3,phase_rating=6)
+        def state(t,value,attrs=None):
+            return SimpleNamespace(last_updated=datetime.fromtimestamp(t,timezone.utc),state=value,attributes=attrs or {})
+        modes=[state(start,"Sterowanie"),state(start+3600,"Obserwacja"),state(start+7200,"Sterowanie")]
+        telemetry=[state(start,"on"),state(start+3*3600+5,"off"),state(start+3*3600+10,"on")]
+        hours=list(range(start,END,3600))
+        meter={t:2 for t in hours}
+        samples={k:{t:v for t in hours} for k,v in (("pv",0),("load",2000))}
+        soc={t:(50,50) for t in hours};soc[hours[2]]=(80,80)
+        # Last hour lacks data. The remaining hours are three segments.
+        del samples["load"][hours[5]]
+        result=compare_valid_hours(start,END,cfg,SLOTS,PRICES,samples=meter,
+            import_info=dict(import_estimated=False,import_boundary="GRID"),short={},hourly=samples,
+            short_limits={},hourly_limits={},mode_states=modes,telemetry_states=telemetry,
+            soc_hours=soc,soc_source="sensor.deye_soc")
+        self.assertEqual(result["expected_hours"],6)
+        self.assertEqual(result["included_hours"],3)
+        self.assertEqual(result["segment_count"],3)
+        self.assertEqual(result["excluded_reasons"],dict(mode=1,telemetry=1,soc=0,measurements=1))
+        self.assertAlmostEqual(result["measured"],6)
+        # Second segment begins at 80%, so discharges instead of importing.
+        # Its final SoC of 80% requires replacement; the gap is not free energy.
+        self.assertGreater(result["replacement_tou_cost"],0)
+        self.assertAlmostEqual(result["actual"],4*.97396+2*.97396)
+        self.assertNotIn("initial",result)
+        no_data=compare_valid_hours(start,END,cfg,SLOTS,PRICES,samples=meter,
+            import_info=dict(import_estimated=False),short={},hourly=samples,short_limits={},hourly_limits={},
+            mode_states=[],telemetry_states=telemetry,soc_hours=soc,soc_source="sensor.deye_soc")
+        self.assertEqual(no_data["included_hours"],0)
+        self.assertIsNone(no_data["savings"])
+        # A partial short-term hour must not be rescued by an hourly mean.
+        partial=compare_valid_hours(start,END,cfg,SLOTS,PRICES,samples=meter,
+            import_info=dict(import_estimated=False),short={"pv":{hours[0]:0},"load":{}},hourly=samples,
+            short_limits={},hourly_limits={},mode_states=modes,telemetry_states=telemetry,
+            soc_hours=soc,soc_source="sensor.deye_soc")
+        self.assertEqual(partial["included_hours"],2)
+
+    def test_soc_glitch_and_missing_boundary_excluded(self):
+        from datetime import timezone
+        from types import SimpleNamespace
+        start=END-4*3600
+        def state(t,value,restored=False):
+            return SimpleNamespace(last_updated=datetime.fromtimestamp(t,timezone.utc),
+                state=str(value),attributes={"unit_of_measurement":"%","restored":restored})
+        readings=[state(start,71),state(start+1800,70),state(start+1810,0),
+                  state(start+3600,70),state(start+7200,71),
+                  state(start+9000,72,True),state(start+10800,71),state(END,70)]
+        r=measured_soc_hours(readings,start,END,dict(rated=12,charge=9,discharge=12,capacity=34))
+        self.assertNotIn(start,r)
+        self.assertEqual(r[start+3600],(70,71))
+        self.assertNotIn(start+7200,r)
+        self.assertEqual(r[start+10800],(71,70))
+        held=measured_soc_hours([state(start,40)],start,END,dict(rated=12,charge=9,discharge=12,capacity=34))
+        self.assertEqual(len(held),4)
+        self.assertEqual(held[END-3600],(40,40))
 
     def test_calendar_days_and_dst(self):
         now = datetime(2027,11,1,16,30,tzinfo=TZ)

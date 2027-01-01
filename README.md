@@ -2,13 +2,13 @@
 
 ![GASZU](custom_components/deye_ems/brand/icon-128.png)
 
-> Wszystkie zrzuty galerii pochodzą z bieżącego wydania 5.2.4 wyłącznie w kolorystyce Techniczny; dane syntetyczne. / All gallery screenshots show the current 5.2.4 release in the Technical palette with synthetic data.
+> Wszystkie zrzuty galerii pochodzą z bieżącego wydania 5.2.5 wyłącznie w kolorystyce Techniczny; dane syntetyczne. / All gallery screenshots show the current 5.2.5 release in the Technical palette with synthetic data.
 
 Galeria na bieżącej gałęzi zachowuje trzy ostatnie wydania; starsze obrazy są dostępne w tagach, paczkach [wydań](https://github.com/gaszu/deye-ems/releases) i [archiwum galerii sprzed porządkowania](https://github.com/gaszu/deye-ems/tree/be47d18ea02f7d4afdff23b31df198261be81de0/preview/screenshots). / The current branch keeps three release galleries; older screenshots remain available in the tagged releases and the linked historical snapshot.
 
 [Polski](#polski) · [English](#english) · [Wydania / Releases](https://github.com/gaszu/deye-ems/releases) · [Licencja / License](#licencja--license)
 
-**Aktualne wydanie / Current release:** [Deye EMS 5.2.4](https://github.com/gaszu/deye-ems/releases/tag/v5.2.4)
+**Aktualne wydanie / Current release:** [Deye EMS 5.2.5](https://github.com/gaszu/deye-ems/releases/tag/v5.2.5)
 
 Dla falownika 1F EMS używa łącznej mocy GRID i LOAD, także przy podłączeniu do L2 lub L3. Bilansowanie faz dotyczy tylko falownika 3F. Osobne pomiary CT L1–L3 dotyczą przyłącza 3F. Panel i kreator pomijają nieużywane pola fazowe i zachowują ich zapisane przypisania.
 
@@ -16,37 +16,37 @@ A single-phase inverter uses total GRID and LOAD readings even on L2 or L3. Phas
 
 **GASZU EMS:** wspólne godło i żywy diagram przepływu energii w Podsumowaniu. Diagram rozróżnia fizyczny port GRID od zewnętrznego licznika CT; pokazuje kierunki wyłącznie na podstawie świeżych i zgodnych pomiarów. / Shared GASZU mark and live energy flow diagram. The physical GRID port and external CT meter remain distinct; arrows reflect only valid measurements.
 
-![Techniczny — przepływ energii / Technical live energy flow (Zero Export To Load)](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/podsumowanie-pv.png)
+![Techniczny — przepływ energii / Technical live energy flow (Zero Export To Load)](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/podsumowanie-pv.png)
 
-[Telefon / Phone](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/podsumowanie-telefon.png) · [Zero Export To CT — komputer / Desktop](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/podsumowanie-ct.png) · [CT — telefon / Phone](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/podsumowanie-ct-telefon.png).
+[Telefon / Phone](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/podsumowanie-telefon.png) · [Zero Export To CT — komputer / Desktop](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/podsumowanie-ct.png) · [CT — telefon / Phone](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/podsumowanie-ct-telefon.png).
 
 **Kolorystyka / Color scheme:** Konfiguracja → Kolorystyka EMS: Techniczny (poprzednie tło, niebieskie karty i zielone przyciski) lub Royal (aktualna paleta). Techniczny ma zielone przyciski z białymi napisami, Royal grafitowe. Logo GASZU i interfejs bez zmian; wybór nie przerywa pracy silnika. / Choose Technical (previous background, blue cards and green buttons) or Royal (current palette) in Configuration; Technical uses green, white-lettered actions; Royal retains charcoal actions. The same branding and controls are retained.
 
-![Techniczny — podsumowanie / Technical overview](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/kolorystyka-techniczny.png)
+![Techniczny — podsumowanie / Technical overview](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/kolorystyka-techniczny.png)
 
-[Techniczny — telefon / Technical phone](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/kolorystyka-techniczny-telefon.png) · [Wybór kolorystyki / Color selection](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/kolorystyka-ustawienia.png).
+[Techniczny — telefon / Technical phone](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/kolorystyka-techniczny-telefon.png) · [Wybór kolorystyki / Color selection](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/kolorystyka-ustawienia.png).
 
 **Planista 48 h:** dla zweryfikowanej taryfy operatora EMS wykorzystuje do 48 kolejnych wiarygodnych godzin, bez dodatkowych zapytań Solcast. Cele obejmują pełne chronione okna taryfowe; niepełna końcówka prognozy jest osobno oznaczona. Wykres SoC zestawia P10 i P50 z rezerwą i terminami celów. / For verified operator tariffs, the planner uses up to 48 consecutive reliable forecast hours without additional Solcast requests. Targets cover complete protected tariff windows; a partial forecast tail is marked separately. The SoC chart shows P10 and P50, reserve and target deadlines.
 
-[Podglądy obecnego wydania / Current release previews](https://github.com/gaszu/deye-ems/releases/tag/v5.2.4) · [Podgląd planisty / Planner preview](preview/index.html?styl=techniczny&planista=48h#ems-forecast).
+[Podglądy obecnego wydania / Current release previews](https://github.com/gaszu/deye-ems/releases/tag/v5.2.5) · [Podgląd planisty / Planner preview](preview/index.html?styl=techniczny&planista=48h#ems-forecast).
 
-![Planista 48 h — cele i projekcje P10/P50 / 48-hour planner](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/planista-desktop.png)
+![Planista 48 h — cele i projekcje P10/P50 / 48-hour planner](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/planista-desktop.png)
 
-[Planista na telefonie / Planner on a phone](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/planista-telefon.png) · [Wąski telefon / Narrow phone](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/planista-waski-telefon.png).
+[Planista na telefonie / Planner on a phone](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/planista-telefon.png) · [Wąski telefon / Narrow phone](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/planista-waski-telefon.png).
 
-**Konfiguracja / Configuration:** [Taryfa energii / Tariff](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/taryfa.png) · [Wersja i aktualizacje / Updates](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/konfiguracja-wersja.png) · [Pomiar i sterowanie / Metering](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/konfiguracja-pomiar.png) · [Solcast](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/konfiguracja-solcast.png) · [Odbiorniki / Loads](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/konfiguracja-odbiorniki.png) · [Limity na telefonie / Limits on phone](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/konfiguracja-limity-telefon.png).
+**Konfiguracja / Configuration:** [Taryfa energii / Tariff](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/taryfa.png) · [Wersja i aktualizacje / Updates](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/konfiguracja-wersja.png) · [Pomiar i sterowanie / Metering](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/konfiguracja-pomiar.png) · [Solcast](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/konfiguracja-solcast.png) · [Odbiorniki / Loads](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/konfiguracja-odbiorniki.png) · [Limity na telefonie / Limits on phone](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/konfiguracja-limity-telefon.png).
 
 Wbudowane kalendarze TAURON obejmują 2027 r. w G11, G12, G12w, G13 oraz zapisanych wcześniej G12as i G13s. EMS automatycznie pobiera zweryfikowane odnowienia na kolejne lata, jeśli reguły są niezmienione. Nie zmienia cen, ustawień ani polityki sterowania. [Szczegóły](TARIFFS.md#automatyczne-odnowienie-kalendarza-tauron). / The bundled TAURON calendars cover 2027; Deye EMS automatically downloads verified annual renewals when the operating rules are unchanged. Existing settings, prices and control policy are preserved.
 
 Letnia strategia: osobny cel SoC przed kolejną produkcją PV, minimalizacja poboru przez całą dobę i maksymalizacja eksportu nadwyżek. W pełnym okresie letnim EMS reguluje ogólny prąd ładowania, zachowując pierwotny limit i priorytet rezerwy; prognoza i potwierdzona nastawa są odrębne. [Założenia algorytmu](SPECIFICATION.md#algorytm-letni--ustalona-zasada-503).
 
-![Letnia prognoza i regulacja PV](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/letni-plan.png)
+![Letnia prognoza i regulacja PV](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/letni-plan.png)
 
 W **Prognozie modelu** wybierz godzinę na wykresie przepływów, aby odczytać moc PV, domu i poboru z sieci w kW oraz SoC w procentach. Wartości nad wykresem otwierają historię własnych encji.
 
 In **Model forecast**, select an hour on the flow chart to read PV, household demand and grid imports in kW alongside battery SoC in percent. Each displayed value opens its own entity history.
 
-![Prognozowane przepływy w okresie 24 godzin / Hourly energy flow forecast](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/przeplywy.png)
+![Prognozowane przepływy w okresie 24 godzin / Hourly energy flow forecast](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/przeplywy.png)
 
 W **Sezonach** widać bieżący okres, następny okres z datą po korekcie i udział reguł zimowych. **Zmień daty** otwiera edycję terminów bazowych. Domyślnie to 15 lutego, 1 kwietnia, 1 października i 15 listopada. Historia produkcji i prognoza PV mogą przesunąć termin o maksymalnie 21 dni w każdą stronę. Pojemność magazynu nie wpływa na daty. Retencję dobowych uzysków (21–42 dni) i par prognoza–uzysk (3–21 dni) ustawisz w Sezonach.
 
@@ -60,13 +60,13 @@ The chart defaults to the last 14 days with an option for the full archive and a
 
 The winter reserve changes gradually over 14 days around an effective boundary, with shorter transitions for closely spaced dates. Minimum SoC, safeguards and tariff hours stay in force. The full summer period uses a separate PV allocation controller for battery charging and export. The existing control remains in force during the transition periods; dedicated spring and autumn strategies remain under development.
 
-![Zima i następny okres od 15 lutego / Winter and the next period starting on 15 February](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/sezony.png)
+![Zima i następny okres od 15 lutego / Winter and the next period starting on 15 February](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/sezony.png)
 
-[Przykład korekty terminu z 1 kwietnia na 18 marca / Example of a PV adjustment from 1 April to 18 March](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/sezony-pv.png)
+[Przykład korekty terminu z 1 kwietnia na 18 marca / Example of a PV adjustment from 1 April to 18 March](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/sezony-pv.png)
 
-[Sezony na telefonie / Seasons on a phone](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/sezony-telefon.png).
+[Sezony na telefonie / Seasons on a phone](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/sezony-telefon.png).
 
-![Diagnostyka po rozruchu i osiągnięty cel planu / Diagnostics after startup and plan target reached](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/po-starcie.png)
+![Diagnostyka po rozruchu i osiągnięty cel planu / Diagnostics after startup and plan target reached](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/po-starcie.png)
 
 Zakładki Deye EMS są wyśrodkowane w panelu niezależnie od szerokości ekranu. Mają intensywniejsze zielono-turkusowe gradienty, a wybraną zakładkę wyróżnia jasna ramka. Na wąskim ekranie strzałki przewijają zakładki w obie strony. / The Deye EMS tabs stay centered in the panel at every screen width. They use richer green and teal gradients, with a bright outline around the active tab. On narrow screens, arrows scroll the tabs in both directions.
 
@@ -80,9 +80,9 @@ Ostrzeżenie o godzinie startu slotu TOU znika po zgodnym odczycie z HA, także 
 
 EMS sprawdza wszystkie sześć godzin TOU przed korektą i po niej. Brak odczytu, czas raportu z przyszłości lub nieprawidłowa kolejność godzin blokują doładowanie. Gdy stan encji „Komunikat silnika” przekroczyłby 255 znaków, EMS pokazuje skrót i zapisuje pełne teksty w atrybucie `komunikaty`. / EMS checks all six TOU start times before and after each correction. Missing readings, future report timestamps or out-of-order times block grid charging. If the engine message would exceed 255 characters, the state shows a summary and the `komunikaty` attribute keeps the full messages.
 
-![Nieprawidłowy odczyt godzin TOU / Invalid TOU clock readings](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/tou-invalid.png)
+![Nieprawidłowy odczyt godzin TOU / Invalid TOU clock readings](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/tou-invalid.png)
 
-![Slot TOU 3 przed powrotem prawidłowej godziny / TOU slot 3 before recovery](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/start-tou.png)
+![Slot TOU 3 przed powrotem prawidłowej godziny / TOU slot 3 before recovery](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/start-tou.png)
 
 [![Zainstaluj Deye EMS / Install Deye EMS](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gaszu&repository=deye-ems&category=integration)
 
@@ -113,23 +113,23 @@ Zakładka **Konfiguracja** od razu pokazuje ustawienia i szczegóły w środkowe
 
 W **Konfiguracja → Pomiar i sterowanie** można przełączyć Deye między **Zero Export To Load** i **Zero Export To CT**. Zapis działa w obserwacji. EMS zapisuje układ pomiarowy po zgodnym odczycie encji trybu falownika w Home Assistant.
 
-W **Źródłach danych** wybierz grupę, np. **Bateria**. Zobaczysz nazwy i odczyty. [Pokaż encje](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/zrodla-encje.png) rozwija identyfikatory. Wynik i identyfikator otwierają historię pomiaru. Wybierz **Zmień przypisania**, aby edytować każdą encję niezależnie od profilu, albo **Edytuj encje** w wybranej grupie. **Wybierz profil** jedynie proponuje wartości. Zapis sprawdza identyfikatory oraz domeny i wskazuje błędne pola. [Jak przypisać cztery encje YamBMS](#bateria-bms-i-yambms) · [Komunikaty przy pomiarach](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/zrodla-komunikaty.png) odróżniają chwilowy brak odczytu od brakującej encji z dostępnym odpowiednikiem jednofazowym. [Widok na telefonie](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/zrodla-telefon.png).
+W **Źródłach danych** wybierz grupę, np. **Bateria**. Zobaczysz nazwy i odczyty. [Pokaż encje](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/zrodla-encje.png) rozwija identyfikatory. Wynik i identyfikator otwierają historię pomiaru. Wybierz **Zmień przypisania**, aby edytować każdą encję niezależnie od profilu, albo **Edytuj encje** w wybranej grupie. **Wybierz profil** jedynie proponuje wartości. Zapis sprawdza identyfikatory oraz domeny i wskazuje błędne pola. [Jak przypisać cztery encje YamBMS](#bateria-bms-i-yambms) · [Komunikaty przy pomiarach](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/zrodla-komunikaty.png) odróżniają chwilowy brak odczytu od brakującej encji z dostępnym odpowiednikiem jednofazowym. [Widok na telefonie](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/zrodla-telefon.png).
 
-Przy [bezpośrednim połączeniu z Solcast](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/zrodla-pv.png) panel pokazuje Solcast jako źródło prognozy. Przy korzystaniu z HA wybierz własne encje prognozy. Lista odbiorników zawiera tylko zapisane pozycje. EMS nie dodaje już automatycznie pompy ciepła.
+Przy [bezpośrednim połączeniu z Solcast](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/zrodla-pv.png) panel pokazuje Solcast jako źródło prognozy. Przy korzystaniu z HA wybierz własne encje prognozy. Lista odbiorników zawiera tylko zapisane pozycje. EMS nie dodaje już automatycznie pompy ciepła.
 
-![Zapisany model i limity mocy](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/falownik.png)
+![Zapisany model i limity mocy](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/falownik.png)
 
-W trybie **Obserwacja** wybierz **Edytuj encje** w grupie **Bateria**, **Falownik**, **Sieć i dom**, **Fotowoltaika** lub **Godziny TOU**. [Wybierz encję](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/edycja-encji.png), kliknij **Sprawdź zmiany** i [porównaj stare i nowe identyfikatory](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/potwierdzenie-encji.png). Dopiero **Potwierdź i zapisz** zapisuje zmiany. Przycisk **Edytuj odbiorniki** prowadzi do sekcji **Dodatkowe źródła zużycia**.
+W trybie **Obserwacja** wybierz **Edytuj encje** w grupie **Bateria**, **Falownik**, **Sieć i dom**, **Fotowoltaika** lub **Godziny TOU**. [Wybierz encję](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/edycja-encji.png), kliknij **Sprawdź zmiany** i [porównaj stare i nowe identyfikatory](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/potwierdzenie-encji.png). Dopiero **Potwierdź i zapisz** zapisuje zmiany. Przycisk **Edytuj odbiorniki** prowadzi do sekcji **Dodatkowe źródła zużycia**.
 
-![Źródła danych w grupie Bateria, odczyty i przycisk Edytuj encje](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/zrodla.png)
+![Źródła danych w grupie Bateria, odczyty i przycisk Edytuj encje](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/zrodla.png)
 
-[Pełna edycja przypisań](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/zrodla-pelna-edycja.png) · [Komunikat o nieistniejącej encji](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/zrodla-blad-encji.png).
+[Pełna edycja przypisań](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/zrodla-pelna-edycja.png) · [Komunikat o nieistniejącej encji](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/zrodla-blad-encji.png).
 
 W sekcji **Limity ładowania i parametry falownika** zimowy cel i maksymalny cel z sieci można ustawić od **45 do 100%** (domyślnie 75% i 95%). Letni cel przed produkcją PV można ustawić od **5 do 100%** (domyślnie 40%); nadrzędna jest rezerwa użytkownika. Przy zimowym celu 100% i limicie z sieci 85% EMS zaplanuje najwyżej 85%. Aktualizacja zachowuje Twoje ustawienia.
 
 Ustawienie rezerwy 30% w EMS oznacza 30% dla **Battery Low SOC** w Deye. Po aktualizacji aktywny silnik może wyrównać wcześniejszy, niższy próg do zapisanej rezerwy. Planista i mechanizm odkładania ładowania korzystają z tej rezerwy bez dodatkowego bufora. Aktualizacja usuwa stare ustawienie bufora prognozy i jego encję EMS. Histereza ponownego startu nadal wynosi 5 p.p. EMS przyjmuje nową rezerwę po zgodnym odczycie encji w Home Assistant.
 
-![Bilans w trybie Zero Export To CT](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/bilans-zero-export-to-ct.png)
+![Bilans w trybie Zero Export To CT](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/bilans-zero-export-to-ct.png)
 
 *Zrzuty panelu w stylu Technicznym, z danymi syntetycznymi. Odrębne kolory serii wykresów i odpowiadające im legendy odróżniają pomiar i prognozy.*
 
@@ -137,43 +137,43 @@ We wszystkich taryfach niekompletna konfiguracja blokuje ręczny i automatyczny 
 
 Gdy odczyt falownika wskazuje wyłączone **Solar Sell**, górny komunikat informuje o wyłączonym eksporcie nadwyżek PV. EMS może sterować baterią. Komunikat pozostaje widoczny do potwierdzenia włączenia Solar Sell przez odczyt EMS. Kliknięcie otwiera historię komunikatów.
 
-![Informacja o wyłączonym Solar Sell](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/solar-sell.png)
+![Informacja o wyłączonym Solar Sell](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/solar-sell.png)
 
-![Odmowa sterowania z powodu wyłączonego Time of Use](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/time-of-use.png)
+![Odmowa sterowania z powodu wyłączonego Time of Use](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/time-of-use.png)
 
-![Blokada przeładowania konfiguracji EMS](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/konfiguracja.png)
+![Blokada przeładowania konfiguracji EMS](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/konfiguracja.png)
 
-![Bieżący etap TOP BALANCE i ostrzeżenie o limicie przyłącza](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/komunikaty.png)
+![Bieżący etap TOP BALANCE i ostrzeżenie o limicie przyłącza](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/komunikaty.png)
 
 Podsumowanie w osobnym panelu i karcie Lovelace pokazuje bieżącą taryfę i strefę, cele SoC oraz zmierzony, żądany i dostępny prąd. Problemy z planem pojawiają się w górnej belce komunikatów. Szczegóły planu i odczytu nastawy są w Diagnostyce, a szczegółowe limity falownika i BMS w Układzie instalacji. Limit BMS jest również widoczny w Podsumowaniu. Pomiary poszczególnych faz są w kafelkach układu instalacji; tabela regulacji ładowania nie powtarza ich ani stałych reguł algorytmu.
 
-![Podsumowanie EMS z bieżącą produkcją PV oraz P10 i P50](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/podsumowanie-pv.png)
+![Podsumowanie EMS z bieżącą produkcją PV oraz P10 i P50](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/podsumowanie-pv.png)
 
-[Podsumowanie na telefonie](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/podsumowanie-telefon.png).
+[Podsumowanie na telefonie](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/podsumowanie-telefon.png).
 
-[Podsumowanie w osadzonej karcie Lovelace](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/summary-lovelace.png)
+[Podsumowanie w osadzonej karcie Lovelace](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/summary-lovelace.png)
 
-![Plan na noc w Prognozie modelu o 02:15 na danych przykładowych](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/plan.png)
+![Plan na noc w Prognozie modelu o 02:15 na danych przykładowych](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/plan.png)
 
 Silnik odróżnia zamknięte okno taryfy od wstrzymania doładowania przez warunki sterowania.
 
-![Informacja o wstrzymaniu doładowania w otwartym oknie](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/okno-taryfy.png)
+![Informacja o wstrzymaniu doładowania w otwartym oknie](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/okno-taryfy.png)
 
 Przy zatrzymaniu EMS przekazuje odczytaną nastawę maksymalnego prądu Deye bez odliczeń, w zakresie encji. W aktywnym sterowaniu EMS synchronizuje godziny TOU i Grid Charge z zapisaną taryfą. W obserwacji panel pokazuje odczytane rozbieżności.
 
-![Plan TOU z oznaczeniem godzin zimowych](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/tou.png)
+![Plan TOU z oznaczeniem godzin zimowych](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/tou.png)
 
 W Zero Export To CT odbiory między GRID a CT są zasilane bezpośrednio z sieci; falownik może wspomagać je przez dwukierunkowy GRID swoją pozostałą mocą. Limit konwersji dotyczy łącznie LOAD i mocy oddawanej w kierunku CT, nie całego importu. W Zero Export To Load wszystkie odbiory są za LOAD. Karta Dom · LOAD pokazuje moc każdej podłączonej fazy; w CT karta Dom · łącznie pokazuje fazy całego domu, nie wyłącznie LOAD. Brak odczytu jest oznaczony tekstem, nie zerem. Reguła obowiązuje dla jednej i trzech faz.
 
-![Port GRID i wyjście LOAD w Zero Export To Load](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/grid-load.png)
+![Port GRID i wyjście LOAD w Zero Export To Load](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/grid-load.png)
 
-![Port GRID i zewnętrzny CT w Zero Export To CT](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/grid-ct.png)
+![Port GRID i zewnętrzny CT w Zero Export To CT](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/grid-ct.png)
 
-![Podsumowanie podczas TOP BALANCE](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/podsumowanie.png)
+![Podsumowanie podczas TOP BALANCE](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/podsumowanie.png)
 
 Górny pasek pokazuje aktualną pracę silnika, błędy i powody ograniczenia lub wstrzymania ładowania. Reaguje na zmianę encji komunikatu EMS, awaryjnie pobiera stan co 3 sekundy i wyświetla czas odczytu. Aktualizuje się także podczas edycji taryfy, bez F5. Jednorazowe komunikaty wygasają po 10 sekundach przy kolejnym odczycie, a rzeczywiste problemy pozostają widoczne do potwierdzonego ustąpienia. Rozwiązany problem pomiarów przechodzi do rozwijanej historii w Diagnostyce. Kliknięcie otwiera historię encji „Komunikat silnika”.
 
-![Górny pasek z komunikatem o braku zapasu mocy na przyłączu](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/komunikat.png)
+![Górny pasek z komunikatem o braku zapasu mocy na przyłączu](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/komunikat.png)
 
 Zasób modułu karty zapisany w Lovelace jest odświeżany po zmianie wersji EMS. Pole komunikatów silnika jest zawsze widoczne. W motywach Techniczny i Royal komunikaty Info mają zielony akcent, nagłówek i treść. Ostrzeżenia pozostają żółto-bursztynowe, a błędy i blokady czerwone. Kliknij je, aby otworzyć natywne okno encji Home Assistanta i zobaczyć historię zapisaną przez Recorder. Decyzje i błędy są opisane po polsku w jednolitych polach Info, Ostrzeżenie, Błąd lub Blokada, również w historii i diagnostyce. Osiągnięcie celu SoC jest informacją, a nie aktywnym alarmem. Pomiary, liczniki, prognozy i wartości w tabelach otwierają natywną historię encji bez podkreśleń. Encje pomocnicze tabel i wykresów są domyślnie ukryte i nie zajmują listy encji głównego urządzenia Deye EMS. Historia z panelu nadal jest dostępna. Pasek pokazuje bieżący komunikat, a gdy silnik nie zgłasza zdarzenia, wyświetla „Brak komunikatów” na jasnoniebieskim tle.
 
@@ -185,21 +185,21 @@ W aktywnym sterowaniu EMS przywraca ustawienia Deye wynikające z konfiguracji, 
 
 Podczas TOP BALANCE zmiana trybu lub godzin TOU wstrzymuje doładowanie do potwierdzenia 0 A i wyłączenia doładowania w slotach. EMS poprawia nastawę i wznawia tę samą sesję. Stany Grid Charge pozostałych slotów nadal wynikają z taryfy.
 
-![TOP BALANCE czeka na potwierdzenie korekty trybu Deye](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/uzgadnianie-top-balance.png)
+![TOP BALANCE czeka na potwierdzenie korekty trybu Deye](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/uzgadnianie-top-balance.png)
 
 Gdy ładowanie w dozwolonym oknie już trwa i PV nie pokrywa potrzeby planu, EMS wykorzystuje bezpieczny zapas mocy do osiągnięcia celu SoC. Wykorzystuje sumaryczne pomiary przyłącza i portu GRID falownika trójfazowego oraz limity Deye i BMS.
 
-![Wykorzystanie dostępnego prądu w trwającym doładowaniu](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/dostepna-moc-ladowania.png)
+![Wykorzystanie dostępnego prądu w trwającym doładowaniu](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/dostepna-moc-ladowania.png)
 
-![Komunikat o przywróceniu trybu Zero Export To CT w aktywnym EMS](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/uzgadnianie-ustawien.png)
+![Komunikat o przywróceniu trybu Zero Export To CT w aktywnym EMS](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/uzgadnianie-ustawien.png)
 
 W **Diagnostyka → Zatrzymania doładowania** wpis „Ostatnie zatrzymanie · historia” opisuje zdarzenie z podanego czasu. Gdy EMS nie potwierdzi zgodności trybów, zapisuje nazwę ustawienia, encję, odczyt i wymaganą wartość. Sekcja „Tryby falownika teraz” pokazuje osobno aktualny wynik kontroli Time of Use, priorytetu energii i trybu pracy. Brak świeżych danych nie oznacza potwierdzenia zgodności. Starsze wpisy mogą nie zawierać szczegółów.
 
-![Wyłączone TOU przy zatrzymaniu i prawidłowe ustawienia obecnie](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/tryby-falownika.png)
+![Wyłączone TOU przy zatrzymaniu i prawidłowe ustawienia obecnie](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/tryby-falownika.png)
 
-![Wpis diagnostyczny po osiągnięciu maksymalnego SoC](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/zatrzymanie-doladowania.png)
+![Wpis diagnostyczny po osiągnięciu maksymalnego SoC](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/zatrzymanie-doladowania.png)
 
-![Po wznowieniu ładowania poprzednie zatrzymanie pozostaje w historii (widok 5.2.4)](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/zatrzymanie-odzyskane.png)
+![Po wznowieniu ładowania poprzednie zatrzymanie pozostaje w historii (widok 5.2.5)](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/zatrzymanie-odzyskane.png)
 
 Po potwierdzeniu wszystkich pomiarów, SoC i BMS panel ukrywa zakończone ostrzeżenie rozruchowe. Problemy wykryte w trakcie pracy pozostają widoczne w diagnostyce. EMS odróżnia osiągnięcie celu planu od dojścia do maksymalnego SoC ładowania z sieci. Poprawny odczyt PV starszy niż 90 sekund pojawia się z datą i godziną jako ostatni pomiar. Nie zastępuje świeżego odczytu w obliczeniach.
 
@@ -207,13 +207,13 @@ Diagnostyka wskazuje starsze odczyty, których silnik użył po sprawdzeniu pomi
 
 W trójfazowym Zero Export To Load regulator liczy budżet z sumarycznej mocy LOAD i kontroluje bieżący import przez sumaryczne internal CT. Także budżet przetwarzania wynika z łącznej mocy falownika. Rozkład obciążenia i stan przełącznika Asymmetric Phase Feeding nie zmieniają tych obliczeń. W trójfazowym Zero Export To CT internal CT mierzy dwukierunkowy przepływ GRID, a external CT rzeczywisty import całego przyłącza. EMS nie utożsamia mocy konwersji z limitem importu przez GRID. Sumaryczny odczyt Deye Load Power zawiera odbiory między licznikami. EMS używa różnicy CT − GRID do pokazania tej części poboru i oszacowania mocy wyjścia LOAD. EMS stosuje dokładne limity przyłącza i GRID, bez dodatkowego zapasu. Jeśli w układzie trójfazowym Zero Export To CT osobne, świeże i wewnętrznie zgodne raporty CT i GRID pochodzą z rozłącznych chwil, ujemna różnica pojedynczej fazy przy poprawnym bilansie sum jest ostrzeżeniem, nie powodem zerowania ładowania. Ujemny bilans sumaryczny lub zgodne czasowo ujemne różnice faz, brak pomiaru, nadmierny odstęp czasu i przekroczenie limitów nadal wymagają ochrony.
 
-![Diagnostyka starszych odczytów GRID](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/diagnostyka-grid.png)
+![Diagnostyka starszych odczytów GRID](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/diagnostyka-grid.png)
 
-![Ostrzeżenie o różnoczasowych raportach CT i GRID bez blokady ładowania](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/diagnostyka-ct-rozne-czasy.png)
+![Ostrzeżenie o różnoczasowych raportach CT i GRID bez blokady ładowania](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/diagnostyka-ct-rozne-czasy.png)
 
 Stabilne napięcie i SoC baterii w profilu Deye mogą pozostać ważne, gdy aktualne i spójne raporty mocy GRID i baterii nadal napływają z tego samego urządzenia ESPHome. Diagnostyka pokazuje rzeczywisty wiek zachowanych odczytów.
 
-![Diagnostyka starszych odczytów baterii przy świeżych raportach mocy](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/diagnostyka-baterii.png)
+![Diagnostyka starszych odczytów baterii przy świeżych raportach mocy](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/diagnostyka-baterii.png)
 
 Status ładowania, w tym komunikat o osiągnięciu celu, pojawia się nad pomiarami układu Zero Export To Load.
 
@@ -225,11 +225,11 @@ Wybór fazy L1/L2/L3 pojawia się na ekranie potwierdzenia tylko dla falownika j
 
 Panel pokazuje katalogową moc falownika na fazę. Regulator stosuje ją również do modeli zapisanych wcześniej, bez dodatkowego marginesu od budżetu sumarycznego w obu układach trójfazowych. Przy falowniku jednofazowym moc używana przez EMS jest dodatkowo ograniczona limitem łącznym.
 
-![Przykład ustawienia obu celów na 100%](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/limit-soc.png)
+![Przykład ustawienia obu celów na 100%](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/limit-soc.png)
 
-![Budżet sumaryczny w trybie Zero Export To Load](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/regulacja-ladowania.png)
+![Budżet sumaryczny w trybie Zero Export To Load](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/regulacja-ladowania.png)
 
-![Budżet sumaryczny w trybie Zero Export To CT](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/regulacja-ct.png)
+![Budżet sumaryczny w trybie Zero Export To CT](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/regulacja-ct.png)
 
 **Limit napięcia BMS (CVL)** jest domyślnie wyłączony. W trybie obserwacji otwórz TOP BALANCE → Limit napięcia BMS → Ustawienia. Możesz wskazać tylko czujnik limitu widzianego przez falownik w V. Kiedy napięcie baterii zbliża się do tego limitu, prąd może być mały mimo dużego prądu zadanego.
 
@@ -241,19 +241,19 @@ Po wyłączeniu TOP BALANCE (ręcznie lub po potwierdzonym zakończeniu) aktywny
 
 Pomiary napięcia i prądu w panelu, diagnostyce i historii mają do dwóch miejsc po przecinku. Listę encji prądu modułów można zapisywać, edytować i usuwać z niej pozycje. Zmiany obowiązują od następnej sesji.
 
-![TOP BALANCE podczas potwierdzania ładowania](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/top-balance-start.png)
+![TOP BALANCE podczas potwierdzania ładowania](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/top-balance-start.png)
 
 Przy braku zapasu na GRID lub przyłączu, blokadzie BMS, nieaktualnym napięciu lub innym zatrzymaniu ochronnym TOP BALANCE czeka na możliwość wznowienia. Spadek prądu w przerwie nie kończy sesji. Po wznowieniu potrzebne są nowe odczyty potwierdzające rzeczywiste ładowanie co najmniej na poziomie progu; przy osiągniętym dokładnie celu SoC można odtworzyć co najwyżej poprzedni bezpieczny limit prądu. Na starcie poprawny odczyt prądu modułu o dowolnej wartości może pochodzić sprzed ponad 30 sekund niezależnie od nastawy Deye. Zakończenie wymaga świeżych pomiarów. Panel pokazuje datę i godzinę decyzji o zakończeniu ostatniej sesji. Standardowa ważność odczytu napięcia baterii w całym EMS wynosi 240 s.
 
-![TOP BALANCE z czasem zakończenia sesji](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/top-balance.png)
+![TOP BALANCE z czasem zakończenia sesji](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/top-balance.png)
 
-[TOP BALANCE na telefonie](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/top-balance-telefon.png).
+[TOP BALANCE na telefonie](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/top-balance-telefon.png).
 
 ### Zintegrowany Solcast
 
 W **Fotowoltaika i Solcast** zobaczysz, czy pobieranie jest włączone i kiedy EMS pobrał prognozę. Zapisane połączenie można edytować. Przy korzystaniu z encji HA panel podaje źródło prognozy.
 
-![Skonfigurowany Solcast i godzina pobrania prognozy](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/solcast.png)
+![Skonfigurowany Solcast i godzina pobrania prognozy](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/solcast.png)
 
 Deye EMS ma własnego klienta Solcast API, dostępnego z panelu Home Assistant. Można skonfigurować jedną lub kilka instalacji PV, ustalić odstęp pobierania i dopasować budżet zapytań do konta. Panel pokazuje prognozy P50 i P10 na dziś, pozostałą część dnia i jutro oraz wskazuje, czy dane pochodzą z API, lokalnego cache czy encji Home Assistant. EMS sprawdza aktualność i pokrycie prognozy przed użyciem jej do planowania. Można też korzystać z prognozy udostępnianej przez istniejące encje Home Assistant. [Konfiguracja Solcast](INSTALL.md#solcast--konfiguracja-w-panelu)
 
@@ -287,9 +287,9 @@ Przy trwałym niedoborze rzeczywistej mocy PV EMS przelicza plan magazynu z zero
 
 **Prognoza modelu** i **Podsumowanie** pokazują bieżącą moc PV obok równorzędnych prognoz P10 i P50 dla bieżącego półgodzinnego przedziału. Kliknięcie wartości otwiera historię jej encji. P50 pozostaje punktem odniesienia do wykrywania niedoboru. Po zachodzie słońca panel wyświetla informację o nocy i wskazuje, czy wcześniejszy niedobór nadal wpływa na plan.
 
-![P10, P50 i bieżąca produkcja po wykryciu niedoboru PV, dane syntetyczne](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/niedobor-pv.png)
+![P10, P50 i bieżąca produkcja po wykryciu niedoboru PV, dane syntetyczne](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/niedobor-pv.png)
 
-![Prognoza modelu w nocy po niedoborze PV, dane syntetyczne](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/prognoza-pv-noca.png)
+![Prognoza modelu w nocy po niedoborze PV, dane syntetyczne](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/prognoza-pv-noca.png)
 
 W obserwacji potwierdzona nastawa Deye pojawia się w głównym kafelku także wtedy, gdy brakuje wyliczonego limitu.
 
@@ -312,9 +312,9 @@ Kafelki dodatkowych odbiorników pokazują energię, bieżącą moc i status udz
 
 ### Taryfy
 
-**Oszczędności dzięki EMS** porównują fizyczny import z symulacją własnych sześciu slotów TOU. Uzupełnij godziny, rezerwy lub cele SoC, zgodę i maksymalny prąd ładowania z sieci. Zapisz parametry symulacji, wybierz daty Od i Do, kliknij Zastosuj, a następnie Oblicz oszczędności. EMS wykorzystuje wcześniejsze pomiary zapisane w Recorder Home Assistant; nie gromadzi drugiej kopii historii. Początkowy i końcowy SoC bierze z Deye; przy braku dokładnego odczytu używa statystyk tego samego sensora. Informacja pod przyciskiem wskazuje trwające obliczenia, wynik albo brakujące pomiary. Jeśli jeden wariant kończy z mniej naładowanym magazynem, EMS dolicza mu koszt uzupełnienia brakującej energii, według taniej strefy (G11: stawki całodobowej) z uwzględnieniem strat ładowania. Wynik wyjaśnia koszty obu wariantów, zapas oraz różnicę po wyrównaniu. Zobacz [zasady i ograniczenia](TARIFFS.md#symulacja-tou). Stawki własne dotyczą wyłącznie wybranego roku i instancji w tej przeglądarce.
+**Oszczędności dzięki EMS** porównują fizyczny import z symulacją własnych sześciu slotów TOU. Uzupełnij godziny, rezerwy lub cele SoC, zgodę i maksymalny prąd ładowania z sieci. Zapisz parametry symulacji, wybierz daty Od i Do, kliknij Zastosuj, a następnie Oblicz oszczędności. EMS wykorzystuje wcześniejsze pomiary zapisane w Recorder Home Assistant; nie gromadzi drugiej kopii historii. Porównuje tylko pełne godziny, w których EMS sterował i pomiary były poprawne. Pokazuje, ile godzin wybrano, ile uwzględniono oraz powody pominięcia pozostałych. Każdy ciągły okres zaczyna od rzeczywistego SoC z Deye i rozlicza oddzielnie. Informacja pod przyciskiem wskazuje trwające obliczenia, wynik albo brakujące pomiary. Jeśli jeden wariant kończy z mniej naładowanym magazynem, EMS dolicza mu koszt uzupełnienia brakującej energii, według taniej strefy (G11: stawki całodobowej) z uwzględnieniem strat ładowania. Wynik wyjaśnia koszty obu wariantów, zapas oraz różnicę po wyrównaniu. Zobacz [zasady i ograniczenia](TARIFFS.md#symulacja-tou). Stawki własne dotyczą wyłącznie wybranego roku i instancji w tej przeglądarce.
 
-[Wynik porównania TOU – komputer](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/symulacja-tou-wynik.png) · [telefon](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/symulacja-tou-wynik-telefon.png). Dane syntetyczne.
+[Wynik porównania TOU – komputer](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/symulacja-tou-wynik.png) · [telefon](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/symulacja-tou-wynik-telefon.png). Dane syntetyczne.
 
 
 Po otwarciu zakładki **Taryfa** koszt przelicza się automatycznie, jeśli są dostępne licznik i stawki.
@@ -323,27 +323,27 @@ W zakładce Prognoza modelu widać aktualną strefę, dopuszczalne okno ładowan
 
 Zakładka **Taryfa** porównuje koszt tego samego importu w G13, G11, G12 i G12w. EMS automatycznie dobiera pomiar importu zgodnie z trybem Zero Export To Load (GRID) lub Zero Export To CT (CT); opcjonalnie wskaż własny licznik na przyłączu. Bez wiarygodnego licznika wynik jest szacunkiem z mocy. Sprawdź automatycznie wybrane stawki brutto TAURON poza obszarem gliwickim, aby w prawej kolumnie zobaczyć oszczędność lub dopłatę w złotych i procentach od początku miesiąca i roku. Po udanym przeliczeniu przeglądarka zapamiętuje licznik dla tej instancji HA i zwija pole wyboru. Użyj przycisku **Zmień encję**, aby wskazać inny licznik. Po przeliczeniu panel zwija też stawki. Przycisk **Zmień stawki** otwiera edycję z osobnym wierszem dla każdej taryfy. Po odświeżeniu strony pola nadal są zwinięte, a przeglądarka pamięta ostatnie użyte stawki dla danego roku. Porównanie stosuje stawki za energię pobraną po wyczerpaniu wirtualnego magazynu w systemie opustów.
 
-![Porównanie kosztów taryf TAURON](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/koszty-taryf.png)
+![Porównanie kosztów taryf TAURON](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/koszty-taryf.png)
 
 W **TAURON G12, G12w i G13** EMS zapisuje w tanich slotach TOU dynamiczną rezerwę na najbliższy szczyt. Dom może korzystać z energii powyżej tej rezerwy. EMS doładowuje magazyn według prognozowanego deficytu i sprawdza odczyt nowej nastawy przed zwiększeniem prądu.
 
-![Dynamiczna rezerwa na szczyt w TAURON G12](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/rezerwa-g12.png)
+![Dynamiczna rezerwa na szczyt w TAURON G12](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/rezerwa-g12.png)
 
-[Podgląd G12w przed poniedziałkową zmianą strefy](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/rezerwa-g12w.png) · [Podgląd G13](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/rezerwa-g13.png)
+[Podgląd G12w przed poniedziałkową zmianą strefy](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/rezerwa-g12w.png) · [Podgląd G13](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/rezerwa-g13.png)
 
 Sekcja **Konfiguracja → Taryfa energii** pokazuje ostatnią zapisaną taryfę odczytaną z Home Assistanta oraz bieżący wybór w kreatorze. Zapisana wartość odświeża się po odczycie konfiguracji z HA.
 
-![Zapisana taryfa G13 i przycisk zmiany taryfy](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/taryfa.png)
+![Zapisana taryfa G13 i przycisk zmiany taryfy](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/taryfa.png)
 
 Do nowej konfiguracji można wybrać **TAURON Dystrybucja G11, G12, G12w i G13**. Kalendarz stosuje reguły danego profilu, w tym sezonowość, dni tygodnia i święta tam, gdzie przewiduje je taryfa. Przy zapisie trzeba potwierdzić zgodność profilu z umową oraz wybrać sposób pracy zegara licznika. Katalog zawiera też profile informacyjne innych operatorów i zachowuje wcześniej zapisane profile zgodnie z ich regułami. Zakres dostępny dla nowej konfiguracji określa selektor taryf. [Katalog taryf](custom_components/deye_ems/tariff_profiles.json) · [Reguły wyboru](custom_components/deye_ems/tariff_settings.py)
 
 ### Harmonogram G11 / UPS
 
-Po wybraniu G11 pojawia się osobna zakładka **Harmonogram G11**. Do zapisu kompletnej tabeli EMS pozostaje w obserwacji i nie zmienia dotychczasowych nastaw Deye. Wpisz sześć rosnących godzin (slot 1 zawsze 00:00), tryb ładowania i utrzymywania albo zasilanie domu z magazynu oraz próg SoC dla każdego slotu. W trybie „Ładuj i utrzymuj” możesz wpisać osobny maksymalny prąd ładowania z sieci w A; puste pole Auto pozostawia dotychczasową regulację. EMS dostosowuje Max A Grid Charge do aktywnego slotu, bez ograniczania ładowania z PV. Jest to wartość maksymalna: pobór domu, limit przyłącza, BMS i falownik mogą wymusić mniejszy prąd, a po osiągnięciu SoC EMS ustawia 0 A. Zapis w aktywnym EMS uruchamia bezpieczne uzgodnienie zegara, progów i Grid Charge; panel potwierdza odczyt zwrotny wszystkich sześciu slotów. Po ręcznym STOP zapis czeka na Start; po dokończeniu nowej konfiguracji zachowany zamiar automatycznego uruchomienia przechodzi pełne zabezpieczenia. Przez cały rok obowiązuje ta sama ścieżka regulatora; sezon i prognoza P10/P50 nie nadpisują harmonogramu. YamBMS, jeżeli wybrano go jako źródło magazynu, przekazuje bieżący maksymalny prąd i blokadę ładowania. Nagłówek pokazuje numer aktywnego slotu, zmierzony SoC i jego cel; po zapisaniu harmonogramu nie pokazuje okresu sezonowego. TOP BALANCE i rzeczywiste limity pozostają nadrzędne. [Komputer](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/g11-harmonogram.png) · [Telefon](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/g11-harmonogram-telefon.png).
+Po wybraniu G11 pojawia się osobna zakładka **Harmonogram G11**. Do zapisu kompletnej tabeli EMS pozostaje w obserwacji i nie zmienia dotychczasowych nastaw Deye. Wpisz sześć rosnących godzin (slot 1 zawsze 00:00), tryb ładowania i utrzymywania albo zasilanie domu z magazynu oraz próg SoC dla każdego slotu. W trybie „Ładuj i utrzymuj” możesz wpisać osobny maksymalny prąd ładowania z sieci w A; puste pole Auto pozostawia dotychczasową regulację. EMS dostosowuje Max A Grid Charge do aktywnego slotu, bez ograniczania ładowania z PV. Jest to wartość maksymalna: pobór domu, limit przyłącza, BMS i falownik mogą wymusić mniejszy prąd, a po osiągnięciu SoC EMS ustawia 0 A. Zapis w aktywnym EMS uruchamia bezpieczne uzgodnienie zegara, progów i Grid Charge; panel potwierdza odczyt zwrotny wszystkich sześciu slotów. Po ręcznym STOP zapis czeka na Start; po dokończeniu nowej konfiguracji zachowany zamiar automatycznego uruchomienia przechodzi pełne zabezpieczenia. Przez cały rok obowiązuje ta sama ścieżka regulatora; sezon i prognoza P10/P50 nie nadpisują harmonogramu. YamBMS, jeżeli wybrano go jako źródło magazynu, przekazuje bieżący maksymalny prąd i blokadę ładowania. Nagłówek pokazuje numer aktywnego slotu, zmierzony SoC i jego cel; po zapisaniu harmonogramu nie pokazuje okresu sezonowego. TOP BALANCE i rzeczywiste limity pozostają nadrzędne. [Komputer](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/g11-harmonogram.png) · [Telefon](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/g11-harmonogram-telefon.png).
 
 W **Prognoza modelu → Plan do 07:00 → Co było** przy wzroście SoC zobaczysz źródło ładowania. Przy PV nie ma dopisku o strefie. Przy ładowaniu z sieci lub z PV i sieci panel podaje, czy taryfa dopuszczała wtedy ładowanie z sieci. Sam pobór energii przez dom nie wystarcza do przypisania ładowania do sieci. Gdy w historii HA brakuje zgodnych pomiarów, panel pokazuje „Ładowanie – źródło nieustalone”.
 
-**Prognoza modelu → Plan do 07:00** pokazuje, co robi magazyn, z jaką mocą pracuje i ile energii ma zostać rano. Linia ciągła przedstawia pomiary, a przerywana prognozę. Po osiągnięciu dolnego progu EMS panel pokazuje jego wartość i rzeczywisty pobór z sieci w aktualnej taniej, drogiej lub całodobowej strefie taryfy. Odczyt CT lub GRID jest niezależny od oznaczenia ładowania baterii. Historia zaczyna się o północy bieżącego dnia. W G11 do zapisania własnego harmonogramu EMS pozostaje w obserwacji. Osiągnięcie celu kończy doładowanie z sieci (Max A Grid Charge = 0 A). Pod wykresem **Co było** i **Co dalej** pokazują wszystkie okresy w kolejności chronologicznej, bez zwijania. „Niepełna historia SoC w wyświetlanym okresie” dotyczy wyłącznie historii Recorder, nie bieżącego sterowania. Pod planem sekcje **Dziś** i **Noc · do 07:00** pokazują cele, rezerwę i godziny. W zakładce **Taryfa** znajdziesz operatora, profil, strefy, daty, stawki i oba porównania kosztów. [Widok na telefonie](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/plan-telefon.png) · [Osiągnięty dolny próg i pobór z sieci w drogiej strefie](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/plan-dolny-prog.png).
+**Prognoza modelu → Plan do 07:00** pokazuje, co robi magazyn, z jaką mocą pracuje i ile energii ma zostać rano. Linia ciągła przedstawia pomiary, a przerywana prognozę. Po osiągnięciu dolnego progu EMS panel pokazuje jego wartość i rzeczywisty pobór z sieci w aktualnej taniej, drogiej lub całodobowej strefie taryfy. Odczyt CT lub GRID jest niezależny od oznaczenia ładowania baterii. Historia zaczyna się o północy bieżącego dnia. W G11 do zapisania własnego harmonogramu EMS pozostaje w obserwacji. Osiągnięcie celu kończy doładowanie z sieci (Max A Grid Charge = 0 A). Pod wykresem **Co było** i **Co dalej** pokazują wszystkie okresy w kolejności chronologicznej, bez zwijania. „Niepełna historia SoC w wyświetlanym okresie” dotyczy wyłącznie historii Recorder, nie bieżącego sterowania. Pod planem sekcje **Dziś** i **Noc · do 07:00** pokazują cele, rezerwę i godziny. W zakładce **Taryfa** znajdziesz operatora, profil, strefy, daty, stawki i oba porównania kosztów. [Widok na telefonie](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/plan-telefon.png) · [Osiągnięty dolny próg i pobór z sieci w drogiej strefie](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/plan-dolny-prog.png).
 
 Sam wzrost poziomu naładowania nie mówi, skąd pochodziła energia. Gdy źródło jest niepewne, panel pokazuje ładowanie bez przypisywania go sieci. Ustawienia pomiaru można edytować po potwierdzeniu trybu obserwacji przez EMS.
 
@@ -357,15 +357,15 @@ EMS wykrywa starsze automatyzacje sterowania magazynem według wzorców nazw w l
 
 W trybie **Obserwacja** otwórz **Konfiguracja → Źródła danych → Wybierz profil**. W polu **Źródło danych baterii** wybierz **YamBMS** i kliknij **Pokaż przypisania dla prefiksu**.
 
-[Pozostałe źródła](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/kreator-zwiniety.png) możesz rozwinąć lub zwinąć. Odświeżanie pomiarów zachowuje ten wybór i wpisane wartości do końca edycji.
+[Pozostałe źródła](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/kreator-zwiniety.png) możesz rozwinąć lub zwinąć. Odświeżanie pomiarów zachowuje ten wybór i wpisane wartości do końca edycji.
 
-[![Kreator YamBMS w Deye EMS 5.2.4 z czterema polami magazynu nr 2 i wynikiem 4/4](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/kreator-yambms.png)](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/kreator-yambms.png)
+[![Kreator YamBMS w Deye EMS 5.2.5 z czterema polami magazynu nr 2 i wynikiem 4/4](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/kreator-yambms.png)](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/kreator-yambms.png)
 
-*Deye EMS 5.2.4 · Dane syntetyczne magazynu nr 2.* Wynik **4/4** oznacza, że HA znalazł wszystkie cztery encje. Przed kliknięciem **Zapisz profil i przypisania** sprawdź, czy odczyty są aktualne i dotyczą tego samego magazynu. Dla limitu prądu wybierz czujnik podający wartość w amperach, a dla blokady czujnik podający liczbę BMS blokujących ładowanie.
+*Deye EMS 5.2.5 · Dane syntetyczne magazynu nr 2.* Wynik **4/4** oznacza, że HA znalazł wszystkie cztery encje. Przed kliknięciem **Zapisz profil i przypisania** sprawdź, czy odczyty są aktualne i dotyczą tego samego magazynu. Dla limitu prądu wybierz czujnik podający wartość w amperach, a dla blokady czujnik podający liczbę BMS blokujących ładowanie.
 
 Sekcja **Ładowanie akumulatora z sieci**, zaraz pod pomiarami instalacji, pokazuje cztery wartości. Są to „Maksymalny prąd ładowania Deye”, limit baterii, dostępny prąd i aktualny prąd ładowania baterii. Kafelek odczytuje prąd bezpośrednio z encji Deye i obejmuje ładowanie zarówno z PV, jak i z sieci. Sekcja **Wyrównywanie ogniw** pokazuje także aktualne napięcie z Deye.
 
-![Limit ładowania podany przez YamBMS obok limitu Deye i pomiaru baterii](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/bateria-yambms.png)
+![Limit ładowania podany przez YamBMS obok limitu Deye i pomiaru baterii](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/bateria-yambms.png)
 
 ### Instalacja i dokumentacja
 
@@ -379,7 +379,7 @@ Marketplace pobiera lekką paczkę `deye-ems.zip` zawierającą samą integracj�
 
 Summer strategy uses a configurable pre-PV morning SoC, all-day import priority and surplus export. In the full summer period EMS regulates charging current within the original captured limit; the forecast is separate from the confirmed register reading.
 
-![Summer forecast and PV allocation](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/letni-plan.png)
+![Summer forecast and PV allocation](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/letni-plan.png)
 
 **Deye EMS is designed for Polish prosumers on the legacy net metering scheme (system opustów).**
 
@@ -404,23 +404,23 @@ The **Configuration** tab immediately shows the settings and details in the main
 
 Use **Configuration → Metering and control** in observation mode to switch Deye between **Zero Export To Load** and **Zero Export To CT**. EMS saves the metering layout when the inverter mode entity in Home Assistant reports the requested value.
 
-In **Data sources**, select a group such as **Battery** to see names and current readings. [Show entities](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/zrodla-encje.png) reveals IDs. Select a reading or ID for its history. Choose **Change mappings** to edit every entity independently of the profile, or edit a single group. **Choose profile** only proposes values. Saving checks IDs and domains and identifies invalid fields. [How to map the four YamBMS entities](#battery-bms-and-yambms) · [Notices beside readings](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/zrodla-komunikaty.png) distinguish a temporary outage from a missing entity with a single-phase alternative. [Phone view](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/zrodla-telefon.png).
+In **Data sources**, select a group such as **Battery** to see names and current readings. [Show entities](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/zrodla-encje.png) reveals IDs. Select a reading or ID for its history. Choose **Change mappings** to edit every entity independently of the profile, or edit a single group. **Choose profile** only proposes values. Saving checks IDs and domains and identifies invalid fields. [How to map the four YamBMS entities](#battery-bms-and-yambms) · [Notices beside readings](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/zrodla-komunikaty.png) distinguish a temporary outage from a missing entity with a single-phase alternative. [Phone view](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/zrodla-telefon.png).
 
-[Edit every mapping](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/zrodla-pelna-edycja.png) · [Per-entity validation error](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/zrodla-blad-encji.png).
+[Edit every mapping](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/zrodla-pelna-edycja.png) · [Per-entity validation error](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/zrodla-blad-encji.png).
 
-With [direct Solcast](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/zrodla-pv.png), the panel shows Solcast as the forecast source. For HA forecasts, choose your own entities. Only saved loads appear. EMS no longer adds a heat pump automatically.
+With [direct Solcast](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/zrodla-pv.png), the panel shows Solcast as the forecast source. For HA forecasts, choose your own entities. Only saved loads appear. EMS no longer adds a heat pump automatically.
 
-![Saved inverter profile and power limits](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/falownik.png)
+![Saved inverter profile and power limits](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/falownik.png)
 
-In **Observation** mode, choose **Edit entities** under **Battery**, **Inverter**, **Grid and home**, **Solar** or **TOU periods**. [Select an entity](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/edycja-encji.png), click **Review changes** and [compare the old and new IDs](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/potwierdzenie-encji.png). Only **Confirm and save** applies the changes. **Edit consumers** opens the separate consumption editor.
+In **Observation** mode, choose **Edit entities** under **Battery**, **Inverter**, **Grid and home**, **Solar** or **TOU periods**. [Select an entity](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/edycja-encji.png), click **Review changes** and [compare the old and new IDs](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/potwierdzenie-encji.png). Only **Confirm and save** applies the changes. **Edit consumers** opens the separate consumption editor.
 
-![Battery group with current Home Assistant readings and the Edit entities button](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/zrodla.png)
+![Battery group with current Home Assistant readings and the Edit entities button](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/zrodla.png)
 
 Under **Charging limits and inverter settings**, the winter target and grid charging ceiling range from **45 to 100%** (75% and 95% by default). The summer pre-PV target ranges from **5 to 100%** (40% by default), subject to the user's reserve. A winter target of 100% with an 85% grid ceiling allows a plan of at most 85%. Upgrades keep your settings.
 
 A 30% EMS reserve means 30% **Battery Low SOC** on Deye. After an upgrade, active control can align an older, lower threshold with the saved reserve. Planning and charge deferral use the reserve directly. Upgrading removes the old forecast margin and its EMS entity. Restart hysteresis remains five percentage points. EMS applies the new reserve once the Home Assistant entity reports the requested value.
 
-![Metering in Zero Export To CT](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/bilans-zero-export-to-ct.png)
+![Metering in Zero Export To CT](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/bilans-zero-export-to-ct.png)
 
 *Screenshots use synthetic data and the Technical palette. Chart series retain distinct colors and their matching legends.*
 
@@ -428,43 +428,43 @@ An active control intent survives restart, including interrupted configuration e
 
 When the inverter reports **Solar Sell** off, the top banner reports that surplus PV export is disabled. EMS can still control battery charging. The notice stays visible until EMS reads back Solar Sell on. Selecting the banner opens its message history.
 
-![Solar Sell off notice](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/solar-sell.png)
+![Solar Sell off notice](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/solar-sell.png)
 
-![Control refused because Time of Use is off](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/time-of-use.png)
+![Control refused because Time of Use is off](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/time-of-use.png)
 
-![Blocked configuration reload](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/konfiguracja.png)
+![Blocked configuration reload](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/konfiguracja.png)
 
-![Current TOP BALANCE phase and connection power warning](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/komunikaty.png)
+![Current TOP BALANCE phase and connection power warning](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/komunikaty.png)
 
 The Overview in both the standalone panel and the Lovelace card shows the current tariff and zone, SoC targets and measured, requested and available charging current. Plan problems appear in the shared top message bar. Plan details and setpoint readback are in Diagnostics; detailed inverter and BMS limits are in System layout. The BMS limit is also visible in Overview. The layout tiles show individual phase readings; the charging regulation table does not duplicate them or the static algorithm rules.
 
-![EMS Overview with live PV power, P10 and P50](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/podsumowanie-pv.png)
+![EMS Overview with live PV power, P10 and P50](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/podsumowanie-pv.png)
 
-[Overview on a phone](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/podsumowanie-telefon.png).
+[Overview on a phone](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/podsumowanie-telefon.png).
 
-[Overview in the embedded Lovelace card](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/summary-lovelace.png)
+[Overview in the embedded Lovelace card](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/summary-lovelace.png)
 
-![Overnight tariff plan at 02:15 with synthetic data](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/plan.png)
+![Overnight tariff plan at 02:15 with synthetic data](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/plan.png)
 
 The controller distinguishes a closed tariff window from a charging hold caused by control conditions.
 
-![Charging hold message during an open window](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/okno-taryfy.png)
+![Charging hold message during an open window](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/okno-taryfy.png)
 
 A manual stop hands off the configured Deye maximum current without deductions, within the actuator range. During active control EMS synchronizes TOU clocks and Grid Charge with the selected tariff. In observation mode the panel reports discrepancies.
 
-![TOU plan showing winter hours](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/tou.png)
+![TOU plan showing winter hours](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/tou.png)
 
 In Zero Export To CT, the utility can supply consumers between GRID and external CT directly. The inverter can support them through its bidirectional GRID port using the remaining output conversion capacity, shared with LOAD. The nominal conversion rating is not a utility import limit. In Zero Export To Load, all consumers are behind LOAD. The Home · LOAD card shows each connected phase; in CT the Home · total card shows whole-house phases, not only the LOAD output. Missing phase readings are explicitly marked, never replaced with zero. This distinction applies to both single- and three-phase inverters.
 
-![GRID port and LOAD output in Zero Export To Load](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/grid-load.png)
+![GRID port and LOAD output in Zero Export To Load](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/grid-load.png)
 
-![GRID port and external CT in Zero Export To CT](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/grid-ct.png)
+![GRID port and external CT in Zero Export To CT](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/grid-ct.png)
 
-![Overview during TOP BALANCE with confirmed grid charging status](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/podsumowanie.png)
+![Overview during TOP BALANCE with confirmed grid charging status](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/podsumowanie.png)
 
 The top banner shows current engine activity, errors and reasons for limiting or pausing charging. It reacts to changes in the EMS message entity, polls status every three seconds as a fallback and displays the observation time. It keeps updating during tariff editing, without a page reload. One-off notices expire after ten seconds on the next refresh; genuine problems remain visible until confirmed recovery. Resolved measurement incidents move to expandable history in Diagnostics. Click it to open the engine message entity history.
 
-![Top banner showing insufficient utility connection headroom](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/komunikat.png)
+![Top banner showing insufficient utility connection headroom](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/komunikat.png)
 
 The stored Lovelace card module follows the installed EMS version. The engine message area stays visible. In both Technical and Royal, Info messages use a green accent, heading and text. Warnings stay amber. Errors and blocks stay red. Click it to open the native Home Assistant entity dialog and view the history stored by Recorder. Engine messages, history and command diagnostics use the same severity-labelled Polish notices. Reaching the SoC target is informational, not an active alarm. Measurements, counters, forecasts, and table values link to native entity history without underlining. Supporting entities for tables and charts are hidden by default and kept off the main Deye EMS device page. Their history remains available from the panel. The standalone tabs share the same top alignment and first-card spacing. The message area shows “Brak komunikatów” on a light blue background when there is no active message.
 
@@ -476,21 +476,21 @@ During active control EMS restores Deye settings defined by setup, including Zer
 
 During TOP BALANCE, correcting the work mode or TOU clocks pauses grid charging until Home Assistant reports 0 A and disabled charging slots. EMS applies the correction and resumes the same session. Grid Charge in the other slots continues to follow the selected tariff.
 
-![TOP BALANCE waits for confirmation of the restored Deye work mode](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/uzgadnianie-top-balance.png)
+![TOP BALANCE waits for confirmation of the restored Deye work mode](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/uzgadnianie-top-balance.png)
 
 Once charging is underway in an allowed window and PV leaves remaining demand, EMS uses the available safe power to reach the SoC target. It uses three-phase totals at the connection and inverter GRID port alongside the Deye and BMS limits.
 
-![Available current used during an ongoing grid charge](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/dostepna-moc-ladowania.png)
+![Available current used during an ongoing grid charge](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/dostepna-moc-ladowania.png)
 
-![Persistent notice after restoring Zero Export To CT during active control](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/uzgadnianie-ustawien.png)
+![Persistent notice after restoring Zero Export To CT during active control](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/uzgadnianie-ustawien.png)
 
 In **Diagnostics → Charging stops**, the last stop is a historical event. If EMS cannot confirm the inverter settings, new records show the setting, entity, reading and expected value. A separate section shows the current checks for Time of Use, energy priority and work mode. Stale data cannot confirm a match. Older records may lack details.
 
-![TOU off at the stop and matching settings now](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/tryby-falownika.png)
+![TOU off at the stop and matching settings now](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/tryby-falownika.png)
 
-![Charging stop diagnostic after reaching the maximum SoC](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/zatrzymanie-doladowania.png)
+![Charging stop diagnostic after reaching the maximum SoC](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/zatrzymanie-doladowania.png)
 
-![After charging resumes, the previous stop remains in history (5.2.4 view)](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/zatrzymanie-odzyskane.png)
+![After charging resumes, the previous stop remains in history (5.2.5 view)](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/zatrzymanie-odzyskane.png)
 
 Diagnostics validate the freshness of measurements published by HA entities and show the latest fault, its first detection time, severity and current impact on control.
 
@@ -500,13 +500,13 @@ Diagnostics marks older readings that the engine used after checking other measu
 
 With a three-phase inverter and connection in Zero Export To Load, the controller budgets against the aggregate LOAD reading and checks import on aggregate internal CT. Conversion headroom uses the total inverter rating. Neither phase imbalance nor the Asymmetric Phase Feeding switch changes these limits. In three-phase Zero Export To CT, aggregate internal CT measures bidirectional inverter GRID exchange and aggregate external CT measures utility import. The nominal inverter conversion rating is not a GRID input power ceiling. Deye Load Power already includes demand between the meters. EMS uses CT minus GRID to display that portion and estimate backup output power. With three-phase Zero Export To CT, a negative phase difference between fresh, internally consistent meter batches taken at separate instants is a diagnostic warning rather than a zero-current trigger, provided the aggregate balance is valid. Negative aggregate balance, simultaneous negative phase differences, missing or excessively separated readings and actual limit violations retain protection.
 
-![Diagnostics for older GRID readings](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/diagnostyka-grid.png)
+![Diagnostics for older GRID readings](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/diagnostyka-grid.png)
 
-![Warning for staggered CT and GRID reports without a charging block](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/diagnostyka-ct-rozne-czasy.png)
+![Warning for staggered CT and GRID reports without a charging block](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/diagnostyka-ct-rozne-czasy.png)
 
 In the Deye profile, unchanged battery voltage and SoC can remain valid while fresh, time-consistent GRID and battery power reports arrive from the same ESPHome device. Diagnostics show the original age of the retained values.
 
-![Diagnostics for retained battery readings with fresh power reports](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/diagnostyka-baterii.png)
+![Diagnostics for retained battery readings with fresh power reports](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/diagnostyka-baterii.png)
 
 Charging status, including the target reached message, appears above the Zero Export To Load readings.
 
@@ -518,11 +518,11 @@ The L1/L2/L3 selector appears on the confirmation screen only for a single-phase
 
 The inverter phase power field shows the catalog rating. The controller also uses that rating for previously saved models, without an additional reserve deducted from the inverter rating. For a single-phase inverter, its configured total still caps the power used by EMS.
 
-![Example with both winter and grid targets set to 100%](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/limit-soc.png)
+![Example with both winter and grid targets set to 100%](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/limit-soc.png)
 
-![Aggregate grid-charging budget in Zero Export To Load](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/regulacja-ladowania.png)
+![Aggregate grid-charging budget in Zero Export To Load](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/regulacja-ladowania.png)
 
-![Aggregate grid-charging budget in Zero Export To CT](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/regulacja-ct.png)
+![Aggregate grid-charging budget in Zero Export To CT](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/regulacja-ct.png)
 
 **BMS charge voltage limit (CVL)** is disabled by default. In observation mode open TOP BALANCE → Limit napięcia BMS → Ustawienia. You can select just the inverter's effective CVL sensor in volts. Current can drop close to that voltage even with a high current request.
 
@@ -534,19 +534,19 @@ When TOP BALANCE ends manually or after confirmed taper, active EMS keeps a runn
 
 Voltage and current readings use up to two decimal places in the panel, diagnostics and history. Add, edit or remove module current sensors in the persistent list. Changes apply to the next session.
 
-![TOP BALANCE while verifying that charging has started](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/top-balance-start.png)
+![TOP BALANCE while verifying that charging has started](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/top-balance-start.png)
 
 During a GRID or service connection power hold, BMS restriction, stale voltage report or other protective stop, TOP BALANCE waits to resume. A drop in current during the hold does not finish the session. Fresh reports must confirm actual charging at or above the taper threshold after resumption; at exactly the SoC target, only the previous safe current ceiling can be restored. At startup, a valid module current reading of any magnitude may be older than 30 seconds regardless of the Deye setpoint. Completion still requires fresh readings. The panel shows the date and time of the decision to end the last session. The standard battery voltage freshness limit across EMS is 240 s.
 
-![TOP BALANCE showing the session end time](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/top-balance.png)
+![TOP BALANCE showing the session end time](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/top-balance.png)
 
-[TOP BALANCE on a phone](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/top-balance-telefon.png).
+[TOP BALANCE on a phone](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/top-balance-telefon.png).
 
 ### Built-in Solcast
 
 **PV and Solcast** shows whether retrieval is enabled and when the forecast was downloaded. You can edit an existing connection. The panel also identifies forecasts supplied by Home Assistant entities.
 
-![Configured Solcast connection and forecast retrieval time](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/solcast.png)
+![Configured Solcast connection and forecast retrieval time](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/solcast.png)
 
 Deye EMS includes a Solcast API client configured from its Home Assistant panel. You can configure one or more PV sites, set the polling interval and match the request budget to your account. The panel shows P50 and P10 forecasts for today, the rest of today and tomorrow, and identifies whether the data came from the API, the local cache or Home Assistant entities. EMS checks forecast freshness and coverage before using it to plan charging. Forecasts exposed by existing Home Assistant entities are also supported. [Solcast setup](INSTALL.md#solcast--konfiguracja-w-panelu)
 
@@ -580,9 +580,9 @@ When measured PV power remains far below the forecast, EMS recalculates the batt
 
 The **Model forecast** and **Overview** show live PV power alongside equally prominent P10 and P50 forecasts for the current half-hour. Each value opens its own entity history. Shortfall detection continues to use P50. After sunset, the panel shows a night-time message and indicates whether an earlier shortfall still affects the plan.
 
-![P10, P50 and live PV power after a shortfall, synthetic data](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/niedobor-pv.png)
+![P10, P50 and live PV power after a shortfall, synthetic data](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/niedobor-pv.png)
 
-![Night-time model forecast after a PV shortfall, synthetic data](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/prognoza-pv-noca.png)
+![Night-time model forecast after a PV shortfall, synthetic data](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/prognoza-pv-noca.png)
 
 In observation mode, the main card shows the validated Deye setting while the calculated limit is unavailable.
 
@@ -607,21 +607,21 @@ Extra load cards show energy, current power, and whether each load contributes t
 
 Opening **Tariff** automatically recalculates costs with a configured meter and rates. A change to the inputs or a new completed hour triggers another comparison. The inverter TOU register plan is in Diagnostics. Winter or summer hours in the TOU plan follow the tariff template independently of PV adjustments.
 
-The separate EMS savings estimate compares physical import against six user-defined static TOU slots. Save the simulation settings separately, select the start and end dates, apply them and calculate. The data come from Home Assistant Recorder, including earlier periods. The beginning and ending SoC come from the configured Deye inverter, with retained statistics as an explicitly estimated fallback; this does not change the live BMS source. The button is accompanied by a clear progress, success or error notice. The lower closing reserve is valued at the low tariff rate (G11: flat rate), including charging losses, so both costs are compared at the same stored energy. The result explains the cost of each variant, reserve difference and adjustment. Verified EMS operation and a reliable energy counter are still required to attribute estimated savings to EMS. It never writes to the inverter. [Desktop example](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/symulacja-tou-wynik.png) · [phone example](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/symulacja-tou-wynik-telefon.png). Synthetic data.
+The separate EMS savings estimate compares physical import against six user-defined static TOU slots. Save the simulation settings separately, select the start and end dates, apply them and calculate. The data come from Home Assistant Recorder, including earlier periods. The beginning and ending SoC come from the configured Deye inverter, with retained statistics as an explicitly estimated fallback; this does not change the live BMS source. The button is accompanied by a clear progress, success or error notice. The lower closing reserve is valued at the low tariff rate (G11: flat rate), including charging losses, so both costs are compared at the same stored energy. The result explains the cost of each variant, reserve difference and adjustment. Verified EMS operation and a reliable energy counter are still required to attribute estimated savings to EMS. It never writes to the inverter. [Desktop example](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/symulacja-tou-wynik.png) · [phone example](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/symulacja-tou-wynik-telefon.png). Synthetic data.
 
 The **Tariff** tab compares the same metered imports under G13, G11, G12 and G12w. EMS selects utility import at GRID in Zero Export To Load or at CT in Zero Export To CT. You can optionally specify your own utility-boundary meter; without a reliable counter, costs are estimated from measured power. Check the automatic TAURON rates including VAT outside the Gliwice area to see month-to-date and year-to-date savings or additional cost in PLN and percentages in the results column. After a successful calculation, the browser remembers the import sensor for this HA instance. Use **Zmień encję** to edit it. Rates also collapse after calculation. Use **Zmień stawki** to edit them in separate rows for each tariff. The browser keeps the last calculated rates and the collapsed view after a page refresh during the same year. The comparison uses the rates charged for imported energy after the virtual energy bank is depleted under the Polish net-metering scheme.
 
-![TAURON tariff cost comparison](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/koszty-taryf.png)
+![TAURON tariff cost comparison](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/koszty-taryf.png)
 
 In **TAURON G12, G12w and G13**, EMS writes the forecast reserve for the next peak to off-peak TOU slots. The home can use stored energy above that reserve. EMS charges to cover a forecast shortfall and checks the new setting before increasing charging current.
 
-![Dynamic peak reserve in TAURON G12](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/rezerwa-g12.png)
+![Dynamic peak reserve in TAURON G12](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/rezerwa-g12.png)
 
-[G12w before Monday’s rate change](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/rezerwa-g12w.png) · [G13 preview](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/rezerwa-g13.png)
+[G12w before Monday’s rate change](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/rezerwa-g12w.png) · [G13 preview](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/rezerwa-g13.png)
 
 The **Configuration → Energy tariff** section shows the last saved tariff read from Home Assistant and the current selection in the wizard. The saved value updates when the panel reads the configuration back from HA.
 
-![Saved G13 tariff with the option to change it](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/taryfa.png)
+![Saved G13 tariff with the option to change it](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/taryfa.png)
 
 New configurations can select **TAURON Dystrybucja G11, G12, G12w and G13**. The calendar applies each profile’s rules, including seasons, weekdays and public holidays where relevant. Setup asks the operator to confirm that the tariff matches their contract and to select the meter’s clock basis. The catalogue also contains reference profiles for other operators. Existing saved profiles are retained according to their own rules. The tariff selector determines which profiles are available for new configurations. [Tariff catalogue](custom_components/deye_ems/tariff_profiles.json) · [Selection rules](custom_components/deye_ems/tariff_settings.py)
 
@@ -631,9 +631,9 @@ In **Model forecast → Plan until 07:00 → History**, rising SoC intervals sho
 
 ### G11 schedule / UPS
 
-Selecting G11 adds a dedicated **Harmonogram G11** tab. Configure six increasingly ordered start times (slot 1 fixed at midnight), charge/maintain or supply-from-battery mode, and a SoC threshold. Each charge/maintain slot can have its own grid-only charging current ceiling in A; Auto retains the previous regulation. EMS applies the active slot to Max A Grid Charge without limiting PV charging. This is a maximum: household demand, utility connection, BMS and inverter limits can reduce it, and reaching the SoC target stops grid charging. Saving in active control resumes through the safe zero/readback sequence and confirms all six Deye times, SoC thresholds and Grid Charge switches. When stopped, saving waits for Start. The same regulation path applies year-round; seasons and P10/P50 forecasts never overwrite the user schedule. When selected as the battery source, YamBMS supplies the live charge current limit and charge blocking status. The header shows the active slot and measured/target SoC, with no seasonal status once a G11 schedule is saved. TOP BALANCE and safety limits retain priority. Until a complete schedule is saved, G11 remains in observation and never writes the inverter. In every tariff, missing essential settings and inputs prevent manual and automatic activation; the header identifies what needs attention. [Desktop](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/g11-harmonogram.png) · [Phone](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/g11-harmonogram-telefon.png).
+Selecting G11 adds a dedicated **Harmonogram G11** tab. Configure six increasingly ordered start times (slot 1 fixed at midnight), charge/maintain or supply-from-battery mode, and a SoC threshold. Each charge/maintain slot can have its own grid-only charging current ceiling in A; Auto retains the previous regulation. EMS applies the active slot to Max A Grid Charge without limiting PV charging. This is a maximum: household demand, utility connection, BMS and inverter limits can reduce it, and reaching the SoC target stops grid charging. Saving in active control resumes through the safe zero/readback sequence and confirms all six Deye times, SoC thresholds and Grid Charge switches. When stopped, saving waits for Start. The same regulation path applies year-round; seasons and P10/P50 forecasts never overwrite the user schedule. When selected as the battery source, YamBMS supplies the live charge current limit and charge blocking status. The header shows the active slot and measured/target SoC, with no seasonal status once a G11 schedule is saved. TOP BALANCE and safety limits retain priority. Until a complete schedule is saved, G11 remains in observation and never writes the inverter. In every tariff, missing essential settings and inputs prevent manual and automatic activation; the header identifies what needs attention. [Desktop](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/g11-harmonogram.png) · [Phone](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/g11-harmonogram-telefon.png).
 
-For time-of-use tariffs the tariff cockpit shows the current rate zone, the permitted charging window and the next EMS SoC target. Calendar permission is not a charging command. A separate reserve line marks the configured floor; compact always-visible rows distinguish targets, recorded measurements and projections. When the EMS reserve is reached, the panel shows its value and measured utility import in the current low, high or flat tariff zone. The CT or GRID reading is independent of battery charging status. The history starts at local midnight of the current day. In flat-rate G11, all six TOU slots use the current planned target while grid charging is permitted, and the EMS minimum reserve during ordinary battery use. Reaching the target stops grid charging (Max A Grid Charge = 0 A). **What happened** and **What comes next** show all periods below the chart in chronological order without collapsing. The incomplete SoC history notice concerns Recorder history only, not current control. The always-visible tariff details show targets, the reserve and hours. [Phone view](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/plan-telefon.png) · [Reserve reached and grid import in the high-rate zone](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/plan-dolny-prog.png).
+For time-of-use tariffs the tariff cockpit shows the current rate zone, the permitted charging window and the next EMS SoC target. Calendar permission is not a charging command. A separate reserve line marks the configured floor; compact always-visible rows distinguish targets, recorded measurements and projections. When the EMS reserve is reached, the panel shows its value and measured utility import in the current low, high or flat tariff zone. The CT or GRID reading is independent of battery charging status. The history starts at local midnight of the current day. In flat-rate G11, all six TOU slots use the current planned target while grid charging is permitted, and the EMS minimum reserve during ordinary battery use. Reaching the target stops grid charging (Max A Grid Charge = 0 A). **What happened** and **What comes next** show all periods below the chart in chronological order without collapsing. The incomplete SoC history notice concerns Recorder history only, not current control. The always-visible tariff details show targets, the reserve and hours. [Phone view](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/plan-telefon.png) · [Reserve reached and grid import in the high-rate zone](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/plan-dolny-prog.png).
 
 A rising state of charge alone cannot identify the energy source. When the source is uncertain the panel reports charging without attributing it to the grid. EMS must confirm observation mode before measurement settings can be edited.
 
@@ -647,15 +647,15 @@ EMS recognizes earlier battery controllers by their naming patterns in the local
 
 In **Observation** mode, open **Configuration → Data sources → Choose profile**. Set **Battery data source** to **YamBMS**, then select **Show mappings for the prefix**.
 
-Expand or collapse [Other sources](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/kreator-zwiniety.png). Status updates preserve your choice and draft values during editing.
+Expand or collapse [Other sources](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/kreator-zwiniety.png). Status updates preserve your choice and draft values during editing.
 
-[![Deye EMS 5.2.4 YamBMS wizard showing four fields for battery bank 2 and a 4/4 result](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/kreator-yambms.png)](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/kreator-yambms.png)
+[![Deye EMS 5.2.5 YamBMS wizard showing four fields for battery bank 2 and a 4/4 result](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/kreator-yambms.png)](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/kreator-yambms.png)
 
-*Deye EMS 5.2.4 · Simulated data for battery bank 2.* **4/4** means HA found all four entities. Before selecting **Save profile and mappings**, check that the readings are current and belong to the same bank. Use the charge current limit in amperes and the number of BMS units blocking charging.
+*Deye EMS 5.2.5 · Simulated data for battery bank 2.* **4/4** means HA found all four entities. Before selecting **Save profile and mappings**, check that the readings are current and belong to the same bank. Use the charge current limit in amperes and the number of BMS units blocking charging.
 
 The **Grid battery charging** section, just below the installation readings, shows four values. These are the configured Deye limit without additional deductions, the battery limit, the available current and the current battery charging rate. The tile reads current directly from the Deye entity, including charging from both PV and grid. The **Cell balancing** section also shows live battery voltage from Deye.
 
-![YamBMS charge limit alongside Deye limits and battery current](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.4/preview/screenshots/5.2.4/technical/bateria-yambms.png)
+![YamBMS charge limit alongside Deye limits and battery current](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.5/preview/screenshots/5.2.5/technical/bateria-yambms.png)
 
 ### Installation and documentation
 
@@ -671,16 +671,16 @@ W obu trybach wewnętrzne CT Deye mierzy port GRID. W Zero Export To CT zewnętr
 
 Deye EMS można również osadzić w natywnym pulpicie Home Assistant. Deye EMS can also be embedded in a native Home Assistant dashboard. [Instalacja / Setup](INSTALL.md#deye-ems-w-natywnym-pulpicie-home-assistant)
 
-Poniższy przewodnik opisuje wydanie **5.2.4**. The layout below describes release **5.2.4**.
+Poniższy przewodnik opisuje wydanie **5.2.5**. The layout below describes release **5.2.5**.
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **5.2.4** |
-| [tests](tests) | Testy offline / Offline tests · **5.2.4** |
-| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **5.2.4** |
-| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **5.2.4** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **5.2.5** |
+| [tests](tests) | Testy offline / Offline tests · **5.2.5** |
+| [preview](preview) | Aktualny panel z danymi syntetycznymi / Current panel with synthetic data · **5.2.5** |
+| [release-notes](release-notes) | Notatki bieżącego wydania / Current release notes · **5.2.5** |
 
-Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Pełny opis zmian / Full changelog: [5.2.4](release-notes/5.2.4.md).
+Paczki ZIP i archiwum wersji są w [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Published ZIPs and release history are available in [GitHub Releases](https://github.com/gaszu/deye-ems/releases). Pełny opis zmian / Full changelog: [5.2.5](release-notes/5.2.5.md).
 
 
 ## Licencja / License
