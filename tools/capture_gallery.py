@@ -33,6 +33,8 @@ komunikat|overview|ladowanie=pomiar|||1200
 komunikaty|overview|komunikaty=top-balance|||1200
 konfiguracja|settings|konfiguracja=blokada|||1200
 koszty-taryf|tariff|koszt=auto||Oszczędność na G13|1200
+symulacja-tou-wynik|tariff||tou_result|Wynik porównania|1200
+symulacja-tou-wynik-telefon|tariff||tou_result|Wynik porównania|412
 kreator-yambms|settings||yambms|Źródła danych|1200
 kreator-zwiniety|settings||yambms_other|Źródła danych|1200
 letni-plan|forecast|letni=plan|||1200
@@ -133,6 +135,15 @@ def perform(page,action):
         page.locator("#color-scheme-save").click()
         page.wait_for_function("previewPanel.getAttribute('data-ems-color-scheme')==='technical'")
         tab(page,"overview")
+    elif action=="tou_result":
+        click_panel(page,"[data-sim-toggle]")
+        page.evaluate("""()=>{const draft={};for(let i=0;i<6;i++)Object.assign(draft,{['t'+i]:String(i*4).padStart(2,'0')+':00',['m'+i]:'discharge',['s'+i]:'30',['a'+i]:''});previewPanel.simState.draft=draft;previewPanel.render();}""")
+        click_panel(page,"#simulation-form [type=submit]")
+        result=page.locator("[data-result]")
+        page.wait_for_function("previewPanel.shadowRoot.querySelector('[data-result]')?.textContent.includes('Koszty po wyrównaniu')")
+        assert "Uzupełnienie energii" in result.inner_text()
+        assert "Szacowana oszczędność" in result.inner_text()
+        assert result.evaluate("el=>getComputedStyle(el).whiteSpace==='pre-line' && el.scrollWidth<=el.clientWidth+1")
     elif action=="source_ids": page.locator("#source-identifiers").click()
     elif action=="solar": page.locator("#source-choice-solar").click()
     elif action=="missing_source":
@@ -519,6 +530,13 @@ def capture(names,verify_only=False):
                 verify_tariff_periods(browser,server.server_port)
                 verify_interactions(browser,server.server_port)
                 verify_g11(browser,server.server_port)
+                for width in (1200,412,320):
+                    for scheme in ("technical","royal"):
+                        page=open_page(browser,server.server_port,width,"",1200,scheme=scheme)
+                        try:
+                            tab(page,"tariff");perform(page,"tou_result")
+                            assert page.locator("main").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+                        finally:page.close()
             else:
                 for name in names:
                     section,query,action,heading,width=SPECS[name]

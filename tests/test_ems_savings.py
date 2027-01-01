@@ -48,7 +48,10 @@ class Savings(unittest.IsolatedAsyncioTestCase):
     def test_storage_and_limits(self):
         rows,meter = fixture()
         rows[str(END-60)][-1] = 40
-        self.assertIsNone(simulate(rows,meter,END,1,SLOTS,PRICES)["savings"])
+        r = simulate(rows,meter,END,1,SLOTS,PRICES)
+        self.assertEqual(r["replacement_side"],"ems")
+        self.assertAlmostEqual(r["replacement_kwh"],1/(.90*.95))
+        self.assertAlmostEqual(r["savings"],-r["replacement_cost"])
         slots = [dict(s,mode="charge",soc=95,grid_current_a=200) for s in SLOTS]
         r = simulate(rows,meter,END,1,slots,PRICES)
         self.assertAlmostEqual(r["estimated"],3)
@@ -56,6 +59,50 @@ class Savings(unittest.IsolatedAsyncioTestCase):
         for row in rows.values():
             row[4]=4
         self.assertAlmostEqual(simulate(rows,meter,END,1,SLOTS,PRICES)["estimated"],0)
+
+    def test_equalized_reserve_both_directions_and_zero_gap(self):
+        rows,meter = fixture()
+        for final in (30,50,70):
+            rows[str(END-60)][-1] = final
+            r = simulate(rows,meter,END,1,SLOTS,PRICES)
+            cost = abs(final-50)/100*10/(.90*.95)*.96386
+            self.assertAlmostEqual(r["replacement_cost"],cost)
+            self.assertAlmostEqual(r["actual_adjusted"],r["actual"]+(cost if final<50 else 0))
+            self.assertAlmostEqual(r["model_adjusted"],r["model"]+(cost if final>50 else 0))
+            self.assertAlmostEqual(r["savings"],r["model_adjusted"]-r["actual_adjusted"])
+            self.assertEqual(r["replacement_side"],"ems" if final<50 else "tou" if final>50 else None)
+        rows,meter=fixture()
+        # A low-revision TOU drains the battery and consumes no grid energy,
+        # but the lower reserve cannot count as free energy.
+        for row in rows.values():
+            row[-1]=50
+        discharge_slots=[dict(slot,soc=20) for slot in SLOTS]
+        r=simulate(rows,meter,END,1,discharge_slots,PRICES)
+        self.assertAlmostEqual(r["estimated"],0)
+        self.assertEqual(r["replacement_side"],"tou")
+        self.assertAlmostEqual(r["replacement_kwh"],2/.95/.95/.90)
+        self.assertGreater(r["model_adjusted"],r["actual_adjusted"])
+        self.assertGreater(r["savings"],0)
+
+    def test_replacement_uses_flat_or_low_rate_of_last_billed_year(self):
+        end=int(datetime(2027,6,8,17,tzinfo=TZ).timestamp())
+        rows,meter=fixture(end)
+        for tariff in ("G11","G12","G12w","G13"):
+            for row in rows.values():
+                row[1]=tariff;row[-1]=70
+            r=simulate(rows,meter,end,1,SLOTS,PRICES)
+            zone="flat" if tariff=="G11" else "low"
+            self.assertAlmostEqual(r["replacement_rate"],PRICES["2027"][tariff+":"+zone])
+        end=int(datetime(2027,1,1,0,tzinfo=TZ).timestamp())
+        rows,meter=fixture(end)
+        rows[str(end-60)][-1]=70
+        self.assertEqual(simulate(rows,meter,end,1,SLOTS,PRICES)["replacement_year"],2026)
+        with self.assertRaisesRegex(ValueError,"Brak stawki uzupełnienia"):
+            end=int(datetime(2027,6,8,10,tzinfo=TZ).timestamp())
+            rows,meter=fixture(end)
+            for row in rows.values():
+                row[1]="G13";row[-1]=70
+            simulate(rows,meter,end,1,SLOTS,{"2027":{"G13:morning":1,"G13:evening":1}})
 
     async def test_runtime_evidence(self):
         for n in (1,3):

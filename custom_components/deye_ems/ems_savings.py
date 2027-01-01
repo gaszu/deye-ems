@@ -9,6 +9,9 @@ from .g11_schedule import validate_schedule
 from .tariff_calendar import WARSAW, _clock
 from .tariff_costs import RATES, billing_zone
 
+AC_TO_DC = .90
+STORAGE_EFFICIENCY = .95
+
 
 def observe(co):
     d, o = co.data, co._options
@@ -293,17 +296,39 @@ def simulate(rows, totals, end, hours, slots, prices, *, import_samples=None):
         extra = 0
         if slot["mode"] == "charge":
             extra = min(head, min(grid,volts*slot["grid_current_a"],cap-surplus,
-                        max(0,target-storage)*60/.95)/.90)
-            storage += extra*.90*.95/60
+                        max(0,target-storage)*60/STORAGE_EFFICIENCY)/AC_TO_DC)
+            storage += extra*AC_TO_DC*STORAGE_EFFICIENCY/60
         imported = (load-solar-draw+extra)/60
         estimated += imported
         model += imported*price
     final = history[-1][-1]
-    gap = storage-final*capacity/100
+    actual_stored = final*capacity/100
+    gap = storage-actual_stored
+    # Compare both variants at the greater closing reserve. Assign the same
+    # replacement price to the missing stored energy, regardless of which
+    # variant ran down the battery. This is a valuation, not a future charge.
+    if abs(gap) < 1e-6:
+        gap = 0.
+    year = datetime.fromtimestamp(end-1,_clock(basis)).year
+    zone = "flat" if tariff == "G11" else "low"
+    rate = prices.get(str(year),{}).get(tariff+":"+zone)
+    if type(rate) not in (int,float) or not isfinite(rate) or not 0 <= rate <= 100:
+        if gap:
+            raise ValueError(f"Brak stawki uzupełnienia energii dla {tariff} na {year}.")
+        rate = None
+    replacement_kwh = abs(gap)/(AC_TO_DC*STORAGE_EFFICIENCY)
+    replacement_cost = replacement_kwh*rate if gap else 0.
+    actual_adjusted = actual + (replacement_cost if gap > 0 else 0.)
+    model_adjusted = model + (replacement_cost if gap < 0 else 0.)
     return dict(start=start,end=end,minutes=present,tariff=tariff,actual=actual,model=model,
                 measured=measured,estimated=estimated,initial=soc,final=final,capacity=capacity,
-                simulated=storage*100/capacity,gap=gap,difference=model-actual,
-                savings=model-actual if abs(gap)<1e-6 else None)
+                simulated=storage*100/capacity,gap=gap,actual_stored_kwh=actual_stored,
+                simulated_stored_kwh=storage,replacement_kwh=replacement_kwh,
+                replacement_cost=replacement_cost,replacement_rate=rate,replacement_year=year,
+                replacement_side="ems" if gap > 0 else "tou" if gap < 0 else None,
+                actual_adjusted=actual_adjusted,model_adjusted=model_adjusted,
+                raw_difference=model-actual,difference=model_adjusted-actual_adjusted,
+                savings=model_adjusted-actual_adjusted)
 
 
 async def compare(co,hass,msg):
@@ -382,8 +407,8 @@ async def compare(co,hass,msg):
             rows=recorder_rows(powers,start,end,step,config=cfg,initial=initial,final=final,limits=limits)
             result=simulate(rows,{},end,(end-start)//3600,msg["slots"],msg["prices"],import_samples=samples)
             # The selected active mode is evidence of user intent, not physical
-            # execution of commands. Keep equal stored energy as a prerequisite
-            # for a comparable cost; current settings are still estimates.
+            # execution of commands. The replacement-energy adjustment makes
+            # the closing reserves comparable; current settings are estimates.
             message = ("Tryb sterowania EMS był włączony. Wynik to szacunek na podstawie pomiarów i obecnych ustawień."
                        if active else "To szacunek. Nie potwierdzono sterowania EMS w całym wybranym okresie.")
             result.update(hours=(end-start)//3600,resolution_minutes=step//60,
