@@ -2,6 +2,10 @@
 
 Dla falownika 1F EMS używa łącznej mocy GRID i LOAD, także przy podłączeniu do L2 lub L3. Bilansowanie faz dotyczy tylko falownika 3F. Osobne pomiary CT L1–L3 dotyczą przyłącza 3F. Panel i kreator pomijają nieużywane pola fazowe i zachowują ich zapisane przypisania.
 
+## Aktualizacja do 5.2.4
+
+Symulacja TOU pobiera początkowy i końcowy SoC z historii przypisanego falownika Deye. Jeśli dokładnych odczytów już nie ma, wykorzystuje dostępne statystyki tego samego sensora i oznacza je jako szacunek. Nie zmienia to źródła SoC używanego do sterowania. Po kliknięciu Oblicz oszczędności panel informuje o oczekiwaniu, zakończeniu lub konkretnej przyczynie przerwania. Zapisane sloty, limity, źródła i tryb bez migracji; restart Core po aktualizacji.
+
 ## Aktualizacja do 5.2.3
 
 Porównanie EMS ze stałym TOU dolicza koszt uzupełnienia energii do wariantu, który kończy z mniejszym zapasem. Wynik pokazuje oddzielnie koszty, zapas, koszt wyrównania i oszczędność. Ujednolicono opis ładowania z PV w planie. Zapisane sloty, źródła, limity i tryb sterowania pozostają bez zmian. Po aktualizacji zrestartuj Core i odśwież panel. Powrót do 5.2.2 nie wymaga migracji.

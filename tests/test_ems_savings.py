@@ -8,7 +8,8 @@ from test_runtime import Harness, TZ, stubs
 from test_tariff_runtime import options
 
 with patch.dict(sys.modules, stubs):
-    from runtime_offline.ems_savings import simulate, observe, comparison_period, recorder_rows, _held_state
+    from runtime_offline.ems_savings import (simulate, observe, comparison_period, recorder_rows, _held_state,
+        history_soc_sources, history_soc_pair)
     from runtime_offline.tariff_prices import bundled, validate
 
 END = int(datetime(2027,1,1,1,tzinfo=TZ).timestamp())
@@ -151,7 +152,7 @@ class Savings(unittest.IsolatedAsyncioTestCase):
             return {entity:[dict(start=t,mean=0 if entity==co._sources["pv_power"] else 2000)
                       for t in range(int(begin.timestamp()),int(stop.timestamp()),300)] for entity in ids}
         def states(hass,begin,stop,**kwargs):
-            return {co._sources["soc"]:[SimpleNamespace(state="50",attributes={"unit_of_measurement":"%"},last_updated=stop-timedelta(minutes=1))]}
+            return {"sensor.deye_inverter_battery_bms_soc":[SimpleNamespace(state="50",attributes={"unit_of_measurement":"%"},last_updated=stop-timedelta(minutes=1))]} if "sensor.deye_inverter_battery_bms_soc" in kwargs["entity_ids"] else {}
         stats.statistics_during_period=read
         history.get_significant_states=states
         msg=dict(id=1,type="deye_ems/ems_savings",entity="sensor.fixture_import",hours=1,
@@ -168,9 +169,44 @@ class Savings(unittest.IsolatedAsyncioTestCase):
         result=conn.results[0][1]
         self.assertEqual(result["resolution_minutes"],5)
         self.assertAlmostEqual(result["actual"],2)
+        self.assertEqual(result["soc_history_source"],"sensor.deye_inverter_battery_bms_soc")
+        self.assertFalse(result["soc_history_estimated"])
         self.assertIsNone(result["savings"])
         self.assertFalse(result["ems_active_verified"])
         self.assertFalse(h.calls)
+
+    def test_history_soc_different_live_bms_and_custom_prefix(self):
+        from types import SimpleNamespace
+        co=SimpleNamespace(_options=dict(entity_prefix="deye_abc_",inverter_phases=3,battery_source_profile="yambms"),
+                           _sources=dict(soc="sensor.yambms_1_battery_soc",battery_power="sensor.deye_abc_battery_power"))
+        self.assertEqual(history_soc_sources(co),["sensor.deye_abc_battery_bms_soc"])
+        co._options["inverter_phases"]=1
+        self.assertEqual(history_soc_sources(co),["sensor.deye_abc_battery_bms_soc","sensor.deye_abc_battery"])
+        co._sources["soc"]="sensor.deye_abc_battery"
+        self.assertEqual(history_soc_sources(co)[0],"sensor.deye_abc_battery")
+
+    def test_history_soc_uses_different_exact_source_or_retained_statistics(self):
+        from types import SimpleNamespace
+        from datetime import timezone,timedelta
+        deye="sensor.deye_inverter_battery_bms_soc"
+        alias="sensor.deye_inverter_battery"
+        start,end=END-3600,END
+        def states(hass,begin,stop,**kw):
+            if kw["entity_ids"]==[deye] and int(stop.timestamp())==end+1:
+                return {deye:[SimpleNamespace(state="95",attributes={"unit_of_measurement":"%"},last_updated=stop-timedelta(seconds=1))]}
+            return {}
+        def stats(hass,begin,stop,ids,period,units,fields):
+            if ids=={deye} and period=="hour" and int(stop.timestamp())==start:
+                return {deye:[dict(start=int(begin.timestamp()),mean=21)]}
+            return {}
+        a,b,meta=history_soc_pair(None,states,stats,[deye,alias],start,end)
+        self.assertEqual((a,b),(21,95))
+        self.assertEqual(meta["soc_history_source"],deye)
+        self.assertTrue(meta["soc_history_estimated"])
+        self.assertEqual(meta["soc_history_start_kind"],"hour")
+        self.assertEqual(meta["soc_history_end_kind"],"measurement")
+        with self.assertRaisesRegex(ValueError,"Brakuje historii SoC falownika Deye.*01.01.2027"):
+            history_soc_pair(None,states,lambda *a,**kw:{},[deye],start,end)
 
     async def test_no_new_minute_store_or_listener(self):
         from unittest.mock import Mock

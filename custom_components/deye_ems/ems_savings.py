@@ -124,6 +124,87 @@ def _state_at(states, end, unit, low, high, *, max_age=7200):
     return value
 
 
+
+def history_soc_sources(co):
+    """Use the configured Deye's historical SoC, not the live external BMS.
+
+    Never silently select another inverter by a generic entity name. The
+    mapped inverter power entity confirms the prefix, including older entries.
+    """
+    sources = co._sources
+    prefix = co._options.get("entity_prefix")
+    if isinstance(prefix,str) and prefix.rstrip("_"):
+        prefix = prefix.rstrip("_")+"_"
+    else:
+        prefix = None
+    inferred = []
+    for key,suffix in (("battery_power","battery_power"),("grid_power","internal_ct_power"),
+                       ("load_power","load_power"),("pv_power","pv_power")):
+        entity=sources.get(key) or ""
+        if entity.startswith("sensor.") and entity.endswith("_"+suffix):
+            value=entity[7:-len(suffix)]
+            if value not in inferred:
+                inferred.append(value)
+    if prefix not in inferred:
+        prefix=inferred[0] if len(inferred)==1 else None
+    if not prefix:
+        # A manually named Deye SoC is an established binding only in a Deye profile.
+        selected=sources.get("soc")
+        return [selected] if co._options.get("battery_source_profile")=="deye" and selected else []
+    candidates=[f"sensor.{prefix}battery_bms_soc"]
+    if co._options.get("inverter_phases")==1:
+        candidates.append(f"sensor.{prefix}battery")
+    selected=sources.get("soc")
+    if selected in candidates:
+        candidates.remove(selected);candidates.insert(0,selected)
+    return candidates
+
+
+def history_soc_boundary(hass, read_states, read_stats, entity, stamp):
+    boundary=datetime.fromtimestamp(stamp,timezone.utc)
+    try:
+        history=read_states(hass,boundary-timedelta(hours=2),boundary+timedelta(seconds=1),
+                            entity_ids=[entity],include_start_time_state=False,significant_changes_only=False)
+        value=_state_at(history.get(entity,[]),stamp,"%",0,100)
+    except (ValueError,TypeError,KeyError,AttributeError,RuntimeError):
+        value=None
+    if value is not None:
+        return value,"measurement"
+    # Recorder may have purged raw states while retaining statistics. A mean
+    # of the preceding complete band is an approximate boundary value only.
+    for period,seconds in (("5minute",300),("hour",3600)):
+        try:
+            stats=read_stats(hass,boundary-timedelta(seconds=seconds),boundary,{entity},period,{}, {"mean"})
+            value=_index(stats,entity,"mean").get(stamp-seconds)
+        except (ValueError,TypeError,KeyError,AttributeError,RuntimeError):
+            continue
+        if value is not None and 0 <= value <= 100:
+            return value,period
+    return None,None
+
+
+def history_soc_pair(hass,read_states,read_stats,candidates,start,end):
+    """Use one consistent Deye sensor for both boundaries, prefer actual states."""
+    best=None
+    missing=[start,end]
+    for entity in candidates:
+        pair=[history_soc_boundary(hass,read_states,read_stats,entity,stamp) for stamp in (start,end)]
+        gaps=[stamp for stamp,(value,_) in zip((start,end),pair) if value is None]
+        if not gaps:
+            estimated=sum(kind!="measurement" for _,kind in pair)
+            if best is None or estimated<best[0]:
+                best=(estimated,entity,pair)
+            if not estimated:
+                break
+        elif len(gaps)<len(missing):
+            missing=gaps
+    if best is None:
+        dates=", ".join(datetime.fromtimestamp(stamp,WARSAW).strftime("%d.%m.%Y %H:%M") for stamp in missing)
+        raise ValueError("Brakuje historii SoC falownika Deye dla: "+dates+". Wybierz okres z dostępnymi pomiarami.")
+    estimated,entity,pair=best
+    return pair[0][0],pair[1][0],dict(soc_history_source=entity,soc_history_estimated=bool(estimated),
+                                    soc_history_start_kind=pair[0][1],soc_history_end_kind=pair[1][1])
+
 def _held_state(states, start, end, expected):
     """Recorder's state at start plus every recorded change in the interval.
 
@@ -339,9 +420,10 @@ async def compare(co,hass,msg):
     start,end = comparison_period(msg,now)
     if co is None or not hasattr(co,"savings_lock") or co.savings_lock.locked():
         raise ValueError("Porównanie jest chwilowo niedostępne. Spróbuj ponownie.")
-    cfg,sources,soc,limit_ids = _configuration(co)
-    if not soc:
-        raise ValueError("Wybierz źródło poziomu naładowania magazynu.")
+    cfg,sources,_,limit_ids = _configuration(co)
+    soc_sources=history_soc_sources(co)
+    if not soc_sources:
+        raise ValueError("Nie rozpoznano źródła historii SoC falownika Deye. Sprawdź przypisania falownika.")
     from .import_history import import_sources, collect_import
     import_boundary, candidates, label = import_sources(co,hass,msg.get("entity",""))
     try:
@@ -349,10 +431,10 @@ async def compare(co,hass,msg):
     except (AttributeError,ImportError,RuntimeError):
         mode,telemetry = None,None
     async with co.savings_lock:
-        key = (import_boundary,tuple(candidates),label,start,end,tuple(sources.items()),soc,tuple(limit_ids.items()),mode,telemetry)
+        key = (import_boundary,tuple(candidates),label,start,end,tuple(sources.items()),tuple(soc_sources),tuple(limit_ids.items()),mode,telemetry)
         cached = getattr(co,"savings_recorder_cache",None)
         if cached and cached[0]==key and now < cached[1]:
-            samples,import_info,powers,initial,final,step,limits,active = cached[2]
+            samples,import_info,powers,initial,final,step,limits,active,soc_info = cached[2]
         else:
             recorder=get_instance(hass)
             def collect():
@@ -380,14 +462,7 @@ async def compare(co,hass,msg):
                         limits={k:_index(limits_stats,v,"min") for k,v in limit_ids.items() if v}
                     except (ValueError,TypeError,KeyError,RuntimeError):
                         pass
-                values=[]
-                for stamp in (start,end):
-                    boundary=datetime.fromtimestamp(stamp,timezone.utc)
-                    history=get_significant_states(hass,boundary-timedelta(hours=2),boundary+timedelta(seconds=1),
-                            entity_ids=[soc],include_start_time_state=False,significant_changes_only=False)
-                    values.append(_state_at(history.get(soc,[]),stamp,"%",0,100))
-                if any(v is None for v in values):
-                    raise ValueError("Brakuje poziomu naładowania magazynu na początku lub końcu okresu.")
+                initial,final,soc_info=history_soc_pair(hass,get_significant_states,statistics_during_period,soc_sources,start,end)
                 active = False
                 if mode:
                     try:
@@ -400,9 +475,12 @@ async def compare(co,hass,msg):
                             active=active and _held_state(evidence[telemetry],start,end,"on")
                     except (ValueError,TypeError,KeyError,AttributeError,RuntimeError):
                         active=False
-                return samples,import_info,powers,*values,step,limits,active
-            samples,import_info,powers,initial,final,step,limits,active = await asyncio.wait_for(recorder.async_add_executor_job(collect),25)
-            co.savings_recorder_cache=(key,now+timedelta(minutes=5),(samples,import_info,powers,initial,final,step,limits,active))
+                return samples,import_info,powers,initial,final,step,limits,active,soc_info
+            try:
+                samples,import_info,powers,initial,final,step,limits,active,soc_info = await asyncio.wait_for(recorder.async_add_executor_job(collect),25)
+            except TimeoutError as exc:
+                raise ValueError("Pobieranie historii trwało zbyt długo. Spróbuj ponownie lub wybierz krótszy okres.") from exc
+            co.savings_recorder_cache=(key,now+timedelta(minutes=5),(samples,import_info,powers,initial,final,step,limits,active,soc_info))
         def calculate():
             rows=recorder_rows(powers,start,end,step,config=cfg,initial=initial,final=final,limits=limits)
             result=simulate(rows,{},end,(end-start)//3600,msg["slots"],msg["prices"],import_samples=samples)
@@ -413,6 +491,6 @@ async def compare(co,hass,msg):
                        if active else "To szacunek. Nie potwierdzono sterowania EMS w całym wybranym okresie.")
             result.update(hours=(end-start)//3600,resolution_minutes=step//60,
                           historical_assumptions=True,ems_active_verified=active,active=active,
-                          savings=result["savings"] if active and not import_info["import_estimated"] else None,message=message,**import_info)
+                          savings=result["savings"] if active and not import_info["import_estimated"] else None,message=message,**import_info,**soc_info)
             return result
         return await hass.async_add_executor_job(calculate)

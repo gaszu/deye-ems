@@ -1,6 +1,6 @@
 /* Deye EMS panel: native web component, no CDN, framework or external service. */
 const PANEL_TAG = "deye-ems-panel-standalone";
-const PANEL_VERSION = "5.2.3";
+const PANEL_VERSION = "5.2.4";
 const PANEL_SECTION_STORAGE = "deye_ems:last-panel-section";
 const TARIFF_COST_GROUPS=[
   ["G11",[["flat","Cała doba"]]],
@@ -3008,7 +3008,9 @@ class DeyeEMSPanel extends HTMLElement {
         this.simState=this.simDrafts.get(key)||{draft:load(key)||{},dates:applied,applied,note:"",dateNote:""};
         this.simDrafts.set(key,this.simState);
       }
+      const interrupted=this.simBusy&&this.simKey===key;
       this.simKey=key;this.simScope=scope;this.simText="";this.simBusy=false;this.simSeq=(this.simSeq||0)+1;
+      this.simFeedback=interrupted?{level:"warning",text:"Dane instalacji się zmieniły. Uruchom obliczenia ponownie."}:null;
     }
     const {draft:d,dates,note,dateNote}=this.simState;
     const select=(id,items)=>'<select required name="'+id+'">'+items.map(([v,label])=>'<option value="'+v+'" '+(String(v)===d[id]?'selected':'')+'>'+label+'</option>').join("")+'</select>';
@@ -3023,7 +3025,18 @@ class DeyeEMSPanel extends HTMLElement {
       [["start_date","Od"],["end_date","Do"]].map(([k,label])=>'<label>'+label+' <input style="max-width:100%;box-sizing:border-box" name="'+k+'" type="date" max="'+this.simulationToday()+'" value="'+esc(dates[k]??"")+'"></label>').join("")+
       '<button type="button" data-apply-dates>Zastosuj</button><p role="status" data-date-note>'+esc(dateNote)+'</p>'+
       '<p><button type="submit" '+(this.simBusy?"disabled":"")+'>'+(this.simBusy?"Obliczanie…":"Oblicz oszczędności")+'</button></p>'+
+      this.simulationStatusHtml()+
       '<p>Wynik jest szacunkiem dla wpisanego harmonogramu.</p><h3>Wynik porównania</h3><p data-result role="status" style="white-space:pre-line;overflow-wrap:anywhere">'+esc(this.simText)+'</p></form>':"")+'</section>';
+  }
+  simulationStatusHtml(){
+    const state=this.simFeedback;
+    return '<div data-sim-feedback role="status" aria-live="polite"'+(state?' class="notice" data-severity="'+state.level+'"':' hidden')+'>'+
+      (state?this.noticeSeverityLabel(state.level)+esc(state.text):"")+'</div>';
+  }
+  simulationStatus(level,text){
+    this.simFeedback=text?{level,text}:null;
+    const node=this.shadowRoot.getElementById("simulation-form")?.querySelector("[data-sim-feedback]");
+    if(node){node.hidden=!text;node.className=text?"notice":"";node.setAttribute?.("data-severity",level);node.innerHTML=text?this.noticeSeverityLabel(level)+esc(text):"";}
   }
   simulationResultText(r){
     const n=(v,d=2)=>Number.isFinite(v)?v.toLocaleString("pl-PL",{minimumFractionDigits:d,maximumFractionDigits:d}):"brak danych";
@@ -3048,6 +3061,7 @@ class DeyeEMSPanel extends HTMLElement {
       else if(valid)lines.push(delta>0?"Szacowana oszczędność dzięki EMS: "+n(delta)+" zł.":"Szacowana oszczędność przy stałym TOU: "+n(-delta)+" zł.");
       else lines.push("Szacowana różnica: "+n(Math.abs(delta))+" zł na korzyść "+(delta>0?(r.ems_active_verified===true?"EMS":"rzeczywistego zużycia"):"stałego TOU")+".");
     }
+    if(r.soc_history_source)lines.push(r.soc_history_estimated?"SoC z historii falownika Deye. Brak dokładnego odczytu zastąpiono średnią ze statystyk Recorder.":"SoC początkowy i końcowy z historii falownika Deye.");
     if(r.import_estimated)lines.push("Pobór z sieci jest szacowany na podstawie mocy, nie z licznika energii.");
     if(r.ems_active_verified!==true)lines.push("Nie potwierdzono pracy EMS przez cały okres. To nie jest potwierdzona oszczędność dzięki EMS.");
     else lines.push("To szacunek na podstawie pomiarów i obecnych ustawień. Wyrównanie nie oznacza rzeczywistego dodatkowego ładowania.");
@@ -3072,6 +3086,8 @@ class DeyeEMSPanel extends HTMLElement {
     };
     form.oninput=form.onchange=e=>{
       read();note("",e.target.name.startsWith("start_date")||e.target.name.startsWith("end_date"));this.simText="";form.querySelector("[data-result]").textContent="";
+      if(this.simBusy)this.simulationStatus("info","Parametry zostały zmienione. Poczekaj na zakończenie poprzednich obliczeń.");
+      else this.simulationStatus("info","");
     };
     const save=(id,data)=>{
       if(!key||this.simKey!==key)throw Error("Nie rozpoznano instalacji.");
@@ -3096,26 +3112,33 @@ class DeyeEMSPanel extends HTMLElement {
     form.onsubmit=async e=>{
       e.preventDefault();if(this.simBusy)return;
       read();const d=st.draft,range=st.dates,seq=this.simSeq;
-      if(!key)return note("Nie rozpoznano instalacji.");
+      this.simText="";form.querySelector("[data-result]").textContent="";
+      const invalid=message=>this.simulationStatus("warning",message);
+      if(!key)return invalid("Nie rozpoznano instalacji.");
       let slots;
-      try{slots=this.simulationSlots(d);}catch(err){return note(err.message);}
+      try{slots=this.simulationSlots(d);}catch(err){return invalid(err.message);}
       const error=this.simulationDatesError(range);
-      if(error||JSON.stringify(range)!==JSON.stringify(st.applied))return note(error||"Kliknij Zastosuj, aby potwierdzić daty.",true);
+      if(error||JSON.stringify(range)!==JSON.stringify(st.applied))return invalid(error||"Kliknij Zastosuj, aby potwierdzić daty.");
       const prices={},year=tariffCostYear();
       const first=Number(range.start_date.slice(0,4)),last=Number(range.end_date.slice(0,4));
       for(const y of new Set([String(first-1),String(first),String(last),String(last+1)])){
         const values=y===year?(this.costInputs??{}):(this.savedTariffCostRates(undefined,y)??this.payload?.price_catalog?.[y]?.rates??TAURON_PRICES[y]?.rates??{});
         prices[y]=Object.fromEntries(TARIFF_RATE_KEYS.filter(k=>String(values[k]??"").trim()).map(k=>[k,Number(values[k])]));
       }
-      this.simBusy=true;this.simText="";this.render();
-      let text;
+      this.simBusy=true;this.simText="";this.simulationStatus("info","Pobieram pomiary z historii i obliczam oszczędności. Proszę czekać…");this.render();
+      let text="",failure="",timer;
       try{
-        const r=await this._hass.callWS({type:"deye_ems/ems_savings",entity:this.costInputs?.entity||"",slots,...range,prices});
+        const request=this._hass.callWS({type:"deye_ems/ems_savings",entity:this.costInputs?.entity||"",slots,...range,prices});
+        const r=await Promise.race([request,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("Obliczenia trwają zbyt długo. Spróbuj ponownie lub wybierz krótszy okres.")),45000);})]);
         text=this.simulationResultText(r);
-      }catch(err){text=err?.message||"Brakuje pomiarów potrzebnych do obliczeń.";}
+      }catch(err){failure=err?.message||"Brakuje pomiarów potrzebnych do obliczeń.";}
+      finally{clearTimeout(timer);}
       if(scope===this.simScope&&seq===this.simSeq){
         this.simBusy=false;
-        if(JSON.stringify(st.draft)===JSON.stringify(d)&&JSON.stringify(st.dates)===JSON.stringify(range))this.simText=text;
+        if(JSON.stringify(st.draft)===JSON.stringify(d)&&JSON.stringify(st.dates)===JSON.stringify(range)){
+          this.simText=text;
+          this.simulationStatus(failure?"error":"success",failure||"Obliczenia zakończone.");
+        }else this.simulationStatus("warning","Parametry zostały zmienione. Uruchom obliczenia ponownie.");
         const active=this.shadowRoot.getElementById("simulation-form");
         if(active){
           active.querySelector("[data-result]").textContent=this.simText;

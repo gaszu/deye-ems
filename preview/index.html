@@ -742,7 +742,8 @@
       return {start,end,tariff:"G13",actual,model,measured:45,estimated:38,initial:90,final:90,simulated:30,
         actual_stored_kwh:18,simulated_stored_kwh:6,gap:-12,replacement_side:"tou",replacement_kwh,replacement_rate:rate,
         replacement_year:year,replacement_cost,actual_adjusted:actual,model_adjusted:model+replacement_cost,
-        difference:model+replacement_cost-actual,savings:model+replacement_cost-actual,ems_active_verified:true,import_estimated:false};
+        difference:model+replacement_cost-actual,savings:model+replacement_cost-actual,ems_active_verified:true,import_estimated:false,
+        soc_history_source:"sensor.demo_deye_battery_bms_soc",soc_history_estimated:true};
     }
     if(message.command==="color_scheme")example.appearance={color_scheme:message.value};
     if(message.command==="g11_schedule"){

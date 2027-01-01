@@ -519,6 +519,31 @@ def verify_g11(browser, port):
             page.close()
 
 
+
+def verify_tou_feedback(browser,port):
+    """The real form must visibly acknowledge a slow or unsuccessful request."""
+    for width in (1200,412,320):
+        for scheme in ("technical","royal"):
+            page=open_page(browser,port,width,"",1200,scheme=scheme)
+            try:
+                tab(page,"tariff");click_panel(page,"[data-sim-toggle]")
+                page.evaluate("""()=>{const draft={};for(let i=0;i<6;i++)Object.assign(draft,{['t'+i]:String(i*4).padStart(2,'0')+':00',['m'+i]:'discharge',['s'+i]:'20',['a'+i]:''});
+                    previewPanel.simState.draft=draft;previewPanel.render();const h=previewPanel._hass,old=h.callWS;
+                    h.callWS=function(m){return m.type==='deye_ems/ems_savings'?new Promise((resolve,reject)=>window.rejectSim=reject):old.call(this,m)};}""")
+                click_panel(page,"#simulation-form [type=submit]")
+                status=page.locator("[data-sim-feedback]")
+                assert status.is_visible() and status.get_attribute("data-severity")=="info"
+                assert "Proszę czekać" in status.inner_text()
+                assert page.locator("#simulation-form [type=submit]").is_disabled()
+                page.evaluate("()=>window.rejectSim(Error('Brakuje historii SoC falownika Deye dla 01.12.2026'))")
+                page.wait_for_function("previewPanel.shadowRoot.querySelector('[data-sim-feedback]').dataset.severity==='error'")
+                assert "Brakuje historii SoC" in status.inner_text()
+                assert page.locator("#simulation-form [type=submit]").is_enabled()
+                assert page.locator("main").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+                page.mouse.move(1,1);page.wait_for_timeout(150);verify_button_style(page)
+                print(f"TOU pending and error verified: {scheme}, {width}px",flush=True)
+            finally:page.close()
+
 def capture(names,verify_only=False):
     server=ThreadingHTTPServer(("127.0.0.1",0),partial(PreviewHandler,directory=ROOT))
     Thread(target=server.serve_forever,daemon=True).start()
@@ -530,6 +555,7 @@ def capture(names,verify_only=False):
                 verify_tariff_periods(browser,server.server_port)
                 verify_interactions(browser,server.server_port)
                 verify_g11(browser,server.server_port)
+                verify_tou_feedback(browser,server.server_port)
                 for width in (1200,412,320):
                     for scheme in ("technical","royal"):
                         page=open_page(browser,server.server_port,width,"",1200,scheme=scheme)
