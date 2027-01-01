@@ -59,7 +59,7 @@ def timeline_samples(start, through, samples, cuts=()):
 
 
 def charge_origin(battery, port, load, pv, utility=None):
-    """Conservative power balance in W. No switch, setpoint or forecast is evidence."""
+    """Conservative power balance in W; positive permission is not proof of charging."""
     from math import isfinite
     if any(type(v) not in (int, float) or not isfinite(v) or abs(v) > 1000000
            for v in (battery, port, load, pv, utility if utility is not None else port)):
@@ -117,7 +117,60 @@ def _power_series(states):
     return sorted(samples), samples
 
 
-def _origin_between(series, start, end, allowed):
+def _setting_series(states):
+    """Recorder's held grid-charge limit; zero A is a prohibition, not a power reading."""
+    from math import isfinite
+    samples = {}
+    for state in states:
+        stamp = state.last_updated
+        if stamp.tzinfo is None:
+            continue
+        value = None
+        if state.attributes.get("unit_of_measurement") == "A" and not state.attributes.get("restored"):
+            try:
+                current = float(state.state)
+                if isfinite(current) and current >= 0:
+                    value = current
+            except (TypeError, ValueError, OverflowError):
+                pass
+        samples[stamp.timestamp()] = value
+    return sorted(samples), samples
+
+
+def _zero_setting(series, start, end):
+    """True for confirmed zero throughout, False for no zero, None for partial zero.
+
+    A missing/invalid state never proves zero. A change at the right boundary
+    belongs to the next interval. No use of the live setting in past history.
+    """
+    times, samples = series
+    index = bisect_right(times, start)-1
+    values = ([samples[times[index]]] if index >= 0 else [None])
+    values += [samples[t] for t in times[bisect_right(times, start):bisect_left(times, end)]]
+    if all(v == 0 for v in values):
+        return True
+    if any(v == 0 for v in values):
+        return None
+    return False
+
+
+def _pv_without_grid(battery, pv):
+    """Measured charging and PV confirm the only enabled charging source.
+
+    A contradictory sample or missing PV remains unknown; transient GRID/CT
+    imports for loads are irrelevant while the historical inverter limit is zero.
+    """
+    from math import isfinite
+    if any(type(v) not in (int, float) or not isfinite(v) or abs(v) > 1000000
+           for v in (battery, pv)) or pv < 0:
+        return None
+    if battery >= 0:
+        return "idle"
+    charge = -battery
+    return "pv" if charge >= 100 and pv > 50 and pv >= charge-max(100, .03*charge) else None
+
+
+def _origin_between(series, start, end, allowed, setting=((), {})):
     # Evaluate every recorded battery report. Require coverage at both
     # edges and reject gaps, stale channels and asynchronous snapshots.
     times = series[0][0]
@@ -126,7 +179,7 @@ def _origin_between(series, start, end, allowed):
         return None
     found = set()
     last = start
-    count = covered = energy = confirmed = 0
+    count = covered = energy = confirmed = grid_count = 0
     for stamp, until in zip(stamps, stamps[1:]+[end]):
         seconds = min(60, until-stamp)
         watts = max(0, -(series[0][1][stamp] or 0))
@@ -136,36 +189,50 @@ def _origin_between(series, start, end, allowed):
         values = []
         # Device channels arrive in arbitrary order. Match the nearest
         # report in this same interval, never across a zone boundary.
-        for times, samples in series:
+        zero = _zero_setting(setting, stamp, min(until, end))
+        channels = (series[0], series[3]) if zero is True else series
+        for times, samples in channels:
             i = bisect_left(times, stamp)
             nearest = min((t for t in times[max(0, i-1):i+1] if start <= t < end),
                           key=lambda t: abs(t-stamp), default=None)
             if nearest is None or abs(nearest-stamp) > 10 or samples[nearest] is None:
                 break
             values.append(samples[nearest])
-        origin = charge_origin(*values) if len(values) == len(series) else None
+        origin = (None if zero is None or len(values) != len(channels) else
+                  _pv_without_grid(*values) if zero is True else charge_origin(*values))
         if origin is None:
+            # With a confirmed 0 A register, conflicting measured frames do not
+            # create a second charging source. They still break power evidence
+            # if a channel is missing. Count energy/time only when confirmed.
+            if zero is True and len(values) == len(channels):
+                last = stamp
             continue
         covered += seconds
         confirmed += watts*seconds
         if origin != "idle":
             count += 1
             found.add(origin)
+            grid_count += origin in ("grid", "mixed")
         last = stamp
     if count < 2 or covered < .75*(end-start) or confirmed < .75*energy or end-last > 60:
         return None
     if found == {"pv"}:
         return "pv"
+    # One isolated AC imbalance cannot label a full quarter hour as grid
+    # charging. An ambiguous real import remains unclassified, not invented PV.
+    if grid_count < 2:
+        return None
     if type(allowed) is not bool:
         return None
     return ("grid" if found == {"grid"} else "mixed") + ("_allowed" if allowed else "_forbidden")
 
 
-def annotate_charging(trace, zones, entities, records):
+def annotate_charging(trace, zones, entities, records, setting_records=()):
     """Called in the Recorder worker. Only short source codes leave this layer."""
     if not all(entities) or len(set(entities)) != len(entities):
         return trace
     series = [_power_series(records.get(entity, [])) for entity in entities]
+    setting = _setting_series(setting_records)
     result = [dict(row) for row in trace]
     for before, after in zip(result, result[1:]):
         if (after["gap_before"] or before["soc"] is None or after["soc"] is None
@@ -173,16 +240,17 @@ def annotate_charging(trace, zones, entities, records):
             continue
         start, end = (datetime.fromisoformat(row["at"]).timestamp() for row in (before, after))
         allowed = next((permission for a, b, permission in zones if a <= start < end <= b), None)
-        source = _origin_between(series, start, end, allowed)
+        source = _origin_between(series, start, end, allowed, setting)
         if source:
             after["charge_before"] = source
     return result
 
-def statistical_origin(stats, entities, start, end, allowed):
+def statistical_origin(stats, entities, start, end, allowed, setting_records=()):
     """Only whole, aligned 5-minute windows converted to W by Recorder."""
     from math import isfinite
     if start % 300 or end % 300 or end <= start:
         return None
+    setting = _setting_series(setting_records)
     channels = []
     for entity in entities:
         frames = {}
@@ -200,13 +268,17 @@ def statistical_origin(stats, entities, start, end, allowed):
         channels.append(frames)
     found = set()
     for t in range(int(start), int(end), 300):
-        if any(t not in c for c in channels):
+        zero = _zero_setting(setting, t, t+300)
+        if zero is None:
             return None
-        frame = [c[t] for c in channels]
+        selected = (channels[0], channels[3]) if zero is True else channels
+        if any(t not in c for c in selected):
+            return None
+        frame = [c[t] for c in selected]
         # Do not combine separate charging and discharging events into a mix.
-        if frame[0][2] > 100 or frame[2][0] < 0 or frame[3][0] < 0:
+        if frame[0][2] > 100 or any(v[0] < 0 for v in (frame[1:] if zero is True else frame[2:4])):
             return None
-        origin = charge_origin(*(v[1] for v in frame))
+        origin = (_pv_without_grid if zero is True else charge_origin)(*(v[1] for v in frame))
         if origin is None:
             return None
         if origin != "idle":

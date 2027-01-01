@@ -180,3 +180,5 @@ Wpisy sprzed 4.2.8 zachowują przyczynę zatrzymania. EMS nie odtwarza dawnych u
 Po aktualizacji do 4.3.0 letni poranny cel domyślnie wynosi 40%, a modelowy limit eksportu 9 kW (ograniczony mocą falownika). Ustaw je zgodnie z instalacją. W aktywnym EMS pełny letni okres może czasowo zmieniać ogólny limit ładowania przy włączonym Solar Sell. Przed powrotem do starszego wydania przejdź do obserwacji i potwierdź przywrócenie pierwotnego limitu.
 
 TOP BALANCE nie wymaga migracji przypisań. Zapis CVL wymaga osobnej konfiguracji. Po restarcie ponów jedynie polecenie, które wciąż oczekiwało na pomiary. Przy rozpoczętej sesji sprawdź stan odzyskiwania i powrót do pierwotnego CVL.
+
+Wydanie 5.2.7 nie wymaga zmiany przypisań ani ustawień. Historia z Recorder jest odczytywana ponownie po aktualizacji; poprawia oznaczenie źródła ładowania bez zmiany sterowania.

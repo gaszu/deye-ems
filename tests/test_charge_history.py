@@ -59,6 +59,9 @@ async def recorded(frames, *, phases=3, ct=False, phase="L1", edit=None, statist
                 assert ids["ct_grid_power"] not in entity_ids
             else:
                 assert all("_l1_" not in e and "_l2_" not in e and "_l3_" not in e for e in entity_ids)
+        if ids["grid_current_number"] in entity_ids:
+            assert kwargs["include_start_time_state"]
+            assert len(entity_ids) == 1
         return {e: history.get(e, []) for e in entity_ids}
 
     recorder.get_instance = lambda hass: SimpleNamespace(async_add_executor_job=execute)
@@ -171,3 +174,69 @@ class ChargeHistory(unittest.IsolatedAsyncioTestCase):
         for phase in ("L1","L2","L3"):
             _,trace = await recorded([PV,MIXED,GRID],phases=1,ct=True,phase=phase)
             self.assertEqual([r["charge_before"] for r in trace[1:]],["pv","mixed_forbidden","grid_allowed"])
+
+    async def test_historical_zero_setting_blocks_false_grid_source_in_all_topologies(self):
+        def event(history, ids):
+            # Zero was recorded before the visible interval, not sampled anew.
+            start = history[ids["battery_power"]][0].last_updated
+            history[ids["grid_current_number"]] = [SimpleNamespace(
+                state="0", last_updated=start-timedelta(hours=2),
+                attributes={"unit_of_measurement": "A"})]
+            for i, key in enumerate(("battery_power", "grid_power", "load_power", "pv_power")):
+                history[ids[key]][12].state = str((MIXED[i] / 1000) if key == "pv_power" else MIXED[i])
+        for phases in (1, 3):
+            for ct in (False, True):
+                h, trace = await recorded([PV, PV, PV], phases=phases, ct=ct, edit=event)
+                self.assertEqual([r.get("charge_before") for r in trace[1:]], ["pv", "pv", "pv"])
+                self.assertFalse(h.calls)
+
+        _, trace = await recorded([GRID], edit=event)
+        self.assertNotIn("charge_before", trace[-1])
+
+    async def test_historical_setpoint_is_not_live_and_unknown_is_not_zero(self):
+        def edit(history, ids):
+            start = history[ids["battery_power"]][0].last_updated
+            history[ids["grid_current_number"]] = [
+                SimpleNamespace(state="0", last_updated=start-timedelta(seconds=1), attributes={"unit_of_measurement": "A"}),
+                SimpleNamespace(state="80", last_updated=start+timedelta(minutes=15), attributes={"unit_of_measurement": "A"}),
+            ]
+        _, trace = await recorded([PV, GRID], edit=edit)
+        self.assertEqual([r.get("charge_before") for r in trace[1:]], ["pv", "grid_forbidden"])
+        def invalid(history, ids):
+            edit(history, ids)
+            history[ids["grid_current_number"]][0].attributes["restored"] = True
+        _, trace = await recorded([GRID], edit=invalid)
+        self.assertEqual(trace[-1].get("charge_before"), "grid_forbidden")
+
+    async def test_one_transient_grid_frame_cannot_label_entire_interval(self):
+        def spike(history, ids):
+            for i, key in enumerate(("battery_power", "grid_power", "load_power", "pv_power")):
+                history[ids[key]][12].state = str(MIXED[i]/1000 if key == "pv_power" else MIXED[i])
+        _, trace = await recorded([PV], edit=spike)
+        self.assertNotIn("charge_before", trace[-1])
+
+    async def test_zero_setting_survives_statistics_fallback(self):
+        def missing(history, ids):
+            start = history[ids["battery_power"]][0].last_updated
+            history[ids["grid_current_number"]] = [SimpleNamespace(
+                state="0", last_updated=start-timedelta(hours=1),
+                attributes={"unit_of_measurement": "A"})]
+            history.pop(ids["grid_power"])
+            history.pop(ids["pv_power"])  # Require the completed five-minute statistics.
+        def statistics(ids, begin, *args):
+            result = {}
+            for j, key in enumerate(("battery_power", "grid_power", "load_power", "pv_power")):
+                result[ids[key]] = [dict(start=begin.timestamp()+i*300, end=begin.timestamp()+(i+1)*300,
+                                        min=PV[j], mean=PV[j], max=PV[j]) for i in range(3)]
+            result[ids["grid_power"]] = []  # inaccessible port history is not PV evidence
+            return result
+        _, trace = await recorded([PV, PV], edit=missing, statistics=statistics)
+        self.assertEqual(trace[1].get("charge_before"), "pv")
+        def contradictory(ids, begin, *args):
+            result = statistics(ids, begin, *args)
+            for row in result[ids["pv_power"]]:
+                row.update(min=0, mean=0, max=0)
+            return result
+        # Neither the raw history nor these contradictory averages prove PV.
+        _, trace = await recorded([PV, PV], edit=missing, statistics=contradictory)
+        self.assertNotIn("charge_before", trace[1])

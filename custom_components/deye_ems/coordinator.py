@@ -5216,7 +5216,8 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
         trace = timeline_samples(start, now, samples, [t for a, b, _ in zones for t in (a, b)])
         # Reuse closed intervals for this mapping only. Do not publish raw
         # power history or block the safety loop on Recorder I/O.
-        signature = (tuple(entities), self._sources.get("soc"), self._options.get("tariff_profile"),
+        setting_entity = self._sources.get("grid_current_number")
+        signature = (tuple(entities), setting_entity, self._sources.get("soc"), self._options.get("tariff_profile"),
                      self._options.get("tariff_clock_basis"), str(self._options.get("g11_schedule")))
         saved = getattr(self, "_charge_trace_cache", {})
         cache = saved.get("rows", {}) if signature == saved.get("signature") else {}
@@ -5244,7 +5245,19 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                 records = read(self.hass, datetime.fromtimestamp(pending[0][0][0], _UTC),
                                datetime.fromtimestamp(pending[-1][0][1], _UTC), entity_ids=entities,
                                include_start_time_state=False, significant_changes_only=False)
-                rows = annotate_charging(trace, zones, entities, records)
+                # A recorded number is held until its next change. Unlike power
+                # sensors, the starting snapshot is required: 0 A may stay unchanged
+                # for hours. Never substitute the live setpoint for past history.
+                setting_records = []
+                if setting_entity and setting_entity not in entities:
+                    try:
+                        setting_records = read(self.hass, datetime.fromtimestamp(pending[0][0][0], _UTC),
+                                               datetime.fromtimestamp(pending[-1][0][1], _UTC),
+                                               entity_ids=[setting_entity], include_start_time_state=True,
+                                               significant_changes_only=False).get(setting_entity, [])
+                    except (ValueError, TypeError, KeyError, RuntimeError):
+                        pass
+                rows = annotate_charging(trace, zones, entities, records, setting_records)
                 missing = {after["at"]: key for key, after in pending if key[1] <= now.timestamp()-300}
                 gaps = [r for r in rows if r["at"] in missing and not r.get("charge_before")]
                 if gaps:
@@ -5256,7 +5269,7 @@ class DeyeEMSCoordinator(DataUpdateCoordinator):
                             set(entities), "5minute", {"power": "W"}, {"mean", "min", "max"})
                         stats = stats.get("statistics", stats)
                         for row in gaps:
-                            code = statistical_origin(stats, entities, *missing[row["at"]])
+                            code = statistical_origin(stats, entities, *missing[row["at"]], setting_records)
                             if code:
                                 row["charge_before"] = code
                     except (ImportError, ValueError, TypeError, KeyError, RuntimeError):

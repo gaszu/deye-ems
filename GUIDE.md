@@ -1,6 +1,6 @@
 # Deye EMS – przewodnik użytkownika / User guide
 
-Wydanie / Release **5.2.6** · [Strona projektu / Project](README.md) · [Polski](#polski) · [English](#english)
+Wydanie / Release **5.2.7** · [Strona projektu / Project](README.md) · [Polski](#polski) · [English](#english)
 
 ## Polski
 
@@ -10,7 +10,7 @@ EMS dobiera sposób wykorzystania magazynu energii do pogody, zużycia domu i ta
 
 To nie zastępuje zabezpieczeń BMS ani falownika. EMS zarządza ładowaniem w granicach ustawionych i dostępnych limitów. Jest przeznaczony przede wszystkim do instalacji rozliczanych w systemie opustów.
 
-![Przepływ energii w EMS](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.6/preview/screenshots/5.2.6/technical/podsumowanie-pv.png)
+![Przepływ energii w EMS](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.7/preview/screenshots/5.2.7/technical/podsumowanie-pv.png)
 
 ### 2. Zanim zainstalujesz
 
@@ -59,21 +59,21 @@ G11 to taryfa całodobowa: EMS nie ma tańszych i droższych stref do wykorzysta
 
 Ustawiony prąd jest maksimum, nie obietnicą stałego prądu. EMS obniży go, gdy dom wykorzysta część dostępnej mocy, falownik ma niższy limit lub BMS ogranicza ładowanie. PV nie jest ograniczane przez wpisany limit prądu z sieci. W G11 harmonogram jest nadrzędny przez cały rok; plan sezonowy go nie nadpisuje.
 
-![Harmonogram G11](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.6/preview/screenshots/5.2.6/technical/g11-harmonogram.png)
+![Harmonogram G11](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.7/preview/screenshots/5.2.7/technical/g11-harmonogram.png)
 
 [Strefy taryfowe i zasady EMS](TARIFFS.md)
 
 ### 6. Prognoza PV i plan magazynu
 
-W **Prognoza modelu** sprawdzisz przebieg SoC od północy do teraz i przewidywania na dalszy okres. „Co było” opiera się na pomiarach z historii; „Co dalej” to plan, który może się zmienić, gdy pojawią się nowe dane o pogodzie lub zużyciu domu.
+W **Prognoza modelu** sprawdzisz przebieg SoC od północy do teraz i przewidywania na dalszy okres. „Co było” opiera się na pomiarach z historii; „Co dalej” to plan, który może się zmienić, gdy pojawią się nowe dane o pogodzie lub zużyciu domu. Plan dotyczy magazynu, nie łącznego poboru domu. Przy zapisanym w historii limicie ładowania z sieci 0 A i potwierdzonym ładowaniu z PV panel nie przypisuje ładowania do sieci. Pobór całego przyłącza w układzie CT jest pokazany osobno.
 
 Wybierz dostępne źródło prognozy PV w Konfiguracji. Możesz użyć Solcast albo własnych encji z prognozami w Home Assistant. Bez prognozy EMS korzysta z dostępnych informacji i sygnalizuje ograniczenia planu.
 
 #### Co oznaczają P10 i P50?
 
-P50 to środkowy scenariusz prognozy produkcji PV; P10 jest ostrożniejszym scenariuszem, który pomaga ocenić ryzyko niedoboru energii. Nie są to pomiary ani gwarancja produkcji. EMS bierze pod uwagę ostrożniejszą prognozę przy wyliczaniu potrzebnej rezerwy.
+P10 to ostrożna prognoza: około 90% szans, że produkcja PV będzie co najmniej taka. P50 to typowy scenariusz: około 50% szans na co najmniej tę produkcję. Nie są to pomiary ani gwarancja produkcji. EMS bierze pod uwagę ostrożniejszą prognozę przy wyliczaniu potrzebnej rezerwy.
 
-![Plan magazynu](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.6/preview/screenshots/5.2.6/technical/plan.png)
+![Plan magazynu](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.7/preview/screenshots/5.2.7/technical/plan.png)
 
 ### 7. Jak sprawdzić oszczędności?
 
@@ -86,7 +86,7 @@ Jeśli stałe TOU zostawiło mniej energii w magazynie niż EMS, uwzględniamy k
 
 Historia pochodzi z Recorder. Poziom magazynu bierzemy z rzeczywistej historii falownika Deye. Godziny bez wiarygodnych odczytów pomijamy. Nie musisz mieć osobnego licznika AmiPlus: EMS dobiera GRID albo CT zgodnie z konfiguracją. Jeżeli nie ma wystarczających danych, wynik podaje przyczynę zamiast wstawiać zero.
 
-![Przykładowy wynik symulacji TOU](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.6/preview/screenshots/5.2.6/technical/symulacja-tou-wynik.png)
+![Przykładowy wynik symulacji TOU](https://raw.githubusercontent.com/gaszu/deye-ems/v5.2.7/preview/screenshots/5.2.7/technical/symulacja-tou-wynik.png)
 
 ### 8. TOP BALANCE
 
@@ -118,7 +118,7 @@ Install via [Marketplace](https://my.home-assistant.io/redirect/marketplace_repo
 
 - **Overview:** live solar, house, grid and battery power, reserve and planned charge target.
 - **System layout:** individual measurements and phases. Select Zero Export To Load if the loads are behind the inverter's LOAD output; select Zero Export To CT when an external CT measures the full utility connection.
-- **Model forecast:** the battery's recorded history and predicted operation. P50 is the central PV forecast; P10 is a more conservative scenario. Forecasts are not measurements. Solcast or existing HA forecast entities can be used.
+- **Model forecast:** the battery's recorded history and predicted operation. P10 is a conservative forecast (about 90% chance of at least that output); P50 is typical (about 50%). Forecasts are not measurements or guarantees. The battery timeline is separate from total grid import. When the recorded grid-charge setting is 0 A and PV charging is confirmed, the battery history shows PV, not grid charging. Solcast or existing HA forecast entities can be used.
 - **Tariffs:** compare the same measured grid imports under different tariffs or estimate what your own fixed TOU schedule would have cost compared with EMS.
 - **G11 schedule:** flat-rate tariff, with six daily slots selected by the user; slot 1 starts at 00:00. Configure charging or discharge, SoC threshold and optional grid-current limit. The schedule takes priority over seasonal rules; hardware and BMS limits still apply.
 - **Top balance:** request a maximum battery charge for balancing by the BMS. EMS checks the measurements and limits, displays what is pending and returns to regular operation when finished. It does not balance individual cells itself.
@@ -136,9 +136,9 @@ A fair comparison values the difference in stored energy at the end: if either v
 
 | Ścieżka / Path | Zawartość / Contents |
 | --- | --- |
-| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **5.2.6** |
-| [tests](tests) | Testy offline / Offline tests · **5.2.6** |
-| [preview](preview) | Podgląd panelu / Panel preview · **5.2.6** |
-| [release-notes](release-notes) | Opis wydania / Release notes · **5.2.6** |
+| [custom_components/deye_ems](custom_components/deye_ems) | Kod integracji / Integration source · **5.2.7** |
+| [tests](tests) | Testy offline / Offline tests · **5.2.7** |
+| [preview](preview) | Podgląd panelu / Panel preview · **5.2.7** |
+| [release-notes](release-notes) | Opis wydania / Release notes · **5.2.7** |
 
 [Wydania / Releases](https://github.com/gaszu/deye-ems/releases) · [MIT License](LICENSE)

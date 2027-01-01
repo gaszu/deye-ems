@@ -1,20 +1,20 @@
 # Jak sprawdzamy Deye EMS
 
-Opis dotyczy wydania [Deye EMS 5.2.6](https://github.com/gaszu/deye-ems/releases/tag/v5.2.6).
+Opis dotyczy wydania [Deye EMS 5.2.7](https://github.com/gaszu/deye-ems/releases/tag/v5.2.7).
 
 Przed publikacją każdej wersji sprawdzamy, czy EMS poprawnie planuje pracę magazynu, reaguje na zmiany w instalacji i zachowuje ustalone zabezpieczenia. Sprawdzamy również, czy panel jest czytelny, a aktualizacja nie usuwa zapisanych ustawień.
 
 ## Wynik ostatniego wydania
 
-| Rodzaj sprawdzenia | Wynik 5.2.6 |
+| Rodzaj sprawdzenia | Wynik 5.2.7 |
 | --- | --- |
-| Silnik EMS (Python) | 1204 zaliczone |
-| Panel użytkownika (JavaScript) | 365 zaliczonych |
+| Silnik EMS (Python) | 1208 zaliczone |
+| Panel użytkownika (JavaScript) | 367 zaliczonych |
 | Zgodność z wymaganiami Home Assistant i HACS | Zaliczone |
 | Panel na komputerze i telefonie | Sprawdzony w obu motywach |
 | Paczki instalacyjne | Sprawdzone |
 
-Łącznie zaliczono 1569 automatycznych testów silnika i panelu. Wyniki można sprawdzić w [GitHub Actions dla tego wydania](https://github.com/gaszu/deye-ems/actions/runs/53155382497) oraz w [raporcie zgodności z HA i HACS](https://github.com/gaszu/deye-ems/actions/runs/53155382526).
+Łącznie zaliczono 1575 automatycznych testów silnika i panelu. Wyniki można sprawdzić w [GitHub Actions – testy i wydania](https://github.com/gaszu/deye-ems/actions/workflows/release.yml) oraz w [raporcie zgodności z HA i HACS](https://github.com/gaszu/deye-ems/actions/workflows/validate.yml).
 
 ## Co obejmują testy?
 
@@ -26,9 +26,9 @@ Przed publikacją każdej wersji sprawdzamy, czy EMS poprawnie planuje pracę ma
 
 **TOP BALANCE.** Testy obejmują przyjęcie polecenia, oczekiwanie na pomiary, ładowanie w granicach dopuszczalnych limitów, zakończenie sesji i powrót do zwykłego sterowania. Sprawdzamy także odtworzenie poprzedniego limitu napięcia BMS, jeżeli włączono jego czasową zmianę.
 
-**Koszty i oszczędności.** Sprawdzamy dobór właściwego pomiaru poboru z sieci, stawki dla odpowiedniego roku oraz korzystanie z historii Home Assistant. Symulacja TOU obejmuje ładowanie i rozładowanie magazynu, pomijanie godzin bez wiarygodnych danych i uczciwe porównanie końcowych zapasów energii. Nie zmienia ustawień falownika.
+**Koszty i oszczędności.** Sprawdzamy dobór właściwego pomiaru poboru z sieci, stawki dla odpowiedniego roku oraz korzystanie z historii Home Assistant. Symulacja TOU obejmuje ładowanie i rozładowanie magazynu, pomijanie godzin bez wiarygodnych danych i uczciwe porównanie końcowych zapasów energii. Nie zmienia ustawień falownika. Sprawdzamy też, że podczas ładowania z PV przy nastawie 0 A chwilowe pobory z sieci nie są błędnie przypisywane magazynowi.
 
-**Panel użytkownika.** Sprawdzamy wygląd obu motywów, działanie przycisków, zapisywanie formularzy, nawigację, wykresy i komunikaty na dużym ekranie oraz telefonach o szerokości 412 i 320 pikseli.
+**Panel użytkownika.** Sprawdzamy wygląd obu motywów, działanie przycisków, zapisywanie formularzy, nawigację, pełną widoczność wykresu SoC przy 100% i komunikaty na dużym ekranie oraz telefonach o szerokości 412 i 320 pikseli.
 
 ## Czego nie potwierdzają testy?
 

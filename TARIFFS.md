@@ -1,6 +1,6 @@
 # Taryfy i koszty energii w Deye EMS
 
-Opis dotyczy wydania [Deye EMS 5.2.6](https://github.com/gaszu/deye-ems/releases/tag/v5.2.6).
+Opis dotyczy wydania [Deye EMS 5.2.7](https://github.com/gaszu/deye-ems/releases/tag/v5.2.7).
 
 EMS zarządza magazynem energii tak, aby w tańszych godzinach przygotować zapas potrzebny na droższe okresy. Uwzględnia produkcję PV, zużycie domu i ustaloną rezerwę magazynu. W taryfie G11, gdzie cena energii nie zależy od godziny, pracuje według harmonogramu ustawionego przez użytkownika.
 
@@ -40,7 +40,7 @@ W tanich okresach może doładować magazyn do wyliczonego celu. Po osiągnięci
 
 Deye ma sześć slotów TOU. EMS dostosowuje ich godziny i ustawienia do taryfy; kilka slotów może należeć do tej samej strefy cenowej. W trybie Obserwacja pokazuje plan bez przywracania nastaw falownika.
 
-W **Prognozie modelu** wykres i część „Co było” pokazują historię od północy, a „Co dalej” przedstawia aktualny plan. Historia rozróżnia ładowanie z PV, z sieci oraz z obu źródeł, wraz z informacją, czy ładowanie z sieci było w dozwolonej strefie, gdy dostępne dane pozwalają to ustalić.
+W **Prognozie modelu** wykres i część „Co było” pokazują historię od północy, a „Co dalej” przedstawia aktualny plan. Historia rozróżnia ładowanie magazynu z PV, z sieci oraz z obu źródeł. Przy potwierdzonej historycznej nastawie 0 A chwilowy pobór GRID lub CT nie oznacza ładowania z sieci. Pobór całego przyłącza jest opisany osobno. Jeśli dane potwierdzają ładowanie z sieci, panel wskazuje, czy było ono w dozwolonej strefie.
 
 ## Stawki i aktualizacja taryf
 

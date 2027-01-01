@@ -2,7 +2,7 @@
 
 ![GASZU](custom_components/deye_ems/brand/icon-128.png)
 
-**Aktualna wersja / Current release:** [Deye EMS 5.2.6](https://github.com/gaszu/deye-ems/releases/tag/v5.2.6)
+**Aktualna wersja / Current release:** [Deye EMS 5.2.7](https://github.com/gaszu/deye-ems/releases/tag/v5.2.7)
 
 [Polski](#polski) · [English](#english)
 
@@ -25,10 +25,10 @@ Deye EMS to system zarządzania energią dla Home Assistant, falownika hybrydowe
 Potrzebujesz Home Assistant oraz połączenia falownika Deye z HA przez Modbus RS-485. Do aktywnego sterowania potrzebne są również encje umożliwiające zmianę jego nastaw. Po instalacji uruchom ponownie Home Assistant Core i dodaj integrację Deye EMS. Panel znajdziesz w menu bocznym.
 
 - [Przewodnik użytkownika](https://github.com/gaszu/deye-ems/blob/main/GUIDE.md#polski)
-- [Instrukcja instalacji](https://github.com/gaszu/deye-ems/blob/v5.2.6/INSTALL.md)
+- [Instrukcja instalacji](https://github.com/gaszu/deye-ems/blob/v5.2.7/INSTALL.md)
 - [Taryfy i zasady działania](https://github.com/gaszu/deye-ems/blob/main/TARIFFS.md)
 - [Jak sprawdzamy EMS](https://github.com/gaszu/deye-ems/blob/main/VALIDATION.md)
-- [Specyfikacja techniczna](https://github.com/gaszu/deye-ems/blob/v5.2.6/SPECIFICATION.md)
+- [Specyfikacja techniczna](https://github.com/gaszu/deye-ems/blob/v5.2.7/SPECIFICATION.md)
 
 ## English
 
@@ -39,7 +39,7 @@ It supports single- and three-phase inverters, Zero Export To Load and Zero Expo
 Install through Marketplace, restart Home Assistant Core, add the Deye EMS integration and configure your inverter and measurements. A working Modbus RS-485 connection with writable charging settings is required for control.
 
 - [User guide](https://github.com/gaszu/deye-ems/blob/main/GUIDE.md#english)
-- [Installation](https://github.com/gaszu/deye-ems/blob/v5.2.6/INSTALL.md)
+- [Installation](https://github.com/gaszu/deye-ems/blob/v5.2.7/INSTALL.md)
 - [Tariffs and operation](https://github.com/gaszu/deye-ems/blob/main/TARIFFS.md)
 
-[Archiwalny przewodnik 5.2.6 / Release guide](https://github.com/gaszu/deye-ems/blob/v5.2.6/GUIDE.md) · [Releases](https://github.com/gaszu/deye-ems/releases) · [Issues](https://github.com/gaszu/deye-ems/issues) · [MIT License](https://github.com/gaszu/deye-ems/blob/main/LICENSE)
+[Archiwalny przewodnik 5.2.7 / Release guide](https://github.com/gaszu/deye-ems/blob/v5.2.7/GUIDE.md) · [Releases](https://github.com/gaszu/deye-ems/releases) · [Issues](https://github.com/gaszu/deye-ems/issues) · [MIT License](https://github.com/gaszu/deye-ems/blob/main/LICENSE)
