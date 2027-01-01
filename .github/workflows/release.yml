@@ -1,5 +1,5 @@
 name: Test and release integration
-# Deye EMS release: 5.2.5
+# Deye EMS release: 5.2.6
 
 on:
   push:
@@ -11,6 +11,7 @@ on:
       - 'hacs.json'
       - 'preview/appearance.css'
       - 'README.md'
+      - 'GUIDE.md'
       - 'AGENTS.md'
       - '.github/workflows/release.yml'
       - '.github/workflows/validate.yml'
@@ -52,10 +53,13 @@ jobs:
           if label not in readme:
               issues.append(f'Release label must link to v{version}')
 
-          # Check the visible rows independently so one correct row cannot mask an omission.
+          guide = Path('GUIDE.md').read_text(encoding='utf-8')
+          if f'https://github.com/gaszu/deye-ems/blob/v{version}/GUIDE.md' not in readme:
+              issues.append('The concise Marketplace README must link the current user guide')
+          # Check the detailed guide's rows independently.
           for directory in ('custom_components/deye_ems', 'preview', 'release-notes', 'tests'):
               prefix = f'| [{directory}]({directory}) |'
-              rows = [line for line in readme.splitlines() if line.startswith(prefix)]
+              rows = [line for line in guide.splitlines() if line.startswith(prefix)]
               if len(rows) != 1 or not rows[0].endswith(f' · **{version}** |'):
                   issues.append(f'Expected one {directory} row labelled {version}')
 

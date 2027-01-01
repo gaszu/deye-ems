@@ -25,7 +25,13 @@ class GalleryTest(unittest.TestCase):
         manifest = ROOT / "custom_components/deye_ems/manifest.json"
         version = json.loads(manifest.read_text(encoding="utf-8"))["version"]
         self.assertTrue(json.loads((ROOT / "hacs.json").read_text())["render_readme"])
-        for doc in ("README.md", "INSTALL.md", "preview/README.md"):
+        # Marketplace renders the concise README. Detailed illustrations remain
+        # in the user guide and installation/preview documentation.
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn(f"https://github.com/gaszu/deye-ems/blob/v{version}/GUIDE.md", readme)
+        self.assertNotIn("/preview/screenshots/", readme)
+        self.assertLess(len(readme.split()),600)
+        for doc in ("GUIDE.md", "INSTALL.md", "preview/README.md"):
             page = (ROOT / doc).read_text(encoding="utf-8")
             links = re.findall(r"\]\(([^)\s]*screenshots/[^)\s]+)\)", page)
             self.assertTrue(links, doc)
@@ -35,7 +41,7 @@ class GalleryTest(unittest.TestCase):
             self.assertNotIn("Zrzuty ekranu w galerii przedstawiają wydanie", page, doc)
             for link in links:
                 with self.subTest(doc=doc, link=link):
-                    if doc == "README.md":
+                    if doc == "GUIDE.md":
                         self.assertTrue(link.startswith(f"https://raw.githubusercontent.com/gaszu/deye-ems/v{version}/preview/screenshots/"),link)
                     path = "screenshots/" + link.split("screenshots/")[-1]
                     self.assertTrue(path.startswith(f"screenshots/{gallery_version}/technical/"))

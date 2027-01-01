@@ -2,6 +2,10 @@
 
 Dla falownika 1F EMS używa łącznej mocy GRID i LOAD, także przy podłączeniu do L2 lub L3. Bilansowanie faz dotyczy tylko falownika 3F. Osobne pomiary CT L1–L3 dotyczą przyłącza 3F. Panel i kreator pomijają nieużywane pola fazowe i zachowują ich zapisane przypisania.
 
+## Aktualizacja do 5.2.6
+
+Zmiana wyłącznie dokumentacji i numeru wydania. Marketplace pokazuje krótki opis, a pełny przewodnik użytkownika jest osobno. Sterowanie i porównanie kosztów z 5.2.5 pozostają bez zmian.
+
 ## Aktualizacja do 5.2.5
 
 Porównanie EMS ze stałym TOU uwzględnia tylko pełne godziny z potwierdzonym sterowaniem i poprawnymi pomiarami. Pokazuje godziny pominięte oraz powody, a ciągłe okresy liczy oddzielnie z rzeczywistym SoC. Bez zmian nastaw i encji. Restart Core po aktualizacji.

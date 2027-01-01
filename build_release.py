@@ -350,7 +350,7 @@ component_files = [path for path in sorted(COMPONENT.rglob("*"))
 with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
     for path in component_files:
         z.write(path, path.relative_to(ROOT).as_posix())
-    for name in ("README.md","INSTALL.md","MIGRATION.md","VALIDATION.md","SPECIFICATION.md","TARIFFS.md","LICENSE","docs/GASZU-Royal.md","docs/GASZU-Royal.css"):
+    for name in ("README.md","GUIDE.md","INSTALL.md","MIGRATION.md","VALIDATION.md","SPECIFICATION.md","TARIFFS.md","LICENSE","docs/GASZU-Royal.md","docs/GASZU-Royal.css"):
         if (ROOT/name).is_file():
             z.write(ROOT/name,name)
 with zipfile.ZipFile(archive) as z:
